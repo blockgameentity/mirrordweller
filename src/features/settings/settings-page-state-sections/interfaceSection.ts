@@ -253,6 +253,20 @@ export function buildInterfaceSection({
                 setShowNewDashboardButtonPreference(checked)
             );
         },
+        onShowGroupInstanceCardsChange: (checked: boolean) => {
+            saveBoolPreference(
+                'sidebarShowGroupInstances',
+                'sidebarShowGroupInstances',
+                checked
+            );
+        },
+        onHideEmptyGroupInstancesChange: (checked: boolean) => {
+            saveBoolPreference(
+                'sidebarHideEmptyGroupInstances',
+                'sidebarHideEmptyGroupInstances',
+                checked
+            );
+        },
         onOpenTablePageSizes: () => {
             openTablePageSizesDialog();
         },

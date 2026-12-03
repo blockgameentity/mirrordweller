@@ -1316,6 +1316,9 @@
         "filter_groups": "Filter groups",
         "filter_instances": "Filter instances",
         "filter_no_results": "No matches",
+        "group_instances": "Active Group Instances",
+        "group_instances_count_one": "{count} active instance",
+        "group_instances_count_other": "{count} active instances",
         "self_more_actions": "More",
         "switch_account": "Switch Account",
         "favorite": "Favorites",
@@ -1350,6 +1353,9 @@
             "group_by_instance": "Group Friends in the Same Instance",
             "split_favorite_friends": "Split Favorites by Group",
             "compact_rows": "Compact Friend List",
+            "group_instance_cards": "Show Group Instance Cards",
+            "hide_empty_group_instances": "Hide Empty Group Instances",
+            "hide_empty_group_instances_description": "Group instances with no players are hidden from the group tab and the navigation cards.",
             "show_grouped_friends": "Also Show in Other Sections",
             "same_instance_above_favorites": "Place Same Instance Above Favorites",
             "sort_secondary": "Then by",
@@ -3246,7 +3252,9 @@
             "interface": {
                 "navigation": {
                     "header": "Navigation",
-                    "show_new_dashboard_button": "Show New Dashboard Button"
+                    "show_new_dashboard_button": "Show New Dashboard Button",
+                    "show_group_instance_cards": "Show Group Instance Cards",
+                    "show_group_instance_cards_description": "Show the group instances your groups currently have open as cards in the navigation sidebar."
                 },
                 "lists_tables": {
                     "header": "Lists & Tables"

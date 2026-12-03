@@ -41,6 +41,8 @@ export const ConfigKeys = defineConfigKeys({
     isSameInstanceAboveFavorites: { type: 'bool', default: false },
     isSidebarDivideByFriendGroup: { type: 'bool', default: false },
     sidebarCompactRows: { type: 'bool', default: false },
+    sidebarShowGroupInstances: { type: 'bool', default: true },
+    sidebarHideEmptyGroupInstances: { type: 'bool', default: true },
     rightSidebarOpen: { type: 'bool', default: true },
     sidebarSortMethod1: { type: 'string', default: 'Sort by Status' },
     sidebarSortMethod2: { type: 'string', default: 'Sort Alphabetically' },

@@ -1,0 +1,25 @@
+[package]
+name = "vrcx-0-gui-rune"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+description = "Rune-rendered desktop interface for VRCX-0"
+
+[[bin]]
+name = "vrcx-0-gui"
+path = "src/main.rs"
+
+[lib]
+name = "vrcx_0_gui_rune"
+path = "src/lib.rs"
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+regex = { workspace = true }
+thiserror = { workspace = true }
+vrcx-0-store-fjall = { path = "../store-fjall" }
+
+[dev-dependencies]
+tempfile = "3"

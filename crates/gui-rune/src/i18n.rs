@@ -1,0 +1,98 @@
+//! The English strings, ported from `src/localization/en.json`.
+//!
+//! The web build reads the dictionary at runtime; here it is compiled in, one
+//! block per file and each block sorted by key, so a lookup is a binary search.
+//! A key with no entry falls back to the key itself, which is what a page shows
+//! while a string is still missing.
+
+mod i18n_data_01;
+mod i18n_data_02;
+mod i18n_data_03;
+mod i18n_data_04;
+mod i18n_data_05;
+mod i18n_data_06;
+mod i18n_data_07;
+mod i18n_data_08;
+mod i18n_data_09;
+mod i18n_data_10;
+mod i18n_data_11;
+mod i18n_data_12;
+mod i18n_data_13;
+mod i18n_data_14;
+mod i18n_data_15;
+mod i18n_data_16;
+mod i18n_data_17;
+mod i18n_data_18;
+
+/// Every block of entries, each sorted by key.
+static BLOCKS: &[&[(&str, &str)]] = &[i18n_data_01::ENTRIES, i18n_data_02::ENTRIES, i18n_data_03::ENTRIES, i18n_data_04::ENTRIES, i18n_data_05::ENTRIES, i18n_data_06::ENTRIES, i18n_data_07::ENTRIES, i18n_data_08::ENTRIES, i18n_data_09::ENTRIES, i18n_data_10::ENTRIES, i18n_data_11::ENTRIES, i18n_data_12::ENTRIES, i18n_data_13::ENTRIES, i18n_data_14::ENTRIES, i18n_data_15::ENTRIES, i18n_data_16::ENTRIES, i18n_data_17::ENTRIES, i18n_data_18::ENTRIES];
+
+/// The English string for `key`, if the dictionary has one.
+#[must_use]
+pub fn translate(key: &str) -> Option<&'static str> {
+    BLOCKS.iter().find_map(|block| {
+        block
+            .binary_search_by(|(candidate, _)| (*candidate).cmp(key))
+            .ok()
+            .map(|index| block[index].1)
+    })
+}
+
+/// The string for `key`, or the key itself when it is not a known string.
+#[must_use]
+pub fn label(key: &str) -> &str {
+    translate(key).unwrap_or(key)
+}
+
+/// The last dotted segment, underscores turned into spaces and each word
+/// capitalised: how a key with no string yet is shown.
+#[must_use]
+pub fn humanise(key: &str) -> String {
+    let last = key.rsplit('.').next().unwrap_or(key);
+    let words: Vec<String> = last
+        .split('_')
+        .filter(|word| !word.is_empty())
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect();
+    if words.is_empty() {
+        key.to_owned()
+    } else {
+        words.join(" ")
+    }
+}
+
+/// What the interface draws for `key`: the English string, or the humanised key
+/// while the dictionary has no entry for it.
+#[must_use]
+pub fn display(key: &str) -> String {
+    translate(key).map_or_else(|| humanise(key), str::to_owned)
+}
+
+/// A pluralised sentence: `base` with `_one` or `_other` appended, its `{count}`
+/// placeholder filled in. The dictionary writes these as two separate keys, so
+/// a base with neither falls back to the singular key's own wording.
+#[must_use]
+pub fn plural(base: &str, count: usize) -> String {
+    let singular = format!("{base}_one");
+    let plural = format!("{base}_other");
+    let key = if count == 1 { &singular } else { &plural };
+    translate(key).map_or_else(
+        || humanise(key),
+        |template| template.replace("{count}", &count.to_string()),
+    )
+}
+
+/// Every entry, for a check that compares this table with the dictionary.
+#[must_use]
+pub fn entries() -> Vec<(&'static str, &'static str)> {
+    BLOCKS.iter().flat_map(|block| block.iter().copied()).collect()
+}
+
+#[cfg(test)]
+mod tests;

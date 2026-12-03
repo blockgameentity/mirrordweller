@@ -317,6 +317,8 @@ export const DEFAULT_PREFERENCES = Object.freeze({
     userGeneratedContentPath: '',
     showInstanceIdInLocation: false,
     isAgeGatedInstancesVisible: true,
+    sidebarShowGroupInstances: true,
+    sidebarHideEmptyGroupInstances: true,
     hideNicknames: false,
     showUserDialogProfileBackground: true,
     showUserDialogAvatarFrame: true,
@@ -508,6 +510,12 @@ export function normalizePreferenceSnapshot(snapshot: unknown = {}) {
         showInstanceIdInLocation: normalizeBool(next.showInstanceIdInLocation),
         isAgeGatedInstancesVisible: normalizeBool(
             next.isAgeGatedInstancesVisible
+        ),
+        sidebarShowGroupInstances: normalizeBool(
+            next.sidebarShowGroupInstances
+        ),
+        sidebarHideEmptyGroupInstances: normalizeBool(
+            next.sidebarHideEmptyGroupInstances
         ),
         hideNicknames: normalizeBool(next.hideNicknames),
         showUserDialogProfileBackground: normalizeBool(

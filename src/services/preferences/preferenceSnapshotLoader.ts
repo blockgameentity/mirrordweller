@@ -106,6 +106,8 @@ export async function loadPreferenceSnapshot() {
         userGeneratedContentPath,
         showInstanceIdInLocation,
         isAgeGatedInstancesVisible,
+        sidebarShowGroupInstances,
+        sidebarHideEmptyGroupInstances,
         hideNicknames,
         showUserDialogProfileBackground,
         showUserDialogAvatarFrame,
@@ -267,6 +269,8 @@ export async function loadPreferenceSnapshot() {
         configRepository.getString('userGeneratedContentPath', ''),
         configRepository.getBool('VRCX_showInstanceIdInLocation', false),
         configRepository.getBool('VRCX_isAgeGatedInstancesVisible', true),
+        configRepository.getBool('sidebarShowGroupInstances', true),
+        configRepository.getBool('sidebarHideEmptyGroupInstances', true),
         configRepository.getBool('hideNicknames', false),
         configRepository.getBool('showUserDialogProfileBackground', true),
         configRepository.getBool('showUserDialogAvatarFrame', true),
@@ -488,6 +492,10 @@ export async function loadPreferenceSnapshot() {
         userGeneratedContentPath: userGeneratedContentPath || '',
         showInstanceIdInLocation: Boolean(showInstanceIdInLocation),
         isAgeGatedInstancesVisible: Boolean(isAgeGatedInstancesVisible),
+        sidebarShowGroupInstances: Boolean(sidebarShowGroupInstances),
+        sidebarHideEmptyGroupInstances: Boolean(
+            sidebarHideEmptyGroupInstances
+        ),
         hideNicknames: Boolean(hideNicknames),
         showUserDialogProfileBackground: Boolean(
             showUserDialogProfileBackground

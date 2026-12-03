@@ -344,7 +344,7 @@ defineCard('interface', 'display', 'view.settings.appearance.display.header', [
         descriptionKey:
             'view.settings.appearance.appearance.age_gated_instances_description',
         prefKey: 'isAgeGatedInstancesVisible'
-    }
+    },
 ]);
 
 defineCard(
@@ -352,6 +352,21 @@ defineCard(
     'navigation',
     'view.settings.interface.navigation.header',
     [
+        {
+            key: 'group-instance-cards',
+            labelKey:
+                'view.settings.interface.navigation.show_group_instance_cards',
+            descriptionKey:
+                'view.settings.interface.navigation.show_group_instance_cards_description',
+            prefKey: 'sidebarShowGroupInstances'
+        },
+        {
+            key: 'hide-empty-group-instances',
+            labelKey: 'side_panel.settings.hide_empty_group_instances',
+            descriptionKey:
+                'side_panel.settings.hide_empty_group_instances_description',
+            prefKey: 'sidebarHideEmptyGroupInstances'
+        },
         {
             key: 'new-dashboard-button',
             labelKey:

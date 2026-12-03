@@ -30,7 +30,9 @@ members = [
     "crates/logger",
     "crates/mcp",
     "crates/integration-api",
-    "crates/assistant"
+    "crates/assistant",
+    "crates/store-fjall",
+    "crates/gui-rune"
 ]
 default-members = [
     "src-tauri",
@@ -63,7 +65,8 @@ default-members = [
     "crates/logger",
     "crates/mcp",
     "crates/integration-api",
-    "crates/assistant"
+    "crates/assistant",
+    "crates/store-fjall"
 ]
 resolver = "2"
 
@@ -147,3 +150,16 @@ lto = true
 opt-level = "s"
 panic = "abort"
 strip = true
+
+# Rune's own forks of winit/naga/wgpu-hal and the accesskit crates. Rune is a git
+# dependency pinned to one rev, and Cargo applies these patches only from the
+# workspace root, so they live here and must carry the same URL and rev.
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }

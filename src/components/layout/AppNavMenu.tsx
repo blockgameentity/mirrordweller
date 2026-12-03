@@ -34,6 +34,7 @@ import { useShellStore } from '@/state/shellStore';
 import { useVrcNotificationStore } from '@/state/vrcNotificationStore';
 
 import { NavIcon } from './app-nav-menu/AppNavMenuIcons';
+import { AppNavGroupInstanceCards } from './AppNavGroupInstanceCards';
 import type { NavMenuActionHandlers } from './app-nav-menu/types';
 import {
     isDashboardEntry,
@@ -634,6 +635,8 @@ export function AppNavMenu({ isCollapsed }: { isCollapsed: boolean }) {
                 disabled={isCreatingDashboard}
                 onCreateDashboard={menuActions.onCreateDashboard}
             />
+
+            <AppNavGroupInstanceCards isCollapsed={isCollapsed} />
 
             <AppNavMenuContent
                 menuItems={menuItems}

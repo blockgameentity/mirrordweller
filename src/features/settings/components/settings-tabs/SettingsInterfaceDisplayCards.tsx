@@ -25,6 +25,8 @@ type SettingsInterfaceDisplayPrefs = Pick<
     | 'showInstanceIdInLocation'
     | 'isAgeGatedInstancesVisible'
     | 'showNewDashboardButton'
+    | 'sidebarShowGroupInstances'
+    | 'sidebarHideEmptyGroupInstances'
     | 'dtHour12'
     | 'dtIsoFormat'
     | 'weekStartsOn'
@@ -37,6 +39,8 @@ type SettingsInterfaceDisplayCardsProps = {
     | 'onShowInstanceIdInLocationChange'
     | 'onAgeGatedInstancesVisibleChange'
     | 'onShowNewDashboardButtonChange'
+    | 'onShowGroupInstanceCardsChange'
+    | 'onHideEmptyGroupInstancesChange'
     | 'onOpenTablePageSizes'
     | 'onOpenTableLimits'
     | 'onHour12Change'
@@ -61,6 +65,8 @@ export function SettingsInterfaceDisplayCards({
     onShowInstanceIdInLocationChange,
     onAgeGatedInstancesVisibleChange,
     onShowNewDashboardButtonChange,
+    onShowGroupInstanceCardsChange,
+    onHideEmptyGroupInstancesChange,
     onOpenTablePageSizes,
     onOpenTableLimits,
     onHour12Change,
@@ -136,6 +142,42 @@ export function SettingsInterfaceDisplayCards({
                     <Switch
                         checked={prefs.showNewDashboardButton}
                         onCheckedChange={onShowNewDashboardButtonChange}
+                    />
+                </Field>
+                <Field
+                    settingId="interface.navigation.group-instance-cards"
+                    onReset={() =>
+                        onShowGroupInstanceCardsChange(
+                            SETTINGS_DEFAULT_VALUES.sidebarShowGroupInstances
+                        )
+                    }
+                    label={t(
+                        'view.settings.interface.navigation.show_group_instance_cards'
+                    )}
+                    description={t(
+                        'view.settings.interface.navigation.show_group_instance_cards_description'
+                    )}
+                >
+                    <Switch
+                        checked={prefs.sidebarShowGroupInstances}
+                        onCheckedChange={onShowGroupInstanceCardsChange}
+                    />
+                </Field>
+                <Field
+                    settingId="interface.navigation.hide-empty-group-instances"
+                    onReset={() =>
+                        onHideEmptyGroupInstancesChange(
+                            SETTINGS_DEFAULT_VALUES.sidebarHideEmptyGroupInstances
+                        )
+                    }
+                    label={t('side_panel.settings.hide_empty_group_instances')}
+                    description={t(
+                        'side_panel.settings.hide_empty_group_instances_description'
+                    )}
+                >
+                    <Switch
+                        checked={prefs.sidebarHideEmptyGroupInstances}
+                        onCheckedChange={onHideEmptyGroupInstancesChange}
                     />
                 </Field>
             </SettingsCard>

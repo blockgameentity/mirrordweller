@@ -442,18 +442,33 @@ export function GroupsSidebar({ filterQuery = '' }: { filterQuery?: string }) {
     );
     const showAgeGatedInstances =
         preferencesHydrated && showAgeGatedInstancesPreference;
+    const hideEmptyGroupInstancesPreference = usePreferencesStore(
+        (state) => state.sidebarHideEmptyGroupInstances
+    );
+    const hideEmptyGroupInstances =
+        preferencesHydrated && hideEmptyGroupInstancesPreference;
     const friendsMap = useMemo(
         () => new Map(Object.entries(friendsById || {})),
         [friendsById]
     );
     const visibleInstances = useMemo(
         () =>
-            (instances || []).filter(
-                (instance) =>
-                    isOpenGroupInstance(instance) &&
-                    (showAgeGatedInstances || !isAgeGatedInstance(instance))
-            ),
-        [instances, showAgeGatedInstances]
+            (instances || []).filter((instance) => {
+                if (!isOpenGroupInstance(instance)) {
+                    return false;
+                }
+                if (!showAgeGatedInstances && isAgeGatedInstance(instance)) {
+                    return false;
+                }
+                if (hideEmptyGroupInstances) {
+                    const { userCount } = groupInstanceOccupancy(instance);
+                    if (!userCount || userCount <= 0) {
+                        return false;
+                    }
+                }
+                return true;
+            }),
+        [instances, showAgeGatedInstances, hideEmptyGroupInstances]
     );
     const groups = useMemo(
         () => groupInstances(visibleInstances, groupOrder || []),
