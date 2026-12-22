@@ -79,6 +79,8 @@ craneLib.buildPackage (
   common
   // {
     cargoArtifacts = craneLib.buildDepsOnly common;
+    # Only the program itself links it.
+    buildInputs = common.buildInputs ++ [ pkgs.libxkbcommon ];
     postInstall = ''
       wrapProgram $out/bin/vrcx-0-gui \
         --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs} \
