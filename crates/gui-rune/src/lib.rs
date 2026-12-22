@@ -6,6 +6,13 @@
 
 #![forbid(unsafe_code)]
 
+pub mod backend;
+pub mod demo;
+pub mod features;
+pub mod section;
+pub mod shell;
+pub mod store;
+pub mod ui;
 pub mod chatbox;
 pub mod components;
 pub mod dashboard;
@@ -114,7 +121,7 @@ mod widgets_form;
 
 pub use nav::{MenuItem, NavModel};
 pub use state::{Renderer, Route, State};
-pub use view::view;
+pub use shell::view;
 
 /// The window title, matching the Tauri config.
 pub const TITLE: &str = "VRCX-0";
@@ -126,3 +133,7 @@ pub mod ported_components;
 pub mod ported_services;
 pub mod ported_repositories;
 pub mod ported_lib;
+
+/// The released app version, which the updater and VRChat's servers see. The
+/// crate's own version is not it.
+pub const VERSION: &str = "2.35.0";

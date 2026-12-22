@@ -21,6 +21,10 @@ pub struct ThemeRow {
 impl Default for State {
     fn default() -> Self {
         Self {
+            backend: crate::backend::Backend::default(),
+            store: crate::store::Store::default(),
+            ui: crate::ui::Ui::default(),
+            features: crate::features::Slices::default(),
             route: Route::Feed,
             signed_in: true,
             nav_collapsed: false,
@@ -189,6 +193,15 @@ impl State {
             return;
         }
         self.route = route;
+        if let Some(section) = crate::section::Section::of(route) {
+            self.ui.last_in_section.insert(section, route);
+        }
+    }
+
+    /// Where a fresh session starts.
+    #[must_use]
+    pub fn landing_route(&self) -> Route {
+        if self.route == Route::Login { Route::FriendLocations } else { self.route }
     }
 
     /// Flips the renderer, honouring a host without a GPU.

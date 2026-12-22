@@ -1,0 +1,130 @@
+//! The table's headings: press to sort, drag the grip to reorder, drag the
+//! edge to resize.
+
+use rune::{El, Phase, el, row, text};
+use rune_kit::Kit;
+
+use super::super::layout::{Col, TableLayout};
+use super::super::prefs;
+use super::menus::{MenuAt, Target};
+use super::table::{set_sort, sized, sorting, width_of};
+use crate::state::State;
+use crate::ui::icons;
+
+const MIN_WIDTH: f32 = 80.0;
+const MAX_WIDTH: f32 = 600.0;
+
+/// The column a heading dragged `dx` points sideways now stands over.
+fn drop_target(layout: &TableLayout, column: Col, dx: f32) -> Option<Col> {
+    let shown: Vec<Col> = layout.visible().collect();
+    let from = shown.iter().position(|it| *it == column)?;
+    let beyond: Vec<Col> = if dx > 0.0 {
+        shown[from + 1..].to_vec()
+    } else {
+        shown[..from].iter().rev().copied().collect()
+    };
+    let mut travelled = 0.0;
+    let mut target = None;
+    for other in beyond {
+        let width = width_of(layout, other);
+        // Passing a neighbour's middle takes its place.
+        if dx.abs() < travelled + width / 2.0 {
+            break;
+        }
+        travelled += width;
+        target = Some(other);
+    }
+    target
+}
+
+pub fn build(s: &State, k: &Kit, layout: &TableLayout) -> El {
+    let mut head = row()
+        .key("feed-table-head")
+        .w_full()
+        .h(30.0)
+        .items_center()
+        .border(1.0, k.c.border_muted)
+        .radius(6.0)
+        .child(el().w(28.0));
+    for column in layout.visible() {
+        head = head.child(sized(cell(s, k, layout, column), layout, column));
+    }
+    head.child(el().w(28.0))
+}
+
+fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col) -> El {
+    let searching = s.features.feed.main.query.is_search();
+    let order = sorting(s).filter(|(sorted, _)| *sorted == column).map(|(_, desc)| desc);
+    let arrow = order.map(|desc| if desc { &icons::ARROW_DOWN } else { &icons::ARROW_UP });
+    let mut title = row()
+        .key(format!("feed-head-{}", column.id()))
+        .role("button")
+        .label(column.label())
+        .grow(1.0)
+        .w(0.0)
+        .h_full()
+        .px(6.0)
+        .gap(4.0)
+        .items_center()
+        .hover_fill(k.c.hover)
+        .child(text(column.label()).font(k.ty.small_medium).color(k.c.text_muted).truncate())
+        .children(arrow.map(|arrow| rune::icon(arrow, 12.0).color(k.c.text_accent)))
+        .on_secondary_press(move |s: &mut State, at, _| {
+            s.features.feed.menu = Some(MenuAt { target: Target::Header(column), at });
+        });
+    if searching && column.sortable() {
+        title = title.on_press(move |s: &mut State| {
+            // Ascending, then descending, then none.
+            let next = match s.features.feed.prefs.table.sort {
+                Some((sorted, false)) if sorted == column => Some((column, true)),
+                Some((sorted, true)) if sorted == column => None,
+                _ => Some((column, false)),
+            };
+            set_sort(s, next);
+        });
+    }
+    let grip = (!layout.locked).then(|| {
+        el().key(format!("feed-grip-{}", column.id()))
+            .h_full()
+            .w(14.0)
+            .center()
+            .child(rune::icon(&icons::GRIP_VERTICAL, 12.0).color(k.c.icon_faint))
+            .on_drag(move |s: &mut State, drag, _tx| {
+                if drag.phase != Phase::Up {
+                    return;
+                }
+                let table = &mut s.features.feed.prefs.table;
+                if let Some(target) = drop_target(table, column, drag.dx) {
+                    table.move_to(column, target);
+                    prefs::save_table(s);
+                }
+            })
+    });
+    let handle = el()
+        .key(format!("feed-resize-{}", column.id()))
+        .w(6.0)
+        .h_full()
+        .hover_fill(k.c.border_strong)
+        .on_drag(move |s: &mut State, drag, _tx| match drag.phase {
+            Phase::Down => drag.data = width_of(&s.features.feed.prefs.table, column),
+            Phase::Move => {
+                let width = (drag.data + drag.dx).clamp(MIN_WIDTH, MAX_WIDTH);
+                s.features.feed.prefs.table.set_width(column, width);
+            }
+            Phase::Up => prefs::save_table(s),
+        });
+    row().h_full().children(grip).child(title).child(handle)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_heading_takes_the_place_it_was_dragged_past() {
+        let layout = TableLayout::default();
+        assert_eq!(drop_target(&layout, Col::Date, 10.0), None);
+        assert_eq!(drop_target(&layout, Col::Date, 100.0), Some(Col::Person));
+        assert_eq!(drop_target(&layout, Col::Type, -250.0), Some(Col::Date));
+    }
+}

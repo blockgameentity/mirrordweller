@@ -191,7 +191,9 @@ pub struct Active {
 }
 
 impl Active {
-    fn new(kind: Kind, entity_id: &str, title: &str) -> Self {
+    /// An entity opened on its first tab, with nothing loaded.
+    #[must_use]
+    pub fn new(kind: Kind, entity_id: &str, title: &str) -> Self {
         let tabs = tabs_for(kind, true, false);
         let tab = tabs.first().map_or_else(|| "info".to_owned(), |t| t.value.to_owned());
         Self {

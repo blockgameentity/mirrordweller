@@ -66,6 +66,14 @@ impl Renderer {
 /// The shell's state.
 #[derive(Debug, Clone)]
 pub struct State {
+    /// The shared runtime; offline in tests and snapshots.
+    pub backend: crate::backend::Backend,
+    /// Session, friends, favourites and connection, as the runtime reports them.
+    pub store: crate::store::Store,
+    /// Toasts, the confirm dialog, pictures and open menus.
+    pub ui: crate::ui::Ui,
+    /// What each feature remembers.
+    pub features: crate::features::Slices,
     /// Route currently shown.
     pub route: Route,
     /// Whether a session exists. Without one only [`Route::Login`] renders.

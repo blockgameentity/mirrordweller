@@ -189,7 +189,7 @@ fn content(s: &State, p: &theme::Palette) -> El {
 }
 
 /// Rows the current page shows.
-fn page_rows(s: &State, p: &theme::Palette, route: Route) -> Vec<El> {
+pub(crate) fn page_rows(s: &State, p: &theme::Palette, route: Route) -> Vec<El> {
     use crate::components;
 
     if route == Route::Settings {

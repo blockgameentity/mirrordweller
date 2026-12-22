@@ -1,0 +1,65 @@
+# The Rune desktop app (crates/gui-rune). Its dependencies build as their own
+# derivation, so the cache still serves them when only the app's code changed.
+{ pkgs, craneLib }:
+let
+  inherit (pkgs) lib;
+  # Loaded at run time (dlopen), so nothing links them.
+  runtimeLibs = with pkgs; [
+    fontconfig
+    libGL
+    libxkbcommon
+    vulkan-loader
+    wayland
+    libx11
+    libxcb
+    libxcursor
+    libxi
+    libxrandr
+  ];
+  common = {
+    pname = "vrcx-rune";
+    inherit (craneLib.crateNameFromCargoToml { cargoToml = ../crates/gui-rune/Cargo.toml; }) version;
+    src = lib.fileset.toSource {
+      root = ../.;
+      # What cargo reads: a change to the docs or the React app rebuilds nothing.
+      fileset = lib.fileset.unions [
+        ../Cargo.toml
+        ../Cargo.lock
+        ../.cargo
+        ../crates
+        ../src-tauri
+        ../src/localization
+      ];
+    };
+    strictDeps = true;
+    cargoExtraArgs = "--locked -p vrcx-0-gui-rune";
+    # Tests run from a checkout; some need a display and system fonts.
+    doCheck = false;
+    nativeBuildInputs = with pkgs; [
+      pkg-config
+      makeWrapper
+    ];
+    buildInputs = with pkgs; [
+      alsa-lib
+      dbus
+      openssl
+    ];
+  };
+in
+craneLib.buildPackage (
+  common
+  // {
+    cargoArtifacts = craneLib.buildDepsOnly common;
+    postInstall = ''
+      wrapProgram $out/bin/vrcx-0-gui \
+        --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs} \
+        --suffix LD_LIBRARY_PATH : /run/opengl-driver/lib
+    '';
+    meta = {
+      description = "VRChat companion app, drawn with Rune";
+      license = lib.licenses.gpl3Only;
+      mainProgram = "vrcx-0-gui";
+      platforms = lib.platforms.linux;
+    };
+  }
+)
