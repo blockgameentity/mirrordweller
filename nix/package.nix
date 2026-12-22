@@ -38,7 +38,25 @@ let
       overrideVendorGitCheckout =
         packages: drv:
         if lib.any (p: p.name == "rune") packages then
-          drv.overrideAttrs { postPatch = "rm -rf spikes; find . -name Cargo.toml.orig -delete"; }
+          drv.overrideAttrs {
+            postPatch = "rm -rf spikes; find . -name Cargo.toml.orig -delete";
+            # Its crates read each other's files (fonts, shaders) by relative path,
+            # so they keep their places in the repository and are linked from there.
+            # Cargo skips entries that start with a dot.
+            postInstall = ''
+              mkdir $out/.repository
+              cp -r crates themes tools vendor $out/.repository/
+              for crate in $out/.repository/crates/*/; do
+                name=$(basename "$crate")
+                for packaged in "$out/$name"-[0-9]*; do
+                  [ -d "$packaged" ] || continue
+                  cp "$packaged"/{Cargo.toml,.cargo-checksum.json} "$crate"
+                  rm -r "$packaged"
+                  ln -s ".repository/crates/$name" "$packaged"
+                done
+              done
+            '';
+          }
         else
           drv;
     };
