@@ -31,6 +31,17 @@ let
         ../src/localization
       ];
     };
+    cargoVendorDir = craneLib.vendorCargoDeps {
+      cargoLock = ../Cargo.lock;
+      # Rune's repository carries leftovers of vendored crates, and an experiment
+      # outside its workspace. Cargo refuses to package either.
+      overrideVendorGitCheckout =
+        packages: drv:
+        if lib.any (p: p.name == "rune") packages then
+          drv.overrideAttrs { postPatch = "rm -rf spikes; find . -name Cargo.toml.orig -delete"; }
+        else
+          drv;
+    };
     strictDeps = true;
     cargoExtraArgs = "--locked -p vrcx-0-gui-rune";
     # Tests run from a checkout; some need a display and system fonts.

@@ -93,7 +93,7 @@
 
         packages.default = import ./nix/package.nix {
           inherit pkgs;
-          craneLib = (crane.mkLib pkgs).overrideToolchain rustToolchain;
+          craneLib = (crane.mkLib pkgs).overrideToolchain pkgs.rust-bin.stable.latest.minimal;
         };
 
         # The Tauri app. Its build downloads npm packages, which the Nix sandbox
