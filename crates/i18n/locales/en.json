@@ -1,231 +1,231 @@
 {
-  "notifications": {
-    "has_joined": "Joined",
-    "has_left": "Left",
-    "joined_with_others": "Joined with {count} others",
-    "left_with_others": "Left with {count} others",
-    "is_joining": "Joining",
-    "gps": "In {location}",
-    "online": "Online",
-    "online_location": "Online in {location}",
-    "offline": "Offline",
-    "status_update": "Changed status to {status} {description}",
-    "avatar_change": "Changed avatar to {avatar}",
-    "friend": "Now friends",
-    "unfriend": "No longer friends",
-    "display_name": "Renamed to {displayName}",
-    "trust_level": "Trust rank is now {trustLevel}",
-    "bio": "Updated bio",
-    "sentence": {
-      "has_joined": "{name} joined",
-      "has_left": "{name} left",
-      "is_joining": "{name} is joining",
-      "gps": "{name} is now in {location}",
-      "online_location": "{name} came online in {location}",
-      "online": "{name} came online",
-      "offline": "{name} went offline",
-      "status_update": "{name} changed status to {status} {description}",
-      "invite": "{name} invited you to {location} {message}",
-      "request_invite": "{name} asked for an invite {message}",
-      "invite_response": "{name} replied to your invite {message}",
-      "request_invite_response": "{name} replied to your invite request {message}",
-      "friend_request": "{name} sent you a friend request",
-      "friend": "You and {name} are now friends",
-      "unfriend": "{name} is no longer your friend",
-      "trust_level": "{name}'s trust rank is now {trustLevel}",
-      "display_name": "{name} changed their name to {displayName}",
-      "bio": "{name} updated their bio",
-      "avatar_change": "{name} switched to {avatar}"
-    },
-    "invite": "Invite to {location} {message}",
-    "request_invite": "Invite request {message}",
-    "invite_response": "Invite reply {message}",
-    "request_invite_response": "Invite request reply {message}",
-    "friend_request": "Friend request",
-    "group_announcement_title": "Group Announcement",
-    "group_event_created_title": "Group Event Created",
-    "group_event_starting_title": "Group Event Starting",
-    "group_informative_title": "Group Informative",
-    "group_invite_title": "Group Invite",
-    "group_join_request_title": "Group Join Request",
-    "group_transfer_request_title": "Group Transfer Request",
-    "group_left": "You're no longer in this group",
-    "group_member_updated": "Your membership in this group was updated",
-    "group_member_roles": "Your roles are now {roles}",
-    "group_role_updated": "The {role} role was changed",
-    "group_queue_ready_title": "Instance Queue Ready",
-    "group_instance_opened": "Created a new instance",
-    "group_instance_opened_location": "Created a new instance {location}",
-    "group_instances_opened": "Created {count} new instances",
-    "instance_closed_title": "Instance Closed",
-    "instance_closed_location": "{location} closed",
-    "event_title": "Event",
-    "external_title": "External App",
-    "video_play_title": "Video Play",
-    "tracker_title": "Tracker",
-    "tracker_disconnected": "disconnected",
-    "tracker_disconnected_battery": "disconnected · last battery {percent}%",
-    "trackers_disconnected": "{count} disconnected",
-    "blocked_player_joined": "Blocked user has joined",
-    "blocked_player_left": "Blocked user has left",
-    "muted_player_joined": "Muted user has joined",
-    "muted_player_left": "Muted user has left"
-  },
-  "status_bar": {
-    "instance_queue_ready_to_join": "Instance ready to join {location}"
-  },
-  "overlay": {
-    "footer": {
-      "players": "{count} players",
-      "instance_duration": "Instance {duration}",
-      "online_duration": "Online {duration}"
-    },
-    "generic_instance_location": "an instance",
-    "discord": {
-      "title": {
-        "invite": "{name}'s invite",
-        "request_invite": "{name}'s invite request",
-        "invite_response": "{name}'s invite response",
-        "request_invite_response": "{name}'s invite request response",
-        "gps": "{name}'s location",
-        "status": "{name} changed status",
-        "avatar_change": "{name} changed avatar",
-        "online": "{name} came online",
-        "offline": "{name} went offline"
-      }
-    }
-  },
-  "dialog": {
-    "new_instance": {
-      "access_type_public": "Public",
-      "access_type_invite": "Invite",
-      "access_type_invite_plus": "Invite+",
-      "access_type_friend": "Friends",
-      "access_type_friend_plus": "Friends+",
-      "access_type_group": "Group",
-      "group_access_type_public": "Group Public",
-      "group_access_type_plus": "Group+",
-      "group_access_type_members": "Group Members"
-    },
-    "user": {
-      "status": {
+    "notifications": {
+        "has_joined": "Joined",
+        "has_left": "Left",
+        "joined_with_others": "Joined with {count} others",
+        "left_with_others": "Left with {count} others",
+        "is_joining": "Joining",
+        "gps": "In {location}",
         "online": "Online",
-        "join_me": "Join Me",
-        "ask_me": "Ask Me",
-        "busy": "Do Not Disturb",
-        "active": "Active",
-        "offline": "Offline"
-      }
-    }
-  },
-  "view": {
-    "settings": {
-      "discord_presence": {
-        "rpc": {
-          "desktop": "Desktop",
-          "vr": "VR",
-          "private_world": "Private World"
+        "online_location": "Online in {location}",
+        "offline": "Offline",
+        "status_update": "Changed status to {status} {description}",
+        "avatar_change": "Changed avatar to {avatar}",
+        "friend": "Now friends",
+        "unfriend": "No longer friends",
+        "display_name": "Renamed to {displayName}",
+        "trust_level": "Trust rank is now {trustLevel}",
+        "bio": "Updated bio",
+        "sentence": {
+            "has_joined": "{name} joined",
+            "has_left": "{name} left",
+            "is_joining": "{name} is joining",
+            "gps": "{name} is now in {location}",
+            "online_location": "{name} came online in {location}",
+            "online": "{name} came online",
+            "offline": "{name} went offline",
+            "status_update": "{name} changed status to {status} {description}",
+            "invite": "{name} invited you to {location} {message}",
+            "request_invite": "{name} asked for an invite {message}",
+            "invite_response": "{name} replied to your invite {message}",
+            "request_invite_response": "{name} replied to your invite request {message}",
+            "friend_request": "{name} sent you a friend request",
+            "friend": "You and {name} are now friends",
+            "unfriend": "{name} is no longer your friend",
+            "trust_level": "{name}'s trust rank is now {trustLevel}",
+            "display_name": "{name} changed their name to {displayName}",
+            "bio": "{name} updated their bio",
+            "avatar_change": "{name} switched to {avatar}"
+        },
+        "invite": "Invite to {location} {message}",
+        "request_invite": "Invite request {message}",
+        "invite_response": "Invite reply {message}",
+        "request_invite_response": "Invite request reply {message}",
+        "friend_request": "Friend request",
+        "group_announcement_title": "Group Announcement",
+        "group_event_created_title": "Group Event Created",
+        "group_event_starting_title": "Group Event Starting",
+        "group_informative_title": "Group Informative",
+        "group_invite_title": "Group Invite",
+        "group_join_request_title": "Group Join Request",
+        "group_transfer_request_title": "Group Transfer Request",
+        "group_left": "You're no longer in this group",
+        "group_member_updated": "Your membership in this group was updated",
+        "group_member_roles": "Your roles are now {roles}",
+        "group_role_updated": "The {role} role was changed",
+        "group_queue_ready_title": "Instance Queue Ready",
+        "group_instance_opened": "Created a new instance",
+        "group_instance_opened_location": "Created a new instance {location}",
+        "group_instances_opened": "Created {count} new instances",
+        "instance_closed_title": "Instance Closed",
+        "instance_closed_location": "{location} closed",
+        "event_title": "Event",
+        "external_title": "External App",
+        "video_play_title": "Video Play",
+        "tracker_title": "Tracker",
+        "tracker_disconnected": "disconnected",
+        "tracker_disconnected_battery": "disconnected · last battery {percent}%",
+        "trackers_disconnected": "{count} disconnected",
+        "blocked_player_joined": "Blocked user has joined",
+        "blocked_player_left": "Blocked user has left",
+        "muted_player_joined": "Muted user has joined",
+        "muted_player_left": "Muted user has left"
+    },
+    "status_bar": {
+        "instance_queue_ready_to_join": "Instance ready to join {location}"
+    },
+    "overlay": {
+        "footer": {
+            "players": "{count} players",
+            "instance_duration": "Instance {duration}",
+            "online_duration": "Online {duration}"
+        },
+        "generic_instance_location": "an instance",
+        "discord": {
+            "title": {
+                "invite": "{name}'s invite",
+                "request_invite": "{name}'s invite request",
+                "invite_response": "{name}'s invite response",
+                "request_invite_response": "{name}'s invite request response",
+                "gps": "{name}'s location",
+                "status": "{name} changed status",
+                "avatar_change": "{name} changed avatar",
+                "online": "{name} came online",
+                "offline": "{name} went offline"
+            }
         }
-      }
     },
-    "tools": {
-      "chatbox": {
-        "in_game": {
-          "afk": "AFK"
+    "dialog": {
+        "new_instance": {
+            "access_type_public": "Public",
+            "access_type_invite": "Invite",
+            "access_type_invite_plus": "Invite+",
+            "access_type_friend": "Friends",
+            "access_type_friend_plus": "Friends+",
+            "access_type_group": "Group",
+            "group_access_type_public": "Group Public",
+            "group_access_type_plus": "Group+",
+            "group_access_type_members": "Group Members"
+        },
+        "user": {
+            "status": {
+                "online": "Online",
+                "join_me": "Join Me",
+                "ask_me": "Ask Me",
+                "busy": "Do Not Disturb",
+                "active": "Active",
+                "offline": "Offline"
+            }
         }
-      }
-    }
-  },
-  "desktop_widget": {
-    "title": "Desktop Overlay",
-    "menu": {
-      "pin": "Always on Top",
-      "click_through": "Click-Through",
-      "close": "Close"
     },
-    "tray": {
-      "turn_on": "Turn On",
-      "show": "Bring to Front"
-    }
-  },
-  "nativeShell": {
-    "tray": {
-      "open": "Open VRCX-0",
-      "backgroundMode": "Background Mode",
-      "lock": "Lock",
-      "doNotDisturb": "Do Not Disturb",
-      "doNotDisturbOneHour": "1 hour",
-      "doNotDisturbThreeHours": "3 hours",
-      "doNotDisturbUntilStopped": "Until turned off",
-      "doNotDisturbTurnOff": "Turn off",
-      "gameIsolation": "Game Isolation",
-      "rebuildUi": "Reload UI",
-      "sidebarMode": "Sidebar Mode",
-      "disableTheme": "Disable Theme",
-      "exit": "Exit",
-      "realtimeReconnecting": "Realtime connection lost, reconnecting"
+    "view": {
+        "settings": {
+            "discord_presence": {
+                "rpc": {
+                    "desktop": "Desktop",
+                    "vr": "VR",
+                    "private_world": "Private World"
+                }
+            }
+        },
+        "tools": {
+            "chatbox": {
+                "in_game": {
+                    "afk": "AFK"
+                }
+            }
+        }
     },
-    "notification": {
-      "backgroundModeStarted": {
-        "title": "Background Mode started",
-        "body": "VRCX-0 is running in Background Mode."
-      },
-      "authFailure": {
-        "title": "VRChat sign-in expired",
-        "body": "Sign in again to continue."
-      }
+    "desktop_widget": {
+        "title": "Desktop Overlay",
+        "menu": {
+            "pin": "Always on Top",
+            "click_through": "Click-Through",
+            "close": "Close"
+        },
+        "tray": {
+            "turn_on": "Turn On",
+            "show": "Bring to Front"
+        }
     },
-    "menu": {
-      "app": {
-        "about": "About VRCX-0",
-        "settings": "Settings",
-        "checkUpdates": "Check for Updates",
-        "restart": "Restart VRCX-0",
-        "startBackgroundMode": "Switch to Background Mode",
-        "logout": "Sign Out",
-        "quit": "Quit VRCX-0"
-      },
-      "view": {
-        "title": "View",
-        "notificationCenter": "Notification Center",
-        "quickSearch": "Quick Search",
-        "directAccess": "Direct Access",
-        "toggleNav": "Toggle Navigation",
-        "toggleFriendsSidebar": "Toggle Friends Sidebar",
-        "customNav": "Customize Navigation",
-        "themes": "Theme",
-        "zoomIn": "Zoom In",
-        "zoomOut": "Zoom Out",
-        "resetZoom": "Reset Zoom"
-      },
-      "tools": {
-        "title": "Tools",
-        "allTools": "All Tools"
-      },
-      "edit": {
-        "title": "Edit",
-        "undo": "Undo",
-        "redo": "Redo",
-        "cut": "Cut",
-        "copy": "Copy",
-        "paste": "Paste",
-        "selectAll": "Select All"
-      },
-      "window": {
-        "title": "Window",
-        "minimize": "Minimize",
-        "maximize": "Maximize",
-        "close": "Close Window"
-      },
-      "help": {
-        "title": "Help",
-        "changelog": "Changelog",
-        "keyboardShortcuts": "Keyboard Shortcuts",
-        "sendFeedback": "Send Feedback",
-        "reportIssue": "Report Issue on GitHub",
-        "openDevtools": "Open DevTools",
-        "supportVrcx": "Support VRCX-0"
-      }
+    "nativeShell": {
+        "tray": {
+            "open": "Open VRCX-0",
+            "backgroundMode": "Background Mode",
+            "lock": "Lock",
+            "doNotDisturb": "Do Not Disturb",
+            "doNotDisturbOneHour": "1 hour",
+            "doNotDisturbThreeHours": "3 hours",
+            "doNotDisturbUntilStopped": "Until turned off",
+            "doNotDisturbTurnOff": "Turn off",
+            "gameIsolation": "Game Isolation",
+            "rebuildUi": "Reload UI",
+            "sidebarMode": "Sidebar Mode",
+            "disableTheme": "Disable Theme",
+            "exit": "Exit",
+            "realtimeReconnecting": "Realtime connection lost, reconnecting"
+        },
+        "notification": {
+            "backgroundModeStarted": {
+                "title": "Background Mode started",
+                "body": "VRCX-0 is running in Background Mode."
+            },
+            "authFailure": {
+                "title": "VRChat sign-in expired",
+                "body": "Sign in again to continue."
+            }
+        },
+        "menu": {
+            "app": {
+                "about": "About VRCX-0",
+                "settings": "Settings",
+                "checkUpdates": "Check for Updates",
+                "restart": "Restart VRCX-0",
+                "startBackgroundMode": "Switch to Background Mode",
+                "logout": "Sign Out",
+                "quit": "Quit VRCX-0"
+            },
+            "view": {
+                "title": "View",
+                "notificationCenter": "Notification Center",
+                "quickSearch": "Quick Search",
+                "directAccess": "Direct Access",
+                "toggleNav": "Toggle Navigation",
+                "toggleFriendsSidebar": "Toggle Friends Sidebar",
+                "customNav": "Customize Navigation",
+                "themes": "Theme",
+                "zoomIn": "Zoom In",
+                "zoomOut": "Zoom Out",
+                "resetZoom": "Reset Zoom"
+            },
+            "tools": {
+                "title": "Tools",
+                "allTools": "All Tools"
+            },
+            "edit": {
+                "title": "Edit",
+                "undo": "Undo",
+                "redo": "Redo",
+                "cut": "Cut",
+                "copy": "Copy",
+                "paste": "Paste",
+                "selectAll": "Select All"
+            },
+            "window": {
+                "title": "Window",
+                "minimize": "Minimize",
+                "maximize": "Maximize",
+                "close": "Close Window"
+            },
+            "help": {
+                "title": "Help",
+                "changelog": "Changelog",
+                "keyboardShortcuts": "Keyboard Shortcuts",
+                "sendFeedback": "Send Feedback",
+                "reportIssue": "Report Issue on GitHub",
+                "openDevtools": "Open DevTools",
+                "supportVrcx": "Support VRCX-0"
+            }
+        }
     }
-  }
 }

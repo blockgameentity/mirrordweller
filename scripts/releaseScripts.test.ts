@@ -9,11 +9,10 @@ import {
     readBaseManifest,
     releaseAssetUrl,
     validateTarget
-} from './create-tauri-updater-manifest';
+} from './create-updater-manifest';
 import {
     createLicenseManifest,
     createThirdPartyNoticeText,
-    normalizeFrontendEntry,
     parseCargoMetadata,
     parseCargoTreePackages,
     readCrateLicenseTexts,
@@ -94,12 +93,9 @@ describe('recorder release version', () => {
             });
             fs.writeFileSync(path.join(root, ...segments), content);
         };
-        write(
-            JSON.stringify({ version: '2.31.0' }),
-            'src-tauri',
-            'tauri.conf.json'
-        );
-        write(manifest('vrcx-0'), 'src-tauri', 'Cargo.toml');
+        for (const name of ['gui-rune', 'headless']) {
+            write(manifest(`vrcx-0-${name}`), 'crates', name, 'Cargo.toml');
+        }
         write(manifest('vrcx-0-logger'), 'crates', 'logger', 'Cargo.toml');
         write(
             manifest('vrcx-0-logger-protocol'),
@@ -108,7 +104,12 @@ describe('recorder release version', () => {
             'Cargo.toml'
         );
         write(
-            ['vrcx-0-logger-protocol', 'vrcx-0-logger', 'vrcx-0']
+            [
+                'vrcx-0-logger-protocol',
+                'vrcx-0-logger',
+                'vrcx-0-gui-rune',
+                'vrcx-0-headless'
+            ]
                 .map(lockEntry)
                 .join('\n'),
             'Cargo.lock'
@@ -123,20 +124,19 @@ describe('recorder release version', () => {
 
         syncVersionToManifests('2.32.0-beta.1', root);
 
-        expect(JSON.parse(read('src-tauri', 'tauri.conf.json')).version).toBe(
-            '2.32.0-beta.1'
-        );
-        expect(read('src-tauri', 'Cargo.toml')).toContain(
-            'version = "2.32.0-beta.1"'
-        );
+        for (const name of ['gui-rune', 'headless']) {
+            expect(read('crates', name, 'Cargo.toml')).toContain(
+                'version = "2.32.0-beta.1"'
+            );
+            expect(read('Cargo.lock')).toContain(
+                `name = "vrcx-0-${name}"\nversion = "2.32.0-beta.1"`
+            );
+        }
         expect(read('crates', 'logger', 'Cargo.toml')).toContain(
             'version = "2.32.0-beta.1"'
         );
         expect(read('Cargo.lock')).toContain(
             'name = "vrcx-0-logger"\nversion = "2.32.0-beta.1"'
-        );
-        expect(read('Cargo.lock')).toContain(
-            'name = "vrcx-0"\nversion = "2.32.0-beta.1"'
         );
     });
 
@@ -152,7 +152,8 @@ describe('recorder release version', () => {
             [
                 lockEntry('vrcx-0-logger-protocol'),
                 lockEntry('vrcx-0-logger').replace('0.1.0', '2.32.0-beta.1'),
-                lockEntry('vrcx-0').replace('0.1.0', '2.32.0-beta.1')
+                lockEntry('vrcx-0-gui-rune').replace('0.1.0', '2.32.0-beta.1'),
+                lockEntry('vrcx-0-headless').replace('0.1.0', '2.32.0-beta.1')
             ].join('\n')
         );
     });
@@ -208,7 +209,7 @@ describe('prepare-release-version', () => {
     });
 });
 
-describe('create-tauri-updater-manifest', () => {
+describe('create-updater-manifest', () => {
     it('validates supported targets and encodes release asset URLs', () => {
         expect(() => validateTarget('windows-x86_64-stable')).not.toThrow();
         expect(() => validateTarget('linux-x86_64-deb-stable')).not.toThrow();
@@ -264,10 +265,7 @@ describe('create-tauri-updater-manifest', () => {
         const result = spawnSync(
             process.execPath,
             [
-                path.join(
-                    import.meta.dirname,
-                    'create-tauri-updater-manifest.ts'
-                ),
+                path.join(import.meta.dirname, 'create-updater-manifest.ts'),
                 '--version',
                 '2.31.4',
                 '--tag',
@@ -303,54 +301,47 @@ describe('create-tauri-updater-manifest', () => {
 });
 
 describe('generate-third-party-licenses', () => {
-    it('normalizes untrusted frontend license entries', () => {
-        expect(
-            normalizeFrontendEntry(
-                {
-                    name: ' Example Package ',
-                    version: ' 1.2.3 ',
-                    identifier: ' MIT ',
-                    text: ' Copyright\r\nExample '
-                },
-                0
-            )
-        ).toEqual({
-            id: 'frontend-example-package-1-2-3',
-            name: 'Example Package',
-            version: '1.2.3',
-            license: 'MIT',
-            sourceType: 'frontend',
-            sourceLabel: 'Frontend bundle',
-            noticeTexts: ['Copyright\nExample'],
-            needsReview: false
-        });
+    function licenseEntry(entry: {
+        name: string;
+        version?: string;
+        license?: string;
+        noticeText?: string;
+    }) {
+        const { name, version = '', license = '', noticeText } = entry;
+        return {
+            id: sanitizeId(`${name}-${version}`),
+            name,
+            version,
+            license,
+            sourceType: 'rust',
+            sourceLabel: 'Rust dependency',
+            noticeTexts: noticeText ? [noticeText] : [],
+            needsReview: !license && !noticeText
+        };
+    }
+
+    it('makes ids from package names', () => {
         expect(sanitizeId(' @Scope/Package 1.0 ')).toBe('scope-package-1-0');
     });
 
     it('writes a shared license text once and lists every package that uses it', () => {
         const notice = createThirdPartyNoticeText([
-            normalizeFrontendEntry({ name: 'Alpha', version: '1.0.0' }, 0),
-            normalizeFrontendEntry(
-                {
-                    name: 'Beta',
-                    version: '2.0.0',
-                    license: 'MIT',
-                    noticeText: 'Shared notice'
-                },
-                1
-            ),
-            normalizeFrontendEntry(
-                {
-                    name: 'Gamma',
-                    version: '3.0.0',
-                    license: 'MIT',
-                    noticeText: 'Shared notice'
-                },
-                2
-            )
+            licenseEntry({ name: 'Alpha', version: '1.0.0' }),
+            licenseEntry({
+                name: 'Beta',
+                version: '2.0.0',
+                license: 'MIT',
+                noticeText: 'Shared notice'
+            }),
+            licenseEntry({
+                name: 'Gamma',
+                version: '3.0.0',
+                license: 'MIT',
+                noticeText: 'Shared notice'
+            })
         ]);
 
-        expect(notice).toContain('Frontend bundle');
+        expect(notice).toContain('Rust dependency');
         expect(notice).toContain(
             '## Used by\n- Beta 2.0.0 (MIT)\n- Gamma 3.0.0 (MIT)\n\nShared notice'
         );
@@ -365,17 +356,14 @@ describe('generate-third-party-licenses', () => {
         const ijgCredit =
             'This software is based in part on the work of the Independent JPEG Group.';
         const mitOnly = createThirdPartyNoticeText([
-            normalizeFrontendEntry({ name: 'Beta', license: 'MIT' }, 0)
+            licenseEntry({ name: 'Beta', license: 'MIT' })
         ]);
         const withIjg = createThirdPartyNoticeText([
-            normalizeFrontendEntry({ name: 'Beta', license: 'MIT' }, 0),
-            normalizeFrontendEntry(
-                {
-                    name: 'jpeg-encoder',
-                    license: '(MIT OR Apache-2.0) AND IJG'
-                },
-                1
-            )
+            licenseEntry({ name: 'Beta', license: 'MIT' }),
+            licenseEntry({
+                name: 'jpeg-encoder',
+                license: '(MIT OR Apache-2.0) AND IJG'
+            })
         ]);
 
         expect(mitOnly).not.toContain(ijgCredit);
@@ -384,15 +372,9 @@ describe('generate-third-party-licenses', () => {
 
     it('stores each license text once in the manifest and points entries at it', () => {
         const manifest = createLicenseManifest([
-            normalizeFrontendEntry(
-                { name: 'Beta', noticeText: 'Shared notice' },
-                0
-            ),
-            normalizeFrontendEntry(
-                { name: 'Gamma', noticeText: 'Shared notice' },
-                1
-            ),
-            normalizeFrontendEntry({ name: 'Alpha' }, 2)
+            licenseEntry({ name: 'Beta', noticeText: 'Shared notice' }),
+            licenseEntry({ name: 'Gamma', noticeText: 'Shared notice' }),
+            licenseEntry({ name: 'Alpha' })
         ]);
 
         expect(manifest.noticeTexts).toEqual(['Shared notice']);

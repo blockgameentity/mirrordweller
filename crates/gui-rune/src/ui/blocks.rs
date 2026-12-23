@@ -46,6 +46,10 @@ pub fn section(k: &Kit, title: &str, children: impl IntoIterator<Item = El>) -> 
         .children(children)
 }
 
+/// The widest a line of a list gets, so that on an ultrawide screen its buttons
+/// stay near the name they belong to.
+pub const LINE_WIDTH: f32 = 1200.0;
+
 /// A long list that only builds the rows on screen. Use it for anything that
 /// can pass a hundred rows.
 #[must_use]
@@ -56,12 +60,35 @@ pub fn rows(
     row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
     build: impl Fn(&State, usize) -> El + 'static,
 ) -> El {
+    scrolled(key, col().w_full().max_w(LINE_WIDTH), count, height, row_key, build)
+}
+
+/// [`rows`] across the whole width: lines of cards, and tables with a heading.
+#[must_use]
+pub fn wide_rows(
+    key: &str,
+    count: usize,
+    height: f32,
+    row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
+    build: impl Fn(&State, usize) -> El + 'static,
+) -> El {
+    scrolled(key, col().w_full(), count, height, row_key, build)
+}
+
+fn scrolled(
+    key: &str,
+    body: El,
+    count: usize,
+    height: f32,
+    row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
+    build: impl Fn(&State, usize) -> El + 'static,
+) -> El {
     col()
         .key(key.to_owned())
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key(format!("{key}-rows")).w_full().px(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(count, height, row_key, build))
+        .child(body.key(format!("{key}-rows")).px(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(count, height, row_key, build))
 }
 
 /// A filter that is on or off.

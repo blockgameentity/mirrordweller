@@ -19,7 +19,7 @@
 
 Windows · macOS · Linux
 
-![VRCX-0](images/screenshots/user-dialog.webp)
+![VRCX-0](images/screenshots/now.webp)
 
 </div>
 
@@ -32,7 +32,6 @@ VRCX-0 是 [VRCX](https://github.com/vrcx-team/VRCX) 的完全重寫版本，由
 - **多年紀錄依然流暢** — VRCX 明顯變卡的資料量，VRCX-0 依然流暢；老電腦、NAS 級小主機也能執行
 - **記憶體用量比 VRCX 低約 50%–70%**
 - **背景模式僅需數十 MB 記憶體**，核心功能照常運作
-- **比一個模型還小** — 下載 10 多 MB，安裝後 30 多 MB，不到 VRCX 的十分之一
 - **無縫遷移** — 自動匯入 VRCX 資料庫與設定，不更動 VRCX 原有資料庫，隨時可以切換回去
 
 ### VRCX-0 獨有
@@ -87,7 +86,11 @@ macOS 首次啟動若被系統阻擋，請前往 **系統設定 → 隱私權與
 
 ### Linux
 
-軟體介面的硬體加速預設關閉，可在 **設定 → 系統 → 硬體加速（實驗性）** 中開啟；若介面顯示異常，VRCX-0 會自動關閉硬體加速。NVIDIA 顯示卡在 X11 或 Hyprland 下通常無法使用。自行設定 `WEBKIT_DISABLE_DMABUF_RENDERER` 時不會顯示此選項。
+以上下載仍是舊版介面。使用 [Rune](https://github.com/anomalyco/rune) 繪製的新介面尚無安裝檔，請透過 Nix 執行，或[從原始碼建置](#從原始碼建置)。
+
+```bash
+nix run github:blockgameentity/VRCX-0
+```
 
 ## 隱私
 
@@ -101,9 +104,9 @@ macOS 首次啟動若被系統阻擋，請前往 **系統設定 → 隱私權與
 
 ## 技術架構
 
-- 商業邏輯、VRChat 協定、儲存與背景工作全部由約 30 個 crate 組成的 Rust 工作區負責，React 19 介面只負責算繪
+- 商業邏輯、VRChat 協定、儲存與背景工作全部由約 30 個 crate 組成的 Rust 工作區負責，由 Rune 繪製的介面只負責算繪
 - 桌面版、無介面模式、MCP 伺服器與 AI 助理共用同一套執行環境
-- Rust 與介面之間的 IPC 全部具備型別，TypeScript 綁定由 Rust 自動產生
+- 不使用 WebView：介面同樣以 Rust 撰寫，直接呼叫執行環境
 - 分層邊界由 CI 中的架構測試強制把關
 - VR 懸浮層原生算繪，同時支援 OpenVR 與 OpenXR
 
@@ -113,27 +116,15 @@ macOS 首次啟動若被系統阻擋，請前往 **系統設定 → 隱私權與
 
 以下步驟適用於參與開發，或在本機自行建置 VRCX-0。參與貢獻前，請先閱讀 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-依賴：Node.js ≥ 24.10、npm ≥ 11.5，以及透過 rustup 安裝的穩定版 Rust 工具鏈。
+依賴：透過 rustup 安裝的穩定版 Rust 工具鏈。
 Windows 使用者還需安裝 **Visual Studio Build Tools**，並勾選 **“使用 C++ 的桌面開發”**。
-Linux 使用者還需安裝 Tauri [前置需求](https://v2.tauri.app/start/prerequisites/#linux) 中列出的系統套件。
+Linux 使用者還需安裝以下系統套件（Debian / Ubuntu 套件名稱）：`clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`。
 
 ```bash
-git clone https://github.com/Map1en/VRCX-0
+git clone https://github.com/blockgameentity/VRCX-0
 cd VRCX-0
 
-npm install
-```
-
-啟動開發伺服器：
-
-```bash
-npm run tauri:dev
-```
-
-建置發佈版（略過簽署和安裝程式）：
-
-```bash
-npm run tauri:build -- --no-sign --no-bundle
+cargo run --release -p vrcx-0-gui-rune
 ```
 
 ## 授權條款

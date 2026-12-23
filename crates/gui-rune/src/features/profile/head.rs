@@ -129,9 +129,13 @@ fn portrait(s: &State, k: &Kit, name: &str) -> El {
         .child(dot)
 }
 
-fn banner_block(s: &State, k: &Kit) -> Option<El> {
+/// How wide the card and the banner are on a full page, and how tall the banner:
+/// the shape it has in the dock.
+const WIDE_CARD: f32 = 376.0;
+const WIDE_BANNER: f32 = 136.0;
+
+fn banner_block(s: &State, k: &Kit, height: f32) -> Option<El> {
     let p = &s.features.profile;
-    let height = 100.0;
     let url = banner(&p.user);
     let colour = (field(&p.user, "bannerType") == "color")
         .then(|| u32::from_str_radix(field(&p.user, "bannerColor").trim_start_matches('#'), 16).ok())
@@ -318,11 +322,24 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .child(tags(s, k))
         .children(super::whereabouts::build(s, k))
         .child(menu::buttons(s, k, layer));
-    col()
+    let head = col()
         .key("profile-head")
         .w_full()
         .gap(10.0)
-        .children(request_banner(s, k))
-        .children(banner_block(s, k))
-        .child(contrast::shield(s, k, words))
+        .children(request_banner(s, k));
+    let card = contrast::shield(s, k, words);
+    if !s.ui.detail_wide {
+        return head.children(banner_block(s, k, 100.0)).child(card);
+    }
+    // On a full page the card and the banner stand side by side: stretched
+    // over the page, the banner would show as a strip of its middle.
+    head.child(
+        row()
+            .key("head-pair")
+            .w_full()
+            .flex_wrap()
+            .gap(10.0)
+            .child(col().w(WIDE_CARD).child(card))
+            .children(banner_block(s, k, WIDE_BANNER).map(|b| col().w(WIDE_CARD).child(b))),
+    )
 }

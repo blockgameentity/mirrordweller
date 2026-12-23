@@ -18,7 +18,7 @@ use crate::runtime::McpRuntime;
 const DATA_CAVEATS_URI: &str = "vrcx-0://data-caveats";
 
 const SERVER_INSTRUCTIONS: &str = "\
-VRCX-0 (the Tauri/React rewrite — always say \"VRCX-0\", never \"VRCX\", in user-facing replies) exposes the signed-in user's VRChat social facts from local, observer-centered history and the live session. \
+VRCX-0 (the Rust rewrite of VRCX — always say \"VRCX-0\", never \"VRCX\", in user-facing replies) exposes the signed-in user's VRChat social facts from local, observer-centered history and the live session. \
 Tools return aggregated facts centered on the signed-in user (\"me\"); you interpret them.
 
 Ground rules:

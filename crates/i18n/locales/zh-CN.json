@@ -1,231 +1,231 @@
 {
-  "notifications": {
-    "has_joined": "加入房间",
-    "has_left": "离开房间",
-    "joined_with_others": "加入房间（另有 {count} 人）",
-    "left_with_others": "离开房间（另有 {count} 人）",
-    "is_joining": "正在加入",
-    "gps": "位于 {location}",
-    "online": "上线",
-    "online_location": "在 {location} 上线",
-    "offline": "下线",
-    "status_update": "状态改为 {status} {description}",
-    "avatar_change": "模型改为 {avatar}",
-    "friend": "成为好友",
-    "unfriend": "不再是好友",
-    "display_name": "改名为 {displayName}",
-    "trust_level": "信誉级别变为 {trustLevel}",
-    "bio": "更新了简介",
-    "sentence": {
-      "has_joined": "{name} 加入了房间",
-      "has_left": "{name} 离开了房间",
-      "is_joining": "{name} 正在加入房间",
-      "gps": "{name} 现在位于 {location}",
-      "online_location": "{name} 在 {location} 上线了",
-      "online": "{name} 上线了",
-      "offline": "{name} 下线了",
-      "status_update": "{name} 的状态改为 {status} {description}",
-      "invite": "{name} 邀请你加入 {location} {message}",
-      "request_invite": "{name} 请求加入 {message}",
-      "invite_response": "{name} 回复了你的邀请 {message}",
-      "request_invite_response": "{name} 回复了你的加入请求 {message}",
-      "friend_request": "{name} 请求添加你为好友",
-      "friend": "你和 {name} 成为了好友",
-      "unfriend": "{name} 不再是你的好友",
-      "trust_level": "{name} 的信誉级别变为 {trustLevel}",
-      "display_name": "{name} 改名为 {displayName}",
-      "bio": "{name} 更新了简介",
-      "avatar_change": "{name} 换上了 {avatar}"
+    "notifications": {
+        "has_joined": "加入房间",
+        "has_left": "离开房间",
+        "joined_with_others": "加入房间（另有 {count} 人）",
+        "left_with_others": "离开房间（另有 {count} 人）",
+        "is_joining": "正在加入",
+        "gps": "位于 {location}",
+        "online": "上线",
+        "online_location": "在 {location} 上线",
+        "offline": "下线",
+        "status_update": "状态改为 {status} {description}",
+        "avatar_change": "模型改为 {avatar}",
+        "friend": "成为好友",
+        "unfriend": "不再是好友",
+        "display_name": "改名为 {displayName}",
+        "trust_level": "信誉级别变为 {trustLevel}",
+        "bio": "更新了简介",
+        "sentence": {
+            "has_joined": "{name} 加入了房间",
+            "has_left": "{name} 离开了房间",
+            "is_joining": "{name} 正在加入房间",
+            "gps": "{name} 现在位于 {location}",
+            "online_location": "{name} 在 {location} 上线了",
+            "online": "{name} 上线了",
+            "offline": "{name} 下线了",
+            "status_update": "{name} 的状态改为 {status} {description}",
+            "invite": "{name} 邀请你加入 {location} {message}",
+            "request_invite": "{name} 请求加入 {message}",
+            "invite_response": "{name} 回复了你的邀请 {message}",
+            "request_invite_response": "{name} 回复了你的加入请求 {message}",
+            "friend_request": "{name} 请求添加你为好友",
+            "friend": "你和 {name} 成为了好友",
+            "unfriend": "{name} 不再是你的好友",
+            "trust_level": "{name} 的信誉级别变为 {trustLevel}",
+            "display_name": "{name} 改名为 {displayName}",
+            "bio": "{name} 更新了简介",
+            "avatar_change": "{name} 换上了 {avatar}"
+        },
+        "invite": "邀请你加入 {location} {message}",
+        "request_invite": "加入请求 {message}",
+        "invite_response": "邀请回复 {message}",
+        "request_invite_response": "加入请求回复 {message}",
+        "friend_request": "好友请求",
+        "group_announcement_title": "群组公告",
+        "group_event_created_title": "群组活动已创建",
+        "group_event_starting_title": "群组活动即将开始",
+        "group_informative_title": "群组信息",
+        "group_invite_title": "群组邀请",
+        "group_join_request_title": "群组加入请求",
+        "group_transfer_request_title": "群组转让请求",
+        "group_left": "你已不在这个群组中",
+        "group_member_updated": "你在这个群组的成员信息有更新",
+        "group_member_roles": "身份组变为 {roles}",
+        "group_role_updated": "身份组“{role}”已被修改",
+        "group_queue_ready_title": "房间队列准备就绪",
+        "group_instance_opened": "创建了一个新房间",
+        "group_instance_opened_location": "创建了新房间 {location}",
+        "group_instances_opened": "创建了 {count} 个新房间",
+        "instance_closed_title": "房间已关闭",
+        "instance_closed_location": "房间 {location} 已关闭",
+        "event_title": "事件",
+        "external_title": "外部应用",
+        "video_play_title": "视频播放",
+        "tracker_title": "追踪器",
+        "tracker_disconnected": "已断开",
+        "tracker_disconnected_battery": "已断开 · 最后电量 {percent}%",
+        "trackers_disconnected": "{count} 个已断开",
+        "blocked_player_joined": "被你屏蔽的用户加入了房间",
+        "blocked_player_left": "被你屏蔽的用户离开了房间",
+        "muted_player_joined": "被你静音的用户加入了房间",
+        "muted_player_left": "被你静音的用户离开了房间"
     },
-    "invite": "邀请你加入 {location} {message}",
-    "request_invite": "加入请求 {message}",
-    "invite_response": "邀请回复 {message}",
-    "request_invite_response": "加入请求回复 {message}",
-    "friend_request": "好友请求",
-    "group_announcement_title": "群组公告",
-    "group_event_created_title": "群组活动已创建",
-    "group_event_starting_title": "群组活动即将开始",
-    "group_informative_title": "群组信息",
-    "group_invite_title": "群组邀请",
-    "group_join_request_title": "群组加入请求",
-    "group_transfer_request_title": "群组转让请求",
-    "group_left": "你已不在这个群组中",
-    "group_member_updated": "你在这个群组的成员信息有更新",
-    "group_member_roles": "身份组变为 {roles}",
-    "group_role_updated": "身份组“{role}”已被修改",
-    "group_queue_ready_title": "房间队列准备就绪",
-    "group_instance_opened": "创建了一个新房间",
-    "group_instance_opened_location": "创建了新房间 {location}",
-    "group_instances_opened": "创建了 {count} 个新房间",
-    "instance_closed_title": "房间已关闭",
-    "instance_closed_location": "房间 {location} 已关闭",
-    "event_title": "事件",
-    "external_title": "外部应用",
-    "video_play_title": "视频播放",
-    "tracker_title": "追踪器",
-    "tracker_disconnected": "已断开",
-    "tracker_disconnected_battery": "已断开 · 最后电量 {percent}%",
-    "trackers_disconnected": "{count} 个已断开",
-    "blocked_player_joined": "被你屏蔽的用户加入了房间",
-    "blocked_player_left": "被你屏蔽的用户离开了房间",
-    "muted_player_joined": "被你静音的用户加入了房间",
-    "muted_player_left": "被你静音的用户离开了房间"
-  },
-  "status_bar": {
-    "instance_queue_ready_to_join": "房间已就绪，可以加入 {location}"
-  },
-  "overlay": {
-    "footer": {
-      "players": "{count} 名玩家",
-      "instance_duration": "停留 {duration}",
-      "online_duration": "在线 {duration}"
+    "status_bar": {
+        "instance_queue_ready_to_join": "房间已就绪，可以加入 {location}"
     },
-    "generic_instance_location": "某个房间",
-    "discord": {
-      "title": {
-        "invite": "{name} 的邀请",
-        "request_invite": "{name} 的加入请求",
-        "invite_response": "{name} 的邀请回应",
-        "request_invite_response": "{name} 的加入请求回复",
-        "gps": "{name} 的当前位置",
-        "status": "{name} 更改了状态",
-        "avatar_change": "{name} 更改了模型",
-        "online": "{name} 已登录",
-        "offline": "{name} 已登出"
-      }
-    }
-  },
-  "dialog": {
-    "new_instance": {
-      "access_type_public": "公开",
-      "access_type_invite": "仅限邀请",
-      "access_type_invite_plus": "邀请+",
-      "access_type_friend": "仅限好友",
-      "access_type_friend_plus": "好友+",
-      "access_type_group": "群组",
-      "group_access_type_public": "群组公开",
-      "group_access_type_plus": "群组+",
-      "group_access_type_members": "仅限群组成员"
-    },
-    "user": {
-      "status": {
-        "online": "在线",
-        "join_me": "欢迎加入",
-        "ask_me": "忙碌",
-        "busy": "请勿打扰",
-        "active": "活跃中",
-        "offline": "离线"
-      }
-    }
-  },
-  "view": {
-    "settings": {
-      "discord_presence": {
-        "rpc": {
-          "desktop": "桌面模式",
-          "vr": "VR 模式",
-          "private_world": "私人世界"
+    "overlay": {
+        "footer": {
+            "players": "{count} 名玩家",
+            "instance_duration": "停留 {duration}",
+            "online_duration": "在线 {duration}"
+        },
+        "generic_instance_location": "某个房间",
+        "discord": {
+            "title": {
+                "invite": "{name} 的邀请",
+                "request_invite": "{name} 的加入请求",
+                "invite_response": "{name} 的邀请回应",
+                "request_invite_response": "{name} 的加入请求回复",
+                "gps": "{name} 的当前位置",
+                "status": "{name} 更改了状态",
+                "avatar_change": "{name} 更改了模型",
+                "online": "{name} 已登录",
+                "offline": "{name} 已登出"
+            }
         }
-      }
     },
-    "tools": {
-      "chatbox": {
-        "in_game": {
-          "afk": "AFK"
+    "dialog": {
+        "new_instance": {
+            "access_type_public": "公开",
+            "access_type_invite": "仅限邀请",
+            "access_type_invite_plus": "邀请+",
+            "access_type_friend": "仅限好友",
+            "access_type_friend_plus": "好友+",
+            "access_type_group": "群组",
+            "group_access_type_public": "群组公开",
+            "group_access_type_plus": "群组+",
+            "group_access_type_members": "仅限群组成员"
+        },
+        "user": {
+            "status": {
+                "online": "在线",
+                "join_me": "欢迎加入",
+                "ask_me": "忙碌",
+                "busy": "请勿打扰",
+                "active": "活跃中",
+                "offline": "离线"
+            }
         }
-      }
-    }
-  },
-  "desktop_widget": {
-    "title": "桌面叠加界面",
-    "menu": {
-      "pin": "窗口置顶",
-      "click_through": "鼠标穿透",
-      "close": "关闭"
     },
-    "tray": {
-      "turn_on": "开启",
-      "show": "显示到最前"
-    }
-  },
-  "nativeShell": {
-    "tray": {
-      "open": "打开 VRCX-0",
-      "backgroundMode": "后台模式",
-      "lock": "锁定",
-      "doNotDisturb": "勿扰模式",
-      "doNotDisturbOneHour": "1 小时",
-      "doNotDisturbThreeHours": "3 小时",
-      "doNotDisturbUntilStopped": "持续开启",
-      "doNotDisturbTurnOff": "关闭勿扰",
-      "gameIsolation": "隔离模式",
-      "rebuildUi": "重载界面",
-      "sidebarMode": "侧边栏模式",
-      "disableTheme": "禁用主题",
-      "exit": "退出",
-      "realtimeReconnecting": "实时连接已断开，正在重连"
+    "view": {
+        "settings": {
+            "discord_presence": {
+                "rpc": {
+                    "desktop": "桌面模式",
+                    "vr": "VR 模式",
+                    "private_world": "私人世界"
+                }
+            }
+        },
+        "tools": {
+            "chatbox": {
+                "in_game": {
+                    "afk": "AFK"
+                }
+            }
+        }
     },
-    "notification": {
-      "backgroundModeStarted": {
-        "title": "后台模式已启动",
-        "body": "VRCX-0 正在后台模式中运行。"
-      },
-      "authFailure": {
-        "title": "VRChat 登录已失效",
-        "body": "需要重新登录"
-      }
+    "desktop_widget": {
+        "title": "桌面叠加界面",
+        "menu": {
+            "pin": "窗口置顶",
+            "click_through": "鼠标穿透",
+            "close": "关闭"
+        },
+        "tray": {
+            "turn_on": "开启",
+            "show": "显示到最前"
+        }
     },
-    "menu": {
-      "app": {
-        "about": "关于 VRCX-0",
-        "settings": "设置",
-        "checkUpdates": "检查更新",
-        "restart": "重启 VRCX-0",
-        "startBackgroundMode": "切换到后台模式",
-        "logout": "退出登录",
-        "quit": "退出 VRCX-0"
-      },
-      "view": {
-        "title": "视图",
-        "notificationCenter": "通知中心",
-        "quickSearch": "快速搜索",
-        "directAccess": "直接打开",
-        "toggleNav": "切换导航栏",
-        "toggleFriendsSidebar": "切换好友侧边栏",
-        "customNav": "自定义导航栏",
-        "themes": "主题",
-        "zoomIn": "放大",
-        "zoomOut": "缩小",
-        "resetZoom": "重置缩放"
-      },
-      "tools": {
-        "title": "工具",
-        "allTools": "所有工具"
-      },
-      "edit": {
-        "title": "编辑",
-        "undo": "撤销",
-        "redo": "重做",
-        "cut": "剪切",
-        "copy": "复制",
-        "paste": "粘贴",
-        "selectAll": "全选"
-      },
-      "window": {
-        "title": "窗口",
-        "minimize": "最小化",
-        "maximize": "最大化",
-        "close": "关闭窗口"
-      },
-      "help": {
-        "title": "帮助",
-        "changelog": "更新日志",
-        "keyboardShortcuts": "键盘快捷键",
-        "sendFeedback": "发送反馈",
-        "reportIssue": "在 GitHub 报告问题",
-        "openDevtools": "打开 DevTools",
-        "supportVrcx": "支持 VRCX-0"
-      }
+    "nativeShell": {
+        "tray": {
+            "open": "打开 VRCX-0",
+            "backgroundMode": "后台模式",
+            "lock": "锁定",
+            "doNotDisturb": "勿扰模式",
+            "doNotDisturbOneHour": "1 小时",
+            "doNotDisturbThreeHours": "3 小时",
+            "doNotDisturbUntilStopped": "持续开启",
+            "doNotDisturbTurnOff": "关闭勿扰",
+            "gameIsolation": "隔离模式",
+            "rebuildUi": "重载界面",
+            "sidebarMode": "侧边栏模式",
+            "disableTheme": "禁用主题",
+            "exit": "退出",
+            "realtimeReconnecting": "实时连接已断开，正在重连"
+        },
+        "notification": {
+            "backgroundModeStarted": {
+                "title": "后台模式已启动",
+                "body": "VRCX-0 正在后台模式中运行。"
+            },
+            "authFailure": {
+                "title": "VRChat 登录已失效",
+                "body": "需要重新登录"
+            }
+        },
+        "menu": {
+            "app": {
+                "about": "关于 VRCX-0",
+                "settings": "设置",
+                "checkUpdates": "检查更新",
+                "restart": "重启 VRCX-0",
+                "startBackgroundMode": "切换到后台模式",
+                "logout": "退出登录",
+                "quit": "退出 VRCX-0"
+            },
+            "view": {
+                "title": "视图",
+                "notificationCenter": "通知中心",
+                "quickSearch": "快速搜索",
+                "directAccess": "直接打开",
+                "toggleNav": "切换导航栏",
+                "toggleFriendsSidebar": "切换好友侧边栏",
+                "customNav": "自定义导航栏",
+                "themes": "主题",
+                "zoomIn": "放大",
+                "zoomOut": "缩小",
+                "resetZoom": "重置缩放"
+            },
+            "tools": {
+                "title": "工具",
+                "allTools": "所有工具"
+            },
+            "edit": {
+                "title": "编辑",
+                "undo": "撤销",
+                "redo": "重做",
+                "cut": "剪切",
+                "copy": "复制",
+                "paste": "粘贴",
+                "selectAll": "全选"
+            },
+            "window": {
+                "title": "窗口",
+                "minimize": "最小化",
+                "maximize": "最大化",
+                "close": "关闭窗口"
+            },
+            "help": {
+                "title": "帮助",
+                "changelog": "更新日志",
+                "keyboardShortcuts": "键盘快捷键",
+                "sendFeedback": "发送反馈",
+                "reportIssue": "在 GitHub 报告问题",
+                "openDevtools": "打开 DevTools",
+                "supportVrcx": "支持 VRCX-0"
+            }
+        }
     }
-  }
 }

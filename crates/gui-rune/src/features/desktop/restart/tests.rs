@@ -41,6 +41,12 @@ fn a_replacement_gets_the_one_instance_lock() {
     const ID: &str = "VRCX_0_TEST_ID";
     const NAME: &str = "a_replacement_gets_the_one_instance_lock";
 
+    // Letting go of the lock makes Rune start the program again for the launch it turned
+    // away. Here that is this test, which would then run, and be started, without end.
+    if std::env::var_os("RUNE_INSTANCE_HANDED").is_some() {
+        return;
+    }
+
     match std::env::var(ROLE).as_deref() {
         Ok("intruder") => {
             assert!(!rune::single_instance(&std::env::var(ID).unwrap()));

@@ -1,8 +1,6 @@
 //! The VRCX-0 interface, rendered with Rune instead of a web view.
 //!
-//! The React app in `src/` is the reference: every route, the shell layout and
-//! the settings surface are mirrored here so the Rust build can stand in for the
-//! web build without a browser.
+//! How it looks and where things live is described in `DESIGN.md`.
 
 #![forbid(unsafe_code)]
 
@@ -77,7 +75,7 @@ pub mod vrchatweburls;
 pub use state::{Renderer, Route, State};
 pub use shell::view;
 
-/// The window title, matching the Tauri config.
+/// The window title.
 pub const TITLE: &str = "VRCX-0";
 
 /// The window size the app opens at.

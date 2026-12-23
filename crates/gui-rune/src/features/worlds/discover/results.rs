@@ -210,7 +210,7 @@ pub fn list(s: &State, tab: Tab) -> El {
         );
     }
     let (per_row, width, image) = columns(s.features.worlds.discover.width);
-    ui::rows(
+    ui::wide_rows(
         &key,
         count.div_ceil(per_row),
         image + CAPTION + GAP,

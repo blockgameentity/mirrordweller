@@ -84,7 +84,11 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El
 
     let banner = str_of(group, "bannerUrl");
     let banner = (!banner.is_empty())
-        .then(|| zoomable(s, k, "group-banner", banner, &name, 0.0, if wide { 72.0 } else { 56.0 }));
+        .then(|| {
+            // The full page keeps the 3:1 that banners are drawn at.
+            let (width, height) = if wide { (330.0, 110.0) } else { (0.0, 56.0) };
+            zoomable(s, k, "group-banner", banner, &name, width, height)
+        });
 
     let copy = name.clone();
     let mut title = row().w_full().gap(6.0).items_center().child(
@@ -146,10 +150,17 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El
     }
 
     let identity = row()
-        .w_full()
+        .grow(1.0)
+        .min_w(280.0)
         .gap(10.0)
         .child(zoomable(s, k, "group-icon", first(group, &["iconUrl"]), &name, 48.0, 48.0))
         .child(who);
+
+    let top = if wide {
+        row().w_full().flex_wrap().items_start().gap(16.0).child(identity).children(banner)
+    } else {
+        col().w_full().gap(8.0).children(banner).child(identity.w_full())
+    };
 
     col()
         .w_full()
@@ -157,8 +168,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El
         .pt(pad)
         .pb(8.0)
         .gap(8.0)
-        .children(banner)
-        .child(identity)
+        .child(top)
         .child(buttons(s, k, layer, &standing))
 }
 

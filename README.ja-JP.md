@@ -19,7 +19,7 @@
 
 Windows · macOS · Linux
 
-![VRCX-0](images/screenshots/user-dialog.webp)
+![VRCX-0](images/screenshots/now.webp)
 
 </div>
 
@@ -32,7 +32,6 @@ VRCX-0 は、元 VRCX メンテナーの一人がゼロから書き直した [VR
 - **何年分の記録でも快適** — VRCX が重くなるデータ量でも、VRCX-0 なら軽快。低スペック PC や NAS クラスの小型 PC でも動作
 - **メモリ使用量は VRCX の約 50%〜70% 減**
 - **バックグラウンドモードならメモリ数十 MB**、主要機能はそのまま動作
-- **アバター 1 体分より小さい** — ダウンロード 10 MB 台、インストール後 30 MB 台。VRCX の 10 分の 1 以下
 - **スムーズな乗り換え** — VRCX のデータベースと設定を自動インポート。VRCX 側のデータベースには手を加えないので、いつでも戻せます
 
 ### VRCX-0 だけの機能
@@ -87,7 +86,11 @@ macOS で初回起動がブロックされた場合は、**システム設定 �
 
 ### Linux
 
-アプリ画面のハードウェアアクセラレーションは初期状態でオフです。**設定 → システム → ハードウェアアクセラレーション（試験的）** からオンにでき、表示に問題があれば VRCX-0 が自動でオフに戻します。X11 や Hyprland 環境の NVIDIA GPU では、通常は利用できません。`WEBKIT_DISABLE_DMABUF_RENDERER` を自分で設定している場合、この項目は表示されません。
+上記のダウンロードは以前の画面のアプリです。[Rune](https://github.com/anomalyco/rune) で描画する新しい画面にはまだインストーラーがありません。Nix で実行するか、[ソースからビルド](#ソースからビルド)してください。
+
+```bash
+nix run github:blockgameentity/VRCX-0
+```
 
 ## プライバシー
 
@@ -101,9 +104,9 @@ VRCX-0 は品質向上のため、匿名の利用データを送信します。�
 
 ## 技術構成
 
-- ビジネスロジック、VRChat プロトコル、データ保存、バックグラウンド処理はすべて約 30 の crate からなる Rust ワークスペースが担い、React 19 の画面は描画に専念
+- ビジネスロジック、VRChat プロトコル、データ保存、バックグラウンド処理はすべて約 30 の crate からなる Rust ワークスペースが担い、Rune で描画する画面は表示に専念
 - デスクトップ版、ヘッドレスモード、MCP サーバー、AI アシスタントが同じランタイムで動作
-- Rust と画面の間の IPC はすべて型付きで、TypeScript のバインディングは Rust から自動生成
+- WebView は不使用。画面も Rust で書かれ、ランタイムを直接呼び出し
 - レイヤー間の境界は CI のアーキテクチャテストで担保
 - VR オーバーレイはネイティブ描画で、OpenVR と OpenXR の両方に対応
 
@@ -113,27 +116,15 @@ VRCX-0 は品質向上のため、匿名の利用データを送信します。�
 
 以下の手順は、VRCX-0 の開発に参加する場合や、ローカルでビルドする場合に使用します。コントリビュートする前に [CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。
 
-必要なもの：Node.js ≥ 24.10、npm ≥ 11.5、rustup 経由でインストールした安定版 Rust ツールチェーン。
+必要なもの：rustup 経由でインストールした安定版 Rust ツールチェーン。
 Windows の場合は、**Visual Studio Build Tools** をインストールし、**「C++ によるデスクトップ開発」** を選択してください。
-Linux の場合は、Tauri の[事前準備](https://v2.tauri.app/start/prerequisites/#linux)に記載されているシステムパッケージもインストールしてください。
+Linux の場合は、次のシステムパッケージ（Debian / Ubuntu での名前）もインストールしてください：`clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`。
 
 ```bash
-git clone https://github.com/Map1en/VRCX-0
+git clone https://github.com/blockgameentity/VRCX-0
 cd VRCX-0
 
-npm install
-```
-
-開発サーバーを起動：
-
-```bash
-npm run tauri:dev
-```
-
-リリースビルド（署名とインストーラー生成をスキップ）：
-
-```bash
-npm run tauri:build -- --no-sign --no-bundle
+cargo run --release -p vrcx-0-gui-rune
 ```
 
 ## ライセンス

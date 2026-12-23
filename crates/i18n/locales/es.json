@@ -1,210 +1,210 @@
 {
-  "notifications": {
-    "has_joined": "Se unió",
-    "has_left": "Se fue",
-    "joined_with_others": "Se unió con {count} más",
-    "left_with_others": "Se fue con {count} más",
-    "is_joining": "Uniéndose",
-    "gps": "En {location}",
-    "online": "En línea",
-    "online_location": "En línea en {location}",
-    "offline": "Desconectado",
-    "status_update": "Cambió su estado a {status} {description}",
-    "avatar_change": "Cambió su avatar a {avatar}",
-    "friend": "Ahora son amigos",
-    "unfriend": "Ya no son amigos",
-    "display_name": "Cambió su nombre a {displayName}",
-    "trust_level": "Su nivel de confianza ahora es {trustLevel}",
-    "bio": "Actualizó su biografía",
-    "invite": "Invitación a {location} {message}",
-    "request_invite": "Solicitud de invitación {message}",
-    "invite_response": "Respuesta a la invitación {message}",
-    "request_invite_response": "Respuesta a la solicitud de invitación {message}",
-    "friend_request": "Solicitud de amistad",
-    "group_announcement_title": "Anuncio del grupo",
-    "group_event_created_title": "Evento de grupo creado",
-    "group_event_starting_title": "Evento de grupo a punto de empezar",
-    "group_informative_title": "Información del grupo",
-    "group_invite_title": "Invitación al grupo",
-    "group_join_request_title": "Solicitud para unirse al grupo",
-    "group_transfer_request_title": "Solicitud de transferencia del grupo",
-    "group_left": "Ya no eres miembro de este grupo",
-    "group_member_updated": "Se actualizó tu membresía en este grupo",
-    "group_member_roles": "Tus roles ahora son {roles}",
-    "group_role_updated": "Se modificó el rol «{role}»",
-    "group_queue_ready_title": "Cola de la instancia lista",
-    "group_instance_opened": "Ha creado una nueva instancia",
-    "group_instance_opened_location": "Ha creado la nueva instancia {location}",
-    "group_instances_opened": "Ha creado {count} instancias nuevas",
-    "instance_closed_title": "Instancia cerrada",
-    "instance_closed_location": "Se cerró {location}",
-    "event_title": "Evento",
-    "external_title": "App externa",
-    "video_play_title": "Reproducción de vídeo",
-    "tracker_title": "Tracker",
-    "tracker_disconnected": "desconectado",
-    "tracker_disconnected_battery": "desconectado · última batería {percent}%",
-    "trackers_disconnected": "{count} desconectados",
-    "blocked_player_joined": "Un usuario bloqueado se ha unido",
-    "blocked_player_left": "Un usuario bloqueado se ha ido",
-    "muted_player_joined": "Un usuario silenciado se ha unido",
-    "muted_player_left": "Un usuario silenciado se ha ido"
-  },
-  "status_bar": {
-    "instance_queue_ready_to_join": "Ya puedes unirte a {location}"
-  },
-  "overlay": {
-    "footer": {
-      "players": "{count} jugadores",
-      "instance_duration": "Instancia {duration}",
-      "online_duration": "En línea {duration}"
-    },
-    "generic_instance_location": "una instancia",
-    "discord": {
-      "title": {
-        "invite": "Invitación de {name}",
-        "request_invite": "Solicitud de invitación de {name}",
-        "invite_response": "Respuesta a la invitación de {name}",
-        "request_invite_response": "Respuesta a la solicitud de invitación de {name}",
-        "gps": "Ubicación de {name}",
-        "status": "{name} cambió su estado",
-        "avatar_change": "{name} cambió de avatar",
-        "online": "{name} se conectó",
-        "offline": "{name} se desconectó"
-      }
-    }
-  },
-  "dialog": {
-    "new_instance": {
-      "access_type_public": "Público",
-      "access_type_invite": "Invitación",
-      "access_type_invite_plus": "Invitación+",
-      "access_type_friend": "Amigos",
-      "access_type_friend_plus": "Amigos+",
-      "access_type_group": "Grupo",
-      "group_access_type_public": "Grupo público",
-      "group_access_type_plus": "Grupo+",
-      "group_access_type_members": "Miembros"
-    },
-    "user": {
-      "status": {
+    "notifications": {
+        "has_joined": "Se unió",
+        "has_left": "Se fue",
+        "joined_with_others": "Se unió con {count} más",
+        "left_with_others": "Se fue con {count} más",
+        "is_joining": "Uniéndose",
+        "gps": "En {location}",
         "online": "En línea",
-        "join_me": "Únete a mí",
-        "ask_me": "Pregúntame",
-        "busy": "No molestar",
-        "active": "Activo",
-        "offline": "Desconectado"
-      }
-    }
-  },
-  "view": {
-    "settings": {
-      "discord_presence": {
-        "rpc": {
-          "desktop": "Escritorio",
-          "vr": "VR",
-          "private_world": "Mundo privado"
+        "online_location": "En línea en {location}",
+        "offline": "Desconectado",
+        "status_update": "Cambió su estado a {status} {description}",
+        "avatar_change": "Cambió su avatar a {avatar}",
+        "friend": "Ahora son amigos",
+        "unfriend": "Ya no son amigos",
+        "display_name": "Cambió su nombre a {displayName}",
+        "trust_level": "Su nivel de confianza ahora es {trustLevel}",
+        "bio": "Actualizó su biografía",
+        "invite": "Invitación a {location} {message}",
+        "request_invite": "Solicitud de invitación {message}",
+        "invite_response": "Respuesta a la invitación {message}",
+        "request_invite_response": "Respuesta a la solicitud de invitación {message}",
+        "friend_request": "Solicitud de amistad",
+        "group_announcement_title": "Anuncio del grupo",
+        "group_event_created_title": "Evento de grupo creado",
+        "group_event_starting_title": "Evento de grupo a punto de empezar",
+        "group_informative_title": "Información del grupo",
+        "group_invite_title": "Invitación al grupo",
+        "group_join_request_title": "Solicitud para unirse al grupo",
+        "group_transfer_request_title": "Solicitud de transferencia del grupo",
+        "group_left": "Ya no eres miembro de este grupo",
+        "group_member_updated": "Se actualizó tu membresía en este grupo",
+        "group_member_roles": "Tus roles ahora son {roles}",
+        "group_role_updated": "Se modificó el rol «{role}»",
+        "group_queue_ready_title": "Cola de la instancia lista",
+        "group_instance_opened": "Ha creado una nueva instancia",
+        "group_instance_opened_location": "Ha creado la nueva instancia {location}",
+        "group_instances_opened": "Ha creado {count} instancias nuevas",
+        "instance_closed_title": "Instancia cerrada",
+        "instance_closed_location": "Se cerró {location}",
+        "event_title": "Evento",
+        "external_title": "App externa",
+        "video_play_title": "Reproducción de vídeo",
+        "tracker_title": "Tracker",
+        "tracker_disconnected": "desconectado",
+        "tracker_disconnected_battery": "desconectado · última batería {percent}%",
+        "trackers_disconnected": "{count} desconectados",
+        "blocked_player_joined": "Un usuario bloqueado se ha unido",
+        "blocked_player_left": "Un usuario bloqueado se ha ido",
+        "muted_player_joined": "Un usuario silenciado se ha unido",
+        "muted_player_left": "Un usuario silenciado se ha ido"
+    },
+    "status_bar": {
+        "instance_queue_ready_to_join": "Ya puedes unirte a {location}"
+    },
+    "overlay": {
+        "footer": {
+            "players": "{count} jugadores",
+            "instance_duration": "Instancia {duration}",
+            "online_duration": "En línea {duration}"
+        },
+        "generic_instance_location": "una instancia",
+        "discord": {
+            "title": {
+                "invite": "Invitación de {name}",
+                "request_invite": "Solicitud de invitación de {name}",
+                "invite_response": "Respuesta a la invitación de {name}",
+                "request_invite_response": "Respuesta a la solicitud de invitación de {name}",
+                "gps": "Ubicación de {name}",
+                "status": "{name} cambió su estado",
+                "avatar_change": "{name} cambió de avatar",
+                "online": "{name} se conectó",
+                "offline": "{name} se desconectó"
+            }
         }
-      }
     },
-    "tools": {
-      "chatbox": {
-        "in_game": {
-          "afk": "AFK"
+    "dialog": {
+        "new_instance": {
+            "access_type_public": "Público",
+            "access_type_invite": "Invitación",
+            "access_type_invite_plus": "Invitación+",
+            "access_type_friend": "Amigos",
+            "access_type_friend_plus": "Amigos+",
+            "access_type_group": "Grupo",
+            "group_access_type_public": "Grupo público",
+            "group_access_type_plus": "Grupo+",
+            "group_access_type_members": "Miembros"
+        },
+        "user": {
+            "status": {
+                "online": "En línea",
+                "join_me": "Únete a mí",
+                "ask_me": "Pregúntame",
+                "busy": "No molestar",
+                "active": "Activo",
+                "offline": "Desconectado"
+            }
         }
-      }
-    }
-  },
-  "desktop_widget": {
-    "title": "Overlay de escritorio",
-    "menu": {
-      "pin": "Siempre visible",
-      "click_through": "Dejar pasar los clics del ratón",
-      "close": "Cerrar"
     },
-    "tray": {
-      "turn_on": "Activar",
-      "show": "Traer al frente"
-    }
-  },
-  "nativeShell": {
-    "tray": {
-      "open": "Abrir VRCX-0",
-      "backgroundMode": "Modo en segundo plano",
-      "lock": "Bloquear",
-      "doNotDisturb": "No molestar",
-      "doNotDisturbOneHour": "1 hora",
-      "doNotDisturbThreeHours": "3 horas",
-      "doNotDisturbUntilStopped": "Hasta desactivarlo",
-      "doNotDisturbTurnOff": "Desactivar",
-      "gameIsolation": "Aislamiento del juego",
-      "rebuildUi": "Recargar interfaz",
-      "sidebarMode": "Modo barra lateral",
-      "disableTheme": "Desactivar tema",
-      "exit": "Salir",
-      "realtimeReconnecting": "Se perdió la conexión en tiempo real; reconectando"
+    "view": {
+        "settings": {
+            "discord_presence": {
+                "rpc": {
+                    "desktop": "Escritorio",
+                    "vr": "VR",
+                    "private_world": "Mundo privado"
+                }
+            }
+        },
+        "tools": {
+            "chatbox": {
+                "in_game": {
+                    "afk": "AFK"
+                }
+            }
+        }
     },
-    "notification": {
-      "backgroundModeStarted": {
-        "title": "Modo en segundo plano iniciado",
-        "body": "VRCX-0 se está ejecutando en modo en segundo plano."
-      },
-      "authFailure": {
-        "title": "El inicio de sesión de VRChat caducó",
-        "body": "Vuelve a iniciar sesión para continuar."
-      }
+    "desktop_widget": {
+        "title": "Overlay de escritorio",
+        "menu": {
+            "pin": "Siempre visible",
+            "click_through": "Dejar pasar los clics del ratón",
+            "close": "Cerrar"
+        },
+        "tray": {
+            "turn_on": "Activar",
+            "show": "Traer al frente"
+        }
     },
-    "menu": {
-      "app": {
-        "about": "Acerca de VRCX-0",
-        "settings": "Ajustes",
-        "checkUpdates": "Buscar actualizaciones",
-        "restart": "Reiniciar VRCX-0",
-        "startBackgroundMode": "Cambiar a modo en segundo plano",
-        "logout": "Cerrar sesión",
-        "quit": "Salir de VRCX-0"
-      },
-      "view": {
-        "title": "Ver",
-        "notificationCenter": "Centro de notificaciones",
-        "quickSearch": "Búsqueda rápida",
-        "directAccess": "Acceso directo",
-        "toggleNav": "Alternar navegación",
-        "toggleFriendsSidebar": "Alternar barra lateral de amigos",
-        "customNav": "Personalizar navegación",
-        "themes": "Tema",
-        "zoomIn": "Acercar",
-        "zoomOut": "Alejar",
-        "resetZoom": "Restablecer zoom"
-      },
-      "tools": {
-        "title": "Herramientas",
-        "allTools": "Todas las herramientas"
-      },
-      "edit": {
-        "title": "Edición",
-        "undo": "Deshacer",
-        "redo": "Rehacer",
-        "cut": "Cortar",
-        "copy": "Copiar",
-        "paste": "Pegar",
-        "selectAll": "Seleccionar todo"
-      },
-      "window": {
-        "title": "Ventana",
-        "minimize": "Minimizar",
-        "maximize": "Maximizar",
-        "close": "Cerrar ventana"
-      },
-      "help": {
-        "title": "Ayuda",
-        "changelog": "Registro de cambios",
-        "keyboardShortcuts": "Atajos de teclado",
-        "sendFeedback": "Enviar comentarios",
-        "reportIssue": "Reportar problema en GitHub",
-        "openDevtools": "Abrir DevTools",
-        "supportVrcx": "Apoyar a VRCX-0"
-      }
+    "nativeShell": {
+        "tray": {
+            "open": "Abrir VRCX-0",
+            "backgroundMode": "Modo en segundo plano",
+            "lock": "Bloquear",
+            "doNotDisturb": "No molestar",
+            "doNotDisturbOneHour": "1 hora",
+            "doNotDisturbThreeHours": "3 horas",
+            "doNotDisturbUntilStopped": "Hasta desactivarlo",
+            "doNotDisturbTurnOff": "Desactivar",
+            "gameIsolation": "Aislamiento del juego",
+            "rebuildUi": "Recargar interfaz",
+            "sidebarMode": "Modo barra lateral",
+            "disableTheme": "Desactivar tema",
+            "exit": "Salir",
+            "realtimeReconnecting": "Se perdió la conexión en tiempo real; reconectando"
+        },
+        "notification": {
+            "backgroundModeStarted": {
+                "title": "Modo en segundo plano iniciado",
+                "body": "VRCX-0 se está ejecutando en modo en segundo plano."
+            },
+            "authFailure": {
+                "title": "El inicio de sesión de VRChat caducó",
+                "body": "Vuelve a iniciar sesión para continuar."
+            }
+        },
+        "menu": {
+            "app": {
+                "about": "Acerca de VRCX-0",
+                "settings": "Ajustes",
+                "checkUpdates": "Buscar actualizaciones",
+                "restart": "Reiniciar VRCX-0",
+                "startBackgroundMode": "Cambiar a modo en segundo plano",
+                "logout": "Cerrar sesión",
+                "quit": "Salir de VRCX-0"
+            },
+            "view": {
+                "title": "Ver",
+                "notificationCenter": "Centro de notificaciones",
+                "quickSearch": "Búsqueda rápida",
+                "directAccess": "Acceso directo",
+                "toggleNav": "Alternar navegación",
+                "toggleFriendsSidebar": "Alternar barra lateral de amigos",
+                "customNav": "Personalizar navegación",
+                "themes": "Tema",
+                "zoomIn": "Acercar",
+                "zoomOut": "Alejar",
+                "resetZoom": "Restablecer zoom"
+            },
+            "tools": {
+                "title": "Herramientas",
+                "allTools": "Todas las herramientas"
+            },
+            "edit": {
+                "title": "Edición",
+                "undo": "Deshacer",
+                "redo": "Rehacer",
+                "cut": "Cortar",
+                "copy": "Copiar",
+                "paste": "Pegar",
+                "selectAll": "Seleccionar todo"
+            },
+            "window": {
+                "title": "Ventana",
+                "minimize": "Minimizar",
+                "maximize": "Maximizar",
+                "close": "Cerrar ventana"
+            },
+            "help": {
+                "title": "Ayuda",
+                "changelog": "Registro de cambios",
+                "keyboardShortcuts": "Atajos de teclado",
+                "sendFeedback": "Enviar comentarios",
+                "reportIssue": "Reportar problema en GitHub",
+                "openDevtools": "Abrir DevTools",
+                "supportVrcx": "Apoyar a VRCX-0"
+            }
+        }
     }
-  }
 }

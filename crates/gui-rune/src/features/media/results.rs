@@ -141,7 +141,7 @@ fn table(s: &State, k: &Kit) -> El {
         head = head.child(el().w(RESOLUTION).child(title));
     }
     let count = s.features.media.grid.shown.len();
-    let list = ui::rows(
+    let list = ui::wide_rows(
         "media-table",
         count,
         ROW,

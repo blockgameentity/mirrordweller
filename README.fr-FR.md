@@ -20,7 +20,7 @@
 
 Windows · macOS · Linux
 
-![VRCX-0](images/screenshots/user-dialog.webp)
+![VRCX-0](images/screenshots/now.webp)
 
 </div>
 
@@ -28,7 +28,7 @@ Windows · macOS · Linux
 > Cette traduction n'est peut-être pas à jour. Consultez la
 > [version anglaise](README.md) pour les informations les plus récentes.
 
-VRCX-0 est une réécriture de [VRCX](https://github.com/vrcx-team/VRCX) sur une base native Rust (Tauri + React) par
+VRCX-0 est une réécriture de [VRCX](https://github.com/vrcx-team/VRCX) sur une base native Rust, interface comprise, par
 l'un de ses anciens mainteneurs, permettant de meilleures performances : Des
 années de données maintenues, ainsi qu'une utilisation mémoire et taille
 d'installation bien plus petites que l'originel.
@@ -53,7 +53,14 @@ votre plateforme :
 | macOS (Intel)         | `VRCX-0_<version>_macos_x86_64.dmg`         |
 | Linux                 | `.AppImage`, `.deb`, or `.rpm`              |
 
-L'installation est unique — VRCX-0 se mettra à jour automatiquement.
+Ces téléchargements contiennent encore l'ancienne interface. La nouvelle,
+dessinée avec [Rune](https://github.com/anomalyco/rune), n'a pas encore
+d'installateur : lancez-la avec Nix, ou compilez-la (voir
+[Contribuer](#contribuer)).
+
+```bash
+nix run github:blockgameentity/VRCX-0
+```
 
 ## L'important
 
@@ -64,8 +71,6 @@ L'installation est unique — VRCX-0 se mettra à jour automatiquement.
   normale
 - le **mode arrière-plan** réduit l'utilisation mémoire à une dizaine de Mo
   tout en maintenant les fonctionnalités essentielles.
-- **Plus petit qu'un bundle d'avatar** — Seulement 10 Mo à installer. Prend un
-  peu plus de 30 Mo sur le disque et est environ 10 fois plus petit que VRCX
 - **Zero problème de migration** — Votre base de données et paramètres VRCX
   sont importés automatiquement ; les données originelles ne sont pas
   modifiées
@@ -116,28 +121,14 @@ VRCX-0 est sous Licence publique générale GNU v3.0 (GPLv3).
 Suivez ces étapes pour contribuer ou créer VRCX-0 localement. Veuillez lire
 [CONTRIBUTING.md](CONTRIBUTING.md) avant de contribuer.
 
-Configuration requise : Node.js ≥ 24.10, npm ≥ 11.5 et une chaîne d'outils
-Rust stable via rustup.
+Configuration requise : une chaîne d'outils Rust stable via rustup.
 Sur Windows, installez **Visual Studio** avec la charge de travail
 **Développement Desktop en C++**.
-Sur Linux, installez aussi les paquets système listés dans les
-[prérequis de Tauri](https://v2.tauri.app/start/prerequisites/#linux).
+Sur Linux, installez aussi (noms Debian et Ubuntu) : `clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`.
 
 ```bash
-git clone https://github.com/Map1en/VRCX-0
+git clone https://github.com/blockgameentity/VRCX-0
 cd VRCX-0
 
-npm install
-```
-
-Démarrer un serveur test :
-
-```bash
-npm run tauri:dev
-```
-
-Build pour une release (Ignore la connexion et l'installateur) :
-
-```bash
-npm run tauri:build -- --no-sign --no-bundle
+cargo run --release -p vrcx-0-gui-rune
 ```

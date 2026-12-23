@@ -26,7 +26,7 @@ jobs:
         timeout-minutes: 5
         if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
         outputs:
-            frontend: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.frontend }}
+            scripts: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.scripts }}
             rust: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.rust }}
         steps:
             - uses: actions/checkout@v7
@@ -35,25 +35,21 @@ jobs:
               id: filter
               with:
                   filters: |
-                      frontend:
+                      scripts:
                         - '.github/actions/setup-node/**'
                         - '.github/workflows/ci.yml'
                         - '.oxfmtrc.json'
                         - '.oxlintrc.json'
                         - 'crates/logger/compose.yaml'
                         - 'crates/logger/install.sh'
-                        - 'index.html'
                         - 'package.json'
                         - 'package-lock.json'
-                        - 'public/**'
                         - 'scripts/**'
-                        - 'src/**'
                         - 'tsconfig*.json'
-                        - 'vite.config.*'
                         - 'vitest.config.*'
                       rust:
                         - '.cargo/**'
-                        - '.github/actions/setup-linux-tauri/**'
+                        - '.github/actions/setup-linux/**'
                         - '.github/actions/setup-rust/**'
                         - '.github/workflows/ci.yml'
                         - 'Cargo.lock'
@@ -61,49 +57,20 @@ jobs:
                         - 'crates/**'
                         - 'deny.toml'
                         - 'package.json'
-                        - 'src-tauri/**'
-                        - 'src/platform/tauri/bindings.ts'
 
-    frontend-checks:
-        name: Frontend Checks
+    script-checks:
+        name: Script Checks
         runs-on: ubuntu-latest
         timeout-minutes: 15
         needs: changes
-        if: needs.changes.outputs.frontend == 'true'
+        if: needs.changes.outputs.scripts == 'true'
         steps:
             - uses: actions/checkout@v7
             - uses: ./.github/actions/setup-node
             - run: npm run format:check
             - run: npm run lint
             - run: npm run typecheck
-
-    frontend-build:
-        name: Frontend Build
-        runs-on: ubuntu-latest
-        timeout-minutes: 15
-        needs: changes
-        if: needs.changes.outputs.frontend == 'true'
-        steps:
-            - uses: actions/checkout@v7
-            - uses: ./.github/actions/setup-node
-            - run: npm run build
-
-    frontend-test:
-        name: Frontend Tests
-        runs-on: ubuntu-latest
-        timeout-minutes: 20
-        needs: changes
-        if: needs.changes.outputs.frontend == 'true' || (github.ref == 'refs/heads/master' && github.event_name == 'push')
-        steps:
-            - uses: actions/checkout@v7
-            - uses: ./.github/actions/setup-node
-            - run: npm run test -- --coverage
-            - uses: actions/upload-artifact@v7
-              with:
-                  name: ts-coverage-summary
-                  path: coverage/coverage-summary.json
-                  if-no-files-found: error
-                  retention-days: 7
+            - run: npm test
 
     rust-checks:
         name: Rust Checks
@@ -113,9 +80,7 @@ jobs:
         if: needs.changes.outputs.rust == 'true'
         steps:
             - uses: actions/checkout@v7
-            - uses: ./.github/actions/setup-linux-tauri
-              with:
-                  mode: ci
+            - uses: ./.github/actions/setup-linux
             - uses: actions/setup-node@v6
               with:
                   node-version: 24.x
@@ -124,7 +89,6 @@ jobs:
                   cache-key: ci-linux-clippy
                   save-cache: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' }}
             - run: npm run rust:fmt:check
-            - run: mkdir -p dist && printf '<!doctype html><html><body></body></html>' > dist/index.html
             - run: npm run rust:clippy:ci
             - uses: taiki-e/install-action@cargo-deny
             - run: npm run rust:deny
@@ -145,8 +109,8 @@ jobs:
             - run: sudo apt-get update && sudo apt-get install -y musl-tools
             - run: cargo build --locked -p vrcx-0-logger --target x86_64-unknown-linux-musl
 
-    tauri-build:
-        name: Tauri Build (${{ matrix.label }})
+    app-build:
+        name: App Build (${{ matrix.label }})
         runs-on: ${{ matrix.os }}
         timeout-minutes: 60
         needs: changes
@@ -176,39 +140,17 @@ jobs:
                       cache_key: ci-macos-x86_64
         steps:
             - uses: actions/checkout@v7
-            - uses: ./.github/actions/setup-linux-tauri
+            - uses: ./.github/actions/setup-linux
               if: runner.os == 'Linux'
-              with:
-                  mode: ci
             - uses: ./.github/actions/setup-rust
               with:
                   target: ${{ matrix.rust_target }}
                   cache-key: ${{ matrix.cache_key }}
                   save-cache: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' }}
-            - run: mkdir -p dist && printf '<!doctype html><html><body></body></html>' > dist/index.html
-            - name: Build Tauri crate
+            - name: Build the app
               env:
                   RUST_TARGET: ${{ matrix.rust_target }}
-              run: |
-                  if [[ -n "$RUST_TARGET" ]]; then
-                      cargo build --manifest-path src-tauri/Cargo.toml --locked --target "$RUST_TARGET"
-                  else
-                      cargo build --manifest-path src-tauri/Cargo.toml --locked
-                  fi
-            - name: Test backend architecture
-              if: runner.os == 'Linux'
-              run: cargo test --manifest-path src-tauri/Cargo.toml --locked --test backend_architecture
-            - name: Test crate boundaries
-              if: runner.os == 'Linux'
-              run: cargo test -p vrcx-0-core --locked --test architecture
-            - uses: ./.github/actions/setup-node
-              if: runner.os == 'Linux'
-            - name: Regenerate Tauri bindings
-              if: runner.os == 'Linux'
-              run: npm run generate:tauri-bindings
-            - name: Verify bindings.ts is regenerated
-              if: runner.os == 'Linux'
-              run: git diff --exit-code src/platform/tauri/bindings.ts
+              run: cargo build --locked -p vrcx-0-gui-rune ${RUST_TARGET:+--target "$RUST_TARGET"}
 
     rust-coverage:
         name: Rust Coverage
@@ -218,9 +160,7 @@ jobs:
         if: github.ref == 'refs/heads/master' && github.event_name == 'push'
         steps:
             - uses: actions/checkout@v7
-            - uses: ./.github/actions/setup-linux-tauri
-              with:
-                  mode: ci
+            - uses: ./.github/actions/setup-linux
             - uses: ./.github/actions/setup-rust
               with:
                   components: llvm-tools-preview
@@ -228,7 +168,7 @@ jobs:
                   save-cache: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' }}
             - uses: taiki-e/install-action@cargo-llvm-cov
             - name: Generate coverage report
-              run: cargo llvm-cov --workspace --exclude vrcx-0 --locked --json --summary-only > rust-coverage-summary.json
+              run: cargo llvm-cov --workspace --locked --json --summary-only > rust-coverage-summary.json
             - uses: actions/upload-artifact@v7
               with:
                   name: rust-coverage-summary
@@ -263,11 +203,8 @@ jobs:
                       rust_test_args: --exclude vrcx-0-overlay-runtime
         steps:
             - uses: actions/checkout@v7
-            - name: Install Linux test dependencies
+            - uses: ./.github/actions/setup-linux
               if: runner.os == 'Linux'
-              run: |
-                  sudo apt-get update
-                  sudo apt-get install -y --no-install-recommends libfontconfig1-dev libfreetype6-dev libdbus-1-dev pkg-config
             - uses: actions/setup-node@v6
               with:
                   node-version: 24.x
@@ -283,9 +220,7 @@ jobs:
         name: Publish Coverage Badge
         runs-on: ubuntu-latest
         timeout-minutes: 10
-        needs:
-            - frontend-test
-            - rust-coverage
+        needs: rust-coverage
         if: github.ref == 'refs/heads/master' && github.event_name == 'push'
         permissions:
             contents: write
@@ -296,10 +231,6 @@ jobs:
                   node-version: 24.x
             - uses: actions/download-artifact@v8
               with:
-                  name: ts-coverage-summary
-                  path: coverage-artifacts/ts
-            - uses: actions/download-artifact@v8
-              with:
                   name: rust-coverage-summary
                   path: coverage-artifacts/rust
             - name: Generate coverage badge
@@ -307,10 +238,8 @@ jobs:
                   node <<'NODE'
                   const fs = require('node:fs');
 
-                  const ts = JSON.parse(fs.readFileSync('coverage-artifacts/ts/coverage-summary.json', 'utf8'));
                   const rust = JSON.parse(fs.readFileSync('coverage-artifacts/rust/rust-coverage-summary.json', 'utf8'));
 
-                  const tsPct = ts.total.lines.pct;
                   const rustPct = rust.data[0].totals.lines.percent;
 
                   fs.writeFileSync(
@@ -318,7 +247,7 @@ jobs:
                       JSON.stringify({
                           schemaVersion: 1,
                           label: 'coverage',
-                          message: `TS ${tsPct.toFixed(1)}% · Rust ${rustPct.toFixed(1)}%`
+                          message: `${rustPct.toFixed(1)}%`
                       }) + '\n'
                   );
                   NODE
@@ -353,12 +282,10 @@ jobs:
         if: always()
         needs:
             - changes
-            - frontend-checks
-            - frontend-build
-            - frontend-test
+            - script-checks
             - rust-checks
             - logger-musl
-            - tauri-build
+            - app-build
             - rust-tests
         steps:
             - name: Verify no required job failed

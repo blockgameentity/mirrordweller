@@ -19,7 +19,7 @@
 
 Windows · macOS · Linux
 
-![VRCX-0](images/screenshots/user-dialog.webp)
+![VRCX-0](images/screenshots/now.webp)
 
 </div>
 
@@ -32,7 +32,6 @@ VRCX-0 是 [VRCX](https://github.com/vrcx-team/VRCX) 的完全重写版本，由
 - **多年记录依然流畅** — VRCX 明显变卡的数据量，VRCX-0 依然流畅；低配电脑、NAS 级小主机也能运行
 - **内存占用比 VRCX 低约 50%–70%**
 - **后台模式仅需几十 MB 内存**，核心功能照常运行
-- **比一个模型包还小** — 下载 10 多 MB，安装后 30 多 MB，不到 VRCX 的十分之一
 - **无缝迁移** — 自动导入 VRCX 数据库和设置，不改动 VRCX 原有数据库，随时可以切换回去
 
 ### VRCX-0 独有
@@ -87,7 +86,11 @@ macOS 首次启动如被系统拦截，请前往 **系统设置 → 隐私与安
 
 ### Linux
 
-软件界面的硬件加速默认关闭，可在 **设置 → 系统 → 硬件加速（实验性）** 中开启；若界面显示异常，VRCX-0 会自动关闭硬件加速。NVIDIA 显卡在 X11 或 Hyprland 下通常无法使用。自行设置 `WEBKIT_DISABLE_DMABUF_RENDERER` 时不显示此选项。
+以上下载仍是旧版界面。使用 [Rune](https://github.com/anomalyco/rune) 绘制的新界面暂无安装包，请通过 Nix 运行，或[从源码构建](#从源码构建)。
+
+```bash
+nix run github:blockgameentity/VRCX-0
+```
 
 ## 隐私
 
@@ -101,9 +104,9 @@ macOS 首次启动如被系统拦截，请前往 **系统设置 → 隐私与安
 
 ## 技术架构
 
-- 业务逻辑、VRChat 协议、存储和后台任务全部由约 30 个 crate 组成的 Rust 工作区负责，React 19 界面只负责渲染
+- 业务逻辑、VRChat 协议、存储和后台任务全部由约 30 个 crate 组成的 Rust 工作区负责，由 Rune 绘制的界面只负责渲染
 - 桌面版、无头模式、MCP 服务器和 AI 助手共用同一套运行时
-- Rust 与界面之间的 IPC 全部带类型，TypeScript 绑定由 Rust 自动生成
+- 不使用 WebView：界面同样由 Rust 编写，直接调用运行时
 - 分层边界由 CI 中的架构测试强制保证
 - VR 悬浮层原生渲染，同时支持 OpenVR 和 OpenXR
 
@@ -113,27 +116,15 @@ macOS 首次启动如被系统拦截，请前往 **系统设置 → 隐私与安
 
 以下步骤适用于参与开发或在本地自行构建 VRCX-0。参与贡献前，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-依赖：Node.js ≥ 24.10、npm ≥ 11.5，以及通过 rustup 安装的稳定版 Rust 工具链。
+依赖：通过 rustup 安装的稳定版 Rust 工具链。
 Windows 用户还需安装 **Visual Studio Build Tools**，并勾选 **"使用 C++ 的桌面开发"**。
-Linux 用户还需安装 Tauri [环境准备](https://v2.tauri.app/start/prerequisites/#linux) 中列出的系统依赖。
+Linux 用户还需安装以下系统依赖（Debian / Ubuntu 包名）：`clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`。
 
 ```bash
-git clone https://github.com/Map1en/VRCX-0
+git clone https://github.com/blockgameentity/VRCX-0
 cd VRCX-0
 
-npm install
-```
-
-启动开发服务器：
-
-```bash
-npm run tauri:dev
-```
-
-构建发布版（跳过签名和安装包）：
-
-```bash
-npm run tauri:build -- --no-sign --no-bundle
+cargo run --release -p vrcx-0-gui-rune
 ```
 
 ## 许可

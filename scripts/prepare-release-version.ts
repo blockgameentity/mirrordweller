@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url';
 
 const rootDir = path.join(import.meta.dirname, '..');
 const VERSIONED_CRATES = [
-    { manifest: 'src-tauri/Cargo.toml', lockName: 'vrcx-0' },
+    { manifest: 'crates/gui-rune/Cargo.toml', lockName: 'vrcx-0-gui-rune' },
+    { manifest: 'crates/headless/Cargo.toml', lockName: 'vrcx-0-headless' },
     { manifest: 'crates/logger/Cargo.toml', lockName: 'vrcx-0-logger' }
 ];
 const RELEASE_VERSION_PATTERN =
@@ -74,20 +75,6 @@ function replaceVersion(
 }
 
 function syncVersionToManifests(buildVersion: string, root = rootDir): void {
-    const tauriConfigPath = path.join(root, 'src-tauri', 'tauri.conf.json');
-    const parsedTauriConfig: unknown = JSON.parse(
-        fs.readFileSync(tauriConfigPath, 'utf8')
-    );
-    if (!parsedTauriConfig || typeof parsedTauriConfig !== 'object') {
-        throw new Error('Invalid src-tauri/tauri.conf.json');
-    }
-    const tauriConfig = parsedTauriConfig as Record<string, unknown>;
-    tauriConfig.version = buildVersion;
-    fs.writeFileSync(
-        tauriConfigPath,
-        `${JSON.stringify(tauriConfig, null, 4)}\n`
-    );
-
     for (const crate of VERSIONED_CRATES) {
         const manifestPath = path.join(root, crate.manifest);
         fs.writeFileSync(

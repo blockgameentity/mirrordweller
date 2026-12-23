@@ -10,7 +10,7 @@ Thanks for your interest in VRCX-0. Please read this before opening a pull reque
 
 Small, focused fixes (clear bugs, typos, localization, obvious correctness issues) are always welcome and don't need a prior issue.
 
-For localization work, download a DevKit build from the [package-devkit workflow](https://github.com/Map1en/VRCX-0/actions/workflows/devkit.yml) and use it to load local translations for review. Please also check the [localization glossary](src/localization/GLOSSARY.md) to keep domain terms consistent.
+Translations live in `crates/gui-rune/locales/`: `<language>.json` and, for newer strings, `ui/<language>.json`. To see your changes without signing in, draw a page with `VRCX_0_LANGUAGE=<language> cargo run -p vrcx-0-gui-rune -- --snap page.png`. Please also check the [localization glossary](crates/gui-rune/locales/GLOSSARY.md) to keep domain terms consistent.
 
 ## Using AI to write your PR
 

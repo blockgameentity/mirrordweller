@@ -1,22 +1,13 @@
 {
-    "files": [],
-    "references": [
-        {
-            "path": "./tsconfig.app.json"
-        },
-        {
-            "path": "./tsconfig.node.json"
-        }
-    ],
     "compilerOptions": {
-        "composite": true,
+        "lib": ["esnext"],
         "module": "ESNext",
-        "target": "ESNext",
-        "skipLibCheck": true,
         "moduleResolution": "bundler",
         "noEmit": true,
-        "paths": {
-            "@/*": ["./src/*"]
-        }
-    }
+        "skipLibCheck": true,
+        "target": "ESNext",
+        "types": ["node"]
+    },
+    "include": ["vitest.config.mts", "scripts/**/*.ts"],
+    "exclude": ["node_modules", "target"]
 }

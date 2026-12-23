@@ -1,9 +1,7 @@
 {
     "recommendations": [
         "rust-lang.rust-analyzer",
-        "tauri-apps.tauri-vscode",
         "lokalise.i18n-ally",
-        "oxc.oxc-vscode",
-        "bradlc.vscode-tailwindcss"
+        "oxc.oxc-vscode"
     ]
 }

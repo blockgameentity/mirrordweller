@@ -1,202 +1,202 @@
 {
-  "notifications": {
-    "has_joined": "a rejoint",
-    "has_left": "est parti",
-    "joined_with_others": "et {count} autre(s) ont rejoint",
-    "left_with_others": "et {count} autre(s) sont parti(e)s",
-    "is_joining": "est en train de rejoindre",
-    "gps": "est dans {location}",
-    "online": "s'est connecté",
-    "online_location": "s'est connecté à {location}",
-    "offline": "s'est déconnecté",
-    "status_update": "a maintenant le statut {status} {description}",
-    "avatar_change": "a changé pour l'avatar {avatar}",
-    "friend": "est maintenant votre ami",
-    "unfriend": "n'est plus votre ami",
-    "display_name": "a changé son nom en {displayName}",
-    "trust_level": "Le rang de confiance est désormais {trustLevel}",
-    "bio": "a modifié sa biographie",
-    "invite": "vous a invité à {location} {message}",
-    "request_invite": "a demandé une invitation {message}",
-    "invite_response": "a répondu à votre invitation {message}",
-    "request_invite_response": "a répondu à votre demande d'invitation {message}",
-    "friend_request": "vous a envoyé une demande d'ami",
-    "group_announcement_title": "Annonce de groupe",
-    "group_event_created_title": "Événement de groupe créé",
-    "group_event_starting_title": "Début de l'événement de groupe",
-    "group_informative_title": "Information de groupe",
-    "group_invite_title": "Invitation de groupe",
-    "group_join_request_title": "Demande d'adhésion au groupe",
-    "group_transfer_request_title": "Demande de transfert de groupe",
-    "group_left": "Vous ne faites plus partie de ce groupe",
-    "group_member_updated": "Votre adhésion à ce groupe a été mise à jour",
-    "group_member_roles": "Vos rôles sont maintenant {roles}",
-    "group_role_updated": "Le rôle {role} a été modifié",
-    "group_queue_ready_title": "File d'attente d'instance prête",
-    "group_instance_opened": "Créé une nouvelle instance",
-    "group_instance_opened_location": "Créé une nouvelle instance: {location}",
-    "group_instances_opened": "Créé {count} nouvelles instances",
-    "instance_closed_title": "Instance fermée",
-    "event_title": "Événement",
-    "external_title": "Appplication externe",
-    "video_play_title": "Lecture vidéo",
-    "tracker_title": "Traqueur",
-    "tracker_disconnected": "déconnecté",
-    "tracker_disconnected_battery": "déconnecté · dernière batterie {percent}%",
-    "trackers_disconnected": "{count} déconnectés",
-    "blocked_player_joined": "Un utilisateur bloqué a rejoint l'instance",
-    "blocked_player_left": "Un utilisateur bloqué a quitté l'instance",
-    "muted_player_joined": "Un utilisateur masqué a rejoint l'instance",
-    "muted_player_left": "Un utilisateur masqué a quitté l'instance"
-  },
-  "status_bar": {
-    "instance_queue_ready_to_join": "Instance prête, vous pouvez rejoindre {location}"
-  },
-  "overlay": {
-    "footer": {
-      "players": "{count} utilisateurs",
-      "instance_duration": "Instance {duration}",
-      "online_duration": "En ligne {duration}"
+    "notifications": {
+        "has_joined": "a rejoint",
+        "has_left": "est parti",
+        "joined_with_others": "et {count} autre(s) ont rejoint",
+        "left_with_others": "et {count} autre(s) sont parti(e)s",
+        "is_joining": "est en train de rejoindre",
+        "gps": "est dans {location}",
+        "online": "s'est connecté",
+        "online_location": "s'est connecté à {location}",
+        "offline": "s'est déconnecté",
+        "status_update": "a maintenant le statut {status} {description}",
+        "avatar_change": "a changé pour l'avatar {avatar}",
+        "friend": "est maintenant votre ami",
+        "unfriend": "n'est plus votre ami",
+        "display_name": "a changé son nom en {displayName}",
+        "trust_level": "Le rang de confiance est désormais {trustLevel}",
+        "bio": "a modifié sa biographie",
+        "invite": "vous a invité à {location} {message}",
+        "request_invite": "a demandé une invitation {message}",
+        "invite_response": "a répondu à votre invitation {message}",
+        "request_invite_response": "a répondu à votre demande d'invitation {message}",
+        "friend_request": "vous a envoyé une demande d'ami",
+        "group_announcement_title": "Annonce de groupe",
+        "group_event_created_title": "Événement de groupe créé",
+        "group_event_starting_title": "Début de l'événement de groupe",
+        "group_informative_title": "Information de groupe",
+        "group_invite_title": "Invitation de groupe",
+        "group_join_request_title": "Demande d'adhésion au groupe",
+        "group_transfer_request_title": "Demande de transfert de groupe",
+        "group_left": "Vous ne faites plus partie de ce groupe",
+        "group_member_updated": "Votre adhésion à ce groupe a été mise à jour",
+        "group_member_roles": "Vos rôles sont maintenant {roles}",
+        "group_role_updated": "Le rôle {role} a été modifié",
+        "group_queue_ready_title": "File d'attente d'instance prête",
+        "group_instance_opened": "Créé une nouvelle instance",
+        "group_instance_opened_location": "Créé une nouvelle instance: {location}",
+        "group_instances_opened": "Créé {count} nouvelles instances",
+        "instance_closed_title": "Instance fermée",
+        "event_title": "Événement",
+        "external_title": "Appplication externe",
+        "video_play_title": "Lecture vidéo",
+        "tracker_title": "Traqueur",
+        "tracker_disconnected": "déconnecté",
+        "tracker_disconnected_battery": "déconnecté · dernière batterie {percent}%",
+        "trackers_disconnected": "{count} déconnectés",
+        "blocked_player_joined": "Un utilisateur bloqué a rejoint l'instance",
+        "blocked_player_left": "Un utilisateur bloqué a quitté l'instance",
+        "muted_player_joined": "Un utilisateur masqué a rejoint l'instance",
+        "muted_player_left": "Un utilisateur masqué a quitté l'instance"
     },
-    "generic_instance_location": "une instance",
-    "discord": {
-      "title": {
-        "invite": "Invitation de {name}",
-        "request_invite": "Demande d'invitation de {name}",
-        "invite_response": "Réponse à l'invitation de {name}",
-        "request_invite_response": "Réponse à la demande d'invitation de {name}",
-        "gps": "Position de {name}",
-        "status": "{name} a changé de statut",
-        "avatar_change": "{name} a changé d'avatar",
-        "online": "{name} s'est connecté",
-        "offline": "{name} s'est déconnecté"
-      }
-    }
-  },
-  "dialog": {
-    "new_instance": {
-      "access_type_public": "Public",
-      "access_type_invite": "Invitation",
-      "access_type_invite_plus": "Invitation+",
-      "access_type_friend": "Amis",
-      "access_type_friend_plus": "Amis+",
-      "access_type_group": "Groupe",
-      "group_access_type_public": "Public",
-      "group_access_type_plus": "Groupe+",
-      "group_access_type_members": "Membres"
+    "status_bar": {
+        "instance_queue_ready_to_join": "Instance prête, vous pouvez rejoindre {location}"
     },
-    "user": {
-      "status": {
-        "online": "En ligne",
-        "join_me": "Rejoignez-moi",
-        "ask_me": "Demandez-moi",
-        "busy": "Ne pas déranger",
-        "active": "Actif",
-        "offline": "Hors ligne"
-      }
-    }
-  },
-  "view": {
-    "settings": {
-      "discord_presence": {
-        "rpc": {
-          "desktop": "Bureau",
-          "vr": "VR",
-          "private_world": "Monde privé"
+    "overlay": {
+        "footer": {
+            "players": "{count} utilisateurs",
+            "instance_duration": "Instance {duration}",
+            "online_duration": "En ligne {duration}"
+        },
+        "generic_instance_location": "une instance",
+        "discord": {
+            "title": {
+                "invite": "Invitation de {name}",
+                "request_invite": "Demande d'invitation de {name}",
+                "invite_response": "Réponse à l'invitation de {name}",
+                "request_invite_response": "Réponse à la demande d'invitation de {name}",
+                "gps": "Position de {name}",
+                "status": "{name} a changé de statut",
+                "avatar_change": "{name} a changé d'avatar",
+                "online": "{name} s'est connecté",
+                "offline": "{name} s'est déconnecté"
+            }
         }
-      }
-    }
-  },
-  "desktop_widget": {
-    "title": "Overlay du bureau",
-    "menu": {
-      "pin": "Toujours en haut",
-      "click_through": "Cliquer à travers",
-      "close": "Fermer"
     },
-    "tray": {
-      "turn_on": "Activer",
-      "show": "Mettre au premier plan"
-    }
-  },
-  "nativeShell": {
-    "tray": {
-      "open": "Ouvrir VRCX-0",
-      "backgroundMode": "Mode arrière-plan",
-      "lock": "Verrouiller",
-      "doNotDisturb": "Ne pas déranger",
-      "doNotDisturbOneHour": "1 heure",
-      "doNotDisturbThreeHours": "3 heures",
-      "doNotDisturbUntilStopped": "Jusqu'à désactivation",
-      "doNotDisturbTurnOff": "Désactiver",
-      "gameIsolation": "Isolation du jeu",
-      "rebuildUi": "Recharger l'interface",
-      "sidebarMode": "Mode barre latérale",
-      "disableTheme": "Désactiver le thème",
-      "exit": "Quitter",
-      "realtimeReconnecting": "Connexion en temps réel perdue, reconnexion en cours"
+    "dialog": {
+        "new_instance": {
+            "access_type_public": "Public",
+            "access_type_invite": "Invitation",
+            "access_type_invite_plus": "Invitation+",
+            "access_type_friend": "Amis",
+            "access_type_friend_plus": "Amis+",
+            "access_type_group": "Groupe",
+            "group_access_type_public": "Public",
+            "group_access_type_plus": "Groupe+",
+            "group_access_type_members": "Membres"
+        },
+        "user": {
+            "status": {
+                "online": "En ligne",
+                "join_me": "Rejoignez-moi",
+                "ask_me": "Demandez-moi",
+                "busy": "Ne pas déranger",
+                "active": "Actif",
+                "offline": "Hors ligne"
+            }
+        }
     },
-    "notification": {
-      "backgroundModeStarted": {
-        "title": "Mode arrière-plan démarré",
-        "body": "VRCX-0 s'exécute en mode arrière-plan."
-      },
-      "authFailure": {
-        "title": "La connexion VRChat a expiré",
-        "body": "Reconnectez-vous pour continuer."
-      }
+    "view": {
+        "settings": {
+            "discord_presence": {
+                "rpc": {
+                    "desktop": "Bureau",
+                    "vr": "VR",
+                    "private_world": "Monde privé"
+                }
+            }
+        }
     },
-    "menu": {
-      "app": {
-        "about": "À propos de VRCX-0",
-        "settings": "Paramètres...",
-        "checkUpdates": "Rechercher des mises à jour",
-        "restart": "Redémarrer VRCX-0",
-        "startBackgroundMode": "Passer en mode arrière-plan",
-        "logout": "Se déconnecter",
-        "quit": "Quitter VRCX-0"
-      },
-      "view": {
-        "title": "Affichage",
-        "notificationCenter": "Centre de notifications",
-        "quickSearch": "Recherche rapide",
-        "directAccess": "Accès direct",
-        "toggleNav": "Afficher/Masquer la navigation",
-        "toggleFriendsSidebar": "Afficher/Masquer la barre latérale des amis",
-        "customNav": "Personnaliser la navigation",
-        "themes": "Thème",
-        "zoomIn": "Zoom avant",
-        "zoomOut": "Zoom arrière",
-        "resetZoom": "Réinitialiser le zoom"
-      },
-      "tools": {
-        "title": "Outils",
-        "allTools": "Tous les outils..."
-      },
-      "edit": {
-        "title": "Édition",
-        "undo": "Annuler",
-        "redo": "Rétablir",
-        "cut": "Couper",
-        "copy": "Copier",
-        "paste": "Coller",
-        "selectAll": "Tout sélectionner"
-      },
-      "window": {
-        "title": "Fenêtre",
-        "minimize": "Réduire",
-        "maximize": "Agrandir",
-        "close": "Fermer la fenêtre"
-      },
-      "help": {
-        "title": "Aide",
-        "changelog": "Journal des modifications",
-        "keyboardShortcuts": "Raccourcis clavier",
-        "sendFeedback": "Envoyer un retour",
-        "reportIssue": "Signaler un problème sur GitHub",
-        "openDevtools": "Ouvrir les DevTools",
-        "supportVrcx": "Soutenir VRCX-0"
-      }
+    "desktop_widget": {
+        "title": "Overlay du bureau",
+        "menu": {
+            "pin": "Toujours en haut",
+            "click_through": "Cliquer à travers",
+            "close": "Fermer"
+        },
+        "tray": {
+            "turn_on": "Activer",
+            "show": "Mettre au premier plan"
+        }
+    },
+    "nativeShell": {
+        "tray": {
+            "open": "Ouvrir VRCX-0",
+            "backgroundMode": "Mode arrière-plan",
+            "lock": "Verrouiller",
+            "doNotDisturb": "Ne pas déranger",
+            "doNotDisturbOneHour": "1 heure",
+            "doNotDisturbThreeHours": "3 heures",
+            "doNotDisturbUntilStopped": "Jusqu'à désactivation",
+            "doNotDisturbTurnOff": "Désactiver",
+            "gameIsolation": "Isolation du jeu",
+            "rebuildUi": "Recharger l'interface",
+            "sidebarMode": "Mode barre latérale",
+            "disableTheme": "Désactiver le thème",
+            "exit": "Quitter",
+            "realtimeReconnecting": "Connexion en temps réel perdue, reconnexion en cours"
+        },
+        "notification": {
+            "backgroundModeStarted": {
+                "title": "Mode arrière-plan démarré",
+                "body": "VRCX-0 s'exécute en mode arrière-plan."
+            },
+            "authFailure": {
+                "title": "La connexion VRChat a expiré",
+                "body": "Reconnectez-vous pour continuer."
+            }
+        },
+        "menu": {
+            "app": {
+                "about": "À propos de VRCX-0",
+                "settings": "Paramètres...",
+                "checkUpdates": "Rechercher des mises à jour",
+                "restart": "Redémarrer VRCX-0",
+                "startBackgroundMode": "Passer en mode arrière-plan",
+                "logout": "Se déconnecter",
+                "quit": "Quitter VRCX-0"
+            },
+            "view": {
+                "title": "Affichage",
+                "notificationCenter": "Centre de notifications",
+                "quickSearch": "Recherche rapide",
+                "directAccess": "Accès direct",
+                "toggleNav": "Afficher/Masquer la navigation",
+                "toggleFriendsSidebar": "Afficher/Masquer la barre latérale des amis",
+                "customNav": "Personnaliser la navigation",
+                "themes": "Thème",
+                "zoomIn": "Zoom avant",
+                "zoomOut": "Zoom arrière",
+                "resetZoom": "Réinitialiser le zoom"
+            },
+            "tools": {
+                "title": "Outils",
+                "allTools": "Tous les outils..."
+            },
+            "edit": {
+                "title": "Édition",
+                "undo": "Annuler",
+                "redo": "Rétablir",
+                "cut": "Couper",
+                "copy": "Copier",
+                "paste": "Coller",
+                "selectAll": "Tout sélectionner"
+            },
+            "window": {
+                "title": "Fenêtre",
+                "minimize": "Réduire",
+                "maximize": "Agrandir",
+                "close": "Fermer la fenêtre"
+            },
+            "help": {
+                "title": "Aide",
+                "changelog": "Journal des modifications",
+                "keyboardShortcuts": "Raccourcis clavier",
+                "sendFeedback": "Envoyer un retour",
+                "reportIssue": "Signaler un problème sur GitHub",
+                "openDevtools": "Ouvrir les DevTools",
+                "supportVrcx": "Soutenir VRCX-0"
+            }
+        }
     }
-  }
 }
