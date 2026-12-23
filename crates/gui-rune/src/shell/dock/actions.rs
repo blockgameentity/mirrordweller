@@ -52,7 +52,11 @@ pub fn set_status(s: &mut State, status: Option<String>, text: Option<String>, d
         move |s, result: Result<Value, String>, _tx| match result {
             Ok(body) if s.store.me() == account => {
                 if body.get("id").is_some() {
-                    slice::edit(s, |sh| sh.self_extra = body);
+                    let base = s.store.session.as_ref().map(|it| it.user.clone());
+                    slice::edit(s, |sh| {
+                        sh.self_extra = body;
+                        sh.self_base = base.unwrap_or_default();
+                    });
                 }
                 s.ui.toasts.success(i18n::display(done));
             }
@@ -65,7 +69,7 @@ pub fn set_status(s: &mut State, status: Option<String>, text: Option<String>, d
 /// The saved status presets.
 #[must_use]
 pub fn presets(sh: &slice::Shell) -> Vec<(String, Option<String>)> {
-    crate::shell::config::get(sh, "VRCX_statusPresets")
+    crate::shell::config::get(sh, crate::shell::config::STATUS_PRESETS)
         .and_then(|raw| serde_json::from_str::<Vec<Value>>(raw).ok())
         .unwrap_or_default()
         .iter()

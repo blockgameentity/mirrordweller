@@ -65,7 +65,7 @@ fn hiding_favourites_keeps_the_ones_sharing_an_instance() {
 fn my_instance_is_shared_with_a_single_friend() {
     let mut observed = person("seen", "private");
     observed.with_me = true;
-    let people = vec![observed, person("alone", "wrld_y:1")];
+    let people = [observed, person("alone", "wrld_y:1")];
     let candidates: Vec<&Person> = people.iter().collect();
     let groups = shared(&candidates, "wrld_x:1");
     assert_eq!(groups.len(), 1);
@@ -131,11 +131,9 @@ fn the_newest_arrival_sorts_first_by_time_in_instance() {
 
 #[test]
 fn worlds_put_mine_first_then_the_busiest() {
-    let people = vec![
-        person("a", "wrld_b:1"),
+    let people = [person("a", "wrld_b:1"),
         person("b", "wrld_b:2"),
-        person("c", "wrld_a:1"),
-    ];
+        person("c", "wrld_a:1")];
     let list: Vec<&Person> = people.iter().collect();
     let groups = worlds(&list, "wrld_a:1", str::to_owned);
     assert_eq!(groups[0].world_id, "wrld_a");

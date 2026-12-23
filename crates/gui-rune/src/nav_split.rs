@@ -107,27 +107,6 @@ pub fn menu_items(layout: &[Entry]) -> Vec<MenuItem> {
     items
 }
 
-/// `getNavShortcutEntries`: the first nine visible rows, folders flattened,
-/// each with its `1`–`9` position.
-#[must_use]
-pub fn shortcut_entries(menu: &[MenuItem]) -> Vec<(usize, &MenuItem)> {
-    let mut out = Vec::new();
-    for item in menu {
-        let rows: &[MenuItem] = if item.children.is_empty() {
-            std::slice::from_ref(item)
-        } else {
-            &item.children
-        };
-        for row in rows {
-            out.push((out.len() + 1, row));
-            if out.len() == POSITION_LIMIT {
-                return out;
-            }
-        }
-    }
-    out
-}
-
 #[path = "nav_part.rs"]
 mod part;
 pub use part::*;

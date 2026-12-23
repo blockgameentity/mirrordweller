@@ -108,15 +108,6 @@ pub fn sanitize_feed_types(values: &[String]) -> Vec<String> {
     out
 }
 
-/// `sanitizeFeedViewMode`.
-#[must_use]
-pub fn sanitize_view_mode(value: Option<&str>) -> &'static str {
-    match value {
-        Some("columns") => "columns",
-        _ => "table",
-    }
-}
-
 /// `sanitizeFeedColumnConfig`: a column needs a title and at least one known
 /// type; without them it is dropped, which is why a saved list can shrink.
 #[must_use]
@@ -147,13 +138,6 @@ pub fn sanitize_column(
             feed_types,
         },
     })
-}
-
-/// `MAX_FEED_COLUMNS`: a saved layout keeps its first eight columns.
-#[must_use]
-pub fn clamp_columns(mut columns: Vec<Column>) -> Vec<Column> {
-    columns.truncate(MAX_COLUMNS);
-    columns
 }
 
 /// `createFeedColumnConfig`: a new column with the patch applied, its types
@@ -225,14 +209,6 @@ pub fn excluded_select_value(scope: &FriendScope) -> &'static str {
     }
 }
 
-/// `withExcludedFavoriteGroups`: setting or clearing the exclusion.
-#[must_use]
-pub fn with_excluded(scope: &FriendScope, excluded: Option<GroupSelection>) -> FriendScope {
-    let mut next = scope.clone();
-    next.excluded_favorite_group_keys = excluded;
-    next
-}
-
 /// The column density presets, `feedColumnsDensity.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Density {
@@ -241,14 +217,6 @@ pub enum Density {
 }
 
 impl Density {
-    /// `sanitizeFeedColumnDensity`.
-    #[must_use]
-    pub fn sanitize(value: Option<&str>) -> Self {
-        match value {
-            Some("dense") => Self::Dense,
-            _ => Self::Compact,
-        }
-    }
 
     /// The configuration `getFeedColumnDensityConfig` returns.
     #[must_use]
@@ -288,7 +256,3 @@ pub const DENSITY_OPTIONS: [(&str, &str); 2] = [
 #[cfg(test)]
 #[path = "feedcolumns_tests.rs"]
 mod tests;
-
-#[path = "feedcolumnscope.rs"]
-mod scope;
-pub use scope::*;

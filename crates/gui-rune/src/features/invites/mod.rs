@@ -9,6 +9,9 @@ use crate::entitydialog::Kind;
 use crate::state::State;
 
 mod body;
+mod closed;
+mod demo;
+mod menu;
 mod boop;
 mod boop_view;
 mod common;
@@ -16,8 +19,6 @@ mod compose;
 mod compose_view;
 pub(crate) mod config;
 mod history;
-mod history_chart;
-mod history_details;
 mod history_model;
 mod history_view;
 mod invite;
@@ -32,7 +33,13 @@ mod translate;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use common::{can_invite, concrete, current_location, field, vrchat_json};
+pub(crate) use common::{concrete, current_location, field, may_invite, vrchat_json};
+pub use demo::{
+    demo_boop, demo_invite, demo_launch, demo_messages, demo_past_details, demo_past_instances,
+    demo_picker,
+};
+pub use menu::{launch_menu, launch_menu_closing};
+pub(crate) use menu::join;
 pub(crate) use compose::{Picked, Use};
 pub(crate) use templates::MessageKind;
 
@@ -49,6 +56,8 @@ pub struct Slice {
     draft: rune::TextEdit,
     /// Tells a late answer that its dialog has since been replaced.
     generation: u64,
+    /// `world:instance` of the group instances that are closed.
+    closed: std::collections::HashSet<String>,
 }
 
 impl Slice {
@@ -58,7 +67,7 @@ impl Slice {
     }
 }
 
-pub static FEATURE: Feature = Feature { overlays, ..Feature::named("invites") };
+pub static FEATURE: Feature = Feature { overlays, on_event: closed::on_event, ..Feature::named("invites") };
 
 /// Invites `user_ids` to `location` (empty: where the user is now). With nobody
 /// named, asks whom to invite.
@@ -89,7 +98,19 @@ pub fn request_invite(s: &mut State, user_id: &str, name: &str, with_message: bo
 
 /// Opens the launch dialog for `location`.
 pub fn launch(s: &mut State, location: &str, tx: &mut Tx) {
-    launch::open(s, location, tx);
+    launch::open(s, location, launch::Given::default(), tx);
+}
+
+/// The launch dialog for a link that brought its own short name or launch token, which
+/// some instances cannot be joined without.
+pub fn launch_linked(
+    s: &mut State,
+    location: &str,
+    short_name: String,
+    token: String,
+    tx: &mut Tx,
+) {
+    launch::open(s, location, launch::Given { short_name, token }, tx);
 }
 
 /// Opens the emoji picker for a boop.

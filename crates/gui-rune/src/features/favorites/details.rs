@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
+use vrcx_0_application::social::VrchatGroupProfileInput;
 use vrcx_0_runtime_host_desktop::local_data::{AvatarGetInput, WorldGetInput};
 
 use super::host::answer;
@@ -26,6 +27,7 @@ pub struct Details {
     pub users: BTreeMap<String, Value>,
     /// World names for where friends are.
     pub world_names: BTreeMap<String, String>,
+    pub group_names: BTreeMap<String, String>,
 }
 
 /// Whether an object says anything worth drawing.
@@ -76,6 +78,14 @@ fn friends(s: &mut State, ids: Vec<String>) {
         .map(|location| parse_location(location).world_id)
         .filter(|id| !id.is_empty())
         .collect();
+    let in_groups: BTreeSet<String> = ids
+        .iter()
+        .filter_map(|id| s.store.roster.friends.get(id)?.instance())
+        .filter_map(|location| parse_location(location).group_id)
+        .collect();
+    for group_id in in_groups {
+        group_name(s, group_id);
+    }
     for world_id in here {
         world_name(s, world_id);
     }
@@ -119,6 +129,26 @@ fn world_name(s: &mut State, world_id: String) {
             if let Ok(world) = result {
                 let name = world["name"].as_str().unwrap_or_default().to_owned();
                 s.features.favorites.details.world_names.insert(world_id, name);
+            }
+        },
+    );
+}
+
+fn group_name(s: &mut State, group_id: String) {
+    let details = &mut s.features.favorites.details;
+    if details.group_names.contains_key(&group_id) {
+        return;
+    }
+    details.group_names.insert(group_id.clone(), String::new());
+    let input = VrchatGroupProfileInput { group_id: group_id.clone(), include_roles: false };
+    s.backend.call(
+        "app__vrchat_group_profile_get",
+        move |host| async move { answer(host.groups().get(input).await) },
+        move |s, result: Result<Value, String>, _| {
+            // Without an answer the location is shown without its group.
+            if let Ok(group) = result {
+                let name = group["name"].as_str().unwrap_or_default().to_owned();
+                s.features.favorites.details.group_names.insert(group_id, name);
             }
         },
     );

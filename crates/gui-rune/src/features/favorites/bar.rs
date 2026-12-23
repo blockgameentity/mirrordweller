@@ -2,8 +2,8 @@
 
 use rune::{row, text, El, TextEdit, Tx};
 use rune_kit::{
-    Button, ButtonVariant, Kit, Menu, MenuItem, SegmentedControl, Select, SelectAppearance,
-    TextInput,
+    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Select,
+    SelectAppearance, TextInput,
 };
 
 use super::items::Item;
@@ -35,11 +35,10 @@ fn search(s: &State, k: &Kit, kind: Kind) -> El {
         Kind::World => "view.favorite.worlds.search",
         Kind::Friend => "common.actions.search",
     };
-    TextInput::new(&page.search)
-        .placeholder(&say(placeholder))
-        .width(Some(180.0))
+    let mut input = TextInput::new(&page.search)
+        .placeholder(say(placeholder))
+        .width(Some(160.0))
         .leading_icon(&icons::SEARCH)
-        .clear_button()
         .on_change(move |s: &mut State, tx| {
             let page = &mut s.features.favorites.pages[kind as usize];
             page.clear_selection();
@@ -47,11 +46,15 @@ fn search(s: &State, k: &Kit, kind: Kind) -> El {
             if page.query().is_some() {
                 super::synced(s, tx);
             }
-        })
-        .build(k)
+        });
+    if !page.search.text.is_empty() {
+        input = input.clear_button();
+    }
+    input
         .on_edit(move |s: &mut State| -> &mut TextEdit {
             &mut s.features.favorites.pages[kind as usize].search
         })
+        .build(k)
         .key("favorites-search")
 }
 
@@ -66,8 +69,9 @@ fn sort(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
     let ordering = s.features.favorites.pages[kind as usize].ordering;
     let id = "favorites-sort";
     Select::new(id, &labels)
+        .label(say("dialog.previous_instances.label.sort_by"))
         .appearance(SelectAppearance::Field)
-        .width(150.0)
+        .width(labels.iter().map(|label| label.chars().count() as f32 * 6.8 + 36.0).fold(140.0, f32::max))
         .current(Some(&current))
         .open(s.ui.is_open(id) && !ordering)
         .on_toggle(move |s: &mut State| s.ui.toggle(id))
@@ -84,45 +88,57 @@ fn sort(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
         .build(k, layer)
 }
 
-pub fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
-    let mut items = vec![search(s, k, kind)];
+/// What the list is searched by and how it is drawn.
+fn view_menu(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
+    let id = "favorites-view";
+    let label = say("view.friends_locations.density");
+    let trigger = IconButton::new(&icons::SLIDERS_HORIZONTAL)
+        .variant(IconButtonVariant::GhostMuted)
+        .label(label.clone())
+        .help(label.clone())
+        .on_press(move |s: &mut State| s.ui.toggle(id))
+        .build(k)
+        .key(id)
+        .shrink();
+    let mut menu = Menu::new(id)
+        .trigger(trigger)
+        .open(s.ui.is_open(id))
+        .on_close(|s: &mut State| s.ui.open = None);
     if kind == Kind::World {
         let by_tag = s.features.favorites.pages[kind as usize].by_tag;
-        let modes = [
-            say("view.favorite.worlds.search_mode_name"),
-            say("view.favorite.worlds.search_mode_tag"),
-        ];
-        let modes: Vec<&str> = modes.iter().map(String::as_str).collect();
-        items.push(
-            SegmentedControl::new(&modes, Some(usize::from(by_tag)))
-                .on_pick(move |s: &mut State, at, tx| {
+        menu = menu.group_label(i18n::display("view.favorite.worlds.search_mode"));
+        for (tagged, key) in [
+            (false, "view.favorite.worlds.search_mode_name"),
+            (true, "view.favorite.worlds.search_mode_tag"),
+        ] {
+            menu = menu.item(MenuItem::new(say(key)).checked(by_tag == tagged).on_select_tx(
+                move |s: &mut State, tx| {
+                    s.ui.open = None;
                     let page = &mut s.features.favorites.pages[kind as usize];
-                    page.by_tag = at == 1;
+                    page.by_tag = tagged;
                     page.clear_selection();
                     super::synced(s, tx);
-                })
-                .build(k)
-                .key("favorites-search-mode"),
-        );
+                },
+            ));
+        }
+        menu = menu.separator();
     }
-    items.push(rune::el().grow(1.0));
-    items.push(sort(s, k, layer, kind));
-    if kind != Kind::Friend {
-        let labels: Vec<String> = DENSITY_OPTIONS.iter().map(|(_, key)| say(key)).collect();
-        let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-        let current = s.features.favorites.prefs.density[kind as usize];
-        let at = DENSITY_OPTIONS.iter().position(|(value, _)| *value == current.key());
-        items.push(
-            SegmentedControl::new(&labels, at)
-                .label(say("view.friends_locations.density"))
-                .on_pick(move |s: &mut State, at, _| {
-                    let density = if at == 0 { Density::Standard } else { Density::Compact };
-                    super::prefs::set_density(s, kind, density);
-                })
-                .build(k)
-                .key("favorites-density"),
-        );
+    menu = menu.group_label(label);
+    let current = s.features.favorites.prefs.density[kind as usize];
+    let densities = [Density::Standard, Density::Compact];
+    for ((value, key), density) in DENSITY_OPTIONS.into_iter().zip(densities) {
+        menu = menu.item(MenuItem::new(say(key)).checked(value == current.key()).on_select_tx(
+            move |s: &mut State, _| {
+                s.ui.open = None;
+                super::prefs::set_density(s, kind, density);
+            },
+        ));
     }
+    menu.build(k, layer)
+}
+
+pub fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
+    let items = vec![search(s, k, kind), rune::el().grow(1.0), sort(s, k, layer, kind), view_menu(s, k, layer, kind)];
     filter_bar(items).flex_wrap()
 }
 

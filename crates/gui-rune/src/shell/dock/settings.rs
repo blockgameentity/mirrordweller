@@ -8,6 +8,7 @@ use rune_kit::{Popover, Select, SelectAppearance, Switch};
 use super::facts;
 use super::model::FavoriteSet;
 use super::prefs::{self, Sort};
+use crate::features::desktop::autohide;
 use crate::i18n;
 use crate::shell::config;
 use crate::shell::slice::{self, Shell};
@@ -46,6 +47,36 @@ fn switch(k: &Kit, label_key: &str, key: &'static str, on: bool, stored: bool) -
                 .on_toggle(move |s: &mut State| store(s, key, (!stored).to_string()))
                 .build(k)
                 .key(key),
+        )
+}
+
+/// Hides the sidebar window at the screen's edge; only where the host can.
+fn auto_hide(k: &Kit) -> El {
+    let on = autohide::enabled();
+    let label = i18n::display("side_panel.settings.auto_hide.label");
+    let about = i18n::display(if autohide::paused() {
+        "side_panel.settings.auto_hide.paused"
+    } else {
+        "side_panel.settings.auto_hide.description"
+    });
+    row()
+        .w_full()
+        .gap(8.0)
+        .items_center()
+        .child(
+            col()
+                .grow(1.0)
+                .w(0.0)
+                .gap(2.0)
+                .child(text(label.clone()).font(k.ty.ui).color(k.c.text_base))
+                .child(text(about).font(k.ty.small).color(k.c.text_faint).w_full().wrap()),
+        )
+        .child(
+            Switch::new(on)
+                .label(label)
+                .on_toggle(move |s: &mut State| autohide::set_enabled(s, !on))
+                .build(k)
+                .key("auto-hide"),
         )
 }
 
@@ -166,7 +197,11 @@ fn body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             s.ui.open = None;
             super::actions::refresh_friends(s);
         }))
-        .child(heading(k, "side_panel.settings.display"))
+        .child(heading(k, "side_panel.settings.display"));
+    if autohide::offered(s) {
+        out = out.child(auto_hide(k));
+    }
+    out = out
         .child(switch(
             k,
             "side_panel.settings.group_by_instance",

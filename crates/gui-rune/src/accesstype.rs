@@ -74,6 +74,13 @@ impl AccessType {
     }
 }
 
+
+/// What people call an access type ("Group+"), from the name in a location
+/// ("groupPlus"). A name nobody knows stays as it is.
+#[must_use]
+pub fn name(raw: &str) -> String {
+    AccessType::parse(raw).map_or_else(|| raw.to_owned(), |kind| kind.label().to_owned())
+}
 #[cfg(test)]
 #[path = "accesstype_tests.rs"]
 mod tests;

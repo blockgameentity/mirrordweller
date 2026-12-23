@@ -4,19 +4,29 @@
 //! `DESIGN.md` beside this crate says when to use which.
 
 pub mod blocks;
+mod clear;
+pub mod contrast;
+pub mod date_range;
 pub mod icon_table;
 pub mod icons;
 pub mod image;
 pub mod kit;
+pub mod open;
 pub mod overlay;
+mod toast;
 pub mod people;
+pub mod region;
+pub mod rune_words;
+pub mod table_layout;
 
 pub use blocks::{chip, empty, filter_bar, loading, page, rows, section, stat};
+pub use clear::ClearWhen;
 pub use icon_table::by_name as icon_by_name;
 pub use image::Images;
 pub use kit::{kit, status_color};
 pub use overlay::{Confirm, Toasts};
 pub use people::{avatar, person_chip, person_row};
+pub use region::region_badge;
 
 /// Window furniture that belongs to no feature.
 #[derive(Debug, Clone, Default)]

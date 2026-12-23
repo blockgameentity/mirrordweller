@@ -143,8 +143,7 @@ fn unlock(s: &State, k: &Kit) -> El {
         .child(
             code::digits(
                 k,
-                "lock-code",
-                i18n::display("privacy_lock.field.password"),
+                ("lock-code", i18n::display("privacy_lock.field.password")),
                 &lock.unlock,
                 lock.submitting,
                 lock.unlock_error.as_ref(),

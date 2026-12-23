@@ -5,45 +5,6 @@
 
 use serde_json::Value;
 
-/// `NotificationCategory`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Category {
-    Friend,
-    Group,
-    Other,
-}
-
-const FRIEND_TYPES: &[&str] = &[
-    "friendRequest",
-    "ignoredFriendRequest",
-    "invite",
-    "requestInvite",
-    "inviteResponse",
-    "requestInviteResponse",
-    "boop",
-];
-const GROUP_TYPE_PREFIXES: &[&str] = &["group.", "moderation."];
-const GROUP_EXACT_TYPES: &[&str] = &["groupChange", "event.announcement"];
-
-/// `getNotificationCategory`.
-#[must_use]
-pub fn category(notification_type: &str) -> Category {
-    if notification_type.is_empty() {
-        return Category::Other;
-    }
-    if FRIEND_TYPES.contains(&notification_type) {
-        return Category::Friend;
-    }
-    if GROUP_EXACT_TYPES.contains(&notification_type)
-        || GROUP_TYPE_PREFIXES
-            .iter()
-            .any(|prefix| notification_type.starts_with(prefix))
-    {
-        return Category::Group;
-    }
-    Category::Other
-}
-
 /// A notification's timestamp fields, as `NotificationLike`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Timestamp<'a> {
@@ -82,140 +43,12 @@ pub fn timestamp(notification: Timestamp<'_>) -> i64 {
     }
 }
 
-/// `NotificationLifecycleBucket`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Bucket {
-    Action,
-    Activity,
-    System,
-}
-
-/// `NOTIFICATION_LIFECYCLE_ORDER`.
-pub const LIFECYCLE_ORDER: [Bucket; 3] = [Bucket::Action, Bucket::Activity, Bucket::System];
-
-impl Bucket {
-    /// The bucket's stable key.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Action => "action",
-            Self::Activity => "activity",
-            Self::System => "system",
-        }
-    }
-
-    /// The bucket's index in `LIFECYCLE_ORDER`.
-    #[must_use]
-    pub fn index(self) -> usize {
-        match self {
-            Self::Action => 0,
-            Self::Activity => 1,
-            Self::System => 2,
-        }
-    }
-}
-
-const ACTION_TYPES: &[&str] = &[
-    "friendRequest",
-    "invite",
-    "requestInvite",
-    "boop",
-    "group.invite",
-    "group.joinRequest",
-    "group.transfer",
-    "group.queueReady",
-];
-const ACTIVITY_TYPES: &[&str] = &[
-    "inviteResponse",
-    "requestInviteResponse",
-    "message",
-    "ignoredFriendRequest",
-];
 const INVITE_TYPES: &[&str] = &["invite", "requestInvite"];
 
 /// `isInviteNotificationType`.
 #[must_use]
 pub fn is_invite_type(notification_type: Option<&str>) -> bool {
     INVITE_TYPES.contains(&notification_type.unwrap_or(""))
-}
-
-/// `getNotificationLifecycleBucket`.
-#[must_use]
-pub fn lifecycle_bucket(notification_type: Option<&str>) -> Bucket {
-    let normalized = notification_type.unwrap_or("");
-    if ACTION_TYPES.contains(&normalized) {
-        return Bucket::Action;
-    }
-    if ACTIVITY_TYPES.contains(&normalized) {
-        return Bucket::Activity;
-    }
-    Bucket::System
-}
-
-/// A drawer entry, as `NotificationDrawerEntry`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DrawerEntry {
-    pub notification_type: Option<String>,
-    pub is_unseen: bool,
-    pub created_at: Option<String>,
-}
-
-/// `NotificationDrawerGroups`, flattened into the three ordered lists.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct DrawerGroups {
-    pub action: Vec<DrawerEntry>,
-    pub activity: Vec<DrawerEntry>,
-    pub system: Vec<DrawerEntry>,
-}
-
-impl DrawerGroups {
-    /// The entries for `bucket`.
-    #[must_use]
-    pub fn bucket(&self, bucket: Bucket) -> &[DrawerEntry] {
-        match bucket {
-            Bucket::Action => &self.action,
-            Bucket::Activity => &self.activity,
-            Bucket::System => &self.system,
-        }
-    }
-}
-
-/// `groupDrawerEntries`: buckets by lifecycle, then sorts each by descending
-/// timestamp — except that `group.queueReady` sorts first inside `action`.
-#[must_use]
-pub fn group_drawer_entries(entries: &[DrawerEntry]) -> DrawerGroups {
-    let mut groups = DrawerGroups::default();
-    for entry in entries {
-        match lifecycle_bucket(entry.notification_type.as_deref()) {
-            Bucket::Action => groups.action.push(entry.clone()),
-            Bucket::Activity => groups.activity.push(entry.clone()),
-            Bucket::System => groups.system.push(entry.clone()),
-        }
-    }
-
-    fn ts(entry: &DrawerEntry) -> i64 {
-        let value = entry
-            .created_at
-            .as_ref()
-            .map(|text| Value::String(text.clone()));
-        timestamp(Timestamp {
-            created_at: value.as_ref(),
-            created_at_camel: None,
-        })
-    }
-
-    // A stable sort keeps equal timestamps in input order, as the JS sort does.
-    groups.action.sort_by(|left, right| {
-        let left_queue = usize::from(left.notification_type.as_deref() != Some("group.queueReady"));
-        let right_queue = usize::from(right.notification_type.as_deref() != Some("group.queueReady"));
-        if left_queue != right_queue {
-            return left_queue.cmp(&right_queue);
-        }
-        ts(right).cmp(&ts(left))
-    });
-    groups.activity.sort_by_key(|entry| std::cmp::Reverse(ts(entry)));
-    groups.system.sort_by_key(|entry| std::cmp::Reverse(ts(entry)));
-    groups
 }
 
 /// `NotificationFold`: one line of the list, either a single row or a run of

@@ -126,6 +126,7 @@ pub fn search_index<'a>(index: &'a [Document], query: &str, limit: usize) -> Vec
         .collect()
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,4 +204,3 @@ mod tests {
         assert_eq!(search_index(&index, "background", 10)[0].id, "starts");
     }
 }
-

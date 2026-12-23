@@ -1,6 +1,7 @@
 //! The list of groups beside a page.
 
-use rune::{col, el, icon, row, text, El, Icon, ScrollSpec, Tx};
+use rune::{col, el, row, text, El, Icon, PointerPress, ScrollSpec, Tx};
+use rune_kit::shell::SidebarRow;
 use rune_kit::{context_menu, IconButton, IconButtonVariant, Kit, Menu, MenuItem};
 
 use super::groups;
@@ -10,21 +11,14 @@ use crate::i18n;
 use crate::state::State;
 use crate::ui::icons;
 
+pub const WIDTH: f32 = 180.0;
 
 fn say(key: &str) -> String {
     i18n::display(key)
 }
 
-fn visibility_icon(visibility: &str) -> Option<&'static Icon> {
-    match visibility {
-        "public" => Some(&icons::GLOBE),
-        "friends" => Some(&icons::USERS),
-        "private" => Some(&icons::LOCK),
-        _ => None,
-    }
-}
 
-fn entries(mut menu: Menu, s: &State, kind: Kind, group: &GroupView) -> Menu {
+fn entries(mut menu: Menu, kind: Kind, group: &GroupView) -> Menu {
     let key = group.key.clone();
     let src = group.src;
     let act = |menu: Menu, label: String, danger: bool, run: fn(&mut State, Kind, &str, &mut Tx)| {
@@ -56,10 +50,10 @@ fn entries(mut menu: Menu, s: &State, kind: Kind, group: &GroupView) -> Menu {
         menu = act(menu, rename, false, |s, kind, key, _| {
             groups::start_naming(s, kind, Src::Local, Some(key.to_owned()));
         });
-        menu = act(menu, i18n::t("ui.favorites.move_up", "Move up"), false, |s, kind, key, _| {
+        menu = act(menu, i18n::display("side_panel.settings.custom_tabs.move_up"), false, |s, kind, key, _| {
             groups::shift_local(s, kind, key, false);
         });
-        let down = i18n::t("ui.favorites.move_down", "Move down");
+        let down = i18n::display("side_panel.settings.custom_tabs.move_down");
         menu = act(menu, down, false, |s, kind, key, _| {
             groups::shift_local(s, kind, key, true);
         });
@@ -83,67 +77,71 @@ fn entries(mut menu: Menu, s: &State, kind: Kind, group: &GroupView) -> Menu {
                 }),
         );
     }
-    let _ = s;
     act(menu.separator(), say("common.actions.clear"), true, |s, kind, key, _| {
         groups::ask_clear_remote(s, kind, key);
     })
 }
 
+/// The button that opens a group's menu where it was pressed.
+pub fn group_more(k: &Kit, kind: Kind, group: &GroupView, key: &str) -> El {
+    let (src, group_key) = (group.src, group.key.clone());
+    IconButton::new(&icons::ELLIPSIS)
+        .variant(IconButtonVariant::GhostMuted)
+        .label(say("accessibility.more"))
+        .help(say("accessibility.more"))
+        .on_press_tx(move |s: &mut State, tx| {
+            let at = tx
+                .press_point()
+                .map_or(PointerPress { x: 200.0, y: 200.0 }, |point| point.window());
+            s.features.favorites.pages[kind as usize].group_menu =
+                Some((src, group_key.clone(), at));
+        })
+        .build(k)
+        .key(key.to_owned())
+        .shrink()
+}
+
 fn group_row(
     s: &State,
     k: &Kit,
-    layer: &mut Vec<El>,
     kind: Kind,
     group: &GroupView,
     on: bool,
+    drag: Option<(usize, usize)>,
 ) -> El {
     let (src, key) = (group.src, group.key.clone());
     let menu_key = key.clone();
     let id = format!("favorite-group-{}-{}", src.key(), group.key);
-    let mut name = row().gap(6.0).items_center().grow(1.0).min_w(0.0).child(
-        text(group.label.clone()).font(k.ty.ui).color(k.c.text_base).truncate(),
-    );
-    if let Some(picture) = visibility_icon(&group.visibility) {
-        name = name.child(icon(picture, 12.0).color(k.c.icon_faint).shrink());
+    let mut line = SidebarRow::new(group.label.clone())
+        .detail(group.counted())
+        .selected(on)
+        .on_select(move |s: &mut State, tx| groups::select(s, kind, src, &key, tx));
+    if src != Src::All && on {
+        line = line.trailing(group_more(k, kind, group, &format!("{id}-more")));
     }
-    let open_key = format!("{id}-menu");
-    let toggled = open_key.clone();
-    let trigger = IconButton::new(&icons::ELLIPSIS)
-        .variant(IconButtonVariant::GhostMuted)
-        .label(say("common.actions.more"))
-        .help(say("common.actions.more"))
-        .on_press(move |s: &mut State| s.ui.toggle(&toggled))
-        .build(k)
-        .key(format!("{id}-more"));
-    let open = s.ui.is_open(&open_key);
-    let mut menu = Menu::new(open_key)
-        .trigger(trigger)
-        .open(open)
-        .on_close(|s: &mut State| s.ui.open = None);
-    if open {
-        menu = entries(menu, s, kind, group);
+    if let Some((index, count)) = drag {
+        line = line.reorder(
+            &s.features.favorites.pages[kind as usize].group_drag,
+            index,
+            count,
+            move |s: &mut State| &mut s.features.favorites.pages[kind as usize].group_drag,
+            move |s: &mut State, from, to| groups::move_local(s, kind, from, to),
+        );
     }
-    let fill = if on { k.c.surface_raised } else { rune::Color::TRANSPARENT };
-    row()
-        .key(id)
-        .role("button")
-        .label(group.label.clone())
-        .w_full()
-        .h(32.0)
-        .pl(8.0)
-        .gap(6.0)
-        .items_center()
-        .radius(6.0)
-        .fill(fill)
-        .hover_fill(k.c.hover)
-        .on_press_tx(move |s: &mut State, tx| groups::select(s, kind, src, &key, tx))
-        .on_secondary_press(move |s: &mut State, press, _| {
-            s.features.favorites.pages[kind as usize].group_menu =
-                Some((src, menu_key.clone(), press));
-        })
-        .child(name)
-        .child(text(group.counted()).font(k.ty.small).color(k.c.text_muted).shrink())
-        .child(menu.build(k, layer))
+    let mut line = line.build(k).key(id);
+    if group.count == 0 && !on {
+        line = line.opacity(0.5);
+    }
+    let visibility = model::visibility_label(&group.visibility);
+    if !visibility.is_empty() {
+        line = line.help(format!("{} \u{b7} {visibility}", group.label));
+    }
+    if src == Src::All {
+        return line;
+    }
+    line.on_secondary_press(move |s: &mut State, press, _| {
+        s.features.favorites.pages[kind as usize].group_menu = Some((src, menu_key.clone(), press));
+    })
 }
 
 fn heading(k: &Kit, title: String, action: Option<El>) -> El {
@@ -182,7 +180,7 @@ fn note(k: &Kit, words: String) -> El {
     text(words).font(k.ty.small).color(k.c.text_muted).wrap().px(8.0).pb(4.0)
 }
 
-pub fn rail(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
+pub fn rail(s: &State, k: &Kit, kind: Kind) -> El {
     let shown = groups::selected(s, kind);
     let is_on = |group: &GroupView| {
         shown.as_ref().is_some_and(|shown| shown.is(group.src, &group.key))
@@ -202,7 +200,11 @@ pub fn rail(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
     } else {
         "view.favorite.worlds.new_group"
     };
-    let mut list = col().key("favorite-rail").w_full().gap(2.0).px(8.0).pb(12.0);
+    let mut list = col().key("favorite-rail").w_full().px(8.0).pb(12.0);
+    if kind == Kind::Friend {
+        let all = groups::all_group(s, kind);
+        list = list.child(group_row(s, k, kind, &all, is_on(&all), None));
+    }
     let refresh = action(
         k,
         "favorites-refresh",
@@ -211,12 +213,13 @@ pub fn rail(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
         move |s| groups::refresh(s, kind),
     );
     list = list.child(heading(k, say(remote_title), Some(refresh)));
-    let remote = model::remote_groups(s, kind);
+    let mut remote = model::remote_groups(s, kind);
+    groups::filled_first(&mut remote);
     if remote.is_empty() {
         list = list.child(note(k, say("empty_state.favorite_remote_groups_title")));
     }
     for group in &remote {
-        list = list.child(group_row(s, k, layer, kind, group, is_on(group)));
+        list = list.child(group_row(s, k, kind, group, is_on(group), None));
     }
     let new = action(k, "favorites-new-group", &icons::PLUS, say(new_label), move |s| {
         groups::start_naming(s, kind, Src::Local, None);
@@ -226,26 +229,20 @@ pub fn rail(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
     if local.is_empty() {
         list = list.child(note(k, say("empty_state.favorite_local_groups_title")));
     }
-    for group in &local {
-        list = list.child(group_row(s, k, layer, kind, group, is_on(group)));
+    let count = local.len();
+    for (index, group) in local.iter().enumerate() {
+        list = list.child(group_row(s, k, kind, group, is_on(group), Some((index, count))));
     }
     if kind == Kind::Avatar {
         let history = groups::history_group(s);
         list = list
             .child(el().h(12.0))
-            .child(group_row(s, k, layer, kind, &history, is_on(&history)));
+            .child(group_row(s, k, kind, &history, is_on(&history), None));
     }
-    col()
-        .w(172.0)
-        .h_full()
-        .min_h(0.0)
-        .shrink()
-        .scroll(ScrollSpec::default())
-        .child(list)
-        .child(group_context(s, k, layer, kind))
+    col().w(WIDTH).h_full().min_h(0.0).scroll(ScrollSpec::default()).child(list)
 }
 
-fn group_context(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
+pub fn group_context(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
     let pressed = s.features.favorites.pages[kind as usize].group_menu.as_ref();
     let found = pressed.and_then(|(src, key, _)| {
         groups::all(s, kind).into_iter().find(|group| group.is(*src, key))
@@ -256,7 +253,7 @@ fn group_context(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
         s.features.favorites.pages[kind as usize].group_menu = None;
     });
     if let Some(group) = found {
-        menu = entries(menu, s, kind, &group);
+        menu = entries(menu, kind, &group);
     }
     menu.build(k, layer)
 }

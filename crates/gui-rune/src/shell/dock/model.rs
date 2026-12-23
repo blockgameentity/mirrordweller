@@ -198,7 +198,7 @@ fn same_instance<'a>(input: &Input<'a>, people: &[&'a Facts]) -> Vec<(String, Ve
             (members.len() >= wanted).then_some((location, members, current))
         })
         .collect();
-    out.sort_by(|a, b| b.1.len().cmp(&a.1.len()));
+    out.sort_by_key(|group| std::cmp::Reverse(group.1.len()));
     out
 }
 

@@ -17,6 +17,7 @@ mod host;
 mod hydrate;
 mod import;
 mod items;
+mod list;
 mod menus;
 pub mod model;
 mod naming;
@@ -60,6 +61,9 @@ pub struct Slice {
     /// A baseline request is on its way.
     refreshing: bool,
 }
+
+mod demo;
+pub use demo::demo;
 
 pub static FEATURE: Feature = Feature {
     page: |s, k, layer, route| match route {
@@ -115,7 +119,7 @@ fn actions(s: &State, k: &rune_kit::Kit, kind: Kind) -> Vec<rune::El> {
         Button::new(display("view.favorite.import"))
             .variant(ButtonVariant::Ghost)
             .icon(&icons::DOWNLOAD)
-            .on_press_tx(|s: &mut State, tx| crate::shell::go(s, Route::FavoriteImport, tx))
+            .on_press_tx(move |s: &mut State, tx| crate::features::tools::import_favorites(s, kind, tx))
             .build(k)
             .key("favorites-import"),
         Button::new(display("view.favorite.export"))
@@ -159,12 +163,18 @@ fn loaded(s: &mut State, _kind: Kind, tx: &mut Tx) {
 
 /// The favorites, or what is shown of them, changed: ask for missing details.
 fn synced(s: &mut State, _tx: &mut Tx) {
-    let Some(kind) = kind_of(s.visible_route()) else { return };
-    let everything = s.features.favorites.pages[kind as usize].query().is_some()
-        || s.features.favorites.export.is_some();
-    details::want(s, kind, everything);
-    if s.features.favorites.local[kind as usize].load == Load::Idle {
-        data::load_local(s, kind);
+    let routes = [Route::FavoriteFriends, Route::FavoriteWorlds, Route::FavoriteAvatars];
+    for route in routes {
+        if !crate::features::route_on_screen(s, route) {
+            continue;
+        }
+        let Some(kind) = kind_of(route) else { continue };
+        let everything = s.features.favorites.pages[kind as usize].query().is_some()
+            || s.features.favorites.export.is_some();
+        details::want(s, kind, everything);
+        if s.features.favorites.local[kind as usize].load == Load::Idle {
+            data::load_local(s, kind);
+        }
     }
 }
 

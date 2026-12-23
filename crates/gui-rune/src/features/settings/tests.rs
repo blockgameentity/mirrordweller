@@ -7,8 +7,7 @@ use crate::state::{Route, State};
 use crate::store::Load;
 
 fn loaded(tab: &'static str) -> State {
-    let mut s = State::default();
-    s.route = Route::Settings;
+    let mut s = State { route: Route::Settings, ..State::default() };
     s.features.settings.load = Load::Ready;
     s.features.settings.tab = Some(tab);
     s
@@ -37,6 +36,8 @@ fn every_dialog_draws_before_its_data_arrives() {
         Open::Providers,
         Open::GameLogImport,
         Open::Purge,
+        Open::CropPrints,
+        Open::VrcxRunning,
         Open::ApiTypes,
         Open::Filters(filters::Surface::Desktop),
     ];

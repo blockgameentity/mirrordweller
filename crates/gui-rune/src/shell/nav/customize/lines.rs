@@ -108,7 +108,7 @@ pub(super) fn folder_line(
 ) -> El {
     let picture = if stored.is_empty() { &icons::FOLDER } else { icon_table::by_name(stored) };
     let label = if renaming {
-        TextInput::new(&s.feed_date_to)
+        TextInput::new(&s.shell_dialog_input)
             .label(i18n::display("nav_menu.custom_nav.edit_folder"))
             .width(None)
             .on_edit(slice::dialog_input as fn(&mut State) -> &mut TextEdit)
@@ -132,7 +132,7 @@ pub(super) fn folder_line(
         i18n::display("nav_menu.custom_nav.edit_folder"),
         move |s| {
             commit_name(s);
-            s.feed_date_to = TextEdit::new(current_name.clone());
+            s.shell_dialog_input = TextEdit::new(current_name.clone());
             slice::edit(s, |sh| {
                 if let Some(draft) = sh.nav_draft.as_mut() {
                     draft.renaming = Some(rename.clone());

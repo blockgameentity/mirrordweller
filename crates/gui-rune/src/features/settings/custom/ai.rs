@@ -190,13 +190,18 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
         }
         "ai.endpoints.follow-custom-proxy" => {
             let on = data.proxy.unwrap_or(true);
-            let switch = rows::switch(k, "switch:llm-proxy", &label, on, |s, on, _tx| {
+            rows::switch(k, "switch:llm-proxy", &label, on, |s, on, _tx| {
                 set_proxy(s, on);
-            });
-            let button = manage(k, "llm-manage", "assistant.runtime.manage_endpoints");
-            rows::controls([button, switch])
+            })
         }
         _ => return None,
     };
     Some(rows::line(k, s, entry.id, &label, detail.as_deref(), control))
+}
+
+/// The way to the endpoints themselves, below their settings.
+#[must_use]
+pub fn endpoints_extra(k: &Kit) -> Vec<El> {
+    let button = manage(k, "llm-manage", "assistant.runtime.manage_endpoints");
+    vec![rune::row().w_full().px(12.0).py(6.0).child(button)]
 }

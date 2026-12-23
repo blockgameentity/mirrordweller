@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, IconButton, Kit, Spinner};
+use rune_kit::{IconButtonVariant, Button, ButtonVariant, IconButton, Kit, Spinner};
 
 use super::super::control;
 use super::super::details;
@@ -12,11 +12,13 @@ use super::super::row::Row;
 use super::super::stream::Stream;
 use super::super::time;
 use super::sentence::{self, Part};
-use super::{detail, menus, now_ms};
+use super::{detail, marks, menus, now_ms};
+use crate::features::worldview::hover_card;
+use crate::location::parse_location;
 use crate::state::State;
 use crate::store::Load;
 use crate::ui::icons;
-use crate::{i18n, ui};
+use crate::{i18n, shell, ui};
 
 #[derive(Debug, Clone, Copy)]
 enum Entry {
@@ -52,7 +54,7 @@ pub fn blank(s: &State, k: &Kit, stream: &Stream) -> Option<El> {
     match &stream.load {
         Load::Ready => {}
         Load::Failed(error) => {
-            let retry = Button::new(i18n::display("common.actions.retry"))
+            let retry = Button::new(i18n::display("common.action.retry"))
                 .variant(ButtonVariant::Neutral)
                 .on_press(control::reload)
                 .build(k)
@@ -143,7 +145,7 @@ pub fn build(s: &State, k: &Kit) -> El {
         .key("feed-rows")
         .w_full()
         .px(12.0)
-        .virtual_rows(
+        .focus_group().virtual_rows(
             count,
             height,
             move |s: &State, index| {
@@ -175,7 +177,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 }
             },
         )
-        .virtual_rows_version(stream.revision ^ (s.features.feed.tick << 32))
+        .virtual_rows_version((stream.revision, s.features.feed.tick, s.store.closed.revision))
         .on_visible_rows(move |s: &mut State, range| {
             // Headings count too; the control only needs how near the end is.
             let rows = watched.len();
@@ -209,7 +211,7 @@ pub fn foot(s: &State, k: &Kit) -> El {
     }
     if stream.wants_older(limits).is_some() {
         return line.child(
-            Button::new(i18n::t("ui.feed.load_more", "Load more"))
+            Button::new(i18n::display("common.load_more"))
                 .variant(ButtonVariant::Ghost)
                 .on_press(|s: &mut State| {
                     control::load_older(s, None);
@@ -235,23 +237,47 @@ fn part(s: &State, k: &Kit, item: &Row, index: usize, part: &Part, person: &str)
             .truncate()
     };
     match part {
-        Part::Words(value) => words(value, k.c.text_muted).truncate(),
+        Part::Words(value) if value.starts_with('“') => {
+            words(value, k.c.text_muted).truncate().shrink()
+        }
+        Part::Words(value) => words(value, k.c.text_muted),
+        Part::Instance(value) => {
+            words(value, k.c.text_faint).font(k.ty.small).truncate().shrink()
+        }
         Part::Person => {
             let (id, name) = (item.user_id.clone(), person.to_owned());
-            link(person, "person").on_press_tx(move |s: &mut State, tx| {
+            let user = item.user_id.clone();
+            let press = link(person, "person").max_w(260.0).on_press_tx(move |s: &mut State, tx| {
                 super::super::actions::open_person(s, &id, &name, tx);
-            })
+            });
+            shell::person_hover(press, format!("feed-person-{}-{index}", item.id()), &user)
         }
         Part::Place(value) => {
             let location = item.shown_location().to_owned();
-            let name = item.world_name.clone();
-            link(value, "place").on_press_tx(move |s: &mut State, tx| {
+            let key = format!("{}-{index}", item.id());
+            let world = if marks::restricted(s, &location) {
+                String::new()
+            } else {
+                parse_location(&location).world_id
+            };
+            let name = value.clone();
+            let (before, after) =
+                (marks::before(s, k, &location, &key), marks::after(s, k, &location, &key));
+            let press = link(value, "place").shrink().on_press_tx(move |s: &mut State, tx| {
                 super::super::actions::open_world(s, &location, &name, tx);
-            })
+            });
+            row()
+                .gap(4.0)
+                .items_center()
+                .min_w(0.0)
+                .shrink()
+                .children(before)
+                .child(hover_card(press, &format!("feed-place-{key}"), &world))
+                .children(after)
         }
         Part::Avatar(value) => {
             let item = item.clone();
-            link(value, "avatar").on_press_tx(move |s: &mut State, tx| {
+            link(value, "avatar").shrink().on_press_tx(move |s: &mut State, tx| {
                 super::super::avatar::open(s, &item, false, tx);
             })
         }
@@ -326,8 +352,9 @@ fn entry(s: &State, k: &Kit, item: &Row) -> El {
         )
         .child(
             IconButton::new(&icons::ELLIPSIS)
-                .label(i18n::display("nav_tooltip.more"))
-                .help(i18n::display("nav_tooltip.more"))
+                .variant(IconButtonVariant::GhostMuted)
+                .label(i18n::display("accessibility.more"))
+                .help(i18n::display("accessibility.more"))
                 .on_press_tx(move |s: &mut State, tx| menus::open_here(s, None, &more_row, tx))
                 .build(k)
                 .key(format!("feed-more-{id}")),

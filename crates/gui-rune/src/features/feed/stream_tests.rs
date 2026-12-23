@@ -27,7 +27,7 @@ fn ready(rows: Vec<Row>, replay: &[(i64, Delta)]) -> Stream {
 }
 
 fn added(at: &str) -> Delta {
-    Delta::Add(Row { row_id: None, source_rank: None, ..row(0, at) })
+    Delta::Add(Box::new(Row { row_id: None, source_rank: None, ..row(0, at) }))
 }
 
 #[test]

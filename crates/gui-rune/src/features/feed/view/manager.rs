@@ -1,7 +1,7 @@
 //! The column manager: add, remove, name and filter the columns.
 
 use rune::{El, TextEdit, col, row, text};
-use rune_kit::{Button, ButtonVariant, Checkbox, Dialog, IconButton, Kit, TextInput};
+use rune_kit::{IconButtonVariant, Button, ButtonVariant, Checkbox, Dialog, IconButton, Kit, TextInput};
 
 use super::super::columns::group_options;
 use super::super::control;
@@ -178,6 +178,7 @@ fn names(k: &Kit, draft: &Draft) -> El {
             )
             .child(
                 IconButton::new(&icons::TRASH2)
+                    .variant(IconButtonVariant::GhostMuted)
                     .label(i18n::display("common.actions.delete"))
                     .help(i18n::display("common.actions.delete"))
                     .on_press(move |s: &mut State| edit(s, |draft| draft.remove(&id)))

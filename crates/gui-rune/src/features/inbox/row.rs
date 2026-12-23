@@ -1,7 +1,7 @@
 //! One notification as a row of the list, and as a line of the table.
 
 use rune::{El, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, Kit, Menu, MenuItem, Spinner};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Spinner};
 
 use crate::features::assistant;
 use crate::feedtime::relative_time;
@@ -10,83 +10,10 @@ use crate::notifications as rules;
 use crate::state::State;
 use crate::ui::icons;
 
-use super::actions::{self, Act};
 use super::model::{Note, wants_answer};
 use super::parts::{clock, face, picture_button};
-use super::{emojis, ops, ops_answers};
-
-fn button(k: &Kit, id: &str, kind: &str, act: Act, busy: bool) -> El {
-    let variant =
-        if act == Act::Accept { ButtonVariant::Neutral } else { ButtonVariant::Ghost };
-    let (key, label, id) = (act.key(), act.label(kind), id.to_owned());
-    Button::new(label)
-        .variant(variant)
-        .control_size(ControlSize::Small)
-        .disabled(busy)
-        .on_press_tx(move |s: &mut State, tx| act.run(s, &id, tx))
-        .build(k)
-        .key(format!("act-{key}"))
-}
-
-fn menu(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, items: Vec<Act>) -> El {
-    let id = note.id();
-    if items.is_empty() {
-        return el().size(24.0, 24.0);
-    }
-    let key = format!("inbox-more-{id}");
-    let toggle = key.clone();
-    let trigger = IconButton::new(&icons::ELLIPSIS)
-        .label(i18n::display("side_panel.notification_center.more_actions"))
-        .help(i18n::display("side_panel.notification_center.more_actions"))
-        .on_press(move |s: &mut State| s.ui.toggle(&toggle))
-        .build(k)
-        .key(format!("{key}-button"));
-    let kind = note.kind();
-    let mut menu = Menu::new(key.clone())
-        .trigger(trigger)
-        .open(s.ui.is_open(&key))
-        .on_close(|s: &mut State| s.ui.open = None);
-    for act in items {
-        let local = act == Act::Delete;
-        let scope = if local {
-            "view.notification.action_scope.local"
-        } else {
-            "view.notification.action_scope.vrchat"
-        };
-        let id = id.clone();
-        menu = menu.item(
-            MenuItem::new(act.label(&kind))
-                .key(act.key())
-                .description(i18n::display(scope))
-                .danger(local)
-                .on_select_tx(move |s: &mut State, tx| {
-                    s.ui.open = None;
-                    act.run(s, &id, tx);
-                }),
-        );
-    }
-    menu.build(k, layer)
-}
-
-/// The buttons on the row and what goes into its menu.
-fn split(s: &State, note: Note, now: i64) -> (Vec<Act>, Vec<Act>) {
-    let me = s.store.me();
-    let mut offered = actions::offered(note, me, ops_answers::can_invite_here(s), now);
-    let inline = if note.kind() == "friendRequest" { 3 } else { 2 };
-    let mut rest = offered.split_off(offered.len().min(inline));
-    let marked = offered.iter().chain(&rest).any(|a| *a == Act::MarkSeen);
-    if note.unseen(now)
-        && note.kind() != "friendRequest"
-        && !marked
-        && note.dismiss_response().is_none()
-    {
-        rest.insert(0, Act::MarkSeen);
-    }
-    if actions::deletable(note, now) {
-        rest.push(Act::Delete);
-    }
-    (offered, rest)
-}
+use super::row_actions::{button, menu, split};
+use super::{emojis, ops};
 
 fn dot(k: &Kit, s: &State, note: Note, now: i64) -> El {
     let id = note.id();
@@ -106,13 +33,62 @@ fn dot(k: &Kit, s: &State, note: Note, now: i64) -> El {
 }
 
 /// A text of an announcement, translated when asked for.
-fn shown(s: &State, key: &str, original: &str) -> String {
-    assistant::translation(s, key).map_or_else(|| original.to_owned(), str::to_owned)
+fn shown(s: &State, id: &str, key: &str, original: &str) -> String {
+    let translated = assistant::translation(s, key).filter(|_| !s.features.inbox.original.contains(id));
+    translated.map_or_else(|| original.to_owned(), str::to_owned)
+}
+
+/// Switches a translated announcement between both languages.
+fn original_button(s: &State, k: &Kit, id: &str) -> El {
+    let label = if s.features.inbox.original.contains(id) {
+        i18n::t("ui.inbox.show_translation", "Show translation")
+    } else {
+        i18n::t("ui.inbox.show_original", "Show original")
+    };
+    let id = id.to_owned();
+    Button::new(label)
+        .variant(ButtonVariant::Ghost)
+        .control_size(ControlSize::Small)
+        .icon(&icons::LANGUAGES)
+        .on_press(move |s: &mut State| {
+            let original = &mut s.features.inbox.original;
+            if !original.remove(&id) {
+                original.insert(id.clone());
+            }
+        })
+        .build(k)
+        .key("original")
+}
+
+/// Who of the group sent a group invite, to open their profile.
+fn manager_chip(k: &Kit, note: Note) -> Option<El> {
+    let user = note.sender_id();
+    let mut name = note.first(&["data.managerUserDisplayName"]);
+    if name.is_empty() {
+        name = note.str("senderUsername");
+    }
+    if note.kind() != "group.invite" || !user.starts_with("usr_") || name.is_empty() {
+        return None;
+    }
+    let shown = name.clone();
+    Some(
+        row()
+            .key("manager")
+            .role("button")
+            .label(name.clone())
+            .gap(4.0)
+            .items_center()
+            .on_press_tx(move |s: &mut State, tx| {
+                crate::shell::inspect(s, crate::entitydialog::Kind::User, &user, &name, tx);
+            })
+            .child(icon(&icons::USER, 12.0).color(k.c.icon_faint))
+            .child(text(shown).font(k.ty.small).color(k.c.text_muted).truncate()),
+    )
 }
 
 fn translate_button(k: &Kit, id: &str, headline: String, body: String) -> El {
     let id = id.to_owned();
-    Button::new(i18n::t("ui.inbox.translate", "Translate"))
+    Button::new(i18n::display("translation.translate"))
         .variant(ButtonVariant::Ghost)
         .control_size(ControlSize::Small)
         .icon(&icons::LANGUAGES)
@@ -197,7 +173,7 @@ pub(super) fn item(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
         if original.is_empty() {
             continue;
         }
-        let line = text(shown(s, key, original)).font(font).color(k.c.text_muted);
+        let line = text(shown(s, &id, key, original)).font(font).color(k.c.text_muted);
         middle = middle.child(if open { line.wrap() } else { line.truncate() });
     }
 
@@ -220,6 +196,10 @@ pub(super) fn item(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
                 .color(k.c.text_muted),
         );
     }
+    if let Some(chip) = manager_chip(k, note) {
+        has_foot = true;
+        foot = foot.child(chip);
+    }
     if let Some((location, world)) = note.place() {
         has_foot = true;
         foot = foot.child(place_chip(s, k, &id, location, world));
@@ -241,16 +221,28 @@ pub(super) fn item(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
     }
     if open && inbox.translation && rules::is_broadcast_type(&kind) {
         has_foot = true;
-        foot = foot.child(translate_button(k, &id, headline.clone(), body.clone()));
+        let translated = [&headline_key, &body_key]
+            .iter()
+            .any(|key| assistant::translation(s, key).is_some());
+        foot = foot.child(if translated {
+            original_button(s, k, &id)
+        } else {
+            translate_button(k, &id, headline.clone(), body.clone())
+        });
+        if !s.features.inbox.original.contains(&id) {
+            let mut keys = [&headline_key, &body_key].into_iter();
+            foot = foot.children(keys.find_map(|key| assistant::translation_status(s, k, key)));
+        }
     }
-    foot = foot.child(el().grow(1.0));
+    // The answers stay together, and take a line of their own when they do not fit.
+    let mut answers = row().grow(1.0).gap(10.0).items_center().justify_end();
     if busy {
-        foot = foot.child(Spinner::new().build(k));
+        answers = answers.child(Spinner::new().build(k));
     }
     if kind == "group.queueReady" && !note.expired(now) {
         if let Some((location, _)) = note.place() {
             has_foot = true;
-            foot = foot.child(
+            answers = answers.child(
                 Button::new(i18n::display("side_panel.notification_center.join_now"))
                     .variant(ButtonVariant::Neutral)
                     .control_size(ControlSize::Small)
@@ -264,10 +256,10 @@ pub(super) fn item(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
     }
     has_foot |= !inline.is_empty();
     for act in inline {
-        foot = foot.child(button(k, &id, &kind, act, busy));
+        answers = answers.child(button(k, &id, &kind, act, busy));
     }
-    if has_foot {
-        middle = middle.child(foot);
+    if has_foot || busy {
+        middle = middle.child(foot.flex_wrap().child(answers));
     }
 
     let fill = if inbox.new_here.contains(&id) { k.c.hover } else { rune::Color::TRANSPARENT };
@@ -344,7 +336,7 @@ pub(super) fn line(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
         .child(dot(k, s, note, now))
         .child(cell(clock(note.millis(), "%d %b %H:%M"), 84.0))
         .child(cell(ops::type_label(&note.kind()), 120.0))
-        .child(cell(note.sender_name(), 140.0).color(k.c.text_base))
+        .child(cell(note.sender_name(), 112.0).color(k.c.text_base))
         .child(text(message).font(k.ty.small).color(k.c.text_muted).grow(1.0).w(0.0).truncate())
         .child(menu(s, k, layer, note, inline))
 }

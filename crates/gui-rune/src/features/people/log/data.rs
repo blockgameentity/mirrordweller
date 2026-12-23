@@ -78,6 +78,7 @@ pub fn load(s: &mut State, keep: bool) {
         log.shown.clear();
         log.detail.clear();
         log.attempted.clear();
+        log.window_before = None;
         log.load = Load::Loading;
     }
     if s.store.me().is_empty() {
@@ -91,6 +92,9 @@ pub fn load(s: &mut State, keep: bool) {
     let mut request = query(s);
     if !searching {
         request["limit"] = json!(limit);
+        if let Some((created_at, row_id)) = &s.features.people.log.window_before {
+            request["cursor"] = json!({ "createdAt": created_at, "rowId": row_id });
+        }
     }
     fetch(s, request, move |s, result| {
         let log = &mut s.features.people.log;
@@ -125,6 +129,7 @@ pub fn load_older(s: &mut State) {
     log.loading_older = true;
     log.older_failed = false;
     fetch(s, request, move |s, result| {
+        let limit = PAGE.max(s.features.people.prefs.max_rows);
         let log = &mut s.features.people.log;
         if log.request != generation {
             return;
@@ -141,12 +146,41 @@ pub fn load_older(s: &mut State) {
                         .into_iter()
                         .filter(|row| !row.user_id.trim().is_empty() && !seen.contains(&row.row_id)),
                 );
+                trim(&mut s.features.people.log, limit);
                 super::refilter(s);
                 resolve_names(s);
             }
             Err(_) => log.older_failed = true,
         }
     });
+}
+
+/// Drops the newest entries once more than `limit` are held. "Back to latest"
+/// fetches them again.
+pub fn trim(log: &mut super::State, limit: usize) {
+    let Some(over) = log.rows.len().checked_sub(limit).filter(|over| *over > 0) else { return };
+    log.window_before = log.rows.get(over - 1).map(|row| (row.created_at.clone(), row.row_id));
+    log.rows.drain(..over);
+}
+
+/// Stops the name lookups still out, so they can be asked again on return.
+pub fn cancel_lookups(s: &mut State) {
+    let log = &mut s.features.people.log;
+    if log.pending.is_empty() {
+        return;
+    }
+    let ids = std::mem::take(&mut log.pending);
+    log.attempted.clear();
+    s.backend.blocking(
+        "friend_log_names_cancel",
+        move |host| {
+            for id in &ids {
+                host.cancel_friend_log_name_resolution(id);
+            }
+            Ok::<(), String>(())
+        },
+        |_, _, _| {},
+    );
 }
 
 /// The ids with no usable name anywhere, not asked about yet.
@@ -180,8 +214,11 @@ pub fn resolve_names(s: &mut State) {
     log.attempted.extend(missing.iter().cloned());
     log.lookups += 1;
     let owner = log.owner.clone();
+    let request_id = format!("people-log-{}-{}", owner, log.lookups);
+    log.pending.push(request_id.clone());
+    let asked = request_id.clone();
     let request = json!({
-        "requestId": format!("people-log-{}-{}", owner, log.lookups),
+        "requestId": request_id,
         "userIds": missing,
     });
     s.backend.call(
@@ -194,7 +231,10 @@ pub fn resolve_names(s: &mut State) {
             value(names)
         },
         move |s, result, _tx| {
-            if s.features.people.log.owner != owner {
+            let pending = &mut s.features.people.log.pending;
+            let cancelled = !pending.contains(&asked);
+            pending.retain(|id| *id != asked);
+            if cancelled || s.features.people.log.owner != owner {
                 return;
             }
             // A failed lookup leaves "Unknown" in the list, which says it.

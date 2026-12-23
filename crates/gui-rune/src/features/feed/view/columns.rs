@@ -1,22 +1,21 @@
 //! Columns: several filtered lists side by side.
 
 use rune::{El, ScrollSpec, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, IconButton, Kit, Menu, MenuItem, Spinner};
+use rune_kit::{Button, ButtonVariant, Kit, Spinner};
 
 use super::super::control;
 use super::super::kind::{self, Kind};
 use super::super::names;
-use super::super::prefs;
 use super::super::row::Row;
 use super::super::time;
-use super::manager::Draft;
+use super::column_menu::{GAP, grip, open_manager, pane_menu};
 use super::{list, menus, now_ms, summary};
 use crate::feedcolumns::{Column, Density};
 use crate::feedtime::GroupSelection;
 use crate::state::State;
 use crate::store::Load;
 use crate::ui::icons;
-use crate::{i18n, ui};
+use crate::{i18n, shell};
 
 /// Who a column shows, who it leaves out, and which types.
 pub fn describe(column: &Column) -> (String, Option<String>, String) {
@@ -44,7 +43,7 @@ pub fn describe(column: &Column) -> (String, Option<String>, String) {
     let kinds =
         kind::normalize(column.config.feed_types.iter().filter_map(|value| Kind::parse(value)));
     let types = if kinds.is_empty() {
-        i18n::t("ui.feed.all_types", "All types")
+        i18n::display("dialog.purchase_history.all_types")
     } else {
         let mut shown: Vec<String> = kinds.iter().take(3).map(|kind| kind.label()).collect();
         if kinds.len() > 3 {
@@ -57,7 +56,7 @@ pub fn describe(column: &Column) -> (String, Option<String>, String) {
 
 pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let columns = &s.features.feed.prefs.columns;
-    let mut panes = row().key("feed-columns").h_full().gap(10.0).px(12.0).pb(8.0);
+    let mut panes = row().key("feed-columns").h_full().gap(GAP).px(12.0).pb(8.0);
     for (index, column) in columns.iter().enumerate() {
         panes = panes.child(pane(s, k, layer, column, index));
     }
@@ -85,6 +84,7 @@ fn pane(s: &State, k: &Kit, layer: &mut Vec<El>, column: &Column, index: usize) 
         .py(6.0)
         .gap(6.0)
         .items_center()
+        .child(grip(k, &id, index))
         .child(
             col()
                 .grow(1.0)
@@ -110,90 +110,24 @@ fn pane(s: &State, k: &Kit, layer: &mut Vec<El>, column: &Column, index: usize) 
         .child(body)
 }
 
-fn open_manager(s: &mut State, selected: Option<String>) {
-    let columns = s.features.feed.prefs.columns.clone();
-    s.features.feed.manager = Some(Draft::new(columns, selected));
-    s.ui.open = None;
-}
-
-fn move_column(s: &mut State, index: usize, forward: bool) {
-    let mut columns = s.features.feed.prefs.columns.clone();
-    let other = if forward { index + 1 } else { index.wrapping_sub(1) };
-    if index < columns.len() && other < columns.len() {
-        columns.swap(index, other);
-        // Only the order changes, so the loaded lists stay.
-        s.features.feed.prefs.columns = columns;
-        prefs::save_columns(s);
-    }
-}
-
-fn pane_menu(s: &State, k: &Kit, layer: &mut Vec<El>, column: &Column, index: usize) -> El {
-    let id = column.id.clone();
-    let key = format!("feed-column-menu-{id}");
-    let toggle = key.clone();
-    let label = i18n::display("nav_tooltip.more");
-    let trigger = IconButton::new(&icons::ELLIPSIS)
-        .label(label.clone())
-        .help(label)
-        .on_press(move |s: &mut State| s.ui.toggle(&toggle))
-        .build(k)
-        .key(format!("feed-column-more-{id}"));
-    let count = s.features.feed.prefs.columns.len();
-    let configured = id.clone();
-    Menu::new(key.clone())
-        .trigger(trigger)
-        .open(s.ui.is_open(&key))
-        .on_close(|s: &mut State| s.ui.open = None)
-        .item(
-            MenuItem::new(i18n::display("view.feed.columns.manage"))
-                .icon(&icons::SETTINGS)
-                .on_select_tx(move |s: &mut State, _| open_manager(s, Some(configured.clone()))),
-        )
-        .item(
-            MenuItem::new(i18n::display("table.action.move_column_left"))
-                .icon(&icons::ARROW_LEFT)
-                .disabled(index == 0)
-                .on_select_tx(move |s: &mut State, _| {
-                    s.ui.open = None;
-                    move_column(s, index, false);
-                }),
-        )
-        .item(
-            MenuItem::new(i18n::display("table.action.move_column_right"))
-                .icon(&icons::ARROW_RIGHT)
-                .disabled(index + 1 >= count)
-                .on_select_tx(move |s: &mut State, _| {
-                    s.ui.open = None;
-                    move_column(s, index, true);
-                }),
-        )
-        .separator()
-        .item(
-            MenuItem::new(i18n::display("common.actions.delete"))
-                .icon(&icons::TRASH2)
-                .danger(true)
-                .on_select_tx(move |s: &mut State, _| {
-                    s.ui.open = None;
-                    delete(s, &id);
-                }),
-        )
-        .build(k, layer)
-}
-
-/// Removes a column; the last one can only give way to the presets.
-fn delete(s: &mut State, id: &str) {
-    let mut columns = s.features.feed.prefs.columns.clone();
-    if columns.len() > 1 {
-        columns.retain(|column| column.id != id);
-        control::set_columns(s, columns);
-    } else {
-        s.ui.confirm = Some(crate::ui::Confirm::new(
-            i18n::display("view.feed.columns.restore_preset_title"),
-            i18n::display("view.feed.columns.restore_preset_description"),
-            i18n::display("view.feed.columns.restore_preset_confirm"),
-            |s, _| control::set_columns(s, crate::feedcolumns::default_config()),
-        ));
-    }
+/// Why a column shows nothing, within its width.
+fn blank_block(
+    width: f32,
+    k: &Kit,
+    picture: &'static rune::Icon,
+    title: &str,
+    detail: &str,
+    action: Option<El>,
+) -> El {
+    let line = |value: &str| text(value.to_owned()).w_full().wrap();
+    col()
+        .w(width)
+        .items_center()
+        .gap(6.0)
+        .child(rune::icon(picture, 24.0).color(k.c.icon_faint))
+        .child(line(title).font(k.ty.ui_medium).color(k.c.text_base))
+        .child(line(detail).font(k.ty.small).color(k.c.text_muted))
+        .children(action)
 }
 
 fn body(s: &State, k: &Kit, column: &Column) -> El {
@@ -212,7 +146,8 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
                     .on_press(move |s: &mut State| open_manager(s, Some(edited.clone())))
                     .build(k)
                     .key(format!("feed-column-configure-{id}"));
-                ui::empty(
+                blank_block(
+                    column.width as f32 - 24.0,
                     k,
                     &icons::RSS,
                     &i18n::display("view.feed.columns.empty_title"),
@@ -220,13 +155,14 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
                     Some(configure),
                 )
             }
-            Load::Failed(error) => ui::empty(
+            Load::Failed(error) => blank_block(
+                column.width as f32 - 24.0,
                 k,
                 &icons::CIRCLE_ALERT,
                 &i18n::display("view.feed.error.feed_query_failed"),
                 error,
                 Some(
-                    Button::new(i18n::display("common.actions.retry"))
+                    Button::new(i18n::display("common.action.retry"))
                         .variant(ButtonVariant::Neutral)
                         .on_press(control::reload)
                         .build(k)
@@ -246,7 +182,7 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
         .key(format!("feed-column-rows-{id}"))
         .w_full()
         .px(4.0)
-        .virtual_rows(
+        .focus_group().virtual_rows(
             count,
             density.row_height,
             move |s: &State, index| {
@@ -266,7 +202,7 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
                 }
             },
         )
-        .virtual_rows_version(stream.revision ^ (s.features.feed.tick << 32))
+        .virtual_rows_version((stream.revision, s.features.feed.tick, s.store.closed.revision))
         .on_visible_rows(move |s: &mut State, range| {
             control::seen(s, Some(&watched), &range, count)
         })
@@ -288,12 +224,7 @@ fn line(s: &State, k: &Kit, item: &Row, column: &str, many: bool) -> El {
     let name = names::of(s, item);
     let (when, exact) = time::beside(item.at_ms, now_ms(), prefs);
     let (user, title) = (item.user_id.clone(), name.clone());
-    let top = row()
-        .w_full()
-        .gap(6.0)
-        .items_center()
-        .child(
-            text(name.clone())
+    let who = text(name.clone())
                 .key(format!("feed-{column}-who-{id}"))
                 .font(k.ty.ui_medium)
                 .color(k.c.text_base)
@@ -303,8 +234,12 @@ fn line(s: &State, k: &Kit, item: &Row, column: &str, many: bool) -> El {
                 .hover_fill(k.c.hover)
                 .on_press_tx(move |s: &mut State, tx| {
                     super::super::actions::open_person(s, &user, &title, tx);
-                }),
-        )
+                });
+    let top = row()
+        .w_full()
+        .gap(6.0)
+        .items_center()
+        .child(shell::person_hover(who, format!("feed-{column}-who-{id}"), &item.user_id))
         .child(rune::spacer())
         .child(
             text(when)
@@ -345,26 +280,5 @@ fn line(s: &State, k: &Kit, item: &Row, column: &str, many: bool) -> El {
         out = out.fill(k.c.surface_raised);
     }
     out
-}
-
-/// Density and the column manager.
-pub fn options(s: &State, mut menu: Menu) -> Menu {
-    let dense = s.features.feed.prefs.dense;
-    menu = menu.group_label(i18n::display("view.feed.columns.density"));
-    for (value, key) in crate::feedcolumns::DENSITY_OPTIONS {
-        let chosen = value == "dense";
-        menu = menu.item(MenuItem::new(i18n::display(key)).checked(chosen == dense).on_select_tx(
-            move |s: &mut State, _| {
-                s.ui.open = None;
-                s.features.feed.prefs.dense = chosen;
-                prefs::save_density(s);
-            },
-        ));
-    }
-    menu.separator().item(
-        MenuItem::new(i18n::display("view.feed.columns.manage_list"))
-            .icon(&icons::SETTINGS)
-            .on_select_tx(|s: &mut State, _| open_manager(s, None)),
-    )
 }
 

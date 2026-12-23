@@ -55,7 +55,7 @@ pub fn entries(s: &State, room: &Room) -> Vec<(String, impl Fn(&mut State, &mut 
     );
     let (world, name) = (room.world_id.clone(), room.world_name.clone());
     add(
-        i18n::t("ui.groupview.open_world", "Open world"),
+        i18n::display("user_hover_card.open_world"),
         Box::new(move |s, tx| {
             crate::shell::inspect(s, crate::entitydialog::Kind::World, &world, &name, tx);
         }),
@@ -79,14 +79,14 @@ pub fn entries(s: &State, room: &Room) -> Vec<(String, impl Fn(&mut State, &mut 
     if can_close(group, room, s.store.me()) {
         let location = room.location.clone();
         add(
-            i18n::t("ui.groupview.close_instance", "Close instance"),
+            i18n::display("dialog.instance.action.close_instance"),
             Box::new(move |s, _| {
                 let location = location.clone();
                 s.ui.confirm = Some(
                     Confirm::new(
                         i18n::display("confirm.title"),
                         i18n::display("confirm.close_instance"),
-                        i18n::t("ui.groupview.close_instance", "Close instance"),
+                        i18n::display("dialog.instance.action.close_instance"),
                         move |s, _| close(s, location.clone()),
                     )
                     .danger(),
@@ -121,6 +121,7 @@ fn refresh_info(s: &mut State, room: &Room) {
         move |host| async move { unwrap(host.vrchat_remote().instance_get(world, instance).await) },
         move |s, result: Result<Value, String>, _| match result {
             Ok(body) => {
+                s.store.closed.learn(&body);
                 for row in &mut s.features.groupview.instances.rows {
                     let same = str_of(row, "location") == location || str_of(row, "tag") == location;
                     if let (true, Some(row), Some(new)) = (same, row.as_object_mut(), body.as_object()) {
@@ -162,7 +163,7 @@ fn rename(s: &mut State, location: String) {
         "app__vrchat_instance_display_name_set",
         move |host| async move { unwrap(host.vrchat_remote().instance_display_name(location, name).await) },
         move |s, result: Result<Value, String>, tx| {
-            let done = i18n::t("ui.groupview.instance_renamed", "Instance renamed");
+            let done = i18n::display("component.instance_action_bar.rename.renamed");
             let failed = i18n::t("ui.groupview.rename_failed", "Could not rename the instance");
             if editor::done(s, &id, generation, result.map(|_| ()), &done, &failed) {
                 super::instances::refresh(s, tx);

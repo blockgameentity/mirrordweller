@@ -1,16 +1,18 @@
 //! People: every friend, how those friendships changed, and who is blocked or
 //! muted.
 
-mod colour;
-mod grid;
+pub(crate) mod colour;
+mod dates;
+mod demo;
 mod grid_menu;
 mod host;
-mod list;
+pub(crate) mod list;
 mod log;
 mod moderation;
 #[cfg(test)]
 pub mod tests;
 
+pub use demo::demo;
 use rune::{El, Tx};
 use rune_kit::Kit;
 
@@ -65,8 +67,10 @@ fn opened(s: &mut State, route: Route, tx: &mut Tx) {
     if matches!(s.store.roster.load, Load::Failed(_)) {
         host::reload_friends(s);
     }
+    if route != Route::FriendLog {
+        log::cancel_lookups(s);
+    }
     // Leaving a table is the last chance to keep a column the user resized.
-    keep_layouts(s);
     match route {
         Route::FriendList => list::open(s),
         Route::FriendLog => log::open(s),
@@ -79,7 +83,6 @@ fn opened(s: &mut State, route: Route, tx: &mut Tx) {
 fn on_event(s: &mut State, event: &Event, _tx: &mut Tx) {
     follow_account(s);
     // A column resize reports nothing, so the next news from the runtime saves it.
-    keep_layouts(s);
     match event.name.as_str() {
         "realtimeFriendProjection" => {
             let log_changed = event.payload.get("friendLogChanged").and_then(|v| v.as_bool()) == Some(true);
@@ -116,8 +119,10 @@ fn follow_account(s: &mut State) {
     }
 }
 
-fn keep_layouts(s: &mut State) {
-    grid::save::<list::layout::Friends>(s);
-    grid::save::<log::Columns>(s);
-    grid::save::<moderation::Columns>(s);
+/// A profile's mutual friends were just added to the stored graph: read the
+/// counts again.
+pub fn mutual_backfilled(s: &mut State) {
+    if crate::features::route_on_screen(s, Route::FriendList) {
+        list::reload_details(s);
+    }
 }

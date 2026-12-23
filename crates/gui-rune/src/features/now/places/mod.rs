@@ -1,6 +1,7 @@
 //! "Friends by place": the route's state and what it reads from the app.
 
 pub mod menu;
+mod people;
 pub mod model;
 pub mod rows;
 mod sort;
@@ -84,12 +85,17 @@ fn person(s: &App, friend: &Friend, with_me: bool) -> Person {
                 .map_or(Spot::Nowhere, |extra| Spot::At(extra.place.clone())),
         }
     };
+    let at_spot = |location: &str| matches!(&spot, Spot::At(at) if at == location);
     let since_ms = now
         .live
         .times
         .get(&friend.id)
-        .filter(|(location, _)| matches!(&spot, Spot::At(at) if at == location))
-        .and_then(|(_, since)| *since);
+        .filter(|(location, _)| at_spot(location))
+        .and_then(|(_, since)| *since)
+        .or_else(|| {
+            let known = now.arrivals.known.get(&friend.id);
+            known.filter(|(location, _)| at_spot(location)).map(|(_, since)| *since)
+        });
     let place_words = match &spot {
         Spot::At(location) => {
             let parsed = parse_location(location);
@@ -217,4 +223,6 @@ pub fn wanted(s: &mut App) {
     info::want_worlds(s, places.iter().map(String::as_str));
     info::want_instances(s, places.iter().map(String::as_str));
     super::groups::want(s, places.iter().map(String::as_str));
+    super::arrivals::load(s);
+    super::decorations::want(s);
 }

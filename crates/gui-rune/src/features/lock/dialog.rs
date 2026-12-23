@@ -43,8 +43,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             if view == View::Change {
                 body = body.child(code::digits(
                     k,
-                    "lock-current",
-                    i18n::display("privacy_lock.field.current_password"),
+                    ("lock-current", i18n::display("privacy_lock.field.current_password")),
                     &lock.current,
                     lock.submitting,
                     lock.errors.current.as_ref(),
@@ -55,8 +54,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             body = body
                 .child(code::digits(
                     k,
-                    "lock-next",
-                    i18n::display("privacy_lock.field.new_password"),
+                    ("lock-next", i18n::display("privacy_lock.field.new_password")),
                     &lock.next,
                     lock.submitting,
                     lock.errors.next.as_ref(),
@@ -65,8 +63,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 ))
                 .child(code::digits(
                     k,
-                    "lock-confirm",
-                    i18n::display("privacy_lock.field.confirm_password"),
+                    ("lock-confirm", i18n::display("privacy_lock.field.confirm_password")),
                     &lock.confirm,
                     lock.submitting,
                     lock.errors.confirm.as_ref(),

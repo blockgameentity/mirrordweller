@@ -56,9 +56,9 @@ pub fn day_heading(at_ms: i64, now_ms: i64) -> String {
     let day = time.date_naive();
     let today = now.date_naive();
     if day == today {
-        i18n::t("ui.feed.today", "Today")
+        i18n::display("view.notification.feed.today")
     } else if Some(day) == today.checked_sub_days(Days::new(1)) {
-        i18n::t("ui.feed.yesterday", "Yesterday")
+        i18n::display("view.notification.feed.yesterday")
     } else if day.year() == today.year() {
         format!("{}, {}", weekday(time.weekday().num_days_from_monday()), time.format("%m-%d"))
     } else {
@@ -67,32 +67,19 @@ pub fn day_heading(at_ms: i64, now_ms: i64) -> String {
 }
 
 fn weekday(from_monday: u32) -> String {
-    let (key, english) = [
-        ("monday", "Monday"),
-        ("tuesday", "Tuesday"),
-        ("wednesday", "Wednesday"),
-        ("thursday", "Thursday"),
-        ("friday", "Friday"),
-        ("saturday", "Saturday"),
-        ("sunday", "Sunday"),
+    let key = [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
     ][from_monday as usize % 7];
-    i18n::t(&format!("ui.feed.{key}"), english)
+    i18n::display(&format!("common.days.{key}"))
 }
 
-/// A stretch of time, in its two largest units.
-pub fn duration(ms: i64) -> String {
-    let minutes = ms.max(0) / 60_000;
-    let (days, hours, minutes) = (minutes / 1440, minutes / 60 % 24, minutes % 60);
-    if days > 0 {
-        format!("{days}d {hours}h")
-    } else if hours > 0 {
-        format!("{hours}h {minutes}m")
-    } else if minutes > 0 {
-        format!("{minutes}m")
-    } else {
-        format!("{}s", ms.max(0) / 1000)
-    }
-}
+pub use crate::i18n::duration::text as duration;
 
 #[cfg(test)]
 mod tests {

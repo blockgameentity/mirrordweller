@@ -5,6 +5,7 @@
 
 use rune::Icon;
 
+use crate::i18n::{display, t};
 use crate::state::Route;
 use crate::ui::icons;
 
@@ -25,11 +26,54 @@ pub enum Section {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Tab {
     pub route: Route,
-    pub label: &'static str,
 }
 
-const fn tab(route: Route, label: &'static str) -> Tab {
-    Tab { route, label }
+const fn tab(route: Route) -> Tab {
+    Tab { route }
+}
+
+impl Tab {
+    #[must_use]
+    pub fn label(self) -> String {
+        page_label(self.route)
+    }
+}
+
+/// What a page is called in the navigation and at the top of it.
+#[must_use]
+pub fn page_label(route: Route) -> String {
+    match route {
+        Route::FriendLocations => t("ui.nav.friends_by_place", "Friends by place"),
+        Route::PlayerList => t("ui.now.my_instance", "My instance"),
+        Route::Dashboard => t("ui.nav.dashboards", "Dashboards"),
+        Route::Feed => display("app.routes.friends"),
+        Route::GameLog => t("ui.nav.my_sessions", "My sessions"),
+        Route::Activity => t("ui.nav.activity_patterns", "Activity patterns"),
+        Route::BrowseHistory => t("ui.nav.recently_viewed", "Recently viewed"),
+        Route::FriendList => display("view.feed.columns.all_friends"),
+        Route::FavoriteFriends | Route::FavoriteWorlds | Route::FavoriteGroups | Route::FavoriteAvatars => {
+            display("nav_tooltip.favorites")
+        }
+        Route::FriendLog => display("dialog.user.info.relationship_history"),
+        Route::ChartsMutual => t("ui.nav.mutual_graph", "Mutual graph"),
+        Route::Moderation => t("ui.nav.moderation", "Moderation"),
+        Route::InstanceHistory => t("ui.nav.visited", "Visited"),
+        Route::Search => display("view.search.hot.discover"),
+        Route::MyGroups => display("view.my_groups.title"),
+        Route::GroupModeration => t("ui.nav.moderate", "Moderate"),
+        Route::MyAvatars => t("ui.nav.mine", "Mine"),
+        Route::ScreenshotMetadata => t("ui.media.screenshots", "Screenshots"),
+        Route::Gallery => t("ui.nav.gallery", "Gallery"),
+        Route::Inventory => display("app.routes.inventory"),
+        Route::Tools => t("ui.nav.all_tools", "All tools"),
+        Route::Chatbox => display("app.routes.chatbox"),
+        Route::VrchatLog => t("ui.nav.vrchat_log", "VRChat log"),
+        Route::FavoriteImport => display("nav_tooltip.favorite_import"),
+        Route::Settings => display("common.settings"),
+        Route::Themes => display("app.routes.themes"),
+        Route::Notification => t("ui.command.inbox", "Inbox"),
+        Route::Login => String::new(),
+    }
 }
 
 impl Section {
@@ -46,16 +90,16 @@ impl Section {
     ];
 
     #[must_use]
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Self::Now => "Now",
-            Self::Timeline => "Timeline",
-            Self::People => "People",
-            Self::Worlds => "Worlds",
-            Self::Groups => "Groups",
-            Self::Avatars => "Avatars",
-            Self::Media => "Media",
-            Self::Tools => "Tools",
+            Self::Now => t("ui.nav.now", "Now"),
+            Self::Timeline => t("ui.nav.timeline", "Timeline"),
+            Self::People => t("ui.nav.people", "People"),
+            Self::Worlds => display("browse_history.filter.world"),
+            Self::Groups => display("browse_history.filter.group"),
+            Self::Avatars => display("browse_history.filter.avatar"),
+            Self::Media => t("ui.nav.media", "Media"),
+            Self::Tools => display("nav_tooltip.tools"),
         }
     }
 
@@ -92,47 +136,47 @@ impl Section {
     #[must_use]
     pub fn tabs(self) -> &'static [Tab] {
         const NOW: &[Tab] = &[
-            tab(Route::FriendLocations, "Friends by place"),
-            tab(Route::PlayerList, "My instance"),
-            tab(Route::Dashboard, "Dashboards"),
+            tab(Route::FriendLocations),
+            tab(Route::PlayerList),
+            tab(Route::Dashboard),
         ];
         const TIMELINE: &[Tab] = &[
-            tab(Route::Feed, "Friends"),
-            tab(Route::GameLog, "My sessions"),
-            tab(Route::Activity, "Activity patterns"),
-            tab(Route::BrowseHistory, "Recently viewed"),
+            tab(Route::Feed),
+            tab(Route::GameLog),
+            tab(Route::Activity),
+            tab(Route::BrowseHistory),
         ];
         const PEOPLE: &[Tab] = &[
-            tab(Route::FriendList, "All friends"),
-            tab(Route::FavoriteFriends, "Favorites"),
-            tab(Route::FriendLog, "Friendship history"),
-            tab(Route::ChartsMutual, "Mutual graph"),
-            tab(Route::Moderation, "Moderation"),
+            tab(Route::FriendList),
+            tab(Route::FavoriteFriends),
+            tab(Route::FriendLog),
+            tab(Route::ChartsMutual),
+            tab(Route::Moderation),
         ];
         const WORLDS: &[Tab] = &[
-            tab(Route::FavoriteWorlds, "Favorites"),
-            tab(Route::InstanceHistory, "Visited"),
-            tab(Route::Search, "Discover"),
+            tab(Route::FavoriteWorlds),
+            tab(Route::InstanceHistory),
+            tab(Route::Search),
         ];
         const GROUPS: &[Tab] = &[
-            tab(Route::MyGroups, "My groups"),
-            tab(Route::FavoriteGroups, "Favorites"),
-            tab(Route::GroupModeration, "Moderate"),
+            tab(Route::MyGroups),
+            tab(Route::FavoriteGroups),
+            tab(Route::GroupModeration),
         ];
         const AVATARS: &[Tab] = &[
-            tab(Route::MyAvatars, "Mine"),
-            tab(Route::FavoriteAvatars, "Favorites"),
+            tab(Route::MyAvatars),
+            tab(Route::FavoriteAvatars),
         ];
         const MEDIA: &[Tab] = &[
-            tab(Route::ScreenshotMetadata, "Screenshots"),
-            tab(Route::Gallery, "Gallery"),
-            tab(Route::Inventory, "Inventory"),
+            tab(Route::ScreenshotMetadata),
+            tab(Route::Gallery),
+            tab(Route::Inventory),
         ];
         const TOOLS: &[Tab] = &[
-            tab(Route::Tools, "All tools"),
-            tab(Route::Chatbox, "Chatbox"),
-            tab(Route::VrchatLog, "VRChat log"),
-            tab(Route::FavoriteImport, "Import favorites"),
+            tab(Route::Tools),
+            tab(Route::Chatbox),
+            tab(Route::VrchatLog),
+            tab(Route::FavoriteImport),
         ];
         match self {
             Self::Now => NOW,

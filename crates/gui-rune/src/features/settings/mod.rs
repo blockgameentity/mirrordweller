@@ -4,12 +4,13 @@
 mod autostart;
 mod change;
 mod control;
+mod demo;
 pub mod custom;
 mod hydrate;
 mod options;
 mod page;
 mod prefs;
-mod rows;
+pub(crate) mod rows;
 mod save;
 mod search;
 mod text;
@@ -26,7 +27,10 @@ use crate::backend::events::Event;
 use crate::state::{Route, State};
 use crate::store::Load;
 
+pub use demo::demo;
+pub use autostart::sync as sync_autostart;
 pub use hydrate::hydrate;
+pub use page::open_tab;
 pub use search::jump;
 
 /// The host storage key for hardware or software drawing: `"software"` asks

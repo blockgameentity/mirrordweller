@@ -42,22 +42,24 @@ pub(crate) fn recent_action(s: &mut State, user_id: &str, action: &'static str) 
         return;
     }
     let key = format!("{me}:{user_id}:{action}");
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |time| time.as_millis() as u64);
+    let now = chrono::Utc::now().timestamp_millis();
     s.backend.blocking(
-        "config_set_values",
-        move |host| {
-            let rows = read(host)?;
-            let mut actions: serde_json::Map<String, serde_json::Value> =
-                serde_json::from_str(get(&rows, "VRCX_recentActions")).unwrap_or_default();
-            actions.insert(key, now.into());
-            write(host, "VRCX_recentActions", serde_json::Value::Object(actions).to_string())
-        },
-        |s, result, _tx| {
-            if let Err(error) = result {
-                s.ui.toasts.error(error);
-            }
+        "config_list_values",
+        move |host| Ok::<_, String>(with_action(get(&read(host)?, RECENT_ACTIONS), key, now)),
+        |s, result, _tx| match result {
+            // The shell keeps the rows in memory too, where the friend menu looks.
+            Ok(value) => crate::shell::set_config(s, RECENT_ACTIONS, value),
+            Err(error) => s.ui.toasts.error(error),
         },
     );
+}
+
+/// React's `recentActions`: `"<me>:<user>:<action>"` to when, in milliseconds.
+const RECENT_ACTIONS: &str = "VRCX_recentActions";
+
+pub(crate) fn with_action(stored: &str, key: String, at_ms: i64) -> String {
+    let mut actions: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(stored).unwrap_or_default();
+    actions.insert(key, at_ms.into());
+    serde_json::Value::Object(actions).to_string()
 }

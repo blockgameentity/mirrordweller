@@ -5,11 +5,7 @@
 //! encoding (`entityLinks.ts`, `mentions.ts`), the endpoint health the header
 //! dot shows (`useAssistantHealth.ts`) and the composer.
 
-use rune::tok::{radius, space, type_};
-use rune::{El, TextEdit, col, el, row, text, text_input};
-use rune::TextStyle;
-
-use crate::theme::Palette;
+use rune::TextEdit;
 
 /// `DAY_MS`.
 pub const DAY_MS: i64 = 86_400_000;
@@ -28,29 +24,6 @@ pub enum Health {
     Ok,
     /// The probe failed.
     Error,
-}
-
-impl Health {
-    /// The health's stable key.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Unconfigured => "unconfigured",
-            Self::Checking => "checking",
-            Self::Ok => "ok",
-            Self::Error => "error",
-        }
-    }
-
-    /// `useAssistantHealth`'s last line: no endpoint is always unconfigured.
-    #[must_use]
-    pub fn resolve(self, has_endpoint: bool) -> Self {
-        if has_endpoint {
-            self
-        } else {
-            Self::Unconfigured
-        }
-    }
 }
 
 /// A linkable entity, as `Entity` carries it.
@@ -334,23 +307,6 @@ pub fn group_of(session: &Session, today_start: i64) -> GroupKey {
     }
 }
 
-/// `groupSessions`: the buckets in order, empty ones left out.
-#[must_use]
-pub fn group_sessions(sessions: &[Session], today_start: i64) -> Vec<(GroupKey, Vec<Session>)> {
-    let mut out: Vec<(GroupKey, Vec<Session>)> = Vec::new();
-    for key in GroupKey::ORDER {
-        let members: Vec<Session> = sessions
-            .iter()
-            .filter(|session| group_of(session, today_start) == key)
-            .cloned()
-            .collect();
-        if !members.is_empty() {
-            out.push((key, members));
-        }
-    }
-    out
-}
-
 /// The dialog's state.
 #[derive(Clone, Debug)]
 pub struct Chat {
@@ -391,4 +347,3 @@ impl Default for Chat {
 
 #[path = "assistant_part.rs"]
 mod part;
-pub use part::*;

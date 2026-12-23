@@ -5,7 +5,7 @@ use std::rc::Rc;
 use rune::{El, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, SegmentedControl, TextInput};
 
-use super::{groups, header, layout, load, mutual, rows, table};
+use super::{circles, groups, header, layout, load, mutual, rows, table};
 use crate::features::now::info::now_ms;
 use crate::i18n::{self, display, display_with};
 use crate::location::parse_location;
@@ -14,7 +14,31 @@ use crate::state::{Route, State};
 use crate::store::Load;
 use crate::ui::{self, icons};
 
-/// The mutual-friend button, then progress, summary and hide while it shows.
+/// "mostly from the communities of ...", when the strangers share a circle or two.
+fn circle_summary(s: &State, k: &Kit) -> Vec<El> {
+    let found = mutual::room_circles(s);
+    if found.is_empty() {
+        return Vec::new();
+    }
+    let words = |value: String| text(value).font(k.ty.small).color(k.c.text_muted);
+    let mut out = vec![words(format!("\u{b7} {}", display("view.player_list.mutual_friends.circles_prefix")))];
+    let circles = &s.features.now.players.scan.circles;
+    out.extend(found.into_iter().map(|circle| {
+        row()
+            .gap(4.0)
+            .items_center()
+            .min_w(0.0)
+            .child(el().size(8.0, 8.0).radius(4.0).fill(circles::colour(circle, s.dark)))
+            .child(text(circles.label(circle).to_owned()).font(k.ty.small).color(k.c.text_base).truncate())
+    }));
+    let suffix = display("view.player_list.mutual_friends.circles_suffix");
+    if !suffix.is_empty() {
+        out.push(words(suffix));
+    }
+    out
+}
+
+/// The mutual-friend button, then progress and hide while it shows.
 fn mutual_controls(s: &State, k: &Kit) -> Vec<El> {
     let scan = &s.features.now.players.scan;
     let button = |key: &str, label: String, press: fn(&mut State)| {
@@ -41,13 +65,6 @@ fn mutual_controls(s: &State, k: &Kit) -> Vec<El> {
             .key("players-mutual-query")
     };
     let mut out = Vec::new();
-    if scan.graph_running {
-        out.push(
-            text(display("view.player_list.mutual_friends.graph_fetch_running"))
-                .font(k.ty.small)
-                .color(k.c.text_muted),
-        );
-    }
     if scan.running() {
         let done = scan.total - scan.queue.len();
         let stop = format!("{} {done}/{}", display("view.charts.mutual_friend.actions.stop"), scan.total);
@@ -60,16 +77,27 @@ fn mutual_controls(s: &State, k: &Kit) -> Vec<El> {
             out.push(button("players-mutual-show", label, mutual::show));
         }
     } else {
-        if let Some(count) = mutual::matched(s) {
-            let summary =
-                display_with("view.player_list.mutual_friends.summary", &[("count", &count.to_string())]);
-            out.push(text(summary).font(k.ty.small).color(k.c.text_muted));
-        }
         if has_pending {
             out.push(start(query));
         }
         let label = display("view.player_list.mutual_friends.hide");
         out.push(button("players-mutual-hide", label, mutual::hide));
+    }
+    out
+}
+
+/// What the scan has to say, on a line of its own that wraps.
+fn mutual_notes(s: &State, k: &Kit) -> Vec<El> {
+    let scan = &s.features.now.players.scan;
+    let words = |value: String| text(value).font(k.ty.small).color(k.c.text_muted);
+    let mut out = Vec::new();
+    if scan.graph_running {
+        out.push(words(display("view.player_list.mutual_friends.graph_fetch_running")));
+    }
+    if let Some(count) = mutual::matched(s).filter(|_| !scan.running()) {
+        let count = count.to_string();
+        out.push(words(display_with("view.player_list.mutual_friends.summary", &[("count", &count)])));
+        out.extend(circle_summary(s, k));
     }
     if mutual::needs_graph(s) {
         out.push(
@@ -78,6 +106,7 @@ fn mutual_controls(s: &State, k: &Kit) -> Vec<El> {
                 .variant(ButtonVariant::Ghost)
                 .on_press_tx(|s: &mut State, tx| {
                     mutual::stop(s);
+                    crate::features::mutual::fetch_now(s, tx);
                     crate::shell::go(s, Route::ChartsMutual, tx);
                 })
                 .build(k)
@@ -116,15 +145,18 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[super::model::Row]) -
         .on_edit(|s: &mut State| &mut s.features.now.players.query)
         .build(k)
         .key("players-search");
-    let first = ui::filter_bar([
-        scopes,
-        el().grow(1.0).w(0.0).child(search),
-        layout::columns_button(s, k, layer),
-    ]);
-    let mut second = mutual_controls(s, k);
+    let first = ui::filter_bar([scopes, el().grow(1.0), layout::columns_button(s, k, layer)]);
+    let mut second = vec![search.w(180.0)];
+    second.extend(mutual_controls(s, k));
     second.push(el().grow(1.0));
     second.extend(groups::controls(s, k, layer));
-    col().w_full().child(first).child(row().w_full().px(20.0).pb(8.0).gap(6.0).items_center().children(second))
+    let line = || row().w_full().px(20.0).pb(8.0).gap(6.0).items_center();
+    let notes = mutual_notes(s, k);
+    col()
+        .w_full()
+        .child(first)
+        .child(line().children(second))
+        .children((!notes.is_empty()).then(|| line().flex_wrap().children(notes)))
 }
 
 /// Why there is no one to list.
@@ -194,8 +226,6 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         }
     };
     let mut body = body.child(el().key("players-body").w_full().px(20.0).grow(1.0).h(0.0).child(content));
-    if let Some(menu) = layout::header_menu(s, k, layer) {
-        body = body.child(menu);
-    }
+    body = body.child(layout::header_menu(s, k, layer));
     ui::page("now-players", None, body)
 }

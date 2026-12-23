@@ -90,7 +90,7 @@ fn line(s: &State, k: &Kit, role: &Value, section: &[String]) -> El {
                 .key(format!("role-delete-{id}")),
         );
     }
-    col().w_full().gap(2.0).py(4.0).child(head).child(badges(k, role, data.mine.iter().any(|it| *it == id)))
+    col().w_full().gap(2.0).py(4.0).child(head).child(badges(k, role, data.mine.contains(&id)))
 }
 
 fn list_body(s: &State, k: &Kit) -> El {
@@ -205,7 +205,7 @@ fn footer_bar(s: &State, k: &Kit) -> El {
 pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let data = &s.features.groupview.roles;
     let editing = !data.selected.is_empty();
-    let mut body = col().key("roles-dialog").w_full().gap(8.0);
+    let mut body = col().key("roles-dialog").w_full().shrink().min_h(0.0).gap(8.0);
     if editing {
         body = body.child(scrolling("role-editor", editor_body(s, k))).child(footer_bar(s, k));
     } else {

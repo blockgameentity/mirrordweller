@@ -88,6 +88,7 @@ fn fetch(s: &mut State, force: bool, tx: &mut Tx) {
                     }
                     overlay_appearance(p);
                     p.load = Load::Ready;
+                    remember(s);
                     after_profile(s, tx);
                 }
                 Err(error) => p.load = Load::Failed(error),
@@ -104,6 +105,8 @@ fn fetch(s: &mut State, force: bool, tx: &mut Tx) {
                 let p = &mut s.features.profile;
                 p.appearance = appearance;
                 overlay_appearance(p);
+                // The icon can come with this answer, after the name.
+                remember(s);
                 facts::decorations(s);
             }
         },
@@ -135,6 +138,14 @@ fn fetch(s: &mut State, force: bool, tx: &mut Tx) {
         );
     }
     load_prefs(s, tx);
+}
+
+/// Gives their "Recently viewed" entry the name and icon that arrived.
+fn remember(s: &mut State) {
+    let p = &s.features.profile;
+    let name = super::model::first(&p.user, &["displayName", "username"]).to_owned();
+    let (id, user) = (p.id.clone(), p.user.clone());
+    crate::store::history::details(s, crate::entitydialog::Kind::User, &id, &name, &user);
 }
 
 fn overlay_appearance(p: &mut Slice) {
@@ -169,11 +180,23 @@ fn load_prefs(s: &mut State, _tx: &mut Tx) {
     }
 }
 
+/// VRChat changed something about you; your own profile follows.
+pub(super) fn own_user_changed(s: &mut State, patch: &Value) {
+    if !is_me(s) {
+        return;
+    }
+    merge(&mut s.features.profile.user, patch);
+    facts::instance(s, false);
+    facts::home(s);
+}
+
 /// What can only be asked once the name and the avatar are known.
 fn after_profile(s: &mut State, _tx: &mut Tx) {
     facts::stats(s);
     facts::decorations(s);
     facts::instance(s, false);
+    facts::avatar_info(s);
+    facts::home(s);
 }
 
 /// Where they are, as a location tag: the friend list is newer than the profile.
@@ -197,7 +220,7 @@ pub(super) fn location(s: &State) -> String {
     super::model::text(&p.user, "location").to_owned()
 }
 
-fn credits(s: &mut State) {
+pub(super) fn credits(s: &mut State) {
     let id = s.features.profile.id.clone();
     super::host::load(
         s,
@@ -223,6 +246,14 @@ pub(super) fn roster_changed(s: &mut State) {
     s.features.profile.seen_rev = rev;
     facts::instance(s, false);
     if s.features.profile.feed.load == crate::store::Load::Ready {
+        super::tab_history::fetch_feed(s);
+    }
+}
+
+/// A new history row may name them; ask again when one does.
+pub(super) fn history_moved(s: &mut State, payload: &serde_json::Value) {
+    let p = &s.features.profile;
+    if p.feed.load == crate::store::Load::Ready && payload.to_string().contains(&p.id) {
         super::tab_history::fetch_feed(s);
     }
 }

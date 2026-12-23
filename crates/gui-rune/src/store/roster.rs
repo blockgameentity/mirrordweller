@@ -40,6 +40,9 @@ pub struct Friend {
     pub presence: Presence,
     /// The runtime's presence revision; an older patch never wins.
     pub rev: u64,
+    /// Signed out moments ago and not yet counted as gone (`pendingOffline`): still
+    /// where they were, drawn blinking and in nobody's company.
+    pub leaving: bool,
     /// The rest of VRChat's user object.
     pub extra: Map<String, Value>,
 }
@@ -71,6 +74,7 @@ impl Friend {
                 .and_then(|entry| entry.get("rev"))
                 .and_then(Value::as_u64)
                 .unwrap_or_default(),
+            leaving: view.and_then(|view| view.get("kind")).and_then(Value::as_str) == Some("pendingOffline"),
             extra: record.as_object().cloned().unwrap_or_default(),
         }
     }
@@ -79,7 +83,7 @@ impl Friend {
     #[must_use]
     pub fn instance(&self) -> Option<&str> {
         match &self.presence {
-            Presence::InGame(Place::Instance(tag)) => Some(tag),
+            Presence::InGame(Place::Instance(tag)) if !self.leaving => Some(tag),
             _ => None,
         }
     }
@@ -91,10 +95,10 @@ impl Friend {
     }
 }
 
-/// Decodes a `PresenceView`. A friend who is leaving is drawn as gone.
+/// Decodes a `PresenceView`. A friend who is leaving keeps their place.
 fn presence_of(view: &Value) -> Presence {
     match view.get("kind").and_then(Value::as_str) {
-        Some("online") => Presence::InGame(place_of(view)),
+        Some("online" | "pendingOffline") => Presence::InGame(place_of(view)),
         Some("active") => Presence::Website,
         _ => Presence::Offline,
     }

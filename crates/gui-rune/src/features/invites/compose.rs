@@ -40,6 +40,20 @@ impl fmt::Debug for Compose {
     }
 }
 
+/// The picker as a snapshot shows it, with `list` already read.
+pub(super) fn filled(list: List, target: &str) -> Compose {
+    Compose {
+        list,
+        target: target.to_owned(),
+        with_image: true,
+        selected: Some(1),
+        image: None,
+        sending: false,
+        error: String::new(),
+        on_use: Arc::new(|_, _, _| {}),
+    }
+}
+
 pub(super) fn open(
     s: &mut State,
     kind: MessageKind,
@@ -66,7 +80,7 @@ pub(super) fn attach(_: &mut State, tx: &mut Tx) {
         title: i18n::display("dialog.invite_message.attach_image"),
         ..FileDialogOptions::default()
     }
-    .filter("Images", &["png", "jpg", "jpeg", "gif", "webp"]);
+    .filter(&crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
     tx.pick_file(options, |s: &mut State, result, _tx| {
         let Some(compose) = s.features.invites.compose.as_mut() else { return };
         match result {

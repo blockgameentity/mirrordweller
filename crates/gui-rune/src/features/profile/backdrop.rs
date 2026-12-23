@@ -40,7 +40,7 @@ pub(super) fn behind(s: &State, k: &Kit, head: El) -> El {
         "texture" => {
             let url = crate::profilebackgrounds::background_url(field(&p.user, "backgroundTextureId"));
             let Some(pixels) =
-                url.and_then(|url| s.ui.images.get(&s.backend, &url, 512.0))
+                url.and_then(|url| super::pictures::get(s, &url, 512.0))
             else {
                 return head;
             };

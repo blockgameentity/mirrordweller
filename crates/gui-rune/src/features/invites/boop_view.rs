@@ -10,6 +10,8 @@ use crate::ui::icons;
 
 use super::boop::{self, Boop, Choice, Source};
 
+type Reload = fn(&mut State);
+
 const COLUMNS: usize = 6;
 const TILE: f32 = 88.0;
 
@@ -29,6 +31,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let at = sources.iter().position(|(source, _)| *source == state.source);
     let values: Vec<Source> = sources.iter().map(|(source, _)| *source).collect();
     let tabs = SegmentedControl::new(&labels, at)
+        .fit()
         .label(i18n::display("dialog.boop_dialog.header"))
         .on_pick(move |s: &mut State, i, _tx: &mut Tx| {
             if let (Some(boop), Some(source)) = (s.features.invites.boop.as_mut(), values.get(i)) {
@@ -37,7 +40,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         })
         .build(k);
     let mut head = row().w_full().gap(8.0).items_center().child(tabs).child(spacer());
-    let refresh: Option<(fn(&mut State), &Load)> = match state.source {
+    let refresh: Option<(Reload, &Load)> = match state.source {
         Source::Custom => Some((boop::load_custom, &state.custom.load)),
         Source::Inventory => Some((boop::load_inventory, &state.inventory.load)),
         _ => None,

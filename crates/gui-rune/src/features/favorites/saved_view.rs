@@ -27,13 +27,16 @@ fn new_button(k: &Kit, variant: ButtonVariant, key: &str) -> El {
 
 pub fn view(s: &State, k: &Kit, _layer: &mut Vec<El>) -> El {
     let saved = &s.features.favorites.saved;
-    let search = TextInput::new(&saved.search)
-        .placeholder(&say("common.actions.search"))
+    let mut search = TextInput::new(&saved.search)
+        .placeholder(say("common.actions.search"))
         .width(Some(180.0))
-        .leading_icon(&icons::SEARCH)
-        .clear_button()
-        .build(k)
+        .leading_icon(&icons::SEARCH);
+    if !saved.search.text.is_empty() {
+        search = search.clear_button();
+    }
+    let search = search
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.favorites.saved.search })
+        .build(k)
         .key("saved-search");
     let refresh = IconButton::new(&icons::REFRESH_CW)
         .variant(IconButtonVariant::GhostMuted)
@@ -174,7 +177,8 @@ fn card(s: &State, k: &Kit, id: &str, group: &Value) -> El {
         text(name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate(),
     );
     if let Some(members) = group["memberCount"].as_u64() {
-        let line = i18n::plural("ui.favorites.members", members as usize);
+        let line = i18n::display("host.tools_dialogs.group_moderation.member_count")
+            .replace("{count}", &members.to_string());
         words = words.child(text(line).font(k.ty.small).color(k.c.text_muted).truncate());
     }
     let gone = id.to_owned();
@@ -208,11 +212,11 @@ fn card(s: &State, k: &Kit, id: &str, group: &Value) -> El {
 pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(naming) = &s.features.favorites.saved.naming else { return };
     let field = TextInput::new(naming)
-        .build(k)
         .on_edit(|s: &mut State| -> &mut TextEdit {
             s.features.favorites.saved.naming.get_or_insert_with(TextEdit::default)
         })
         .on_submit(|s: &mut State, _| saved::submit_new(s))
+        .build(k)
         .key("saved-name");
     let buttons = row()
         .justify_end()
@@ -224,7 +228,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .build(k),
         )
         .child(
-            Button::new(say("common.actions.add"))
+            Button::new(say("view.my_avatars.action.add"))
                 .variant(ButtonVariant::Contrast)
                 .on_press(saved::submit_new)
                 .build(k)

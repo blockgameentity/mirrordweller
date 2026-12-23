@@ -2,19 +2,22 @@
 
 use rune::{Align, El, Icon, TextEdit, Tx, col, icon, row, spacer, text};
 use rune_kit::{
-    Button, ButtonVariant, Cell, IconButton, IconButtonVariant, Kit, MenuItem, Table, TableColumn,
+    Button, ButtonVariant, Cell, IconButton, IconButtonVariant, Kit, MenuItem, TableColumn,
     TextInput,
 };
 
-use super::{Columns, data, refilter};
+use super::{Columns, data, refilter, set_range};
 use crate::entitydialog::Kind;
-use crate::features::people::grid::{self, Layout};
+use crate::features::people::dates::Bind;
+use crate::ui::table_layout::kit::{self, Persisted};
+use crate::ui::table_layout::menu as columns_menu;
 use crate::features::people::grid_menu::{self, menu};
 use crate::features::people::host;
 use crate::i18n;
 use crate::moderation::{Row, TYPES, row_key};
 use crate::state::State;
 use crate::store::Load;
+use crate::ui::date_range::Picker;
 use crate::ui::{self, icons};
 
 pub fn type_label(kind: &str) -> String {
@@ -45,7 +48,7 @@ pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         })
         .build(k)
         .key("moderation-refresh");
-    vec![refresh, grid_menu::columns::<Columns>(s, k, layer)]
+    vec![refresh, grid_menu::columns(Columns, s, k, layer)]
 }
 
 fn set_types(s: &mut State, types: Vec<String>) {
@@ -86,28 +89,53 @@ fn types(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 }
 
 fn search(s: &State, k: &Kit) -> El {
-    let name = i18n::t("ui.people.search", "Search");
-    TextInput::new(&s.features.people.moderation.search)
+    let name = i18n::display("common.actions.search");
+    let edit = &s.features.people.moderation.search;
+    let mut input = TextInput::new(edit)
         .placeholder(name.clone())
         .label(name)
         .leading_icon(&icons::SEARCH)
-        .clear_button()
         .width(Some(240.0))
-        .on_change(|s: &mut State, _tx| refilter(s))
-        .build(k)
+        .on_change(|s: &mut State, _tx| refilter(s));
+    if !edit.text.is_empty() {
+        input = input.clear_button();
+    }
+    input
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.people.moderation.search })
+        .build(k)
         .key("moderation-search")
+}
+
+/// Narrows the list by the day each moderation was made.
+fn dates(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+    let bind = Bind {
+        key: "moderation-dates",
+        chosen: |s| (&s.features.people.moderation.from, &s.features.people.moderation.to),
+        picker: |s| &s.features.people.moderation.picker,
+        edit: |s| &mut s.features.people.moderation.picker,
+        open: |s| {
+            let options = crate::features::people::dates::options(s);
+            let moderation = &mut s.features.people.moderation;
+            moderation.picker = Picker::for_days(&moderation.from, &moderation.to, options);
+        },
+        clear: |s, _tx| set_range(s, String::new(), String::new()),
+        apply: |s, range, _tx| {
+            let (from, to) = range.days();
+            set_range(s, from, to);
+        },
+    };
+    crate::features::people::dates::button(s, k, layer, bind)
 }
 
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let moderation = &s.features.people.moderation;
-    let bar = ui::filter_bar([types(s, k, layer), search(s, k), spacer()]);
+    let bar = ui::filter_bar([types(s, k, layer), search(s, k), dates(s, k, layer), spacer()]);
     let content = match ui::loading(k, &moderation.load, |s: &mut State, _tx| data::refresh(s)) {
         Some(state) if moderation.rows.is_empty() => state,
         _ if moderation.shown.is_empty() => empty(s, k),
         _ => body(s, k),
     };
-    let header = grid_menu::header::<Columns>(s, k, layer, Columns::SORTABLE);
+    let header = columns_menu::kit_header(Columns, s).build(k, layer);
     let detail = (!moderation.detail.is_empty()).then(|| {
         text(moderation.detail.clone())
             .key("moderation-detail")
@@ -186,13 +214,16 @@ fn delete_button(s: &State, k: &Kit, entry: &Row) -> El {
     let key = row_key(entry);
     let busy = s.features.people.moderation.deleting.as_ref() == Some(&key);
     let id = key.clone();
-    IconButton::new(&icons::TRASH2)
+    let quick = crate::shell::shift_held(s);
+    let button = IconButton::new(if quick { &icons::X } else { &icons::TRASH2 })
         .variant(IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.delete"))
         .help(i18n::t("ui.people.delete_hint", "Delete (Shift-click to skip the question)"))
         .disabled(busy)
         .on_press_tx(move |s: &mut State, tx| data::ask_delete(s, &id, tx))
-        .build(k)
+        .build(k);
+    let button = if quick { button.color(k.c.danger.icon) } else { button };
+    button
         .key(format!("moderation-delete-{key}"))
 }
 
@@ -215,7 +246,7 @@ fn cell(s: &State, k: &Kit, at: usize, column: &str) -> Cell {
     let Some(entry) = s.features.people.moderation.row(at) else { return Cell::text("") };
     let key = row_key(entry);
     match column {
-        "created" => Cell::text(crate::feedtime::exact_time(Some(&entry.created), false)).muted(),
+        "created" => Cell::text(crate::features::people::host::when(&entry.created)).muted(),
         "type" => {
             let color = if entry.moderation_type == "block" { k.c.danger.icon } else { k.c.icon_muted };
             Cell::el(
@@ -257,30 +288,30 @@ fn open_target(s: &mut State, key: &str, tx: &mut Tx) {
 
 fn table(s: &State, k: &Kit) -> El {
     let kit = k.clone();
-    let mut table = grid::wire::<Columns>(
-        Table::new(
-            |s: &State| &s.features.people.moderation.grid.table,
-            |s: &mut State| &mut s.features.people.moderation.grid.table,
-            |s: &State| s.features.people.moderation.shown.len(),
-            |s: &State, i| s.features.people.moderation.row(i).map_or_else(String::new, row_key).into(),
-        ),
+    let mut table = kit::table(
+        Columns,
         s,
+        |s: &State| s.features.people.moderation.shown.len(),
+        |s: &State, i| s.features.people.moderation.row(i).map_or_else(String::new, row_key),
     )
     .name(i18n::display("table.moderation.action"))
     .cell(move |s: &State, i, id| cell(s, &kit, i, id))
     .on_open(open_target);
-    for id in Columns::COLUMNS {
-        let title = if *id == "action" { String::new() } else { Columns::label(id) };
+    for id in Columns.format().columns {
+        let title = if *id == "action" { String::new() } else { Columns.label(id) };
         let base = TableColumn::new(*id, title);
         let column = match *id {
-            "created" => base.width(130.0).min(100.0),
-            "type" => base.width(160.0).min(110.0),
-            "sourceDisplayName" => base.width(180.0).min(100.0),
-            "targetDisplayName" => base.width(260.0).flex(1.0).min(160.0),
-            _ => base.width(56.0).resizable(false).align(Align::End),
+            "created" => base.width(146.0).min(140.0),
+            "type" => {
+                let keys: Vec<String> = TYPES.iter().map(|kind| format!("view.moderation.filters.{kind}")).collect();
+                base.width(kit::width_for(128.0, keys.iter().map(String::as_str), 6.8, 40.0)).min(110.0)
+            }
+            "sourceDisplayName" => base.width(90.0).flex(1.0).min(80.0),
+            "targetDisplayName" => base.width(130.0).flex(2.0).min(120.0),
+            _ => base.width(48.0).resizable(false).align(Align::End),
         };
-        let column = if Columns::SORTABLE.contains(id) { column.sortable() } else { column };
+        let column = if Columns.format().sortable.contains(id) { column.sortable() } else { column };
         table = table.column(column);
     }
-    table.build(s, k)
+    table.build(s, k).grow(1.0).min_h(0.0)
 }

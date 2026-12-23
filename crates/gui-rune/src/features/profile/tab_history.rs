@@ -8,6 +8,8 @@ use super::host::{input, json as to_json, load};
 use super::model::{array, date_time, duration, first, number, text as field};
 use super::tabs::{note, waiting};
 use crate::entitydialog::Kind;
+use crate::features::now::{groups, info, labels};
+use crate::features::worlds::Link;
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -54,6 +56,8 @@ pub(super) fn fetch_feed(s: &mut State) {
                 Ok(answer) => {
                     feed.rows = array(&answer, "rows").to_vec();
                     feed.load = Load::Ready;
+                    let rows = feed.rows.clone();
+                    want_names(s, &rows);
                 }
                 Err(error) => feed.load = Load::Failed(error),
             }
@@ -86,6 +90,8 @@ fn fetch_instances(s: &mut State) {
                     history.rows = rows.as_array().cloned().unwrap_or_default();
                     history.rows.reverse();
                     history.load = Load::Ready;
+                    let rows = history.rows.clone();
+                    want_names(s, &rows);
                 }
                 Err(error) => history.load = Load::Failed(error),
             }
@@ -93,22 +99,43 @@ fn fetch_instances(s: &mut State) {
     );
 }
 
+/// Asks for the worlds and groups that rows only know by ID.
+fn want_names(s: &mut State, rows: &[Value]) {
+    let unnamed = |key: &'static str, prefix: &'static str| {
+        rows.iter().filter(move |row| field(row, key).is_empty() || field(row, key).starts_with(prefix)).map(|row| field(row, "location"))
+    };
+    info::want_worlds(s, unnamed("worldName", "wrld_"));
+    groups::want(s, unnamed("groupName", "grp_"));
+}
+
 /// What changed, in one line.
-pub(super) fn feed_detail(entry: &Value) -> String {
+pub(super) fn feed_detail(s: &State, entry: &Value) -> String {
     match field(entry, "type") {
-        "Status" => [field(entry, "status"), field(entry, "statusDescription")]
+        "Status" => [
+            super::head::status_word(field(entry, "status")),
+            field(entry, "statusDescription").to_owned(),
+        ]
             .into_iter()
             .filter(|part| !part.is_empty())
             .collect::<Vec<_>>()
             .join(" · "),
-        "Bio" => field(entry, "bio").to_owned(),
+        "Bio" => super::cleanup::plain_symbols(field(entry, "bio")),
         "Avatar" => field(entry, "avatarName").to_owned(),
         _ => {
-            let world = first(entry, &["worldName", "location"]);
-            match field(entry, "groupName") {
-                "" => world.to_owned(),
-                group => format!("{world} ({group})"),
-            }
+            let location = field(entry, "location");
+            let world = match first(entry, &["worldName", "location"]) {
+                "private" => i18n::display("user_hover_card.in_private_world"),
+                "traveling" => i18n::display("location.traveling"),
+                "offline" => i18n::display("dialog.user.status.offline"),
+                // Older rows kept only the world's ID.
+                named if named.starts_with("wrld_") => info::world_name(s, named, None),
+                named => named.to_owned(),
+            };
+            let group = match field(entry, "groupName") {
+                id if id.starts_with("grp_") => labels::group(s, location).unwrap_or_default(),
+                name => name.to_owned(),
+            };
+            if group.is_empty() { world } else { format!("{world} ({group})") }
         }
     }
 }
@@ -150,13 +177,16 @@ pub(super) fn feed(s: &State, k: &Kit) -> El {
     let full = Button::new(i18n::t("ui.profile.open_feed", "Open the feed"))
         .variant(ButtonVariant::Ghost)
         .control_size(ControlSize::Small)
-        .on_press_tx(|s: &mut State, tx| crate::shell::go(s, crate::state::Route::Feed, tx))
+        .on_press_tx(|s: &mut State, tx| {
+            let id = s.features.profile.id.clone();
+            crate::features::feed::show_person(s, &id, tx);
+        })
         .build(k)
         .key("open-feed");
     let header = row()
         .w_full()
         .items_center()
-        .child(full)
+        .child(full.ml(-10.0))
         .child(spacer())
         .child(reload(k, "feed-refresh", fetch_feed));
     let block = col().w_full().gap(4.0).child(header);
@@ -170,8 +200,9 @@ pub(super) fn feed(s: &State, k: &Kit) -> El {
     }
     block.children(feed.rows.iter().enumerate().map(|(index, value)| {
         let kind = field(value, "type");
-        let title = format!("{} · {}", kind, date_time(field(value, "created_at")));
-        entry(k, format!("feed-{index}"), title, feed_detail(value), field(value, "location"))
+        let label = i18n::t(&format!("view.feed.filters.{kind}"), kind);
+        let title = format!("{label} · {}", date_time(field(value, "created_at")));
+        entry(k, format!("feed-{index}"), title, feed_detail(s, value), field(value, "location"))
     }))
 }
 
@@ -181,8 +212,12 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
         .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press_tx(|s: &mut State, tx| {
-            let (id, name) = (s.features.profile.id.clone(), super::head::name(s));
-            crate::features::invites::previous_instances(s, Kind::User, &id, &name, tx);
+            let link = Link::Person {
+                user_id: s.features.profile.id.clone(),
+                name: super::head::name(s),
+                search: s.features.profile.history.search.text.to_string(),
+            };
+            crate::features::worlds::show_visit(s, link, tx);
         })
         .build(k)
         .key("full-history");
@@ -233,13 +268,13 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
                 k,
                 format!("instance-{index}"),
                 title,
-                feed_detail(value),
+                feed_detail(s, value),
                 &location,
             )))
             .child(
                 IconButton::new(&icons::ROCKET)
-                    .label(i18n::t("ui.profile.launch", "Launch"))
-                    .help(i18n::t("ui.profile.launch", "Launch"))
+                    .label(i18n::display("component.instance_action_bar.join"))
+                    .help(i18n::display("component.instance_action_bar.join"))
                     .on_press_tx(move |s: &mut State, tx| {
                         crate::features::invites::launch(s, &launch, tx);
                     })
@@ -302,8 +337,8 @@ pub(super) fn json(s: &State, k: &Kit) -> El {
                 .build(k)
                 .key(key)
         };
-        let previous = i18n::t("ui.profile.previous", "Previous");
-        let next = i18n::t("ui.profile.next", "Next");
+        let previous = i18n::display("table.pagination.previous");
+        let next = i18n::display("table.pagination.next");
         block = block.child(
             row()
                 .w_full()

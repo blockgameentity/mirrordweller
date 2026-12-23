@@ -3,6 +3,7 @@
 mod actions;
 mod cells;
 mod data;
+pub(crate) mod language;
 pub mod layout;
 mod loads;
 mod menus;
@@ -15,11 +16,12 @@ use rune::{PointerPress, TextEdit};
 use rune_kit::SortDir;
 
 pub use loads::{mutual_fetch_status, profile_load_status};
+pub use data::load as reload_details;
 pub use page::{actions, page};
 use layout::Friends;
 use row::{Extras, Row};
 
-use crate::features::people::grid::Keep;
+use crate::ui::table_layout::kit::Kept;
 use crate::state::{Route, State as App};
 
 #[derive(Debug, Clone, Default)]
@@ -39,7 +41,7 @@ pub struct State {
     /// Friends being unfriended right now.
     pub busy: HashSet<String>,
     pub bulk_running: bool,
-    pub grid: Keep<Friends>,
+    pub grid: Kept<Friends>,
     pub menu: Option<(String, PointerPress)>,
     pub profiles: loads::Profiles,
     pub mutual: loads::Mutual,
@@ -71,7 +73,7 @@ pub fn overlays(s: &App, k: &rune_kit::Kit, layer: &mut Vec<rune::El>) {
 
 /// The roster moved: redo the table if it is on screen.
 pub fn roster_changed(s: &mut App) {
-    if s.route != Route::FriendList {
+    if !crate::features::route_on_screen(s, Route::FriendList) {
         return;
     }
     rebuild(s);

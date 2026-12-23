@@ -44,18 +44,6 @@ impl Rank {
         Self::ALL.into_iter().find(|rank| rank.name() == value)
     }
 
-    /// The rank's localisation key, as `PerformanceRank` labels it.
-    #[must_use]
-    pub fn label_key(self) -> &'static str {
-        match self {
-            Self::Excellent => "view.avatar.performance.rank.excellent",
-            Self::Good => "view.avatar.performance.rank.good",
-            Self::Medium => "view.avatar.performance.rank.medium",
-            Self::Poor => "view.avatar.performance.rank.poor",
-            Self::VeryPoor => "view.avatar.performance.rank.very_poor",
-        }
-    }
-
     /// The index into a limit table's four bounds, for this rank.
     #[must_use]
     pub fn index(self) -> usize {
@@ -203,4 +191,3 @@ pub fn denominator(platform: Platform, stat: &str) -> Option<f64> {
 #[cfg(test)]
 #[path = "avatarperformance_tests.rs"]
 mod tests;
-

@@ -325,6 +325,17 @@ pub fn delete(s: &mut State, id: String) {
     }
     chat.deleting.push(id.clone());
     let scope = chat.scope;
+    let undone = id.clone();
+    s.ui.toasts.action(
+        i18n::display("assistant.session_deleted"),
+        i18n::display("assistant.undo"),
+        UNDO,
+        move |s, _tx| {
+            if s.features.assistant.chat.scope == scope {
+                undo_delete(s, &undone);
+            }
+        },
+    );
     s.backend.call(
         "assistant_delete_wait",
         move |_host| async move {
@@ -358,7 +369,7 @@ fn commit_delete(s: &mut State, id: String) {
     );
 }
 
-pub fn undo_delete(s: &mut State) {
-    chat(s).deleting.pop();
+fn undo_delete(s: &mut State, id: &str) {
+    chat(s).deleting.retain(|x| x != id);
     refresh_sessions(s);
 }

@@ -1,7 +1,7 @@
 //! Search, people, dates, type chips and the view switch.
 
 use rune::{El, TextEdit, col, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, IconButton, Kit, Popover, SegmentedControl, TextInput};
+use rune_kit::{IconButtonVariant, Button, ButtonVariant, IconButton, Kit, Popover, SegmentedControl, TextInput};
 
 use super::super::control;
 use super::super::kind::Kind;
@@ -18,11 +18,10 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         return Vec::new();
     }
     let feed = &s.features.feed;
-    let search = TextInput::new(&feed.search)
+    let mut field = TextInput::new(&feed.search)
         .label(i18n::display("view.feed.search_placeholder"))
         .placeholder(i18n::display("view.feed.search_placeholder"))
         .leading_icon(&icons::SEARCH)
-        .clear_button()
         .width(None)
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.feed.search })
         .on_submit(|s: &mut State, _tx| {
@@ -35,6 +34,11 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
                 control::commit_search(s, String::new());
             }
         })
+        ;
+    if !feed.search.text.is_empty() {
+        field = field.clear_button();
+    }
+    let search = field
         .build(k)
         .key("feed-search");
     let first = ui::filter_bar([
@@ -91,7 +95,7 @@ fn scoped(s: &State, k: &Kit) -> El {
 fn people(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let feed = &s.features.feed;
     let count = feed.scoped.len();
-    let label = i18n::t("ui.feed.people", "People");
+    let label = i18n::display("dialog.screenshot_metadata.people");
     let trigger = Button::new(if count == 0 { label.clone() } else { format!("{label} · {count}") })
         .variant(ButtonVariant::Ghost)
         .icon(&icons::USERS)
@@ -175,13 +179,13 @@ pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let prefs = &s.features.feed.prefs;
     let views = [View::Sentences, View::Table, View::Columns];
     let labels = [
-        i18n::t("ui.feed.view_list", "List"),
+        i18n::display("dialog.user.mutual_friends.view.list"),
         i18n::display("view.feed.modes.table"),
         i18n::display("view.feed.modes.columns"),
     ];
     let selected = views.iter().position(|view| *view == prefs.view);
     let switch = SegmentedControl::new(&labels, selected)
-        .label(i18n::t("ui.feed.view", "View"))
+        .label(i18n::display("view.feed.toolbar.view_label"))
         .fit()
         .on_pick(move |s: &mut State, i, _tx| control::set_view(s, views[i]))
         .build(k)
@@ -191,6 +195,7 @@ pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         let label = i18n::display("view.feed.feed_persistence_disabled_tooltip");
         out.push(
             IconButton::new(&icons::DATABASE)
+                .variant(IconButtonVariant::GhostMuted)
                 .label(label.clone())
                 .help(label)
                 .build(k)

@@ -46,7 +46,7 @@ fn change(s: &mut State, f: impl FnOnce(&mut Vec<TabItem>)) {
 
 /// Takes the name being typed into the tab it belongs to.
 fn commit_name(s: &mut State) {
-    let typed = s.feed_date_to.text.trim().to_owned();
+    let typed = s.shell_dialog_input.text.trim().to_owned();
     let Some(id) = slice::edit(s, |sh| sh.renaming.take()) else { return };
     if typed.is_empty() {
         return;
@@ -177,7 +177,7 @@ fn line(
         icon_picker(s, k, layer, item)
     };
     let name = if renaming {
-        TextInput::new(&s.feed_date_to)
+        TextInput::new(&s.shell_dialog_input)
             .label(i18n::display("side_panel.settings.custom_tabs.tab_name"))
             .width(None)
             .on_edit(slice::dialog_input as fn(&mut State) -> &mut TextEdit)
@@ -204,7 +204,7 @@ fn line(
                 )
                 .on_press(move |s: &mut State| {
                     commit_name(s);
-                    s.feed_date_to = TextEdit::new(current.clone());
+                    s.shell_dialog_input = TextEdit::new(current.clone());
                     slice::edit(s, |sh| sh.renaming = Some(rename.clone()));
                 })
                 .build(k)

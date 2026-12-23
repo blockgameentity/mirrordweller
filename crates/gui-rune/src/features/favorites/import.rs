@@ -167,11 +167,11 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         return;
     }
     let field = TextInput::new(&import.name)
-        .build(k)
         .on_edit(|s: &mut State| -> &mut TextEdit {
             &mut s.features.favorites.import.get_or_insert_with(Import::default).name
         })
         .on_submit(confirm)
+        .build(k)
         .key("import-name");
     let description = i18n::display_with(
         "deep_link.import_collection.prompt.description",

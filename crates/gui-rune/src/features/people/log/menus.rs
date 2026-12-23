@@ -1,18 +1,19 @@
 //! The type filter, the date range and an entry's right click.
 
-use rune::{El, TextEdit, Tx, col, row, text};
+use rune::{El, Tx, row, text};
 use rune_kit::{
-    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, MenuItem, Popover, TextInput,
+    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, MenuItem,
     context_menu,
 };
 
 use super::model::{GROUPS, is_type};
 use super::{data, name_of};
-use crate::features::people::grid::anchor;
-use crate::features::people::grid_menu::menu;
+use crate::features::people::dates::{self, Bind};
+use crate::features::people::grid_menu::{anchor, menu};
 use crate::features::people::host;
 use crate::i18n;
 use crate::state::State;
+use crate::ui::date_range::Picker;
 use crate::ui::icons;
 
 pub fn type_label(kind: &str) -> String {
@@ -73,114 +74,31 @@ pub fn types(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     menu.build(k, layer)
 }
 
-/// A typed day, or `None` when it is not one. Empty is "no limit".
-fn day(edit: &TextEdit) -> Option<String> {
-    let text = edit.text.trim();
-    (text.is_empty() || !data::day_bound(text, false).is_empty()).then(|| text.to_owned())
-}
-
 pub fn set_range(s: &mut State, from: String, to: String) {
     s.ui.open = None;
     let log = &mut s.features.people.log;
-    let swapped = !from.is_empty() && !to.is_empty() && from > to;
-    (log.from, log.to) = if swapped { (to, from) } else { (from, to) };
+    (log.from, log.to) = (from, to);
     data::load(s, false);
 }
 
-fn apply_range(s: &mut State) {
-    let log = &s.features.people.log;
-    match (day(&log.from_edit), day(&log.to_edit)) {
-        (Some(from), Some(to)) => set_range(s, from, to),
-        _ => s.ui.toasts.error(i18n::t(
-            "ui.people.bad_date",
-            "Write dates as year-month-day, for example 2026-03-14.",
-        )),
-    }
-}
-
-fn date_field(
-    k: &Kit,
-    key: &str,
-    label: &str,
-    edit: &TextEdit,
-    field: fn(&mut State) -> &mut TextEdit,
-) -> El {
-    col()
-        .gap(4.0)
-        .child(text(label.to_owned()).font(k.ty.small).color(k.c.text_muted))
-        .child(
-            TextInput::new(edit)
-                .label(label.to_owned())
-                .placeholder("YYYY-MM-DD")
-                .width(Some(200.0))
-                .build(k)
-                .on_edit(field)
-                .key(key.to_owned()),
-        )
-}
-
 pub fn dates(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let log = &s.features.people.log;
-    let name = i18n::display("view.friend_log.date_range");
-    let ranged = !log.from.is_empty() || !log.to.is_empty();
-    let or_dots = |day: &str| if day.is_empty() { "…".to_owned() } else { day.to_owned() };
-    let label = if ranged {
-        format!("{} – {}", or_dots(&log.from), or_dots(&log.to))
-    } else {
-        name.clone()
-    };
-    let trigger = Button::new(label)
-        .icon(&icons::CALENDAR)
-        .variant(if ranged { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
-        .on_press(|s: &mut State| {
+    let bind = Bind {
+        key: "log-dates",
+        chosen: |s| (&s.features.people.log.from, &s.features.people.log.to),
+        picker: |s| &s.features.people.log.picker,
+        edit: |s| &mut s.features.people.log.picker,
+        open: |s| {
+            let options = dates::options(s);
             let log = &mut s.features.people.log;
-            log.from_edit = TextEdit::new(log.from.clone());
-            log.to_edit = TextEdit::new(log.to.clone());
-            s.ui.toggle("log-dates");
-        })
-        .build(k)
-        .key("log-dates-button");
-    let body = col()
-        .gap(8.0)
-        .child(date_field(
-            k,
-            "log-from",
-            &i18n::t("ui.people.date_from", "From"),
-            &log.from_edit,
-            |s| &mut s.features.people.log.from_edit,
-        ))
-        .child(date_field(
-            k,
-            "log-to",
-            &i18n::t("ui.people.date_to", "To"),
-            &log.to_edit,
-            |s| &mut s.features.people.log.to_edit,
-        ))
-        .child(
-            row()
-                .gap(8.0)
-                .child(
-                    Button::new(i18n::display("common.actions.clear"))
-                        .variant(ButtonVariant::Ghost)
-                        .on_press(|s: &mut State| set_range(s, String::new(), String::new()))
-                        .build(k)
-                        .key("log-dates-clear"),
-                )
-                .child(
-                    Button::new(i18n::display("common.actions.confirm"))
-                        .variant(ButtonVariant::Contrast)
-                        .on_press(apply_range)
-                        .build(k)
-                        .key("log-dates-apply"),
-                ),
-        );
-    Popover::new("log-dates")
-        .label(name)
-        .trigger(trigger)
-        .open(s.ui.is_open("log-dates"))
-        .on_close(|s: &mut State| s.ui.open = None)
-        .child(body)
-        .build(k, layer)
+            log.picker = Picker::for_days(&log.from, &log.to, options);
+        },
+        clear: |s, _tx| set_range(s, String::new(), String::new()),
+        apply: |s, range, _tx| {
+            let (from, to) = range.days();
+            set_range(s, from, to);
+        },
+    };
+    dates::button(s, k, layer, bind)
 }
 
 /// The chip that shows the history is narrowed to one person.

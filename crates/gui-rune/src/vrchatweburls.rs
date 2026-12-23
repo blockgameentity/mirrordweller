@@ -28,22 +28,6 @@ pub fn avatar_url(avatar_id: &str) -> String {
     home_url(&format!("avatar/{}", encode_component(avatar_id)))
 }
 
-/// `vrchatGroupUrl`.
-#[must_use]
-pub fn group_url(group_id: &str) -> String {
-    home_url(&format!("group/{}", encode_component(group_id)))
-}
-
-/// `vrchatGroupCalendarUrl`.
-#[must_use]
-pub fn group_calendar_url(group_id: &str, event_id: &str) -> String {
-    home_url(&format!(
-        "group/{}/calendar/{}",
-        encode_component(group_id),
-        encode_component(event_id)
-    ))
-}
-
 /// `VrchatLaunchUrlInput`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LaunchUrl<'a> {
@@ -84,4 +68,3 @@ pub fn register_url() -> String {
 #[cfg(test)]
 #[path = "vrchatweburls_tests.rs"]
 mod tests;
-

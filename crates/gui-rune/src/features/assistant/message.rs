@@ -183,7 +183,7 @@ pub fn waiting(k: &Kit, key: &str) -> El {
 }
 
 fn copy_button(k: &Kit, body: String) -> El {
-    let label = i18n::t("ui.assistant.copy", "Copy");
+    let label = i18n::display("common.actions.copy");
     IconButton::new(&icons::COPY)
         .label(label.clone())
         .help(label)
@@ -191,7 +191,7 @@ fn copy_button(k: &Kit, body: String) -> El {
         .control_size(ControlSize::Small)
         .on_press_tx(move |s: &mut State, tx| {
             tx.copy(body.clone());
-            s.ui.toasts.success(i18n::t("ui.assistant.copied", "Copied"));
+            s.ui.toasts.success(i18n::display("common.actions.copied"));
         })
         .build(k)
         .key("copy")
@@ -256,7 +256,7 @@ pub fn build(s: &State, k: &Kit, session: &str, message: &Message, retry: Option
             .child(text(error.clone()).font(k.ty.ui).color(k.c.danger.fg).wrap());
         if let Some(prompt) = retry {
             failed = failed.child(
-                Button::new(i18n::t("ui.assistant.retry", "Try again"))
+                Button::new(i18n::display("device_login.retry"))
                     .variant(ButtonVariant::Neutral)
                     .control_size(ControlSize::Small)
                     .icon(&icons::ROTATE_CCW)

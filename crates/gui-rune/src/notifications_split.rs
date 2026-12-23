@@ -1,3 +1,4 @@
+#[cfg(test)]
 use super::*;
 
 /// `useExpandedNotificationGroups`'s state: which group lines are open.
@@ -23,11 +24,6 @@ impl Expanded {
         }
     }
 
-    /// The open group lines, in the order they were opened.
-    #[must_use]
-    pub fn open_keys(&self) -> &[String] {
-        &self.open
-    }
 }
 
 /// The emoji catalog: `name` and `previewFile` for every default emoji.
@@ -80,20 +76,6 @@ pub fn default_emoji_id(name: &str) -> String {
     format!("default_{}", name.replace(' ', "_").to_lowercase())
 }
 
-/// `defaultEmojiName`: the catalog's name, or the id with `default_` stripped
-/// and its underscores turned into spaces.
-#[must_use]
-pub fn default_emoji_name(emoji_id: &str) -> String {
-    let key = emoji_id.trim();
-    DEFAULT_EMOJI_CATALOG
-        .iter()
-        .find(|(name, _)| default_emoji_id(name) == key)
-        .map_or_else(
-            || key.strip_prefix("default_").unwrap_or(key).replace('_', " "),
-            |(name, _)| (*name).to_owned(),
-        )
-}
-
 /// `defaultEmojiPreviewUrl`: the wiki file, or empty for an unknown id.
 #[must_use]
 pub fn default_emoji_preview_url(emoji_id: &str) -> String {
@@ -105,9 +87,6 @@ pub fn default_emoji_preview_url(emoji_id: &str) -> String {
             format!("https://wiki-files.vrchat.com/{preview}")
         })
 }
-
-/// `RECENT_WINDOW_MS`: one day.
-pub const RECENT_WINDOW_MS: i64 = 86_400_000;
 
 /// The fields `isNotificationExpired` and `isUnseenNotification` read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -155,25 +134,6 @@ pub fn type_label_key(kind: &str) -> String {
         other => other,
     };
     format!("view.notification.filters.{mapped}")
-}
-
-/// `getNotificationLinkScheme`: the text before the first `:`, lowercased.
-#[must_use]
-pub fn link_scheme(link: &str) -> String {
-    let value = link.trim();
-    match value.find(':') {
-        Some(index) if index > 0 => value[..index].to_lowercase(),
-        _ => String::new(),
-    }
-}
-
-/// `INTERNAL_LINK_SCHEMES`: the schemes that open an entity dialog.
-#[must_use]
-pub fn link_is_internal(link: &str) -> bool {
-    matches!(
-        link_scheme(link).as_str(),
-        "user" | "group" | "event" | "world" | "avatar"
-    )
 }
 
 /// The response labels the notification actions show.

@@ -1,6 +1,7 @@
 //! The colour of a friend's name: their trust rank, or a colour of their own.
 
 use rune::Color;
+use rune_kit::Kit;
 
 use crate::shell::slice::Shell;
 use crate::store::Friend;
@@ -35,10 +36,6 @@ fn trust_user(friend: &Friend) -> serde_json::Value {
     })
 }
 
-fn hex(value: &str) -> Option<Color> {
-    u32::from_str_radix(value.trim_start_matches('#'), 16).ok().map(rgb)
-}
-
 /// A hue of the user's own, stable for their id.
 fn own(id: &str, dark: bool) -> Color {
     let hue = crate::colour::colour_from_user_id(id) as f32 / 65_536.0 * 360.0;
@@ -59,10 +56,18 @@ fn own(id: &str, dark: bool) -> Color {
 }
 
 #[must_use]
-pub fn name(sh: &Shell, friend: &Friend, dark: bool, fallback: Color) -> Color {
+pub fn name(sh: &Shell, friend: &Friend, k: &Kit) -> Color {
     if sh.prefs.random_colours {
-        return own(&friend.id, dark);
+        return crate::ui::contrast::on_page(own(&friend.id, k.dark), k);
     }
     let colors = (!sh.prefs.trust_colors.is_null()).then_some(&sh.prefs.trust_colors);
-    hex(&crate::trust::trust_color_for(Some(&trust_user(friend)), colors)).unwrap_or(fallback)
+    let chosen = crate::trust::trust_color_for(Some(&trust_user(friend)), colors);
+    crate::ui::contrast::hex_on_page(&chosen, k).unwrap_or(k.c.text_base)
+}
+
+/// The text key of the friend's trust rank.
+#[must_use]
+pub(super) fn rank_key(friend: &Friend) -> Option<&'static str> {
+    let key = crate::trust::resolve_trust_color_key(Some(&trust_user(friend)));
+    crate::trust::trust_color(key).map(|rank| rank.label_key)
 }

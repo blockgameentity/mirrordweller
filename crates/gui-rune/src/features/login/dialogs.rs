@@ -55,16 +55,10 @@ pub(super) fn cancel_label() -> String {
 }
 
 fn two_factor(s: &State, k: &Kit, layer: &mut Vec<El>) {
-    let Step::Challenge(Challenge {
-        mode,
-        code,
-        busy,
-        error,
-        ..
-    }) = &s.features.login.step
-    else {
+    let Step::Challenge(challenge) = &s.features.login.step else {
         return;
     };
+    let Challenge { mode, code, busy, error, .. } = &**challenge;
     let (prefix, other) = match mode {
         TwoFactorMethod::EmailOtp => ("prompt.email_otp", "resend"),
         TwoFactorMethod::Otp => ("prompt.otp", "use_totp"),

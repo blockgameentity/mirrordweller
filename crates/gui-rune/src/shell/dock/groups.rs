@@ -91,7 +91,7 @@ fn users(instance: &Value) -> Option<u64> {
     number_at(instance, &["/userCount", "/n_users", "/instance/userCount", "/instance/n_users"])
 }
 
-pub(super) fn visible<'a>(instances: &'a [Value], show_age_gated: bool, hide_empty: bool) -> Vec<&'a Value> {
+pub(super) fn visible(instances: &[Value], show_age_gated: bool, hide_empty: bool) -> Vec<&Value> {
     instances
         .iter()
         .filter(|it| !closed(it))
@@ -209,7 +209,7 @@ impl Source<'_> {
         }
         out.push(Row::Section {
             key: "other",
-            title: i18n::t("ui.shell.other_groups", "Other active groups"),
+            title: i18n::display("saved_group_favorites.sidebar_other"),
         });
         for (id, name, rows) in &others {
             self.push_group(&mut out, format!("group-{id}"), id, name.clone(), rows);
@@ -218,10 +218,7 @@ impl Source<'_> {
             if !sh.groups_error.is_empty() {
                 out.push(Row::Message(sh.groups_error.clone()));
             } else if sh.groups_loaded {
-                out.push(Row::Message(i18n::t(
-                    "ui.shell.no_group_instances",
-                    "No other active group instances",
-                )));
+                out.push(Row::Message(i18n::display("saved_group_favorites.sidebar_no_active")));
             } else {
                 out.push(Row::Message(i18n::t("ui.shell.loading", "Loading…")));
             }
@@ -265,7 +262,7 @@ fn instance_row(s: &State, k: &Kit, key: String, instance: &Value) -> El {
             .or_else(|| group_name(instance))
             .unwrap_or(&id)
             .to_owned();
-        (name, super::text::place(sh, &location))
+        (name, super::text::place(s, sh, &location))
     });
     if line.is_empty() {
         line = id.clone();
@@ -361,7 +358,7 @@ pub fn list(s: &State, k: &Kit) -> El {
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key("groups-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).virtual_rows(
+        .child(col().key("groups-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(
             rows.len(),
             40.0,
             move |_: &State, i| keys.get(i).map_or_else(String::new, Row::key).into(),

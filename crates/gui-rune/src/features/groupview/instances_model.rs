@@ -15,6 +15,10 @@ pub struct Room {
     pub world_name: String,
     pub name: String,
     pub owner_id: String,
+    /// The creating person's name, when the instance carries it.
+    pub owner_name: String,
+    /// People the instance names, as `(id, name)`.
+    pub people: Vec<(String, String)>,
     pub users: u64,
     pub capacity: u64,
     pub queue: u64,
@@ -81,6 +85,29 @@ fn of(row: &Value, group: &str) -> bool {
     named || owned || parse_location(&location(row)).group_id.as_deref() == Some(group)
 }
 
+fn owner_name(row: &Value) -> String {
+    let embedded = ["ownerUser", "owner", "creatorUser", "user"]
+        .iter()
+        .flat_map(|key| [&row[*key], &row["instance"][*key]])
+        .map(|user| first(user, &["displayName", "username"]))
+        .find(|name| !name.is_empty());
+    embedded.map_or_else(|| nested(row, &["ownerName", "ownerDisplayName"]).to_owned(), str::to_owned)
+}
+
+fn people(row: &Value) -> Vec<(String, String)> {
+    [row, &row["instance"]]
+        .iter()
+        .flat_map(|it| ["users", "players", "playerList", "userList"].map(|key| &it[key]))
+        .find_map(|list| list.as_array().filter(|list| !list.is_empty()))
+        .into_iter()
+        .flatten()
+        .map(|user| {
+            let id = first(user, &["id", "userId"]);
+            (id.to_owned(), first(user, &["displayName", "username"]).to_owned())
+        })
+        .collect()
+}
+
 fn room(row: &Value) -> Option<Room> {
     let location = location(row);
     let parsed = parse_location(&location);
@@ -112,6 +139,8 @@ fn room(row: &Value) -> Option<Room> {
             name => name.to_owned(),
         },
         owner_id: nested(row, &["ownerId", "creatorUserId", "userId"]).to_owned(),
+        owner_name: owner_name(row),
+        people: people(row),
         users: number(row, &["userCount", "n_users", "playerCount", "occupants"]),
         capacity,
         queue: number(row, &["queueSize"]),

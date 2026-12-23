@@ -15,6 +15,8 @@ pub fn on_event(s: &mut State, event: &Event, _tx: &mut Tx) {
         "authenticatedSessionProjection" => session(&mut s.store, payload),
         "authenticatedRuntimePhase" => phase(&mut s.store, payload),
         "realtimeFriendProjection" => friends(&mut s.store, payload),
+        "realtimeCurrentUserProjection" => current_user(&mut s.store, &payload["patch"]),
+        "runtimeGroupInstancesProjection" => s.store.closed.learn(&payload["instances"]),
         "updateIsGameRunning" => {
             s.store.connection.game_running = flag(payload, "isGameRunning");
             s.store.connection.steamvr_running = flag(payload, "isSteamVRRunning");
@@ -53,6 +55,35 @@ fn session(store: &mut Store, payload: &Value) {
         websocket: text(session, "websocket"),
         user: session.get("currentUserSnapshot").cloned().unwrap_or_default(),
     });
+}
+
+/// The friend buckets of the user object. A patch replaces them only as a set:
+/// a partial one would leave a friend in two of them.
+const BUCKETS: [&str; 4] = ["friends", "onlineFriends", "activeFriends", "offlineFriends"];
+
+/// What VRChat said changed about the signed-in user, laid over what is known.
+fn current_user(store: &mut Store, patch: &Value) {
+    let Some(session) = store.session.as_mut() else { return };
+    let Some(patch) = patch.as_object() else { return };
+    let id = patch.get("id").and_then(Value::as_str).unwrap_or_default();
+    if !id.is_empty() && id != session.user_id {
+        return;
+    }
+    if !session.user.is_object() {
+        session.user = Value::Object(Default::default());
+    }
+    let complete = BUCKETS.iter().all(|key| patch.get(*key).is_some_and(Value::is_array));
+    if let Some(user) = session.user.as_object_mut() {
+        for (key, value) in patch {
+            if complete || !BUCKETS.contains(&key.as_str()) {
+                user.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    let name = text(&session.user, "displayName");
+    if !name.is_empty() {
+        session.display_name = name;
+    }
 }
 
 fn phase(store: &mut Store, payload: &Value) {

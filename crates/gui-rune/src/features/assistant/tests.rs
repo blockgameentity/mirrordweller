@@ -14,8 +14,7 @@ fn stored(value: serde_json::Value) -> StoredSession {
 }
 
 fn signed_in() -> State {
-    let mut s = State::default();
-    s.signed_in = true;
+    let mut s = State { signed_in: true, ..State::default() };
     s.store.session =
         Some(crate::store::Session { user_id: "usr_me".into(), ..Default::default() });
     s.features.assistant.chat.claim("usr_me");
@@ -197,4 +196,68 @@ fn a_failed_tool_call_is_reported_without_what_was_typed() {
     event(&mut s, "assistantToolCall", json!({ "toolCallId": "c1", "name": "find_user" }));
     event(&mut s, "assistantToolResult", json!({ "toolCallId": "c1", "ok": false }));
     assert!(s.backend.calls().contains(&"app__telemetry_record_events"));
+}
+
+#[test]
+fn a_deleted_chat_can_be_undone_from_its_toast() {
+    let mut s = with_chat();
+    super::actions::delete(&mut s, "one".to_owned());
+    super::actions::delete(&mut s, "two".to_owned());
+    assert_eq!(s.ui.toasts.visible().count(), 2);
+    let view = |s: &State, cx: &mut rune::Cx<State>| crate::shell::view(s, cx);
+    let mut rt = Runtime::new(s, view, (1280.0, 800.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    rt.frame(1.0);
+    let elements = rt.elements();
+    let undo = elements.iter().find(|e| e.role == "button" && e.label.as_deref() == Some("Undo"));
+    let [left, top, width, height] = undo.expect("an undo button").rect;
+    let (x, y) = (left + width / 2.0, top + height / 2.0);
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(1.1);
+    assert_eq!(rt.state.features.assistant.chat.deleting.len(), 1);
+}
+
+#[test]
+fn a_failed_translation_offers_to_try_again() {
+    let mut s = signed_in();
+    super::translate::fail_for_test(&mut s, "bio", "hola", "no model");
+    let view = |s: &State, _cx: &mut rune::Cx<State>| {
+        super::translation_status(s, &crate::ui::kit(s), "bio").expect("something to say")
+    };
+    let mut rt = Runtime::new(s, view, (400.0, 200.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    let (x, y) = rt.find("translation-retry").expect("a retry button");
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.1);
+    assert!(rt.state.backend.calls().contains(&"app__translation_translate"));
+    assert!(super::translating(&rt.state, "bio"));
+}
+
+#[test]
+fn a_chat_is_deleted_from_its_more_menu_and_the_toast_shows() {
+    let mut s = signed_in();
+    super::demo(&mut s);
+    s.assistant.open = true;
+    let view = |s: &State, cx: &mut rune::Cx<State>| crate::shell::view(s, cx);
+    let mut rt = Runtime::new(s, view, (880.0, 560.0), Env::new(true, 1.0));
+    rt.frame(0.0);
+    let (x, y) = rt.find("assistant-session-demo-old/more").expect("a more button");
+    rt.pointer_down(x, y);
+    rt.pointer_up(x, y);
+    rt.frame(0.1);
+    rt.frame(1.0);
+    let elements = rt.elements();
+    let found = elements.iter().find(|e| e.label.as_deref() == Some("Delete") && !e.exiting);
+    let seen: Vec<_> = elements.iter().filter(|e| e.role.starts_with("menu")).collect();
+    let [left, top, width, height] = found.unwrap_or_else(|| panic!("no Delete: {}", seen.len())).rect;
+    rt.pointer_down(left + width / 2.0, top + height / 2.0);
+    rt.pointer_up(left + width / 2.0, top + height / 2.0);
+    rt.frame(1.1);
+    rt.frame(2.0);
+    let chat = &rt.state.features.assistant.chat;
+    assert!(chat.sessions.iter().all(|x| x.id != "demo-old"), "still listed");
+    assert_eq!(rt.state.ui.toasts.visible().count(), 1);
+    assert!(rt.elements().iter().any(|e| e.label.as_deref() == Some("Undo")), "no toast");
 }

@@ -30,7 +30,7 @@ impl Cells {
         };
         let count = |n: i64| or_dash(if n > 0 { n.to_string() } else { String::new() });
         let when = |value: &str| {
-            or_dash(crate::feedtime::exact_time((!value.is_empty()).then_some(value), true))
+            or_dash(crate::features::people::host::when(value))
         };
         match column {
             "bulkSelect" => Cell::el(self.check(s, friend)),
@@ -43,7 +43,7 @@ impl Cells {
                 let cell = Cell::text(friend.name.clone());
                 if s.features.people.prefs.random_colours {
                     let style = &s.features.people.prefs.colour_style;
-                    cell.color(name_colour(&friend.id, s.dark, style))
+                    cell.color(crate::ui::contrast::on_page(name_colour(&friend.id, s.dark, style), &self.k))
                 } else {
                     cell
                 }
@@ -52,16 +52,13 @@ impl Cells {
                 let colors = s.features.people.prefs.trust_colors.as_ref();
                 let hex = crate::trust::trust_color_for(Some(&friend.trust_user), colors);
                 let cell = Cell::text(friend.trust.clone());
-                match u32::from_str_radix(hex.trim_start_matches('#'), 16) {
-                    Ok(value) => cell.color(ui::kit::rgb(value)),
-                    Err(_) => cell,
+                match crate::ui::contrast::hex_on_page(&hex, &self.k) {
+                    Some(color) => cell.color(color),
+                    None => cell,
                 }
             }
             "status" => Cell::el(self.status(friend)),
-            "language" => Cell::text(
-                friend.languages.iter().map(|l| l.0.to_uppercase()).collect::<Vec<_>>().join(" "),
-            )
-            .muted(),
+            "language" => Cell::el(super::language::badges(&self.k, &friend.languages)),
             "bioLink" => Cell::el(self.links(friend)),
             "joinCount" => count(friend.stats.joins),
             "timeTogether" => or_dash(duration(friend.stats.time)),
@@ -79,7 +76,7 @@ impl Cells {
         let list = &s.features.people.list;
         let id = friend.id.clone();
         Checkbox::new(list.selected.contains(&friend.id))
-            .label(format!("Select {}", friend.name))
+            .label(crate::i18n::t("ui.favorites.select_item", "Select {name}").replace("{name}", &friend.name))
             .hide_label()
             .disabled(list.busy.contains(&friend.id))
             .on_toggle(move |s: &mut State| super::toggle_selected(s, &id))
@@ -124,11 +121,11 @@ impl Cells {
             let url = link.clone();
             IconButton::new(&icons::EXTERNAL_LINK)
                 .variant(IconButtonVariant::GhostMuted)
-                .label(format!("Open {link}"))
+                .label(crate::i18n::display_with("accessibility.open_link", &[("link", link)]))
                 .help(link.clone())
                 .on_press_tx(move |s: &mut State, tx| {
                     if let Err(error) = tx.open_url(&url) {
-                        s.ui.toasts.error(format!("The link could not be opened: {error:?}"));
+                        s.ui.toasts.error(crate::i18n::t("ui.people.link_failed", "The link could not be opened: {error}").replace("{error}", &format!("{error:?}")));
                     }
                 })
                 .build(&self.k)
@@ -156,7 +153,7 @@ impl Cells {
 
     fn unfriend(&self, s: &State, friend: &Row) -> El {
         let id = friend.id.clone();
-        let label = format!("Unfriend {}", friend.name);
+        let label = crate::i18n::t("ui.people.unfriend_name", "Unfriend {name}").replace("{name}", &friend.name);
         IconButton::new(&icons::USER_MINUS)
             .variant(IconButtonVariant::GhostMuted)
             .label(label)
@@ -168,16 +165,7 @@ impl Cells {
     }
 }
 
-/// Seconds-precision is noise here: days, hours and minutes.
+/// Empty when no time was spent.
 pub fn duration(millis: i64) -> String {
-    let minutes = millis / 60_000;
-    if millis <= 0 {
-        return String::new();
-    }
-    let (days, hours, minutes) = (minutes / 1440, minutes / 60 % 24, minutes % 60);
-    match (days, hours) {
-        (0, 0) => format!("{}m", minutes.max(1)),
-        (0, _) => format!("{hours}h {minutes}m"),
-        _ => format!("{days}d {hours}h"),
-    }
+    if millis <= 0 { String::new() } else { crate::i18n::duration::text(millis) }
 }

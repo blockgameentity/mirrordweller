@@ -1,8 +1,8 @@
 //! The table's headings: press to sort, drag the grip to reorder, drag the
 //! edge to resize.
 
-use rune::{El, Phase, el, row, text};
-use rune_kit::Kit;
+use rune::{El, Phase, PointerPress, el, row, text};
+use rune_kit::{IconButton, IconButtonVariant, Kit};
 
 use super::super::layout::{Col, TableLayout};
 use super::super::prefs;
@@ -10,6 +10,7 @@ use super::menus::{MenuAt, Target};
 use super::table::{set_sort, sized, sorting, width_of};
 use crate::state::State;
 use crate::ui::icons;
+use crate::i18n;
 
 const MIN_WIDTH: f32 = 80.0;
 const MAX_WIDTH: f32 = 600.0;
@@ -113,7 +114,22 @@ fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col) -> El {
             }
             Phase::Up => prefs::save_table(s),
         });
-    row().h_full().children(grip).child(title).child(handle)
+    // The same menu as the right button, within reach of the keyboard.
+    let label = format!("{}: {}", i18n::display("accessibility.more"), column.label());
+    let more = IconButton::new(&icons::CHEVRON_DOWN)
+        .variant(IconButtonVariant::GhostMuted)
+        .label(label.clone())
+        .help(label)
+        .on_press_tx(move |s: &mut State, tx| {
+            let at = tx
+                .press_point()
+                .map_or(PointerPress { x: 240.0, y: 160.0 }, |point| point.window());
+            s.features.feed.menu = Some(MenuAt { target: Target::Header(column), at });
+        })
+        .build(k)
+        .key(format!("feed-head-more-{}", column.id()))
+        .size(18.0, 18.0);
+    row().h_full().items_center().children(grip).child(title).child(more).child(handle)
 }
 
 #[cfg(test)]

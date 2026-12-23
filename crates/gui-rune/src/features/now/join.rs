@@ -142,7 +142,7 @@ pub fn request_invite(s: &mut State, user_id: &str, name: &str) {
     s.ui.confirm = Some(Confirm::new(
         i18n::display("common.friend_action.request_invite_title"),
         name.clone(),
-        i18n::display("common.friend_action.request_invite_confirm"),
+        crate::features::now::labels::request_invite("common.friend_action.request_invite_confirm"),
         move |s, tx| invites::request_invite(s, &user_id, &name, false, tx),
     ));
 }

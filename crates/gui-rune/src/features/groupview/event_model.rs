@@ -253,13 +253,5 @@ impl Form {
 
 /// The IANA name of this machine's time zone.
 pub fn timezone() -> String {
-    std::env::var("TZ")
-        .ok()
-        .map(|zone| zone.trim_start_matches(':').to_owned())
-        .filter(|zone| zone.contains('/'))
-        .or_else(|| {
-            let link = std::fs::read_link("/etc/localtime").ok()?;
-            link.to_str()?.split_once("zoneinfo/").map(|(_, zone)| zone.to_owned())
-        })
-        .unwrap_or_else(|| "UTC".to_owned())
+    iana_time_zone::get_timezone().unwrap_or_else(|_| "UTC".to_owned())
 }

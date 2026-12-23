@@ -1,5 +1,6 @@
 //! Loading: the saved settings, the newest entries, older pages.
 
+use vrcx_0_host_desktop::host_capabilities::current_host_capabilities;
 use rune::Tx;
 
 use super::columns;
@@ -15,6 +16,11 @@ use crate::store::Load;
 pub fn show_people(s: &mut State, user_ids: Vec<String>, tx: &mut Tx) {
     s.features.feed.scoped = user_ids;
     crate::shell::go(s, Route::Feed, tx);
+}
+
+/// Opens the feed narrowed to one person.
+pub fn show_person(s: &mut State, user_id: &str, tx: &mut Tx) {
+    show_people(s, vec![user_id.to_owned()], tx);
 }
 
 /// The route became visible: read the settings, then the entries.
@@ -57,7 +63,7 @@ fn wait_a_minute(s: &State) {
             Ok::<_, String>(())
         },
         |s, _result, _tx| {
-            if s.visible_route() == Route::Feed {
+            if crate::features::route_on_screen(s, Route::Feed) {
                 s.features.feed.tick += 1;
                 wait_a_minute(s);
             } else {
@@ -231,6 +237,9 @@ fn welcome(s: &mut State) {
         && unfiltered
         && feed.main.load == Load::Ready
         && feed.main.rows.is_empty();
+    if feed.welcome {
+        feed.game_log_import = current_host_capabilities().runtime_game_log_ingest.supported;
+    }
 }
 
 /// Fetches the page before the oldest row, when there is one.
@@ -322,6 +331,13 @@ pub fn commit_search(s: &mut State, text: String) {
     reload(s);
 }
 
+/// Narrows to one world: the box shows its name, the query asks by its id.
+pub fn commit_world(s: &mut State, world_id: String, name: String) {
+    s.features.feed.search.text = name;
+    s.features.feed.committed = world_id;
+    reload(s);
+}
+
 pub fn set_scope(s: &mut State, user_ids: Vec<String>) {
     s.features.feed.scoped = user_ids;
     reload(s);
@@ -350,7 +366,23 @@ pub fn set_view(s: &mut State, view: View) {
     s.features.feed.prefs.view = view;
     prefs::save_view(s);
     s.ui.open = None;
-    reload(s);
+    // Lists that already answer the right question stay, live entries and all.
+    if !loaded(s) {
+        reload(s);
+    }
+}
+
+/// Whether every list the current view shows is there for the current filters.
+fn loaded(s: &State) -> bool {
+    let current = |stream: Option<&Stream>, query: Query| {
+        stream.is_some_and(|stream| stream.load == Load::Ready && stream.query == query)
+    };
+    if s.features.feed.prefs.view != View::Columns {
+        return current(Some(&s.features.feed.main), main_query(s));
+    }
+    s.features.feed.prefs.columns.iter().all(|column| {
+        current(s.features.feed.column_streams.get(&column.id), column_query(s, column))
+    })
 }
 
 /// Saves the columns and reloads them.

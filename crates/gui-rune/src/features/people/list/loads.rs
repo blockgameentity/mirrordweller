@@ -4,9 +4,9 @@
 use rune::{El, Tx, col, row, spacer, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit, Progress};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::features::people::host::{input, value};
+use crate::features::people::host::value;
 use crate::i18n;
 use crate::state::State;
 
@@ -185,16 +185,9 @@ fn apply_mutual(s: &mut State, next: Mutual) {
     }
     let mine = next.owner_user_id == s.store.me();
     let finished = mine && next.status == "completed" && now.status != "completed";
-    let failure = (mine && next.status == "error").then(|| next.last_error.clone()).flatten();
     s.features.people.list.mutual = next;
     if finished {
         super::data::load(s);
-    }
-    if let Some(error) = failure {
-        s.ui.toasts.error(format!(
-            "{}: {error}",
-            i18n::display("view.charts.toast.failed_to_fetch_mutual_friends_graph")
-        ));
     }
 }
 
@@ -204,49 +197,37 @@ pub fn mutual_fetch_status(s: &mut State, payload: &Value) {
     }
 }
 
-pub fn start_mutual(s: &mut State) {
-    let Some(session) = &s.store.session else { return };
-    if mutual_active(s) {
-        return;
+/// Why mutual friends cannot be loaded right now, for the interface to say.
+pub fn mutual_blocked(s: &State) -> Option<String> {
+    if s.store.me().is_empty() {
+        return Some(i18n::t("ui.people.mutual_signed_out", "Sign in first."));
     }
     if opted_out(s) {
-        s.ui.toasts.info(i18n::display(
+        return Some(i18n::display(
             "view.friend_list.label.shared_connections_are_opted_out_for_the_current_account",
         ));
+    }
+    // Each of these asks VRChat about many people, so only one runs at a time.
+    if crate::features::now::players::room_scan_running(s) {
+        return Some(i18n::display("mutual_graph_hint.room_scan_running"));
+    }
+    crate::features::mutual::fetch_running(s)
+        .then(|| i18n::t("ui.people.mutual_running", "Mutual friends are loading now."))
+}
+
+/// Starts through the mutual graph's own door, so both pages guard alike.
+pub fn start_mutual(s: &mut State, tx: &mut Tx) {
+    if let Some(why) = mutual_blocked(s) {
+        s.ui.toasts.info(why);
         return;
     }
-    let ids: Vec<&String> = s.store.roster.friends.keys().collect();
-    if ids.is_empty() {
+    if s.store.roster.friends.is_empty() {
         s.ui.toasts.info(i18n::display(
             "view.friend_list.empty.no_friends_are_available_for_mutual_friends_loading",
         ));
         return;
     }
-    let request = json!({
-        "ownerUserId": session.user_id,
-        "endpoint": session.endpoint,
-        "friendIds": ids,
-    });
-    s.backend.call(
-        "mutual_graph_fetch_start",
-        move |host| async move {
-            let output = host
-                .local_data()
-                .mutual_graph_fetch_start(input(request)?)
-                .map_err(|error| error.to_string())?;
-            value(output)
-        },
-        |s, result, _tx| match result {
-            Ok(answer) => {
-                mutual_fetch_status(s, &answer);
-                s.ui.toasts.info(i18n::display("view.charts.mutual_friend.prompt.message"));
-            }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("view.charts.toast.failed_to_fetch_mutual_friends_graph")
-            )),
-        },
-    );
+    crate::features::mutual::fetch_now(s, tx);
 }
 
 pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {

@@ -8,6 +8,9 @@ mod actions;
 mod activity;
 mod activity_view;
 mod backdrop;
+mod cleanup;
+mod contrast;
+mod demo;
 mod dialogs;
 mod dialogs_moderation;
 mod dialogs_report;
@@ -16,19 +19,25 @@ mod facts;
 mod fetch;
 mod head;
 mod host;
+mod demo_pictures;
+mod links;
 mod lists;
 mod load;
 mod menu;
 mod model;
 mod moderation;
 mod page;
+mod pictures;
 mod prefs;
 mod provider;
 mod tab_details;
 mod tab_history;
 mod tab_info;
 mod tab_lists;
+mod tab_mutual;
 mod tabs;
+mod strip;
+mod whereabouts;
 #[cfg(test)]
 mod tests;
 
@@ -40,6 +49,8 @@ use crate::backend::events::Event;
 use crate::entitydialog::Kind;
 use crate::state::State;
 
+pub use cleanup::{plain_symbols, printable};
+pub use demo::demo;
 pub use model::Slice;
 
 pub static FEATURE: Feature = Feature {
@@ -78,7 +89,18 @@ fn inspected(s: &mut State, tx: &mut Tx) {
 }
 
 fn on_event(s: &mut State, event: &Event, _tx: &mut Tx) {
-    if event.name == "realtimeFriendProjection" && shown(s).is_some_and(|id| id == s.features.profile.id) {
-        load::roster_changed(s);
+    // Heard even while closed: opening yourself again does not ask anew.
+    if event.name == "realtimeCurrentUserProjection" {
+        load::own_user_changed(s, &event.payload["patch"]);
+    }
+    if s.features.profile.id.is_empty() || shown(s) != Some(s.features.profile.id.as_str()) {
+        return;
+    }
+    match event.name.as_str() {
+        "realtimeFriendProjection" => load::roster_changed(s),
+        "realtimeFeedProjection" | "realtimeEntryCorrection" | "feedLoggerSync" => {
+            load::history_moved(s, &event.payload);
+        }
+        _ => {}
     }
 }

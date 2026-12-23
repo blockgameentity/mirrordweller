@@ -46,6 +46,10 @@ pub struct Prefs {
     pub sorts: [String; 3],
     pub launch_arguments: String,
     pub launch_path: String,
+    /// Frame and nameplate shown, in the friends view and in the worlds view.
+    pub people_cosmetics: [bool; 2],
+    pub worlds_cosmetics: [bool; 2],
+    pub reduce_effects: bool,
 }
 
 impl Default for Prefs {
@@ -61,6 +65,9 @@ impl Default for Prefs {
             sorts: ["Sort by Status".into(), "Sort Alphabetically".into(), String::new()],
             launch_arguments: String::new(),
             launch_path: String::new(),
+            people_cosmetics: [true, false],
+            worlds_cosmetics: [true, true],
+            reduce_effects: false,
         }
     }
 }
@@ -98,12 +105,22 @@ pub fn load(s: &mut State) {
                 ],
                 launch_arguments: string("launchArguments", ""),
                 launch_path: string("vrcLaunchPathOverride", ""),
+                people_cosmetics: [
+                    host.config_bool("showFriendsLocationsPeopleAvatarFrame", true),
+                    host.config_bool("showFriendsLocationsPeopleNameplate", false),
+                ],
+                worlds_cosmetics: [
+                    host.config_bool("showFriendsLocationsWorldsAvatarFrame", true),
+                    host.config_bool("showFriendsLocationsWorldsNameplate", true),
+                ],
+                reduce_effects: host.config_bool("reducedMotionAndBlur", false),
             })
         },
         |s, result, tx| match result {
             Ok(prefs) => {
                 let needs_stats = prefs.sorts.iter().any(|sort| sort == "Sort by Last Seen");
                 s.features.now.prefs = prefs;
+                super::decorations::want(s);
                 if needs_stats {
                     super::info::load_last_seen(s);
                 }

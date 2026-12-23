@@ -15,6 +15,8 @@ pub(super) struct Prefs {
     pub frame: bool,
     pub effect: bool,
     pub nameplate: bool,
+    /// The mutual friends as a graph rather than a list.
+    pub mutual_graph: bool,
     /// 0 is Sunday.
     pub week_start: usize,
     pub period: String,
@@ -25,6 +27,8 @@ pub(super) struct Prefs {
     pub trust_colors: Value,
     /// `me:user:action` keys sent within the cooldown.
     pub recent: Vec<String>,
+    /// Minutes an action is marked as just sent; 0 is off.
+    pub cooldown: i64,
 }
 
 impl Default for Prefs {
@@ -36,6 +40,7 @@ impl Default for Prefs {
             frame: true,
             effect: true,
             nameplate: true,
+            mutual_graph: false,
             week_start: 1,
             period: "30".to_owned(),
             exclude_on: false,
@@ -44,6 +49,7 @@ impl Default for Prefs {
             avatar_sort: "name".to_owned(),
             trust_colors: Value::Null,
             recent: Vec::new(),
+            cooldown: 0,
         }
     }
 }
@@ -72,6 +78,7 @@ impl Prefs {
             frame: flag("showUserDialogAvatarFrame", true),
             effect: flag("showUserDialogProfileEffect", true),
             nameplate: flag("showUserDialogNameplateEffect", true),
+            mutual_graph: get("UserDialogMutualView") == Some("graph"),
             week_start: usize::try_from(number("weekStartsOn", 1)).unwrap_or(1) % 7,
             period: get("activityFriendPeriodDays")
                 .filter(|v| ["7", "30", "90", "180", "365", "all"].contains(v))
@@ -86,6 +93,7 @@ impl Prefs {
                 .and_then(|v| serde_json::from_str(v).ok())
                 .unwrap_or(Value::Null),
             recent: recent_keys(get("recentActions"), cooldown, chrono::Utc::now().timestamp_millis()),
+            cooldown,
         }
     }
 }
@@ -124,4 +132,35 @@ pub(super) fn recent_keys(stored: Option<&str>, minutes: i64, now_ms: i64) -> Ve
         })
         .map(|(key, _)| key)
         .collect()
+}
+
+/// Remembers, under React's key, that `action` was just aimed at this person.
+pub(super) fn record(s: &mut State, action: &str) {
+    let me = s.store.me().to_owned();
+    let id = s.features.profile.id.clone();
+    if me.is_empty() || id.is_empty() {
+        return;
+    }
+    let key = format!("{me}:{id}:{action}");
+    if s.features.profile.prefs.cooldown > 0 {
+        s.features.profile.prefs.recent.push(key.clone());
+    }
+    let now = chrono::Utc::now().timestamp_millis();
+    s.backend.blocking(
+        "config_set_values",
+        move |host| {
+            let stored = all(host)?.remove(&db_key("recentActions"));
+            let mut actions: serde_json::Map<String, Value> =
+                stored.and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default();
+            actions.insert(key, now.into());
+            let value = Value::Object(actions).to_string();
+            let entry = input(json!({ "key": db_key("recentActions"), "value": value }))?;
+            host.local_data().config_set_values(vec![entry]).map_err(say)
+        },
+        |s, result, _tx| {
+            if let Err(error) = result {
+                s.ui.toasts.error(error);
+            }
+        },
+    );
 }

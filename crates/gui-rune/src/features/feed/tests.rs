@@ -53,6 +53,7 @@ fn filled() -> State {
     let mut s = State::default();
     s.features.feed.load = Load::Ready;
     s.features.feed.prefs.welcome_seen = true;
+    s.features.feed.prefs.view = View::Sentences;
     s.features.feed.main.load = Load::Ready;
     s.features.feed.main.at_top = true;
     let mut status = entry(Kind::Status, 1, "Mika");
@@ -133,13 +134,25 @@ fn the_row_menu_opens_from_its_button() {
 
 #[test]
 fn the_first_event_on_the_feed_loads_it() {
-    let mut s = State::default();
-    s.signed_in = true;
-    s.route = Route::Feed;
+    let mut s = State { signed_in: true, route: Route::Feed, ..State::default() };
     let event = crate::backend::events::Event {
         name: "authenticatedSessionProjection".into(),
         payload: serde_json::Value::Null,
     };
     super::live::on_event(&mut s, &event, &mut rune::Tx::default());
     assert_eq!(s.features.feed.load, Load::Loading);
+}
+
+#[test]
+fn turning_history_off_forgets_what_arrived_live() {
+    let mut s = filled();
+    let mut live = entry(Kind::Online, 9, "Ivy");
+    live.row_id = None;
+    s.features.feed.main.rows.push(live.clone());
+    s.features.feed.column_streams.entry("a".into()).or_default().rows.push(live);
+    s.features.feed.replay.push((1, super::stream::Delta::Add(Box::default())));
+    super::forget_live(&mut s);
+    assert!(s.features.feed.replay.is_empty());
+    assert_eq!(s.features.feed.main.rows.len(), 3);
+    assert!(s.features.feed.column_streams["a"].rows.is_empty());
 }

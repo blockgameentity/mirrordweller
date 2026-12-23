@@ -63,6 +63,7 @@ fn chart(s: &State, k: &Kit, key: &'static str, view: &Value) -> El {
             el()
                 .key(format!("{key}-{index}"))
                 .label(help.clone())
+                .role("button")
                 .help(help)
                 .grow(1.0)
                 .w(0.0)

@@ -17,8 +17,8 @@ const TABLE_KEY: &str = "vrcx-0:table:feed";
 /// How the feed is laid out.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum View {
-    #[default]
     Sentences,
+    #[default]
     Table,
     Columns,
 }
@@ -44,6 +44,8 @@ pub struct Prefs {
     pub compact_rows: bool,
     pub week_starts_on: u32,
     pub welcome_seen: bool,
+    /// Whether age-gated instances are shown with their details.
+    pub show_age_gated: bool,
 }
 
 impl Default for Prefs {
@@ -51,7 +53,7 @@ impl Default for Prefs {
         Self {
             kinds: Vec::new(),
             favorites_only: false,
-            view: View::Sentences,
+            view: View::Table,
             columns: crate::feedcolumns::default_config(),
             dense: false,
             table: TableLayout::default(),
@@ -67,6 +69,7 @@ impl Default for Prefs {
             compact_rows: false,
             week_starts_on: 1,
             welcome_seen: true,
+            show_age_gated: true,
         }
     }
 }
@@ -117,7 +120,7 @@ pub fn read(host: &Host) -> Prefs {
     let filters = strings(&text("feedTableFilters", "[]"));
     let view = if text("feedViewMode", "table") == "columns" {
         View::Columns
-    } else if text("feedListStyle", "sentences") == "table" {
+    } else if text("feedListStyle", "table") == "table" {
         View::Table
     } else {
         View::Sentences
@@ -149,6 +152,7 @@ pub fn read(host: &Host) -> Prefs {
             || (density.is_empty() && flag("compactTableMode", false)),
         week_starts_on: text("weekStartsOn", "1").trim().parse().unwrap_or(1) % 7,
         welcome_seen: flag("onboarding_welcome_seen", false),
+        show_age_gated: flag("VRCX_isAgeGatedInstancesVisible", true),
     }
 }
 

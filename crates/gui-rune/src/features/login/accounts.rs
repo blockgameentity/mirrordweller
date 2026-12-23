@@ -217,9 +217,9 @@ pub(super) fn clear_password(s: &mut State, user_id: String) {
 /// Asks, then signs out.
 pub fn request_sign_out(s: &mut State) {
     s.ui.confirm = Some(Confirm::new(
-        i18n::display("app_menu.items.log_out"),
+        i18n::display("app_menu.logout"),
         i18n::display("confirm.logout"),
-        i18n::display("app_menu.items.log_out"),
+        i18n::display("app_menu.logout"),
         sign_out,
     ));
 }
@@ -301,9 +301,9 @@ pub fn switch_account(s: &mut State, user_id: &str) {
     }
     let user_id = user_id.to_owned();
     s.ui.confirm = Some(Confirm::new(
-        i18n::display("app_menu.items.log_out"),
+        i18n::display("app_menu.logout"),
         i18n::display("confirm.logout"),
-        i18n::display("app_menu.items.log_out"),
+        i18n::display("app_menu.logout"),
         move |s, tx| {
             prepare(s, &user_id);
             sign_out(s, tx);

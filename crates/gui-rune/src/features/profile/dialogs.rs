@@ -14,12 +14,15 @@ use crate::store::Load;
 
 pub(super) const NOTE_LIMIT: usize = 256;
 
+/// How saving the note and saving the memo each went.
+type Saved = (Result<(), String>, Result<(), String>);
+
 #[derive(Debug, Clone)]
 pub(super) enum Modal {
-    Memo(Memo),
-    Report(Report),
-    GroupInvite(dialogs_social::Invite),
-    GroupModeration(Quick),
+    Memo(Box<Memo>),
+    Report(Box<Report>),
+    GroupInvite(Box<dialogs_social::Invite>),
+    GroupModeration(Box<Quick>),
 }
 
 #[derive(Debug, Clone, Default)]
@@ -55,12 +58,12 @@ pub(super) fn close(s: &mut State) {
 pub(super) fn open_memo(s: &mut State) {
     let p = &mut s.features.profile;
     let note: String = field(&p.user, "note").chars().take(NOTE_LIMIT).collect();
-    p.modal = Some(Modal::Memo(Memo {
+    p.modal = Some(Modal::Memo(Box::new(Memo {
         note: TextEdit::new(note.clone()),
         memo: TextEdit::new(p.memo.clone()),
         saved_note: note,
         saving: false,
-    }));
+    })));
 }
 
 fn memo_edit(s: &mut State) -> Option<&mut Memo> {
@@ -96,7 +99,7 @@ pub(super) fn save_memo(s: &mut State, _tx: &mut Tx) {
             let memo_result = host.local_data().memo_save_user(id, sent_memo).map_err(say);
             Ok((note_result, memo_result.map(drop)))
         },
-        move |s, result: Result<(Result<(), String>, Result<(), String>), String>, _tx| {
+        move |s, result: Result<Saved, String>, _tx| {
             let (note_result, memo_result) = match result {
                 Ok(results) => results,
                 Err(error) => (Err(error.clone()), Err(error)),
@@ -131,6 +134,11 @@ pub(super) fn save_memo(s: &mut State, _tx: &mut Tx) {
             }
         },
     );
+}
+
+/// A dialog's contents, held in from the panel's edges as its header is.
+pub(super) fn padded(content: El) -> El {
+    col().w_full().px(16.0).pb(16.0).child(content)
 }
 
 /// The buttons at the foot of a dialog: cancel, then the one action.
@@ -184,7 +192,8 @@ fn memo_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, memo: &Memo) {
         .open(true)
         .description(head::name(s))
         .width(440.0)
-        .child(
+        .fit()
+        .child(padded(
             col()
                 .w_full()
                 .gap(8.0)
@@ -203,7 +212,7 @@ fn memo_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, memo: &Memo) {
                     !memo.saving && count <= NOTE_LIMIT,
                     save_memo,
                 )),
-        )
+        ))
         .on_close(close)
         .build(k, layer);
 }

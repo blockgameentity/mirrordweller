@@ -20,7 +20,7 @@ pub fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         i18n::display("view.friends_locations.view_worlds"),
     ];
     let view = SegmentedControl::new(&views, Some(usize::from(worlds)))
-        .label(i18n::t("ui.now.view", "View"))
+        .label(i18n::display("view.feed.toolbar.view_label"))
         .fit()
         .on_pick(|s: &mut State, at, tx: &mut Tx| {
             prefs::set_worlds_view(s, at == 1);
@@ -51,7 +51,7 @@ fn item(label: String, on: bool, act: impl Fn(&mut State) + 'static) -> MenuItem
 
 fn options(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let current = &s.features.now.prefs;
-    let label = i18n::t("ui.now.view_options", "View options");
+    let label = i18n::display("common.actions.view_options");
     let trigger = icon_button(k, "now-options-button", &icons::SLIDERS_HORIZONTAL, &label, |s, _| {
         s.ui.toggle(OPTIONS);
     });
@@ -62,7 +62,7 @@ fn options(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .open(s.ui.is_open(OPTIONS))
         .on_close(|s: &mut State| s.ui.open = None)
         .item(item(
-            i18n::display("view.friends_locations.show_same_instance_in_online"),
+            i18n::t("ui.now.together_in_online", "Show Together in Online"),
             same,
             move |s| prefs::set_same_instance(s, !same),
         ))
@@ -86,6 +86,10 @@ fn options(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 }
 
 fn segment_label(segment: Segment) -> String {
+    // The web says "Same instance", which reads as "in my instance".
+    if segment == Segment::SameInstance {
+        return i18n::t("ui.now.together", "Together");
+    }
     i18n::display(&format!("view.friends_locations.{}", segment.key()))
 }
 

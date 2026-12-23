@@ -1,13 +1,13 @@
 //! The instances tab, fed by the runtime's group instance projection.
 
-use rune::{El, Tx, col, row, spacer, text};
-use rune_kit::{ButtonVariant, Kit, Menu};
+use rune::{El, Tx, col, row, spacer};
+use rune_kit::{ButtonVariant, Kit};
 use serde_json::Value;
 
-use super::instances_model::{self, Room};
+use super::instances_model::Room;
 use super::model::{list, str_of};
 use super::widgets::{button, check, note, problem, scroller};
-use super::{instance_actions, menu};
+use super::rooms_view;
 use crate::backend::events::Event;
 use crate::i18n;
 use crate::state::State;
@@ -55,75 +55,9 @@ pub fn apply(s: &mut State, payload: &Value) {
     }
 }
 
-fn card(s: &State, k: &Kit, layer: &mut Vec<El>, at: usize, room: &Room) -> El {
-    let world = if room.world_name.is_empty() { room.world_id.clone() } else { room.world_name.clone() };
-    let mut facts = Vec::new();
-    if !room.name.is_empty() {
-        facts.push(format!("#{}", room.name));
-    }
-    facts.push(if room.capacity > 0 {
-        format!("{}/{}", room.users, room.capacity)
-    } else {
-        room.users.to_string()
-    });
-    if room.queue > 0 {
-        facts.push(i18n::t("ui.groupview.queue", "Queue") + &format!(" {}", room.queue));
-    }
-    if room.age_gate {
-        facts.push("18+".to_owned());
-    }
-    if !room.calendar_entry.is_empty() {
-        facts.push(i18n::t("ui.groupview.has_event", "Event"));
-    }
-    let location = room.location.clone();
-    let join = button(k, &format!("join-{at}"), &i18n::t("ui.groupview.join_instance", "Join"), ButtonVariant::Neutral, move |s, tx| {
-        crate::features::invites::launch(s, &location, tx);
-    });
-    let id = format!("room-menu-{at}");
-    let toggled = id.clone();
-    let trigger = button(k, &id, &i18n::t("ui.groupview.more", "More"), ButtonVariant::Ghost, move |s, _| {
-        s.ui.toggle(&toggled);
-    });
-    let mut actions = Menu::new(format!("{id}-list"))
-        .trigger(trigger)
-        .open(s.ui.is_open(&id))
-        .on_close(|s: &mut State| s.ui.open = None);
-    for (label, act) in instance_actions::entries(s, room) {
-        actions = actions.item(menu::item(&label, act));
-    }
-    let friends: Vec<El> = s
-        .store
-        .roster
-        .friends
-        .values()
-        .filter(|friend| friend.instance() == Some(room.location.as_str()))
-        .map(|friend| crate::ui::person_chip(s, k, friend))
-        .collect();
-    let mut card = col()
-        .key(format!("room-{at}"))
-        .w_full()
-        .py(8.0)
-        .gap(4.0)
-        .child(text(world).font(k.ty.ui_medium).color(k.c.text_base).truncate().w_full())
-        .child(
-            row()
-                .w_full()
-                .gap(6.0)
-                .items_center()
-                .child(note(k, &facts.join(" · ")))
-                .child(spacer())
-                .child(join)
-                .child(actions.build(k, layer)),
-        );
-    if !friends.is_empty() {
-        card = card.child(row().w_full().gap(4.0).flex_wrap().children(friends));
-    }
-    card
-}
-
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
     let data = &s.features.groupview.instances;
-    let mut rooms = instances_model::of_group(s);
+    let mut rooms = rooms_view::ordered(s);
     let total = rooms.len();
     if data.hide_full {
         rooms.retain(|room| !room.full());
@@ -159,7 +93,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
             .child(note(k, &i18n::display("dialog.group.overview.no_active_instances_description")));
     }
     for (at, room) in rooms.iter().enumerate() {
-        body = body.child(card(s, k, layer, at, room));
+        body = body.child(rooms_view::card(s, k, layer, at, room, at == 0));
     }
     scroller("group-rooms", pad, body)
 }

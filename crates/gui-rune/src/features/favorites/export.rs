@@ -123,8 +123,7 @@ fn pick(
     s: &State,
     k: &Kit,
     layer: &mut Vec<El>,
-    id: &'static str,
-    none: String,
+    (id, none): (&'static str, String),
     groups: Vec<GroupView>,
     current: Option<&String>,
     set: fn(&mut Export, Option<String>),
@@ -158,6 +157,19 @@ fn pick(
     menu.build(k, layer)
 }
 
+/// What a tick is called; the CSV keeps its English headers.
+fn field_label(field: &str, header: &str) -> String {
+    match field {
+        "name" => i18n::display("dialog.world.info.name"),
+        "status" => i18n::display("dialog.group.label.status"),
+        "group" => i18n::display("view.favorite.label.group"),
+        "author" => i18n::display("dialog.world.label.author"),
+        "source" => i18n::t("ui.favorites.source", "Source"),
+        "thumbnail" => i18n::t("ui.favorites.thumbnail", "Thumbnail"),
+        _ => header.to_owned(),
+    }
+}
+
 pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(export) = &s.features.favorites.export else { return };
     let kind = export.kind;
@@ -166,7 +178,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         let field = *field;
         ticks = ticks.child(
             Checkbox::new(!export.off.contains(field))
-                .label(*label)
+                .label(field_label(field, label))
                 .on_toggle(move |s: &mut State| {
                     if let Some(export) = edit(s) {
                         if !export.off.remove(field) {
@@ -182,8 +194,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         s,
         k,
         layer,
-        "export-remote",
-        i18n::display("view.favorite.label.all_vrchat_favorites"),
+        ("export-remote", i18n::display("view.favorite.label.all_vrchat_favorites")),
         model::remote_groups(s, kind),
         export.remote.as_ref(),
         |export, key| export.remote = key,
@@ -192,8 +203,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         s,
         k,
         layer,
-        "export-local",
-        i18n::display("view.favorite.empty.no_local_group"),
+        ("export-local", i18n::display("view.favorite.empty.no_local_group")),
         model::local_groups(s, kind),
         export.local.as_ref(),
         |export, key| export.local = key,

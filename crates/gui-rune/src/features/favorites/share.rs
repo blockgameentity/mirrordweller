@@ -168,10 +168,10 @@ fn button(
 
 fn form(k: &Kit, share: &Share) -> El {
     let title = TextInput::new(&share.title)
-        .build(k)
         .on_edit(|s: &mut State| -> &mut TextEdit {
             &mut s.features.favorites.share.get_or_insert_with(Share::default).title
         })
+        .build(k)
         .key("share-title");
     let worlds = i18n::display_with(
         "view.favorite.share_collection.label.worlds",

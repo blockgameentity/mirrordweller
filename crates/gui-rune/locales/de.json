@@ -1316,6 +1316,7 @@
         "filter_groups": "Gruppen filtern",
         "filter_instances": "Instanzen filtern",
         "filter_no_results": "Keine Treffer",
+        "group_instances": "Aktive Gruppeninstanzen",
         "self_more_actions": "Mehr",
         "switch_account": "Konto wechseln",
         "favorite": "Favoriten",
@@ -1350,6 +1351,8 @@
             "group_by_instance": "Gruppen gleicher Instanzen anzeigen",
             "split_favorite_friends": "Favoriten nach Gruppe aufteilen",
             "compact_rows": "Kompakte Freundesliste",
+            "hide_empty_group_instances": "Leere Gruppeninstanzen ausblenden",
+            "hide_empty_group_instances_description": "Gruppeninstanzen ohne Spieler werden im Gruppen-Tab und in den Navigationskarten ausgeblendet.",
             "show_grouped_friends": "Freunde derselben Instanz auch in anderen Listen anzeigen",
             "same_instance_above_favorites": "Gleiche Instanz über Favoriten anzeigen",
             "sort_secondary": "Dann nach",
@@ -1684,6 +1687,8 @@
                 "start": "Start",
                 "end": "Ende",
                 "game_log_is_disabled": "Das Schreiben des GameLogs ist deaktiviert",
+                "showing_summary_one": "<b>{shown}</b> von <b>{count}</b> Spielprotokolleintrag angezeigt",
+                "showing_summary_other": "<b>{shown}</b> von <b>{count}</b> Spielprotokolleinträgen angezeigt",
                 "showing_summary": "<b>{shown}</b> von <b>{count}</b> angezeigt"
             },
             "success": {
@@ -2079,7 +2084,7 @@
                 "Friend": "Neuer Freund",
                 "Unfriend": "Entfreundet",
                 "FriendRequest": "Freundschaftsanfrage",
-                "CancelFriendRequest": "Freundschaftsanfrage zurückziehen",
+                "CancelFriendRequest": "Freundschaftsanfrage zurückgezogen",
                 "DisplayName": "Anzeigename",
                 "TrustLevel": "Vertrauensstufe"
             },
@@ -2225,7 +2230,7 @@
                 "friend_request_ignored": "Freundschaftsanfrage ignoriert",
                 "invite_response_sent": "Antwort gesendet",
                 "boop_sent": "Boop gesendet",
-                "notification_response_sent": "Erledigt",
+                "notification_response_sent": "Antwort gesendet",
                 "notification_log_entry_deleted": "Benachrichtigung aus dem Verlauf entfernt"
             },
             "error": {
@@ -2273,8 +2278,8 @@
         },
         "friend_list": {
             "bulk_unfriend": "Massen-Entfreunden-Modus",
-            "bulk_unfriend_selection": "Auswahl für Massen-Entfreunden",
-            "load": "Fehlende Einträge laden",
+            "bulk_unfriend_selection": "Ausgewählte entfreunden",
+            "load": "Freundesdetails laden",
             "load_cancel": "Abbrechen",
             "favorites_only_tooltip": "Nur Favoriten filtern",
             "search_placeholder": "Suchen",
@@ -2291,6 +2296,8 @@
             "label": {
                 "friend_details_are_already_loaded": "Freundesdetails sind bereits geladen",
                 "shared_connections_are_opted_out_for_the_current_account": "Dieses Konto hat gemeinsame Verbindungen deaktiviert",
+                "showing_summary_one": "<b>{shown}</b> von <b>{count}</b> Freund angezeigt",
+                "showing_summary_other": "<b>{shown}</b> von <b>{count}</b> Freunden angezeigt",
                 "showing_summary": "<b>{shown}</b> von <b>{count}</b> angezeigt",
                 "friend": "Freund",
                 "try_turning_off_favorites_only_or_broadening_the_search_query": "Deaktiviere \"Nur Favoriten\" oder erweitere die Suchanfrage",
@@ -3178,7 +3185,7 @@
                     "add": "Freund hinzufügen",
                     "search_placeholder": "Freunde suchen",
                     "empty": "Du hast noch niemanden ausgeblendet.",
-                    "remove": "Ausgeblendeten Freund entfernen",
+                    "remove": "Freund wieder einblenden",
                     "unknown_friend": "Unbekannter Freund",
                     "hide_all": "Alle Aktivitäten ausblenden",
                     "hide_all_description": "Blendet alle Aktivitäten dieser Freunde aus. Wenn deaktiviert, werden nur ihre Ortswechsel ausgeblendet.",
@@ -3242,7 +3249,9 @@
             "interface": {
                 "navigation": {
                     "header": "Navigation",
-                    "show_new_dashboard_button": "Neue Dashboard-Schaltfläche anzeigen"
+                    "show_new_dashboard_button": "Neue Dashboard-Schaltfläche anzeigen",
+                    "show_group_instance_cards": "Karten für Gruppeninstanzen anzeigen",
+                    "show_group_instance_cards_description": "Zeigt die aktuell offenen Instanzen deiner Gruppen als Karten in der Navigationsleiste an."
                 },
                 "lists_tables": {
                     "header": "Listen & Tabellen"
@@ -4039,7 +4048,7 @@
                 "horizontal": "Horizontal",
                 "vertical": "Vertikal",
                 "dashboard_name": "Dashboard-Name",
-                "route_available": "Route verfügbar",
+                "route_available": "Bereit",
                 "the_current_filter_set_did_not_return_any_recent_feed_activity": "Die aktuellen Filter ergeben keine kürzliche Feed-Aktivität",
                 "the_current_filter_set_did_not_return_any_recent_game_log_activity": "Die aktuellen Filter ergeben keine kürzliche Game-Log-Aktivität"
             },
@@ -4121,7 +4130,7 @@
             },
             "label": {
                 "instance_master": "Instanz-Master",
-                "moderator": "Moderator",
+                "moderator": "VRChat-Team",
                 "favorite": "Favorit",
                 "muted": "Stummgeschaltet",
                 "avatar_interaction_disabled": "Avatar-Interaktion deaktiviert",
@@ -4251,7 +4260,7 @@
             },
             "error": {
                 "world_details_unavailable": "Welt-Details sind nicht verfügbar.",
-                "world_deleted": "This world has been deleted.",
+                "world_deleted": "Diese Welt wurde gelöscht.",
                 "avatar_details_unavailable": "Avatar-Details sind nicht verfügbar."
             },
             "dynamic": {
@@ -4923,7 +4932,7 @@
                 "period": "Zeitraum:",
                 "period_90": "Letzte 90 Tage",
                 "period_180": "Letzte 180 Tage",
-                "period_365": "Letztes Jahr",
+                "period_365": "Letzte 365 Tage",
                 "period_all": "Gesamter Zeitraum",
                 "period_30": "Letzte 30 Tage",
                 "period_7": "Letzte 7 Tage",
@@ -5006,7 +5015,7 @@
                 "visibility_everyone": "Alle",
                 "visibility_friends": "Freunde",
                 "visibility_hidden": "Ausgeblendet",
-                "moderator": "Moderator",
+                "moderator": "VRChat-Team",
                 "muted": "Stummgeschaltet",
                 "trust_level": "Vertrauensstufe",
                 "age_verified": "Alter verifiziert",
@@ -5066,7 +5075,7 @@
                 "failed_to_update_discord_connections_setting": "Discord-Verbindungseinstellung konnte nicht aktualisiert werden",
                 "failed_to_update_badge": "Abzeichen konnte nicht aktualisiert werden",
                 "failed_to_unfriend_user": "Nutzer konnte nicht entfreundet werden",
-                "applied_on_vrchat_but_local_update_failed": "Applied on VRChat, but the local update failed.",
+                "applied_on_vrchat_but_local_update_failed": "In VRChat übernommen, aber die lokale Aktualisierung ist fehlgeschlagen.",
                 "friend_request_accepted": "Freundschaftsanfrage angenommen",
                 "friend_request_sent": "Freundschaftsanfrage gesendet",
                 "friend_request_declined": "Freundschaftsanfrage abgelehnt",
@@ -5515,7 +5524,19 @@
             "performance": {
                 "header": "Leistung",
                 "rating": "Bewertung",
+                "download_size": "Downloadgröße",
+                "uncompressed_size": "Unkomprimierte Größe",
+                "texture_memory": "Texturspeicher",
                 "analysis_loading": "Detaillierte Leistungsanalyse wird geladen",
+                "ranks": {
+                    "Excellent": "Ausgezeichnet",
+                    "Good": "Gut",
+                    "Medium": "Mittel",
+                    "Poor": "Schlecht",
+                    "VeryPoor": "Sehr schlecht"
+                },
+                "pc_rules": "PC-Leistungsregeln",
+                "mobile_rules": "Android-/iOS-Leistungsregeln",
                 "analysis_pending": "Die detaillierte Leistungsanalyse ist noch nicht verfügbar. Aktualisiere den Avatar, um es erneut zu versuchen.",
                 "analysis_unavailable": "Für diese Plattform ist keine detaillierte Leistungsanalyse verfügbar.",
                 "yes": "Ja",
@@ -5524,6 +5545,38 @@
                     "geometry": "Geometrie",
                     "dynamics": "Dynamik und Constraints",
                     "components": "Komponenten und Effekte"
+                },
+                "stat": {
+                    "triangles": "Dreiecke",
+                    "vertices": "Vertices",
+                    "skinned_meshes": "Skinned Meshes",
+                    "basic_meshes": "Einfache Meshes",
+                    "material_slots": "Material-Slots",
+                    "bones": "Bones",
+                    "blend_shapes": "Blend Shapes",
+                    "bounds": "Bounds",
+                    "physbone_components": "PhysBone-Komponenten",
+                    "affected_transforms": "PhysBone-Transforms",
+                    "physbone_colliders": "PhysBone-Collider",
+                    "collision_checks": "PhysBone-Kollisionsprüfungen",
+                    "contacts": "Anzahl Contacts",
+                    "constraints": "Constraints",
+                    "constraint_depth": "Constraint-Tiefe",
+                    "animators": "Animatoren",
+                    "particle_systems": "Partikelsysteme",
+                    "max_particles": "Max. Partikel gesamt",
+                    "mesh_particle_triangles": "Dreiecke in Mesh-Partikeln",
+                    "lights": "Lichter",
+                    "audio_sources": "Audioquellen",
+                    "raycasts": "Raycasts",
+                    "cloths": "Cloth-Meshes",
+                    "cloth_vertices": "Max. Cloth-Vertices",
+                    "trail_renderers": "Trail Renderer",
+                    "line_renderers": "Line Renderer",
+                    "physics_colliders": "Anzahl Collider",
+                    "rigidbodies": "Rigidbodies",
+                    "particle_trails": "Partikelspuren",
+                    "particle_collision": "Partikelkollisionen"
                 }
             },
             "json": {
@@ -5659,7 +5712,7 @@
                 "description": "Beschreibung",
                 "basics": "Grundlagen",
                 "recent_events": "Aktuelle Events",
-                "open_events": "Offene Events",
+                "open_events": "Events öffnen",
                 "no_active_instances": "Keine aktiven Instanzen",
                 "no_active_instances_description": "Für diese Gruppe sind derzeit keine öffentlichen oder Gruppen-Instanzen gelistet.",
                 "no_recent_events": "Keine aktuellen Gruppen-Events",
@@ -5947,10 +6000,13 @@
             },
             "vibe_options": {
                 "adventure": "Abenteuer",
+                "anime": "Anime",
                 "arts": "Kunst",
                 "casual": "Locker",
                 "chill": "Entspannt",
+                "club": "Club",
                 "combat": "Kampf",
+                "comedy": "Comedy",
                 "competitive": "Wettkampf",
                 "cozy": "Gemütlich",
                 "creative": "Kreativ",
@@ -5959,14 +6015,26 @@
                 "drinking": "Trinken",
                 "education": "Bildung",
                 "explore": "Erkunden",
+                "fantasy": "Fantasy",
                 "flight": "Fliegen",
                 "fun": "Spaß",
+                "furry": "Furry",
+                "horror": "Horror",
+                "karaoke": "Karaoke",
+                "liminal": "Liminal",
+                "meme": "Memes",
                 "military": "Militär",
                 "newcomer_friendly": "Neulingsfreundlich",
+                "open_mic": "Open Mic",
                 "racing": "Rennen",
+                "rave": "Rave",
                 "relaxing": "Erholsam",
+                "shader": "Shader",
+                "showcase": "Showcase",
                 "sleep": "Schlafen",
                 "social": "Sozial",
+                "visualizer": "Visualizer",
+                "wellness": "Wellness",
                 "world_hop": "Welten-Hopping"
             }
         },
@@ -6606,10 +6674,10 @@
             "kick": "Kicken",
             "ban": "Bannen",
             "unban": "Bann aufheben",
-            "delete": "Delete",
-            "accept": "Accept",
-            "reject": "Reject",
-            "block": "Block",
+            "delete": "Löschen",
+            "accept": "Annehmen",
+            "reject": "Ablehnen",
+            "block": "Blockieren",
             "display_name": "Anzeigename",
             "created_at": "Erstellt am",
             "type": "Typ",
@@ -6640,20 +6708,20 @@
             "import_bans_cancelled": "Abgebrochen. {success}/{total} Benutzer gebannt.",
             "export_logs": "Protokolle exportieren",
             "export_logs_copied": "Audit-Protokoll-CSV in die Zwischenablage kopiert",
-            "inspector_empty": "Select a row to view details",
-            "view_full_profile": "View full profile",
+            "inspector_empty": "Zeile auswählen, um Details zu sehen",
+            "view_full_profile": "Vollständiges Profil ansehen",
             "loaded_count": "{count} geladen",
-            "no_permission": "You don't have moderation permission for this group.",
+            "no_permission": "Du hast für diese Gruppe keine Moderationsrechte.",
             "status": {
-                "member": "Member",
-                "invited": "Invited",
-                "banned": "Banned",
-                "requested": "Requested",
-                "blocked": "Blocked",
-                "userblocked": "Blocked",
-                "joined": "Joined",
-                "active": "Active",
-                "pending": "Pending"
+                "member": "Mitglied",
+                "invited": "Eingeladen",
+                "banned": "Gebannt",
+                "requested": "Angefragt",
+                "blocked": "Blockiert",
+                "userblocked": "Blockiert",
+                "joined": "Beigetreten",
+                "active": "Aktiv",
+                "pending": "Ausstehend"
             }
         },
         "group_post_edit": {
@@ -6936,8 +7004,8 @@
         "tools": {
             "label": {
                 "prompt_value": "Prompt-Wert",
-                "follow_event": "Folgen-Ereignis",
-                "unfollow_event": "Entfolgen-Ereignis"
+                "follow_event": "Ereignis folgen",
+                "unfollow_event": "Ereignis nicht mehr folgen"
             },
             "action": {
                 "copy_event_link": "Ereignislink kopieren"
@@ -7370,6 +7438,12 @@
         "unfriend": "Nicht mehr befreundet",
         "trust_level": "Vertrauensstufe ist jetzt {trustLevel}",
         "display_name": "Umbenannt in {displayName}",
+        "sentence": {
+            "online": "{name} ist jetzt online",
+            "offline": "{name} ist jetzt offline",
+            "bio": "{name} hat die Bio aktualisiert",
+            "avatar_change": "{name} hat zu {avatar} gewechselt"
+        },
         "group_announcement_title": "Gruppenankündigung",
         "group_event_created_title": "Gruppenereignis erstellt",
         "group_event_starting_title": "Gruppenereignis beginnt",
@@ -7848,11 +7922,11 @@
                 "empty_description": "Du hast in keiner deiner Gruppen Moderationsrechte.",
                 "permissions_degraded": "Einige Gruppenberechtigungen konnten nicht überprüft werden. Die Liste unten ist möglicherweise unvollständig.",
                 "member_count": "{count} Mitglieder",
-                "rail_title": "Groups you moderate",
-                "select_a_group_title": "Select a group",
-                "select_a_group_description": "Choose a group from the list to manage members, bans, invites, and join requests.",
-                "moderator_hint": "You have moderation access in this group",
-                "member_online_count": "{members} members · {online} online"
+                "rail_title": "Von dir moderierte Gruppen",
+                "select_a_group_title": "Gruppe auswählen",
+                "select_a_group_description": "Wähle eine Gruppe aus der Liste, um Mitglieder, Bans, Einladungen und Beitrittsanfragen zu verwalten.",
+                "moderator_hint": "Du hast in dieser Gruppe Moderationszugriff",
+                "member_online_count": "{members} Mitglieder · {online} online"
             }
         }
     },

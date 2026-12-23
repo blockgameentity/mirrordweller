@@ -3,6 +3,7 @@
 use std::fmt::Display;
 use std::future::Future;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use rune::{El, TextEdit, Tx, text};
 use rune_kit::{Checkbox, Kit, TextInput};
@@ -25,6 +26,8 @@ pub struct Data {
     port: TextEdit,
     busy: bool,
     error: Option<String>,
+    /// The start failure last announced, so a repeat does not toast again.
+    announced: Option<(String, Instant)>,
 }
 
 /// A port a server may listen on.
@@ -144,15 +147,54 @@ pub fn load(s: &mut State) {
     });
 }
 
+/// Whether the same failure was announced less than five seconds ago.
+fn repeated(last: Option<&(String, Instant)>, key: &str, now: Instant) -> bool {
+    last.is_some_and(|(seen, at)| seen == key && now.duration_since(*at) < Duration::from_secs(5))
+}
+
+/// Toasts that the server could not start, once per reason and port.
+fn announce(s: &mut State, in_use: bool, port: u64) {
+    let code = if in_use { "port_in_use" } else { "bind_failed" };
+    let key = format!("{code}:{port}");
+    let now = Instant::now();
+    if repeated(self::data(s).announced.as_ref(), &key, now) {
+        return;
+    }
+    self::data(s).announced = Some((key, now));
+    let reason = words_with(code, &[("port", &port.to_string())]);
+    s.ui.toasts.error(words_with("start_failed", &[("reason", &reason)]));
+}
+
+/// The server may have failed before this window was there to hear of it.
+pub fn check_startup(s: &mut State) {
+    s.backend.call(
+        "app__integration_api_status",
+        |host| async move {
+            let status = host.integration_api().status().await;
+            let status = status.map_err(|error| error.to_string())?;
+            serde_json::to_value(status).map_err(|error| error.to_string())
+        },
+        |s, result, _tx| {
+            let Ok(status) = result else { return };
+            let failure = &status["lastError"];
+            if status["state"] == "error" && !failure.is_null() {
+                let port = failure["port"].as_u64().or_else(|| status["port"].as_u64());
+                announce(s, failure["code"] == "portInUse", port.unwrap_or_default());
+            } else {
+                self::data(s).announced = None;
+            }
+            apply(s, status);
+        },
+    );
+}
+
 /// Says why the server could not start, and reads the status again.
 pub fn on_event(s: &mut State, event: &Event) {
     if event.name != "integrationApiStartFailed" {
         return;
     }
-    let port = event.payload["port"].as_u64().unwrap_or_default().to_string();
-    let key = if event.payload["reason"] == "portInUse" { "port_in_use" } else { "bind_failed" };
-    let reason = words_with(key, &[("port", &port)]);
-    s.ui.toasts.error(words_with("start_failed", &[("reason", &reason)]));
+    let port = event.payload["port"].as_u64().unwrap_or_default();
+    announce(s, event.payload["reason"] == "portInUse", port);
     if self::data(s).status.is_some() {
         load(s);
     }
@@ -291,7 +333,18 @@ pub fn types(k: &Kit, layer: &mut Vec<El>) {
 
 #[cfg(test)]
 mod tests {
-    use super::typed_port;
+    use std::time::{Duration, Instant};
+
+    use super::{repeated, typed_port};
+
+    #[test]
+    fn a_start_failure_is_announced_again_only_after_five_seconds() {
+        let now = Instant::now();
+        let last = ("bind_failed:8799".to_owned(), now);
+        assert!(repeated(Some(&last), "bind_failed:8799", now + Duration::from_secs(4)));
+        assert!(!repeated(Some(&last), "bind_failed:8799", now + Duration::from_secs(5)));
+        assert!(!repeated(Some(&last), "bind_failed:80", now));
+    }
 
     #[test]
     fn a_port_is_a_number_from_1024_up() {

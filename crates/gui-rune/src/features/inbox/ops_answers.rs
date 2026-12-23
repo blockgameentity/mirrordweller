@@ -129,7 +129,15 @@ pub(super) fn accept_friend(s: &mut State, id: &str) {
     ));
 }
 
-/// Declines, or ignores a friend request.
+/// Goes where an invite points.
+pub(super) fn join(s: &mut State, id: &str, tx: &mut Tx) {
+    let Some(row) = find(s, id) else { return };
+    let Some((location, _)) = Note(&row).place() else { return };
+    invites::join(s, &location, tx);
+    super::ops::mark_seen(s, id);
+}
+
+/// Declines, or ignores a friend request. An invitation is declined at once.
 pub(super) fn hide(s: &mut State, id: &str) {
     let Some(row) = find(s, id) else { return };
     let note = Note(&row);
@@ -157,28 +165,36 @@ pub(super) fn hide(s: &mut State, id: &str) {
             "view.notification.success.notification_declined",
         )
     };
+    let at_once = crate::notifications::is_invite_type(Some(&note.kind()));
     let target = target(note);
+    if at_once {
+        decline(s, target, done);
+        return;
+    }
     let confirm = Confirm::new(title, detail, yes, move |s: &mut State, _tx| {
-        let (owner_user_id, endpoint) = session(s);
-        let id = target.id.clone();
-        let input =
-            NotificationHideExpireInput { owner_user_id, endpoint, target: target.clone() };
-        answer(s, &id, "app__notification_hide_and_expire", i18n::display(done), |host| async move {
-            let outcome = host
-                .social()
-                .hide_and_expire_notification(input)
-                .await
-                .map_err(|error| error.to_string())?;
-            applied(&host, outcome)
-        });
+        decline(s, target.clone(), done);
     });
     s.ui.confirm = Some(if friend { confirm } else { confirm.danger() });
+}
+
+fn decline(s: &mut State, target: NotificationTarget, done: &'static str) {
+    let (owner_user_id, endpoint) = session(s);
+    let id = target.id.clone();
+    let input = NotificationHideExpireInput { owner_user_id, endpoint, target };
+    answer(s, &id, "app__notification_hide_and_expire", i18n::display(done), |host| async move {
+        let outcome = host
+            .social()
+            .hide_and_expire_notification(input)
+            .await
+            .map_err(|error| error.to_string())?;
+        applied(&host, outcome)
+    });
 }
 
 /// Whether the current instance can be offered to someone who asked.
 pub(super) fn can_invite_here(s: &State) -> bool {
     let here = invites::current_location(s);
-    !here.is_empty() && invites::can_invite(&here, &here, s.store.me())
+    !here.is_empty() && invites::may_invite(s, &here)
 }
 
 pub(super) fn send_invite(s: &mut State, id: &str) {
@@ -202,15 +218,13 @@ pub(super) fn send_invite(s: &mut State, id: &str) {
         ));
         return;
     };
+    let (target, world_id) = (target(note), parsed.world_id);
+    let name = who(note);
     let detail = format!(
         "{} {}",
-        i18n::display_with(
-            "view.notifications.dynamic.send_an_invite_to_value",
-            &[("value", &who(note))],
-        ),
+        i18n::display_with("view.notifications.dynamic.send_an_invite_to_value", &[("value", &name)]),
         i18n::display("view.notifications.modal.send_invite_consequence"),
     );
-    let (target, world_id) = (target(note), parsed.world_id);
     s.ui.confirm = Some(Confirm::new(
         i18n::display("view.notifications.modal.send_invite"),
         detail,

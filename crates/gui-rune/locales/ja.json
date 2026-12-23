@@ -170,6 +170,7 @@
             "title": "「{query}」はどの人ですか？",
             "description": "履歴にこの名前の人が何人かいます。選ぶと、アシスタントがその人について調べます。",
             "friend": "フレンド",
+            "encounters_one": "{count} 回遭遇",
             "encounters_other": "{count} 回一緒になった",
             "last_seen": "最後に会った日：{date}",
             "required": "人を選ぶか、スキップしてください。",
@@ -823,9 +824,13 @@
         "store_failed_to_load": "ストアを読み込めませんでした",
         "store_empty": "出品中の商品はありません",
         "duration": {
+            "day_one": "{count} 日",
             "day_other": "{count} 日",
+            "week_one": "{count} 週間",
             "week_other": "{count} 週間",
+            "month_one": "{count} か月",
             "month_other": "{count} か月",
+            "year_one": "{count} 年",
             "year_other": "{count} 年"
         }
     },
@@ -1311,12 +1316,15 @@
         "filter_groups": "グループを絞り込み",
         "filter_instances": "インスタンスを絞り込み",
         "filter_no_results": "該当なし",
+        "group_instances": "アクティブなグループインスタンス",
         "self_more_actions": "その他",
         "switch_account": "アカウントの切り替え",
         "favorite": "お気に入り",
         "same_instance": "同じインスタンス",
         "you_are_here": "現在地",
+        "visited_minutes_ago_one": "1 分前に訪問",
         "visited_minutes_ago_other": "{count} 分前に訪問",
+        "visited_hours_ago_one": "1 時間前に訪問",
         "visited_hours_ago_other": "{count} 時間前に訪問",
         "visited_at": "前回の入室：{time}",
         "online": "オンライン",
@@ -1343,6 +1351,8 @@
             "group_by_instance": "同じインスタンスのフレンドをまとめる",
             "split_favorite_friends": "お気に入りをグループ別に表示",
             "compact_rows": "フレンド一覧をコンパクト表示",
+            "hide_empty_group_instances": "空のグループインスタンスを非表示",
+            "hide_empty_group_instances_description": "プレイヤーのいないグループインスタンスを、グループタブとナビゲーションのカードに表示しません。",
             "show_grouped_friends": "同じインスタンスのフレンドを他の一覧にも表示",
             "same_instance_above_favorites": "同じインスタンスをお気に入りより上に表示",
             "sort_secondary": "次の並べ替え基準",
@@ -1677,6 +1687,7 @@
                 "start": "開始",
                 "end": "終了",
                 "game_log_is_disabled": "ゲームログの記録はオフです",
+                "showing_summary_one": "ゲームログ <b>{count}</b> 件中 <b>{shown}</b> 件を表示",
                 "showing_summary_other": "ゲームログ <b>{count}</b> 件中 <b>{shown}</b> 件を表示"
             },
             "success": {
@@ -1869,8 +1880,11 @@
                 "discover": "発見",
                 "shuffle": "シャッフル",
                 "rooms": "{count} インスタンス",
+                "friends_here_one": "フレンド {count} 人がいます",
                 "friends_here_other": "フレンド {count} 人が滞在中",
+                "friends_visited_one": "7 日以内にフレンド {count} 人が訪問",
                 "friends_visited_other": "7日間でフレンド {count} 人が訪問",
+                "friends_visited_short_one": "7 日 · フレンド {count} 人",
                 "friends_visited_short_other": "7日間 · フレンド {count} 人",
                 "empty": "表示できるワールドがありません"
             },
@@ -2281,6 +2295,7 @@
             "label": {
                 "friend_details_are_already_loaded": "フレンド詳細はすでに読み込まれています",
                 "shared_connections_are_opted_out_for_the_current_account": "このアカウントは共通のつながりの公開をオフにしています",
+                "showing_summary_one": "フレンド <b>{count}</b> 人中 <b>{shown}</b> 人を表示",
                 "showing_summary_other": "フレンド <b>{count}</b> 人中 <b>{shown}</b> 人を表示",
                 "friend": "フレンド",
                 "try_turning_off_favorites_only_or_broadening_the_search_query": "お気に入りのみをオフにするか、検索条件を広げてください",
@@ -2863,10 +2878,11 @@
                 "stay": "滞在時間",
                 "image": {
                     "captured_by": "撮影",
-                    "by_author": "by {author}",
+                    "by_author": "作者 {author}",
                     "name_separator": "、",
                     "with_names": "{names} と",
                     "with_names_more": "{names} ほか {count} 人と",
+                    "with_count_one": "ほか {count} 人",
                     "with_count_other": "{count} 人の仲間と",
                     "in_room": "インスタンス {count} 人",
                     "stayed": "滞在 {duration}"
@@ -2891,7 +2907,7 @@
                 },
                 "name": "名前",
                 "name_description": "モデルを選ぶときのグループ名として表示されます。",
-                "base_url": "Base URL",
+                "base_url": "ベース URL",
                 "base_url_invalid": "http:// または https:// から始まる完全なアドレスを入力してください。",
                 "models": "モデル",
                 "models_description": "利用できるモデルを検出し、ソーシャル AI と翻訳で使うものを選んでください。",
@@ -3231,7 +3247,9 @@
             "interface": {
                 "navigation": {
                     "header": "ナビゲーション",
-                    "show_new_dashboard_button": "新しいダッシュボードのボタンを表示"
+                    "show_new_dashboard_button": "新しいダッシュボードのボタンを表示",
+                    "show_group_instance_cards": "グループインスタンスのカードを表示",
+                    "show_group_instance_cards_description": "参加中のグループで現在開いているインスタンスを、ナビゲーションのサイドバーにカードで表示します。"
                 },
                 "lists_tables": {
                     "header": "リストとテーブル"
@@ -3612,7 +3630,7 @@
                         "pause_with_do_not_disturb_description": "通知を一時停止している間は、通知の Webhook も送信しません。VRChat のステータス「取り込み中」やプライバシーロックでは止まりません。自動ログイン失敗の通知は送信されます。",
                         "auth_events_enabled": "自動ログイン失敗時に通知を送信",
                         "auth_events_description": "VRCX-0 がバックグラウンドで切断されたログインを自動復旧できなかったときに通知を送信します。",
-                        "url": "Webhook URL",
+                        "url": "Webhook の URL",
                         "url_placeholder": "https://example.com/webhook",
                         "format": "ペイロード形式",
                         "format_generic": "汎用 JSON",
@@ -4588,9 +4606,13 @@
             "journey": {
                 "alone": "ひとり",
                 "open_in_screenshots": "スクリーンショットをすべて見る",
+                "others_count_one": "ほか {count} 人",
                 "others_count_other": "ほか {count} 人",
+                "world_count_one": "{count} ワールド",
                 "world_count_other": "{count} ワールド",
+                "friend_count_one": "フレンド {count} 人",
                 "friend_count_other": "フレンド {count} 人",
+                "photo_count_one": "スクリーンショット {count} 枚",
                 "photo_count_other": "スクリーンショット {count} 枚",
                 "empty": {
                     "title": "まだ記録がありません",
@@ -5967,25 +5989,49 @@
             "category_options": {
                 "hangout": "雑談",
                 "music_shows": "音楽・ショー",
+                "games": "ゲーム",
+                "roleplay": "ロールプレイ",
+                "avatars": "アバター",
                 "explore": "探索",
+                "watch_party": "鑑賞会",
                 "other": "その他"
             },
             "vibe_options": {
                 "adventure": "冒険",
+                "anime": "アニメ",
+                "arts": "アート",
+                "casual": "気軽",
                 "chill": "まったり",
+                "club": "クラブ",
                 "combat": "バトル",
                 "comedy": "お笑い",
                 "competitive": "対戦",
                 "cozy": "ほっこり",
                 "creative": "ものづくり",
+                "cuddle": "なでなで",
+                "dance": "ダンス",
                 "drinking": "飲み会",
                 "education": "勉強",
                 "explore": "探索",
+                "fantasy": "ファンタジー",
+                "flight": "フライト",
                 "fun": "わいわい",
                 "furry": "ケモノ",
+                "horror": "ホラー",
+                "karaoke": "カラオケ",
+                "liminal": "リミナル",
+                "meme": "ネタ",
+                "military": "ミリタリー",
                 "newcomer_friendly": "初心者歓迎",
+                "open_mic": "オープンマイク",
+                "racing": "レース",
+                "rave": "レイブ",
+                "relaxing": "リラックス",
+                "shader": "シェーダー",
+                "showcase": "展示",
                 "sleep": "睡眠",
                 "social": "交流",
+                "visualizer": "ビジュアライザー",
                 "wellness": "癒やし",
                 "world_hop": "ワールド巡り"
             }
@@ -6369,7 +6415,7 @@
             "header": "ビデオプレーヤーでの使用を許可するドメイン"
         },
         "config_json": {
-            "header": "VRChat Config JSON",
+            "header": "VRChat 設定 JSON",
             "description1": "これらのオプションは上級者向けです。",
             "description2": "デフォルトに設定するには空欄にしてください。設定を適用するにはゲームを再起動する必要があります。",
             "cache_size": "キャッシュ容量",

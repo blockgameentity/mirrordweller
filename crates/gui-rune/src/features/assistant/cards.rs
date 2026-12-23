@@ -8,6 +8,7 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use super::model::Choice;
 use super::wire::{Approval, FavoriteMove};
 use super::{actions, panel};
+use crate::favorites::Kind;
 use crate::i18n;
 use crate::state::{Route, State};
 use crate::ui::icons;
@@ -42,9 +43,9 @@ pub fn named(prefix: &str, name: &str) -> String {
 
 fn backup(kind: &str, k: &Kit) -> El {
     let route = match kind {
-        "world" => Some(Route::FavoriteWorlds),
-        "friend" => Some(Route::FavoriteFriends),
-        "avatar" => Some(Route::FavoriteAvatars),
+        "world" => Some((Route::FavoriteWorlds, Kind::World)),
+        "friend" => Some((Route::FavoriteFriends, Kind::Friend)),
+        "avatar" => Some((Route::FavoriteAvatars, Kind::Avatar)),
         _ => None,
     };
     let mut note = col().w_full().gap(6.0).child(
@@ -61,12 +62,13 @@ fn backup(kind: &str, k: &Kit) -> El {
                     .w(0.0),
             ),
     );
-    if let Some(route) = route {
+    if let Some((route, kind)) = route {
         note = note.child(
             button(i18n::display("assistant.approval.backup_open"), ButtonVariant::Neutral)
                 .on_press_tx(move |s: &mut State, tx: &mut Tx| {
                     panel::close(s);
                     crate::shell::go(s, route, tx);
+                    crate::features::favorites::export(s, kind, tx);
                 })
                 .build(k)
                 .key("approval-backup")
@@ -153,7 +155,8 @@ pub fn approval(k: &Kit, session: &str, tool: &str, approval: &Approval) -> El {
                         text(named("assistant.approval.fields", &field.name))
                             .font(k.ty.small)
                             .color(k.c.text_muted)
-                            .w(110.0),
+                            .w(110.0)
+                            .pt(2.0),
                     )
                     .child(
                         col()

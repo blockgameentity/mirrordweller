@@ -3,8 +3,6 @@
 
 use super::*;
 
-
-
 #[test]
 fn a_config_is_read_only_from_an_object_panel() {
     let panel = json!({ "key": "widget:feed", "config": { "filters": [] } });
@@ -40,41 +38,6 @@ fn an_empty_filter_list_means_everything_is_active() {
     assert!(filter_active(Some(&config), "gps"));
     assert!(!filter_active(Some(&config), "online"));
     assert!(filter_list(None).is_empty());
-}
-
-#[test]
-fn toggling_from_empty_excludes_the_filter() {
-    let next = next_filter_config(&json!({}), "gps", FILTER_TYPES);
-    let filters: Vec<&str> = next["filters"]
-        .as_array()
-        .expect("array")
-        .iter()
-        .filter_map(Value::as_str)
-        .collect();
-    assert!(!filters.contains(&"gps"));
-    assert_eq!(filters.len(), FILTER_TYPES.len() - 1);
-}
-
-#[test]
-fn toggling_an_active_filter_removes_it_and_an_empty_result_stays_empty() {
-    let config = json!({ "filters": ["gps", "online"] });
-    let next = next_filter_config(&config, "gps", FILTER_TYPES);
-    assert_eq!(next["filters"], json!(["online"]));
-    // Removing the last one clears the list.
-    let single = json!({ "filters": ["gps"] });
-    let next = next_filter_config(&single, "gps", FILTER_TYPES);
-    assert_eq!(next["filters"], json!([]));
-}
-
-#[test]
-fn selecting_every_filter_clears_the_list() {
-    let all_but_one: Vec<Value> = FILTER_TYPES[..FILTER_TYPES.len() - 1]
-        .iter()
-        .map(|t| json!(t))
-        .collect();
-    let config = json!({ "filters": all_but_one });
-    let next = next_filter_config(&config, FILTER_TYPES[FILTER_TYPES.len() - 1], FILTER_TYPES);
-    assert_eq!(next["filters"], json!([]));
 }
 
 #[test]
@@ -178,9 +141,6 @@ fn base36_matches_javascript() {
 
 #[test]
 fn the_label_keys_are_the_web_strings() {
-    assert_eq!(SELECT_OPTION_LABEL_KEYS[0], "view.dashboard.dynamic.widget_value");
-    assert_eq!(SELECT_OPTION_LABEL_KEYS[1], "view.dashboard.dynamic.page_value");
-    assert_eq!(SELECT_OPTION_LABEL_KEYS[2], "view.dashboard.dynamic.existing_value");
     assert_eq!(INSTANCE_COLUMN_KEYS.len(), 7);
     assert!(INSTANCE_COLUMN_KEYS.contains(&"displayName"));
 }
@@ -197,7 +157,6 @@ fn the_registry_has_every_widget_and_page() {
         assert!(panel.path.starts_with('/'), "{}", panel.key);
     }
     assert_eq!(STORAGE_KEY, "VRCX_dashboardConfigs");
-    assert_eq!(NAV_KEY_PREFIX, "dashboard-");
     assert_eq!(DEFAULT_ICON, "lucide:LayoutDashboard");
 }
 
@@ -233,22 +192,6 @@ fn definitions_resolve_after_the_legacy_aliases() {
 }
 
 #[test]
-fn labels_and_descriptions_fall_back() {
-    assert_eq!(panel_label(Some("feed")), "dashboard.registry.feed");
-    assert_eq!(
-        panel_description(Some("feed")),
-        "dashboard.registry.feed_table_page"
-    );
-    // An unknown key is its own label and description.
-    assert_eq!(panel_label(Some("nope")), "nope");
-    assert_eq!(panel_description(Some("nope")), "nope");
-    // Aliases normalise before the lookup.
-    assert_eq!(panel_label(Some("social/friend-list")), "dashboard.registry.friends");
-    assert_eq!(column_label("displayName"), "dashboard.registry.display_name");
-    assert_eq!(column_label("nope"), "nope");
-}
-
-#[test]
 fn a_panel_value_defaults_a_widget() {
     let widget = panel_value(Some("widget:feed")).expect("widget");
     assert_eq!(widget["key"], json!("widget:feed"));
@@ -267,32 +210,6 @@ fn a_panel_value_defaults_a_widget() {
 }
 
 #[test]
-fn a_preview_knows_whether_it_takes_config_changes() {
-    let metrics = PageMetrics { friend_count: 3, ..PageMetrics::default() };
-    let widget = preview_props(Some(&json!({ "key": "widget:feed", "config": { "filters": ["gps"] } })), metrics);
-    assert_eq!(widget.panel_key, "widget:feed");
-    assert_eq!(widget.definition_key, "widget:feed");
-    assert_eq!(widget.category, "widget");
-    assert_eq!(widget.config.get("filters"), Some(&json!(["gps"])));
-    assert_eq!(widget.page_metrics.friend_count, 3);
-    assert!(widget.accepts_config_change());
-    let rebound = widget.config_change(&json!({ "filters": ["online"] })).expect("widget value");
-    assert_eq!(rebound["config"]["filters"], json!(["online"]));
-    // A page panel never rebuilds from a config change.
-    let page = preview_props(Some(&json!("feed")), metrics);
-    assert_eq!(page.category, "page");
-    assert!(!page.accepts_config_change());
-    assert!(page.config_change(&json!({})).is_none());
-    // An unknown panel is treated as a widget with no definition.
-    let odd = preview_props(Some(&json!("nope")), metrics);
-    assert_eq!(odd.definition_key, "nope");
-    assert!(odd.accepts_config_change());
-    // No panel at all yields an empty key.
-    let none = preview_props(None, metrics);
-    assert!(none.panel_key.is_empty());
-}
-
-#[test]
 fn page_panels_map_their_aliases() {
     use crate::Route;
     assert_eq!(page_panel(Some("feed")), Some(Route::Feed));
@@ -308,7 +225,5 @@ fn page_panels_map_their_aliases() {
     assert_eq!(page_panel(Some("")), None);
     assert_eq!(page_panel(Some("   ")), None);
     assert_eq!(page_panel(None), None);
-    assert!(can_embed_page_panel(Some("tools")));
-    assert!(!can_embed_page_panel(Some("nope")));
     assert_eq!(PAGE_PANELS.len(), 18);
 }

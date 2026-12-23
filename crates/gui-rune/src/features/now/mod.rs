@@ -1,13 +1,16 @@
 //! Now: friends by place (FriendLocations) and my instance (PlayerList).
 
-mod groups;
+mod arrivals;
+pub(crate) mod decorations;
+pub(crate) mod groups;
 pub(crate) mod info;
 mod join;
-mod labels;
+pub(crate) mod labels;
 mod live;
+pub(crate) mod motion;
 mod parts;
 mod places;
-mod players;
+pub mod players;
 mod prefs;
 
 use rune::{El, Tx};
@@ -24,6 +27,8 @@ pub struct Slice {
     /// The account everything below belongs to.
     pub owner: String,
     pub info: info::Info,
+    pub arrivals: arrivals::Arrivals,
+    pub decorations: decorations::Decorations,
     pub live: live::Live,
     pub prefs: prefs::Prefs,
     pub places: places::State,
@@ -54,7 +59,7 @@ fn opened(s: &mut State, route: Route, _tx: &mut Tx) {
     }
     s.features.now.live.game_running = s.store.connection.game_running;
     s.features.now.places.menu = None;
-    s.features.now.players.menu = None;
+    s.features.now.players.layout.header_menu = None;
     prefs::load(s);
     info::load_visited(s);
     seed_location(s);
@@ -102,10 +107,11 @@ fn seed_location(s: &mut State) {
 
 /// Asks for whatever the page on screen is missing.
 pub fn refresh(s: &mut State, _tx: &mut Tx) {
-    match s.route {
-        Route::FriendLocations => places::wanted(s),
-        Route::PlayerList => players::load::roster(s),
-        _ => {}
+    if crate::features::route_on_screen(s, Route::FriendLocations) {
+        places::wanted(s);
+    }
+    if crate::features::route_on_screen(s, Route::PlayerList) {
+        players::load::roster(s);
     }
 }
 
@@ -127,11 +133,12 @@ fn on_event(s: &mut State, event: &Event, tx: &mut Tx) {
         }
         "realtimeFriendProjection" | "authenticatedRuntimePhase" => {
             s.features.now.live.friend_event(&event.name, &event.payload);
-            if s.route == Route::FriendLocations {
+            if crate::features::route_on_screen(s, Route::FriendLocations) {
                 places::wanted(s);
             }
         }
-        "mutualGraphFetchStatus" if s.route == Route::PlayerList => {
+        "realtimeFeedProjection" => decorations::feed(s, &event.payload),
+        "mutualGraphFetchStatus" => {
             players::load::graph_status(s, &event.payload);
         }
         _ => {}

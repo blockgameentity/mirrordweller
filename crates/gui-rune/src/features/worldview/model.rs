@@ -72,7 +72,7 @@ impl World {
             return None;
         }
         let author_id = string(&raw, "authorId");
-        let author_name = [string(&raw, "authorName"), author_id.clone(), "Unknown author".to_owned()]
+        let author_name = [string(&raw, "authorName"), author_id.clone(), crate::i18n::display("deep_link.import_collection.unknown_author")]
             .into_iter()
             .find(|name| !name.is_empty())
             .unwrap_or_default();
@@ -261,15 +261,7 @@ pub fn compact(value: i64) -> String {
     }
 }
 
-/// Time spent, in the two largest units that are not zero.
-#[must_use]
-pub fn duration(ms: i64) -> String {
-    let seconds = ms.max(0) / 1000;
-    let parts = [(seconds / 86_400, "d"), (seconds / 3600 % 24, "h"), (seconds / 60 % 60, "m"), (seconds % 60, "s")];
-    let shown: Vec<String> =
-        parts.iter().skip_while(|(n, _)| *n == 0).take(2).filter(|(n, _)| *n > 0).map(|(n, u)| format!("{n}{u}")).collect();
-    if shown.is_empty() { "0s".into() } else { shown.join(" ") }
-}
+pub use crate::i18n::duration::precise as duration;
 
 /// The answer VRChat gave, or the message it refused with.
 pub fn answer(status: i32, data: &str) -> Result<Value, String> {

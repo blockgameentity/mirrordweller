@@ -61,7 +61,7 @@ pub fn rows(
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key(format!("{key}-rows")).w_full().px(8.0).growth(rune::GrowthSpec::default()).virtual_rows(count, height, row_key, build))
+        .child(col().key(format!("{key}-rows")).w_full().px(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(count, height, row_key, build))
 }
 
 /// A filter that is on or off.
@@ -112,8 +112,14 @@ pub fn empty(k: &Kit, picture: &'static Icon, title: &str, detail: &str, action:
             .max_w(360.0)
             .child(icon(picture, 28.0).color(k.c.icon_faint))
             .child(text(title.to_owned()).font(k.ty.body_medium).color(k.c.text_base).pt(6.0))
-            .child(text(detail.to_owned()).font(k.ty.ui).color(k.c.text_muted).wrap())
-            .children(action.map(|action| action.pt(8.0))),
+            .child(
+                text(detail.to_owned())
+                    .font(k.ty.ui)
+                    .color(k.c.text_muted)
+                    .wrap()
+                    .align(rune::Align::Center),
+            )
+            .children(action.map(|action| el().pt(8.0).child(action))),
     )
 }
 
@@ -132,10 +138,10 @@ pub fn loading(
         Load::Failed(error) => Some(empty(
             k,
             &icons::CIRCLE_ALERT,
-            "This could not be loaded",
+            &crate::i18n::t("ui.shell.load_failed", "This could not be loaded"),
             error,
             Some(
-                Button::new("Try again")
+                Button::new(crate::i18n::display("device_login.retry"))
                     .variant(ButtonVariant::Neutral)
                     .on_press_tx(retry)
                     .build(k)

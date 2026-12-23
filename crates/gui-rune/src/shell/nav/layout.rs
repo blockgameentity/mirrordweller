@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 
 use crate::nav::{DEFAULT_FOLDER_ICON, DEFINITIONS, definition, is_tool_nav_key};
+use crate::toolscatalog::Tool;
 
 pub const DASHBOARD_PREFIX: &str = "dashboard-";
 pub const DASHBOARD_KEY: &str = "VRCX_dashboardConfigs";
@@ -43,13 +44,19 @@ pub fn dashboards(stored: Option<&str>) -> Vec<Dashboard> {
                 id,
                 name: Some(text(it, "name"))
                     .filter(|n| !n.is_empty())
-                    .unwrap_or_else(|| "Dashboard".to_owned()),
+                    .unwrap_or_else(|| crate::i18n::display("dashboard.default_name")),
                 icon: Some(text(it, "icon"))
                     .filter(|n| !n.is_empty())
                     .unwrap_or_else(|| "lucide:LayoutDashboard".to_owned()),
             })
         })
         .collect()
+}
+
+/// The tool behind a `tool-…` key that may be pinned.
+#[must_use]
+pub fn pinned_tool(key: &str) -> Option<&'static Tool> {
+    crate::toolscatalog::tool(key.strip_prefix("tool-")?).filter(|tool| tool.nav_eligible)
 }
 
 /// A pinned page; an empty `icon` means the page's own.
@@ -142,7 +149,7 @@ impl Layout {
         let known: BTreeSet<String> = dashboards.iter().map(Dashboard::key).collect();
         let mut seen = BTreeSet::new();
         let mut keep = |leaf: &Leaf| {
-            (definition(&leaf.key).is_some() || known.contains(&leaf.key))
+            (definition(&leaf.key).is_some() || pinned_tool(&leaf.key).is_some() || known.contains(&leaf.key))
                 && seen.insert(leaf.key.clone())
         };
         layout.nodes.retain_mut(|node| match node {
@@ -250,6 +257,22 @@ impl Layout {
         }
     }
 
+    /// Puts `key` before the Tools entry, or at the end, as pinning a tool does.
+    pub fn pin_before_tools(&mut self, key: &str) {
+        self.hidden.remove(key);
+        if self.keys().contains(key) {
+            return;
+        }
+        let at = self
+            .nodes
+            .iter()
+            .position(|node| {
+                matches!(node, Node::Item(leaf) if leaf.key == "tools" || leaf.key == "direct-access")
+            })
+            .unwrap_or(self.nodes.len());
+        self.nodes.insert(at, Node::Item(Leaf { key: key.to_owned(), icon: String::new() }));
+    }
+
     pub fn move_into(&mut self, key: &str, folder: &str) {
         let exists = self
             .nodes
@@ -313,6 +336,15 @@ mod tests {
 
     fn boards() -> Vec<Dashboard> {
         dashboards(Some(r#"{"dashboards":[{"id":"a","name":"Mine"}]}"#))
+    }
+
+    #[test]
+    fn a_pinned_tool_is_kept_with_nothing_else_added() {
+        let mut layout = Layout::parse(None, &[]);
+        layout.pin_before_tools("tool-registry-backup");
+        layout.pin_before_tools("tool-registry-backup");
+        let again = Layout::parse(Some(&layout.to_json().to_string()), &[]);
+        assert_eq!(again.keys().into_iter().collect::<Vec<_>>(), ["tool-registry-backup"]);
     }
 
     #[test]

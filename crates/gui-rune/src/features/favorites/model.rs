@@ -33,6 +33,8 @@ pub enum Src {
     Local,
     /// The avatars worn lately.
     History,
+    /// Every friend favorite, whatever group it is in.
+    All,
 }
 
 impl Src {
@@ -42,6 +44,7 @@ impl Src {
             Self::Remote => "remote",
             Self::Local => "local",
             Self::History => "history",
+            Self::All => "all",
         }
     }
 
@@ -51,6 +54,7 @@ impl Src {
             "remote" => Some(Self::Remote),
             "local" => Some(Self::Local),
             "history" => Some(Self::History),
+            "all" => Some(Self::All),
             _ => None,
         }
     }

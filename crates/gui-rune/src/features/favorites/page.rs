@@ -1,79 +1,168 @@
-//! A favorites page: the rail, the toolbar and the items of the chosen group.
+//! A favorites page: the rail or group picker, the toolbar and the chosen group.
 
-use rune::{col, el, row, text, El, Key, ScrollSpec, TextEdit, Tx};
-use rune_kit::{Button, ButtonVariant, Kit};
+use rune::{col, el, row, text, El, Key, TextEdit, Tx};
+use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuItem};
 
 use super::items::{self, Item};
 use super::model::Src;
-use super::{bar, cards, groups, menus, order, rail};
-use crate::favorites::{Density, Kind};
+use super::{bar, groups, list, menus, order, rail};
+use crate::favorites::{Kind, SortValue};
 use crate::i18n;
 use crate::state::{Route, State};
 use crate::store::Load;
 use crate::ui::{empty, icons, loading, page as frame};
 
-/// Cards or rows drawn before "Show more".
-const PAGE: usize = 120;
+/// Below this width the rail gives way to a group picker in the header.
+const NARROW: f32 = 560.0;
+
+/// Friends are listed by whether they can be joined, unless ordered by hand.
+fn by_state(s: &State, kind: Kind) -> bool {
+    kind == Kind::Friend
+        && !s.features.favorites.pages[kind as usize].ordering
+        && s.features.favorites.prefs.sort[kind as usize] != SortValue::Custom
+}
 
 /// What the page lists right now, in order.
 #[must_use]
 pub fn visible(s: &State, kind: Kind) -> Vec<Item> {
-    match s.features.favorites.pages[kind as usize].query() {
+    let mut shown = match s.features.favorites.pages[kind as usize].query() {
         Some(query) => items::matching(s, kind, &query),
         None => groups::selected(s, kind)
             .map(|group| items::of_group(s, kind, &group))
             .unwrap_or_default(),
+    };
+    if by_state(s, kind) {
+        shown.sort_by_key(|item| item.rank);
     }
+    shown
 }
 
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
+    let width = s.features.favorites.pages[kind as usize].width;
+    let narrow = width > 0.0 && width < NARROW;
     let body = match blocked(s, k, kind) {
         Some(state) => state,
-        None => row()
-            .w_full()
-            .h_full()
-            .min_h(0.0)
-            .child(rail::rail(s, k, layer, kind))
-            .child(main(s, k, layer, kind)),
-    };
-    let body = body.on_key(move |s: &mut State, event, _tx| {
-        let page = &mut s.features.favorites.pages[kind as usize];
-        if event.key != Key::Escape || page.selected.is_empty() {
-            return false;
+        None => {
+            let mut body = row().w_full().h_full().min_h(0.0);
+            if !narrow {
+                body = body.child(rail::rail(s, k, kind));
+            }
+            let used = if narrow { 0.0 } else { rail::WIDTH };
+            let room = if width > 0.0 { width - used } else { 600.0 };
+            body.child(main(s, k, layer, kind, narrow, room))
+                .child(rail::group_context(s, k, layer, kind))
         }
-        page.clear_selection();
-        true
-    });
+    };
+    let body = body
+        .key("favorites-body")
+        .on_layout(move |s: &mut State, rect: [f32; 4]| {
+            let page = &mut s.features.favorites.pages[kind as usize];
+            if (page.width - rect[2]).abs() > 0.5 {
+                page.width = rect[2];
+            }
+        })
+        .on_key(move |s: &mut State, event, _tx| {
+            let page = &mut s.features.favorites.pages[kind as usize];
+            if event.key != Key::Escape || page.selected.is_empty() {
+                return false;
+            }
+            page.clear_selection();
+            true
+        });
     frame(&format!("favorites-{}", kind.key()), Some(bar::toolbar(s, k, layer, kind)), body)
 }
 
 /// The spinner or the failure, while there is no group at all to show.
 fn blocked(s: &State, k: &Kit, kind: Kind) -> Option<El> {
     let load = &s.store.favorites.load;
-    if *load == Load::Ready || !groups::all(s, kind).iter().all(|g| g.src == Src::History) {
+    let none = groups::all(s, kind).iter().all(|g| matches!(g.src, Src::History | Src::All));
+    if *load == Load::Ready || !none {
         return None;
     }
     loading(k, load, move |s: &mut State, _| groups::refresh(s, kind))
 }
 
-fn header(s: &State, k: &Kit, kind: Kind, count: usize) -> El {
+/// The group picker of a narrow window.
+fn picker(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind, label: String) -> El {
+    let id = "favorites-group-picker";
+    let trigger = Button::new(label)
+        .icon(&icons::FOLDER)
+        .variant(ButtonVariant::Neutral)
+        .on_press(move |s: &mut State| s.ui.toggle(id))
+        .build(k)
+        .key(id);
+    let mut menu = Menu::new(id)
+        .trigger(trigger)
+        .open(s.ui.is_open(id))
+        .on_close(|s: &mut State| s.ui.open = None);
+    let chosen = groups::selected(s, kind);
+    let mut listed = groups::all(s, kind);
+    groups::filled_first(&mut listed);
+    for group in listed {
+        let on = chosen.as_ref().is_some_and(|it| it.is(group.src, &group.key));
+        let (src, key) = (group.src, group.key.clone());
+        let place = if src == Src::Local {
+            format!(" \u{b7} {}", i18n::display("dialog.favorite_import.label.local"))
+        } else {
+            String::new()
+        };
+        menu = menu.item(
+            MenuItem::new(format!("{} ({}){place}", group.label, group.counted()))
+                .checked(on)
+                .on_select_tx(move |s: &mut State, tx| {
+                    s.ui.open = None;
+                    groups::select(s, kind, src, &key, tx);
+                }),
+        );
+    }
+    menu = menu
+        .separator()
+        .item(MenuItem::new(i18n::display("view.favorite.worlds.new_group")).on_select_tx(
+            move |s: &mut State, _| groups::start_naming(s, kind, Src::Local, None),
+        ))
+        .item(MenuItem::new(i18n::display("common.actions.refresh")).on_select_tx(
+            move |s: &mut State, _| {
+                s.ui.open = None;
+                groups::refresh(s, kind);
+            },
+        ));
+    menu.build(k, layer)
+}
+
+fn header(
+    s: &State,
+    k: &Kit,
+    layer: &mut Vec<El>,
+    kind: Kind,
+    count: usize,
+    narrow: bool,
+) -> El {
     let page = &s.features.favorites.pages[kind as usize];
     let group = groups::selected(s, kind);
-    let title = match (&page.query(), &group) {
-        (Some(_), _) => i18n::display_with(
+    let searching = page.query().is_some();
+    let title = if searching {
+        i18n::display_with(
             if count == 1 {
                 "view.favorites.dynamic.search_results_singular"
             } else {
                 "view.favorites.dynamic.search_results_plural"
             },
             &[("count", &count.to_string())],
-        ),
-        (None, Some(group)) => format!("{}  {}", group.label, group.counted()),
-        (None, None) => i18n::display("view.favorites.empty.no_group_selected"),
+        )
+    } else {
+        group.as_ref().map_or_else(
+            || i18n::display("view.favorites.empty.no_group_selected"),
+            |group| format!("{}  {}", group.label, group.counted()),
+        )
     };
-    let mut head = row().w_full().h(32.0).px(8.0).gap(8.0).items_center().child(
-        text(title).font(k.ty.ui_medium).color(k.c.text_base).truncate().grow(1.0),
-    );
+    let mut head = row().w_full().h(36.0).px(8.0).gap(8.0).items_center();
+    if narrow && !searching {
+        head = head.child(picker(s, k, layer, kind, title)).child(el().grow(1.0));
+    } else {
+        head = head.child(
+            text(title).font(k.ty.ui_medium).color(k.c.text_base).truncate().grow(1.0),
+        );
+    }
     if order::allowed(s, kind) {
         let label = if page.ordering {
             "view.favorite.order.exit_edit"
@@ -89,68 +178,42 @@ fn header(s: &State, k: &Kit, kind: Kind, count: usize) -> El {
                 .shrink(),
         );
     }
+    let grouped = group.filter(|group| group.src != Src::All);
+    if let Some(group) = grouped.filter(|_| narrow && !searching) {
+        head = head.child(rail::group_more(k, kind, &group, "favorites-header-group"));
+    }
     head
 }
 
-fn main(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
+fn main(
+    s: &State,
+    k: &Kit,
+    layer: &mut Vec<El>,
+    kind: Kind,
+    narrow: bool,
+    width: f32,
+) -> El {
     let shown = visible(s, kind);
     let page = &s.features.favorites.pages[kind as usize];
     let ordering = page.ordering && order::allowed(s, kind);
-    let mut main = col().grow(1.0).h_full().min_w(0.0).min_h(0.0).pr(12.0);
+    let mut main = col().grow(1.0).h_full().min_w(0.0).min_h(0.0).pr(4.0);
     if kind == Kind::World && !s.features.favorites.prefs.coachmark_seen {
         main = main.child(coachmark(k));
     }
-    main = main.child(header(s, k, kind, shown.len()));
+    main = main.child(header(s, k, layer, kind, shown.len(), narrow));
     if !ordering && !page.selected.is_empty() {
         main = main.child(bar::selection(s, k, layer, kind, &shown));
     }
+    let menu = menus::context(s, k, layer, kind, &shown);
     if ordering {
-        return main.child(order::view(k, kind, &shown));
+        return main.child(order::view(s, k, kind, &shown)).child(menu);
     }
     if shown.is_empty() {
         return main.child(nothing(s, k, kind));
     }
     let searching = page.query().is_some();
-    let limit = page.shown.max(PAGE);
-    let dense = kind == Kind::Friend
-        || s.features.favorites.prefs.density[kind as usize] == Density::Compact;
-    let mut list = if dense {
-        col().w_full().gap(2.0)
-    } else {
-        row().w_full().px(8.0).gap(10.0).flex_wrap().items_start()
-    };
-    for item in shown.iter().take(limit) {
-        list = list.child(if dense {
-            cards::line(s, k, layer, kind, item, searching)
-        } else {
-            cards::card(s, k, layer, kind, item, searching)
-        });
-    }
-    let mut scroll = col().key("favorite-items").w_full().pb(16.0).gap(10.0).child(list);
-    if shown.len() > limit {
-        scroll = scroll.child(
-            row().justify_center().child(
-                Button::new(i18n::t("ui.favorites.show_more", "Show more"))
-                    .variant(ButtonVariant::Neutral)
-                    .on_press(move |s: &mut State| {
-                        s.features.favorites.pages[kind as usize].shown = limit + PAGE;
-                    })
-                    .build(k)
-                    .key("favorites-more"),
-            ),
-        );
-    }
-    let menu = menus::context(s, k, layer, kind, &shown);
-    main.child(
-        col()
-            .key(format!("favorite-scroll-{}", kind.key()))
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .scroll(ScrollSpec::default())
-            .child(scroll),
-    )
-    .child(menu)
+    let headed = by_state(s, kind);
+    main.child(list::view(s, kind, shown, searching, headed, width - 4.0)).child(menu)
 }
 
 fn nothing(s: &State, k: &Kit, kind: Kind) -> El {

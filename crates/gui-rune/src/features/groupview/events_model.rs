@@ -27,7 +27,7 @@ fn starts(event: &Value) -> Option<DateTime<Utc>> {
 }
 
 /// `(upcoming soonest first, past latest first)`.
-pub fn split<'a>(events: &'a [Value], now: DateTime<Utc>) -> (Vec<&'a Value>, Vec<&'a Value>) {
+pub fn split(events: &[Value], now: DateTime<Utc>) -> (Vec<&Value>, Vec<&Value>) {
     let (mut upcoming, mut past): (Vec<&Value>, Vec<&Value>) =
         events.iter().partition(|event| ends(event).is_some_and(|end| end >= now));
     upcoming.sort_by_key(|event| starts(event));

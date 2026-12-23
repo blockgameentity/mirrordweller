@@ -25,7 +25,7 @@ use vrcx_0_runtime_host_desktop::DesktopRuntimeHostState;
 
 use crate::state::State;
 
-pub use start::{StartError, start};
+pub use start::{StartError, Started, start, start_services};
 
 /// The running host: `host.social()`, `host.local_data()` and the rest of
 /// [`DesktopRuntimeHostState`] are reachable through [`Deref`].
@@ -106,6 +106,12 @@ impl Backend {
         self.online.as_ref().map(|online| &online.host)
     }
 
+    /// The async runtime behind an online backend.
+    #[must_use]
+    pub fn runtime_handle(&self) -> Option<&tokio::runtime::Handle> {
+        self.online.as_ref().map(|online| &online.tasks)
+    }
+
     /// The calls an offline backend was asked for, oldest first.
     #[must_use]
     pub fn calls(&self) -> Vec<&'static str> {
@@ -140,7 +146,12 @@ impl Backend {
             if let Err(error) = &result {
                 tracing::warn!(call = name, %error, "backend call failed");
             }
-            app.update(move |s, tx| land(s, result, tx));
+            app.update(move |s, tx| {
+                if let Err(error) = &result {
+                    crate::features::maintenance::sqlite_failure(s, error);
+                }
+                land(s, result, tx);
+            });
         });
     }
 

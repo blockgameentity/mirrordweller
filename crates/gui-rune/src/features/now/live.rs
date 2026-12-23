@@ -51,6 +51,9 @@ pub struct Live {
     pub log_location: String,
     pub log_started_at: String,
     pub presence: HashMap<String, Extra>,
+    /// The first times the runtime sent. It stamps everyone already somewhere
+    /// with the moment it first looked, which is not when they got there.
+    pub baseline: HashMap<String, (String, Option<i64>)>,
     /// User id to (location, since).
     pub times: HashMap<String, (String, Option<i64>)>,
 }
@@ -104,13 +107,20 @@ impl Live {
             }
         }
         if let Some(times) = payload.get("locationTimeSnapshot").and_then(Value::as_array) {
-            self.times = times
-                .iter()
-                .map(|time| {
-                    let since = time.get("sinceMs").and_then(Value::as_i64);
-                    (text(time, "userId"), (text(time, "location"), since))
-                })
-                .collect();
+            let first = self.baseline.is_empty();
+            let mut next = HashMap::new();
+            for time in times {
+                let user = text(time, "userId");
+                let entry = (text(time, "location"), time.get("sinceMs").and_then(Value::as_i64));
+                if first {
+                    self.baseline.insert(user.clone(), entry.clone());
+                }
+                // The game log saw them arrive, or they moved while we watched.
+                let seen = text(time, "source") == "gameLog"
+                    || self.baseline.get(&user) != Some(&entry);
+                next.insert(user, (entry.0, entry.1.filter(|_| seen)));
+            }
+            self.times = next;
         }
     }
 }
@@ -167,5 +177,29 @@ pub fn roster_started_at(s: &State) -> &str {
         &live.log_started_at
     } else {
         &live.started_at
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_start_is_known_only_if_the_friend_moved_or_the_log_saw_it() {
+        let mut live = Live::default();
+        let times = |a: (&str, i64), source: &str| {
+            json!({ "locationTimeSnapshot": [
+                { "userId": "usr_a", "location": a.0, "sinceMs": a.1, "source": source },
+            ] })
+        };
+        let since = |live: &Live| live.times["usr_a"].1;
+        live.friend_event("realtimeFriendProjection", &times(("wrld_a:1", 100), "realtime"));
+        assert_eq!(since(&live), None);
+        live.friend_event("realtimeFriendProjection", &times(("wrld_a:1", 100), "gameLog"));
+        assert_eq!(since(&live), Some(100));
+        live.friend_event("realtimeFriendProjection", &times(("wrld_b:2", 500), "realtime"));
+        assert_eq!(since(&live), Some(500));
     }
 }

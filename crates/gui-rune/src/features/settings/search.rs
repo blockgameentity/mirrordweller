@@ -48,7 +48,7 @@ pub fn results(s: &State, k: &Kit, query: &str) -> El {
     col().w_full().children(found.into_iter().filter_map(|document| {
         let position = index.iter().position(|other| std::ptr::eq(other, document))?;
         let entry = *entries.get(position)?;
-        let label = i18n::display(entry.label_key);
+        let label = settingsmanifest::full_label(&entry);
         let place = [
             settingsmanifest::tab_label_key(entry.tab).map(i18n::display),
             settingsmanifest::card(entry.card_id).map(|card| i18n::display(card.title_key)),

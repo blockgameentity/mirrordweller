@@ -23,11 +23,6 @@ fn copy(s: &mut State, tx: &mut Tx, label: &str, value: String) {
     ));
 }
 
-/// VRChat lets the user invite others only to some instances.
-pub(super) fn may_invite(s: &State, location: &str) -> bool {
-    common::can_invite(location, &common::current_location(s), s.store.me())
-}
-
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(state) = &s.features.invites.launch else { return };
     // The invite dialog opened from here takes its place until it closes.
@@ -40,7 +35,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let access = parsed
         .as_ref()
         .filter(|parsed| !parsed.access_type_name.is_empty())
-        .map(|parsed| access_label(&parsed.access_type_name))
+        .map(|parsed| crate::accesstype::name(&parsed.access_type_name))
         .unwrap_or_default();
     let subtitle: Vec<&str> = [details.world_name.as_str(), access.as_str()]
         .into_iter()
@@ -98,7 +93,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         ));
 
     let footer = footer(s, k, layer, state, &details, &subtitle, &instance);
-    Dialog::new("launch", i18n::display("dialog.launch.header"))
+    Dialog::new("launch", i18n::display("component.instance_action_bar.join"))
         .open(true)
         .fit()
         .width(480.0)
@@ -106,21 +101,6 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .child(super::dialog_body(col().w_full().gap(10.0).child(tiles).child(avatars(s, k, state)).child(footer)))
         .on_close(|s: &mut State| s.features.invites.launch = None)
         .build(k, layer);
-}
-
-fn access_label(name: &str) -> String {
-    let key = match name {
-        "public" => "dialog.new_instance.access_type_public",
-        "invite" => "dialog.new_instance.access_type_invite",
-        "invite+" => "dialog.new_instance.access_type_invite_plus",
-        "friends" => "dialog.new_instance.access_type_friend",
-        "friends+" => "dialog.new_instance.access_type_friend_plus",
-        "group" => "dialog.new_instance.access_type_group",
-        "groupPublic" => "dialog.new_instance.group_access_type_public",
-        "groupPlus" => "dialog.new_instance.group_access_type_plus",
-        other => return other.to_owned(),
-    };
-    i18n::display(key)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -179,7 +159,7 @@ fn footer(
             Button::new(i18n::display("dialog.launch.invite"))
                 .variant(ButtonVariant::Ghost)
                 .icon(&icons::USER_PLUS)
-                .disabled(!ready || busy || !may_invite(s, &details.location))
+                .disabled(!ready || busy || !common::may_invite(s, &details.location))
                 .on_press_tx(launch::invite_others)
                 .build(k)
                 .key("launch-invite"),

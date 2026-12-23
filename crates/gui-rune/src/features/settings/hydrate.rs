@@ -15,6 +15,7 @@ struct Loaded {
     config: HashMap<String, String>,
     storage: HashMap<String, String>,
     facts: Facts,
+    fonts: Vec<String>,
 }
 
 /// What this machine can do, asked once with the preferences.
@@ -49,6 +50,7 @@ pub fn hydrate(s: &mut State) {
             Ok::<_, String>(Loaded {
                 config,
                 storage: host.storage_snapshot(),
+                fonts: vrcx_0_host_desktop::system_fonts::list_installed_font_families(),
                 facts: Facts {
                     game_log: capabilities.runtime_game_log_ingest.supported,
                     desktop_widget: host.desktop_widget().snapshot().supported,
@@ -60,10 +62,12 @@ pub fn hydrate(s: &mut State) {
                 let slice = &mut s.features.settings;
                 slice.prefs = Prefs { config: loaded.config, storage: loaded.storage };
                 slice.facts = loaded.facts;
+                slice.custom.font.installed = loaded.fonts;
                 slice.load = Load::Ready;
                 apply(s);
                 super::text::sync(s);
                 settle_table_density(s);
+                custom::api::check_startup(s);
                 custom::fonts::apply(s, tx);
                 if s.route == Route::Settings {
                     let tab = s.features.settings.tab();
@@ -120,7 +124,14 @@ pub fn apply(s: &mut State) {
     let status = status_visibility(prefs.raw("VRCX_statusBarVisibility"));
     let clocks = clock_offsets(prefs.raw("VRCX_statusBarClocks"), prefs.raw("VRCX_statusBarClockCount"));
 
-    s.set_theme_color(&color);
+    // A preset key or the user's own `#rrggbb`; nothing stored keeps what shows.
+    if !color.is_empty() {
+        s.theme_color = crate::trust::normalize_theme_color(&color);
+    }
+    // A theme made for one scheme wins over the stored mode.
+    if let Some(theme) = crate::features::themes::palette(s) {
+        s.dark = theme.dark;
+    }
     s.zoom_level = zoom;
     s.zoom = zoom as f32 / 100.0;
     crate::i18n::set_language(&language);
@@ -201,5 +212,17 @@ mod tests {
         assert!(!s.dark && s.nav_collapsed);
         assert_eq!(s.zoom_level, 125);
         assert_eq!(crate::features::settings::prefs::config_key("VRCX_themeColor"), "config:vrcx_themecolor");
+    }
+
+    #[test]
+    fn a_custom_accent_and_a_themes_own_scheme_survive_applying() {
+        let mut s = State::default();
+        crate::features::themes::demo_enabled(&mut s);
+        for (name, value) in [("ThemeMode", "light"), ("VRCX_themeColor", "#A1B2C3")] {
+            s.features.settings.prefs.put(name, value.to_owned());
+        }
+        apply(&mut s);
+        assert_eq!(s.theme_color, "#a1b2c3");
+        assert!(s.dark, "the theme is a dark one");
     }
 }

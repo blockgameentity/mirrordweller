@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use rune::{PointerPress, TextEdit};
+use rune_kit::shell::Reorder;
 
 use super::model::Src;
 
@@ -31,8 +32,10 @@ pub struct PageState {
     /// The group whose right-click menu is open.
     pub group_menu: Option<(Src, String, PointerPress)>,
     pub naming: Option<Naming>,
-    /// How many cards are drawn; grows with "Show more".
-    pub shown: usize,
+    /// The page's width as last laid out; zero before the first frame.
+    pub width: f32,
+    pub group_drag: Reorder,
+    pub item_drag: Reorder,
 }
 
 impl PageState {
@@ -41,7 +44,6 @@ impl PageState {
         self.selected.clear();
         self.anchor = None;
         self.menu = None;
-        self.shown = 0;
     }
 
     /// The search text, once it is long enough to search with.

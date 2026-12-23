@@ -8,12 +8,14 @@ mod cards;
 mod charts;
 mod chat;
 mod composer;
+mod demo;
 mod events;
 mod history;
 mod links;
 mod mentioned;
 mod message;
 mod model;
+mod model_menu;
 mod panel;
 mod prompts;
 mod runtime;
@@ -25,6 +27,7 @@ mod tests;
 mod toolbar;
 mod transcript;
 mod translate;
+mod translate_view;
 mod wire;
 
 use rune::Tx;
@@ -34,8 +37,9 @@ use crate::backend::events::Event;
 use crate::entitydialog::Kind;
 use crate::state::State;
 
-pub(crate) use translate::Port;
+pub use demo::demo;
 pub use translate::{translate, translating, translation, translation_note};
+pub use translate_view::translation_status;
 
 /// What this feature remembers.
 #[derive(Debug, Clone, Default)]

@@ -46,7 +46,6 @@ pub fn control(id: &str) -> Control {
         "system.startup.start-at-login" => on("StartAtWindowsStartup"),
         "system.startup.start-minimized" => on("VRCX_StartAsMinimizedState"),
         "system.window.close-to-tray" => on("VRCX_CloseToTray"),
-        "system.window.system-window-frame" => on("VRCX_SystemWindowFrame"),
         "system.window.background-mode" => on("backgroundModeEnabled"),
         "system.window.background-mode-delay" => on("backgroundModeDelayEnabled"),
         "system.window.background-mode-delay-minutes" => {

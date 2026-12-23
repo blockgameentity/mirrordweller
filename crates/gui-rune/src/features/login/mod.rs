@@ -32,7 +32,7 @@ pub use auto::start;
 pub(crate) use qr_card::{remaining, view as qr_view};
 pub use recovery::auth_failed;
 pub use settings::open_proxy_settings;
-pub use transfer::restart;
+pub use transfer::{restart, restart_after_task};
 
 /// What the sign-in is doing right now.
 #[derive(Debug, Clone, Default)]
@@ -47,7 +47,7 @@ pub enum Step {
     Signing {
         account: Option<String>,
     },
-    Challenge(Challenge),
+    Challenge(Box<Challenge>),
 }
 
 /// The two-factor question VRChat asked.
@@ -202,6 +202,11 @@ impl Slice {
 
     /// Whether the page's sign-in controls must wait.
     #[must_use]
+    pub(crate) fn restoring(&self) -> bool {
+        matches!(self.settings.restore, settings::Restore::Preparing { .. })
+            || self.settings.migration == settings::Migration::Working
+    }
+
     pub fn busy(&self) -> bool {
         matches!(self.step, Step::Signing { .. } | Step::Challenge(_))
     }

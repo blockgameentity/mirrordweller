@@ -1,4 +1,3 @@
-use super::*;
 
 /// Every route the app has, in the same set the React router declares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -50,11 +49,6 @@ impl Slug {
         self.name
     }
 
-    /// The route's path, as the React router spells it.
-    #[must_use]
-    pub fn as_path(self) -> &'static str {
-        self.prefix
-    }
 }
 
 impl Route {

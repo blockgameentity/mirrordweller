@@ -14,16 +14,6 @@ impl Scope {
     /// Every scope, in declaration order.
     pub const ALL: [Scope; 4] = [Scope::All, Scope::Friend, Scope::Favorite, Scope::Restricted];
 
-    /// The scope's stable key.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::All => "all",
-            Self::Friend => "friend",
-            Self::Favorite => "favorite",
-            Self::Restricted => "restricted",
-        }
-    }
 }
 
 /// The row fields the filters read.
@@ -273,9 +263,4 @@ mod tests {
         assert_eq!(count_scopes(&[]), Counts::default());
     }
 
-    #[test]
-    fn scope_keys_match_the_web_values() {
-        let keys: Vec<&str> = Scope::ALL.iter().map(|s| s.key()).collect();
-        assert_eq!(keys, vec!["all", "friend", "favorite", "restricted"]);
-    }
 }

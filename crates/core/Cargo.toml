@@ -15,4 +15,5 @@ serde_json = { workspace = true }
 specta.workspace = true
 
 [dev-dependencies]
+cargo_metadata = "0.23.1"
 proptest.workspace = true

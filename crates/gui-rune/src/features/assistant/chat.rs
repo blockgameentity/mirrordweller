@@ -3,7 +3,6 @@
 use std::collections::{HashMap, HashSet};
 
 use rune::TextEdit;
-use rune_kit::ComboboxState;
 
 use super::model::Transcript;
 use super::shots::Shots;
@@ -86,7 +85,8 @@ pub struct Chat {
     pub health: Health,
     /// The endpoint `health` is about.
     pub probed: Option<String>,
-    pub models: ComboboxState,
+    pub model_search: TextEdit,
+    pub model_index: usize,
     /// Messages whose tool steps are unfolded.
     pub unfolded: HashSet<String>,
     /// Messages showing every chart.

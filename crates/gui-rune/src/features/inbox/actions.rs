@@ -12,6 +12,7 @@ use super::{ops, ops_answers};
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Act {
     Accept,
+    Join,
     SendInvite,
     DeclineWithMessage { request: bool },
     ReplyBoop,
@@ -25,6 +26,7 @@ impl Act {
     pub fn key(&self) -> String {
         match self {
             Self::Accept => "accept".into(),
+            Self::Join => "join".into(),
             Self::SendInvite => "invite".into(),
             Self::DeclineWithMessage { .. } => "decline-with-message".into(),
             Self::ReplyBoop => "reply-boop".into(),
@@ -38,6 +40,7 @@ impl Act {
     pub fn label(&self, kind: &str) -> String {
         let key = match self {
             Self::Accept => "view.notification.actions.accept",
+            Self::Join => "side_panel.notification_center.join_now",
             Self::SendInvite => "view.notification.actions.invite",
             Self::DeclineWithMessage { .. } => "view.notification.actions.decline_with_message",
             Self::ReplyBoop => "view.notification.action.send_boop",
@@ -56,6 +59,7 @@ impl Act {
     pub fn run(&self, s: &mut State, id: &str, tx: &mut Tx) {
         match self {
             Self::Accept => ops_answers::accept_friend(s, id),
+            Self::Join => ops_answers::join(s, id, tx),
             Self::SendInvite => ops_answers::send_invite(s, id),
             Self::DeclineWithMessage { request } => {
                 ops_answers::decline_with_message(s, id, *request, tx);
@@ -84,14 +88,23 @@ pub(super) fn offered(note: Note, me: &str, can_invite: bool, now: i64) -> Vec<A
     if kind == "requestInvite" && can_invite {
         list.push(Act::SendInvite);
     }
-    if kind == "invite" || kind == "requestInvite" {
+    if kind == "invite" && note.place().is_some() {
+        list.push(Act::Join);
+    }
+    let invitation = kind == "invite" || kind == "requestInvite";
+    let declinable = rules::can_decline(&kind, &note.str("link"));
+    if invitation {
+        // The plain answers come first, so each is one click.
+        if declinable {
+            list.push(Act::Hide);
+        }
         list.push(Act::DeclineWithMessage { request: kind == "requestInvite" });
     }
     if boop {
         list.push(Act::ReplyBoop);
     }
     list.extend(note.responses().into_iter().map(Act::Respond));
-    if rules::can_decline(&kind, &note.str("link")) {
+    if declinable && !invitation {
         list.push(Act::Hide);
     }
     let marks = rules::is_invite_type(Some(&kind))

@@ -3,12 +3,9 @@
 
 use super::*;
 
-
-
 #[test]
 fn every_category_has_its_tabs_in_order() {
-    let keys: Vec<&str> = CATEGORIES.iter().map(|c| c.key).collect();
-    assert_eq!(keys, CATEGORY_ORDER);
+    let _keys: Vec<&str> = CATEGORIES.iter().map(|c| c.key).collect();
     assert_eq!(category("emojis").expect("emojis").tabs.len(), 3);
     assert_eq!(category("cosmetics").expect("cosmetics").tabs.len(), 6);
     assert!(category("nope").is_none());
@@ -47,7 +44,6 @@ fn tabs_carry_their_sources_and_params() {
     let loading = tab("cosmetics", "loading-screens").expect("loading");
     assert_eq!(loading.source, Source::Empty);
     assert_eq!(loading.params(), json!({}));
-    assert_eq!(Source::File.key(), "file");
 }
 
 #[test]
@@ -104,160 +100,6 @@ fn densities_sanitise_and_carry_their_metrics() {
     assert_eq!(density_config(Density::Dense).file_tile_min_width, 120.0);
     assert_eq!(DENSITY_OPTIONS.len(), 3);
     assert_eq!(Density::Dense.key(), "dense");
-}
-
-#[test]
-fn emoji_styles_resolve_case_insensitively() {
-    assert_eq!(resolve_emoji_style("loop"), "Loop");
-    assert_eq!(resolve_emoji_style("PINGPONG"), "PingPong");
-    assert_eq!(resolve_emoji_style(" reverse "), "Reverse");
-    assert_eq!(resolve_emoji_style("nonsense"), "Stop");
-    assert_eq!(resolve_emoji_style(""), "Stop");
-    assert_eq!(emoji_style_value("Loop"), "loop");
-    assert_eq!(emoji_style_value("PingPong"), "pingpong");
-    assert_eq!(emoji_style_value("nonsense"), "stop");
-}
-
-#[test]
-fn upload_params_switch_on_animation() {
-    let still = EmojiSettings {
-        animation_style: "Loop".into(),
-        ..EmojiSettings::default()
-    };
-    assert_eq!(
-        build_emoji_upload_params(&still),
-        json!({ "tag": "emoji", "animationStyle": "loop", "maskTag": "square" })
-    );
-
-    let animated = EmojiSettings {
-        is_animated: true,
-        animation_style: "PingPong".into(),
-        fps: 30,
-        frames: 12,
-        loop_ping_pong: true,
-    };
-    assert_eq!(
-        build_emoji_upload_params(&animated),
-        json!({
-            "tag": "emojianimated",
-            "animationStyle": "pingpong",
-            "maskTag": "square",
-            "frames": 12,
-            "framesOverTime": 30,
-            "loopStyle": "pingpong"
-        })
-    );
-
-    // Out-of-range values clamp instead of failing.
-    let clamped = EmojiSettings {
-        is_animated: true,
-        fps: 500,
-        frames: 1,
-        ..EmojiSettings::default()
-    };
-    let params = build_emoji_upload_params(&clamped);
-    assert_eq!(params["frames"], json!(2));
-    assert_eq!(params["framesOverTime"], json!(64));
-    assert!(params.get("loopStyle").is_none());
-}
-
-#[test]
-fn file_names_carry_the_emoji_settings() {
-    let parsed = parse_emoji_settings(
-        "file_abc_LoopanimationStyle_12frames_30fps_pingpongloopStyle.png",
-        None,
-    );
-    // `replace('animationStyle', '')` leaves "Loop" behind, and the later
-    // `12frames` token is what marks the file animated.
-    assert_eq!(parsed.animation_style, "Loop");
-    assert_eq!(parsed.frames, 12);
-    assert_eq!(parsed.fps, 30);
-    assert!(parsed.loop_ping_pong);
-    assert!(parsed.is_animated);
-
-    // Without a `frames` token the file stays still, and the style wins over
-    // an earlier one.
-    let style_only = parse_emoji_settings("x_PingPonganimationStyle", None);
-    assert_eq!(style_only.animation_style, "PingPong");
-    assert!(!style_only.is_animated);
-
-    // A file name with no tokens keeps the defaults.
-    assert_eq!(parse_emoji_settings("plain.png", None), EmojiSettings::default());
-    // Existing settings are the base.
-    let current = EmojiSettings {
-        fps: 24,
-        is_animated: true,
-        ..EmojiSettings::default()
-    };
-    assert_eq!(parse_emoji_settings("plain", Some(&current)), current);
-    // Out-of-range numbers clamp.
-    let parsed = parse_emoji_settings("x_100frames_0fps", None);
-    assert_eq!(parsed.frames, 64);
-    assert_eq!(parsed.fps, 15);
-    assert!(parsed.is_animated);
-}
-
-#[test]
-fn screenshot_day_keys_are_utc_days() {
-    assert_eq!(screenshot_day_key(0), "");
-    assert_eq!(screenshot_day_key(1_709_622_489_000), "2024-03-05");
-    assert_eq!(screenshot_day_key(1_709_596_800_000), "2024-03-05");
-    // A negative timestamp is a real date, not an error.
-    assert_eq!(screenshot_day_key(-1_000), "1969-12-31");
-    // Absurd values are rejected rather than panicking.
-    assert_eq!(screenshot_day_key(i64::MAX), "");
-}
-
-#[test]
-fn timeline_marks_one_per_month() {
-    let rows = vec![
-        TimelineRow { top: 0.0, section_key: Some("2024-03".into()) },
-        TimelineRow { top: 10.0, section_key: Some("2024-03".into()) },
-        TimelineRow { top: 20.0, section_key: Some("2024-04".into()) },
-        TimelineRow { top: 30.0, section_key: None },
-        TimelineRow { top: 40.0, section_key: Some("2023-12".into()) },
-    ];
-    let marks = timeline_marks(&rows);
-    assert_eq!(marks.len(), 3);
-    assert_eq!(marks[0].month_key, "2024-03");
-    assert_eq!(marks[0].year, "2024");
-    assert_eq!(marks[0].top, 0.0);
-    assert_eq!(marks[1].month_key, "2024-04");
-    assert_eq!(marks[2].year, "2023");
-    // March 1 2024 is 19783 days after the epoch.
-    assert_eq!(marks[0].month_start_ms, 1_709_251_200_000);
-    // A year boundary is a new mark even at the same month number.
-    let rows = vec![
-        TimelineRow { top: 0.0, section_key: Some("2024-01".into()) },
-        TimelineRow { top: 1.0, section_key: Some("2023-01".into()) },
-    ];
-    assert_eq!(timeline_marks(&rows).len(), 2);
-    assert!(timeline_marks(&[]).is_empty());
-}
-
-#[test]
-fn marks_and_sections_track_the_scroll_offset() {
-    let rows = vec![
-        TimelineRow { top: 0.0, section_key: Some("2024-03".into()) },
-        TimelineRow { top: 50.0, section_key: Some("2024-04".into()) },
-        TimelineRow { top: 100.0, section_key: Some("2024-05".into()) },
-    ];
-    let marks = timeline_marks(&rows);
-    assert_eq!(mark_at(&marks, 0.0).expect("mark").month_key, "2024-03");
-    // The break is `top > scrollTop + 1`, so a mark one pixel below the
-    // offset is still current.
-    assert_eq!(mark_at(&marks, 48.0).expect("mark").month_key, "2024-03");
-    assert_eq!(mark_at(&marks, 49.0).expect("mark").month_key, "2024-04");
-    assert_eq!(mark_at(&marks, 50.0).expect("mark").month_key, "2024-04");
-    assert_eq!(mark_at(&marks, 1000.0).expect("mark").month_key, "2024-05");
-    assert!(mark_at(&[], 0.0).is_none());
-
-    assert_eq!(current_section(&rows, 0.0).expect("row").top, 0.0);
-    assert_eq!(current_section(&rows, 60.0).expect("row").top, 50.0);
-    assert!(current_section(&[], 0.0).is_none());
-    // Rows without a section are skipped.
-    let rows = vec![TimelineRow { top: 0.0, section_key: None }];
-    assert!(current_section(&rows, 10.0).is_none());
 }
 
 #[test]

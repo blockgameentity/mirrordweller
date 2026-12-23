@@ -4,6 +4,7 @@ use rune::{El, Tx, el};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, MenuItem, context_menu};
 
 use super::row::SCOPES;
+use super::loads::{mutual_blocked, start_mutual};
 use super::{actions, page, refilter};
 use crate::features::people::grid_menu::menu;
 use crate::i18n;
@@ -32,14 +33,23 @@ fn item(label: String, act: impl Fn(&mut State, &mut Tx) + 'static) -> MenuItem 
 pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let trigger = IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
-        .label(i18n::t("ui.people.more", "More"))
-        .help(i18n::t("ui.people.more", "More"))
+        .label(i18n::display("accessibility.more"))
+        .help(i18n::display("accessibility.more"))
         .on_press(|s: &mut State| s.ui.toggle("people-more"))
         .build(k)
         .key("people-more-button");
-    let bulk = i18n::display("view.friend_list.bulk_unfriend");
-    let mut menu = menu(s, "people-more".to_owned(), trigger);
-    if !s.store.me().is_empty() {
+    let signed_out = s.store.me().is_empty();
+    let blocked = mutual_blocked(s);
+    let mutual = item(i18n::display("view.friend_list.load_mutual_friends"), start_mutual)
+        .icon(&icons::WAYPOINTS)
+        .disabled(blocked.is_some())
+        .description(blocked.unwrap_or_else(|| i18n::t(
+            "ui.people.load_mutual_help",
+            "Counts the friends you share with each friend. Takes a long while.",
+        )));
+    let mut menu = menu(s, "people-more".to_owned(), trigger).item(mutual);
+    if !signed_out {
+        let bulk = i18n::display("view.friend_list.bulk_unfriend");
         menu = menu.item(item(bulk, |s, _| set_bulk(s, true)).checked(s.features.people.list.bulk));
     }
     menu.build(k, layer)
@@ -86,7 +96,7 @@ pub fn friend(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if press.is_some() {
         let (open, gone) = (id.clone(), id);
         menu = menu
-            .item(item(i18n::t("ui.people.open_profile", "Open profile"), move |s, tx| {
+            .item(item(i18n::display("view.charts.mutual_friend.actions.open_profile"), move |s, tx| {
                 page::open_friend(s, &open, tx);
             }))
             .separator()

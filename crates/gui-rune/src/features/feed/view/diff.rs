@@ -23,10 +23,10 @@ fn words(text: &str) -> Vec<&str> {
 fn longest(old: &[&str], new: &[&str]) -> (usize, usize, usize) {
     let mut best = (0, 0, 0);
     let mut previous = vec![0usize; new.len() + 1];
-    for i in 0..old.len() {
+    for (i, word) in old.iter().enumerate() {
         let mut current = vec![0usize; new.len() + 1];
         for j in 0..new.len() {
-            if old[i] == new[j] {
+            if *word == new[j] {
                 current[j + 1] = previous[j] + 1;
                 if current[j + 1] > best.2 {
                     best = (i + 1 - current[j + 1], j + 1 - current[j + 1], current[j + 1]);

@@ -53,7 +53,7 @@ impl Item {
 fn heading(title: &Title) -> String {
     match title {
         Title::All => i18n::display("view.friends_locations.all_matching_friends"),
-        Title::Together => i18n::display("view.friends_locations.same_instance"),
+        Title::Together => i18n::t("ui.now.together", "Together"),
         Title::FavoriteFriends => i18n::display("view.friends_locations.favorite_friends"),
         Title::Favorites => i18n::display("view.friends_locations.favorite"),
         Title::Group(name) => name.clone(),
@@ -133,6 +133,8 @@ struct Build<'a> {
     state: &'a State,
     favorites: &'a model::Favorites,
     mine: String,
+    /// My instance, which offers no Join wherever it is listed.
+    here: String,
 }
 
 impl Build<'_> {
@@ -142,31 +144,37 @@ impl Build<'_> {
 
     fn section(&self, out: &mut Vec<Item>, section: &Section, plain: bool, top: bool) {
         let folded = section.collapsible && self.state.collapsed.contains(&section.key);
+        // Website, offline and private lists are about who, not where.
+        let by_place = !matches!(section.title, Title::Website | Title::Offline | Title::Private);
+        let location_of = |person: &Person| {
+            let location = if person.with_me && !self.mine.is_empty() {
+                Some(self.mine.clone())
+            } else {
+                person.place().map(str::to_owned)
+            };
+            location.filter(|_| by_place && person.bucket != Bucket::Active)
+        };
+        // Whoever is in my instance already has the line at the top.
+        let at_top = |person: &&Person| top && location_of(person).is_some_and(|at| at == self.mine);
+        let count = section.people.iter().filter(|person| !at_top(person)).count();
+        if count == 0 {
+            return;
+        }
         if !plain {
             out.push(Item::Heading {
                 key: section.key.clone(),
                 title: heading(&section.title),
-                count: section.people.len(),
+                count,
                 collapse: section.collapsible.then_some(folded),
             });
         }
         if folded {
             return;
         }
-        // Website, offline and private lists are about who, not where.
-        let by_place =
-            !matches!(section.title, Title::Website | Title::Offline | Title::Private);
-        let mut places: Vec<(&str, Vec<Entry>)> = Vec::new();
+        let mut places: Vec<(String, Vec<Entry>)> = Vec::new();
         let mut others = Vec::new();
-        for person in &section.people {
-            let location = if person.with_me && !self.mine.is_empty() {
-                Some(self.mine.as_str())
-            } else {
-                person.place()
-            };
-            match location.filter(|_| by_place && person.bucket != Bucket::Active) {
-                // My instance already has the line at the top.
-                Some(location) if top && location == self.mine => {}
+        for person in section.people.iter().filter(|person| !at_top(person)) {
+            match location_of(person) {
                 Some(location) => match places.iter_mut().find(|place| place.0 == location) {
                     Some(place) => place.1.push(self.entry(person)),
                     None => places.push((location, vec![self.entry(person)])),
@@ -175,7 +183,8 @@ impl Build<'_> {
             }
         }
         for (location, friends) in places {
-            instance(out, &section.key, location, friends, false, false);
+            let here = location == self.here;
+            instance(out, &section.key, &location, friends, here, false);
         }
         pairs(out, &section.key, others);
     }
@@ -192,7 +201,7 @@ pub fn items(s: &App) -> Vec<Item> {
     let mine = super::mine(s);
     let lists = Lists::new(&people, &favorites, &options, &mine);
     let query = state.search.text.as_str();
-    let build = Build { state, favorites: &favorites, mine };
+    let build = Build { state, favorites: &favorites, mine, here: here.clone() };
     let mut out = Vec::new();
 
     let searching = !query.trim().is_empty();
@@ -234,7 +243,8 @@ pub fn items(s: &App) -> Vec<Item> {
             });
             for it in group.instances {
                 let friends = it.people.iter().map(|person| build.entry(person)).collect();
-                instance(&mut out, "world", &it.location, friends, it.current, true);
+                let at_home = it.current || it.location == here;
+                instance(&mut out, "world", &it.location, friends, at_home, true);
             }
         }
         let hidden: Vec<Entry> = online
@@ -290,5 +300,27 @@ mod tests {
             })
             .sum();
         assert_eq!((out.len(), shown), (3, 9));
+    }
+
+    #[test]
+    fn my_instance_is_still_marked_when_the_list_is_filtered() {
+        let mut s = App::default();
+        crate::demo::fill(&mut s);
+        s.features.now.live.game_running = false;
+        let found = items(&s).into_iter().find_map(|item| match item {
+            Item::Instance { location, friends, here: false, .. } => {
+                friends.first().map(|friend| (location, friend.name.clone()))
+            }
+            _ => None,
+        });
+        let (location, name) = found.expect("a friend somewhere else");
+        if let Some(session) = s.store.session.as_mut() {
+            session.user["$locationTag"] = location.clone().into();
+        }
+        s.features.now.places.search = rune::TextEdit::new(name);
+        let marked = items(&s).into_iter().any(|item| {
+            matches!(item, Item::Instance { location: at, here: true, .. } if at == location)
+        });
+        assert!(marked);
     }
 }

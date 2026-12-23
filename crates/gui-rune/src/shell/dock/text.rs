@@ -3,23 +3,9 @@
 use crate::i18n;
 use crate::location::parse_location;
 use crate::shell::slice::Shell;
+use crate::state::State;
 
-/// `timeToText`: the two largest units, seconds only under a minute.
-#[must_use]
-pub fn duration(ms: i64) -> String {
-    let total = ms.max(0) / 1000;
-    let (days, hours) = (total / 86_400, total % 86_400 / 3600);
-    let (minutes, seconds) = (total % 3600 / 60, total % 60);
-    if total < 60 {
-        format!("{seconds}s")
-    } else if days > 0 {
-        format!("{days}d {hours}h")
-    } else if hours > 0 {
-        format!("{hours}h {minutes}m")
-    } else {
-        format!("{minutes}m")
-    }
-}
+pub use crate::i18n::duration::text as duration;
 
 fn access(tag: &str) -> String {
     let parsed = parse_location(tag);
@@ -27,32 +13,29 @@ fn access(tag: &str) -> String {
         .map_or_else(|| parsed.access_type_name.clone(), |kind| kind.label().to_owned())
 }
 
-/// The world's name, while it is still being looked up an ellipsis.
+/// The world's name from the cache the Now page fills; never a raw id.
 #[must_use]
-pub fn world_name(sh: &Shell, tag: &str) -> String {
-    let id = parse_location(tag).world_id;
-    sh.worlds.get(&id).map(|w| w.name.as_str()).filter(|n| !n.is_empty()).map_or_else(
-        || "…".to_owned(),
-        str::to_owned,
-    )
+pub fn world_name(s: &State, tag: &str) -> String {
+    crate::features::now::info::world_name(s, tag, None)
 }
 
 /// `12/32`, when the instance has been counted.
 #[must_use]
-pub fn head_count(sh: &Shell, tag: &str) -> Option<String> {
+pub fn head_count(s: &State, sh: &Shell, tag: &str) -> Option<String> {
     let found = sh.population.get(tag)?;
     let users = found.users?;
     let capacity = if found.capacity > 0 {
         found.capacity
     } else {
-        sh.worlds.get(&parse_location(tag).world_id).map_or(0, |w| w.capacity)
+        let world = s.features.now.info.world(&parse_location(tag).world_id);
+        world.and_then(|w| u64::try_from(w.capacity).ok()).unwrap_or_default()
     };
     Some(if capacity > 0 { format!("{users}/{capacity}") } else { users.to_string() })
 }
 
 /// One line for a location tag: world, access, who is in and whether it closed.
 #[must_use]
-pub fn place(sh: &Shell, tag: &str) -> String {
+pub fn place(s: &State, sh: &Shell, tag: &str) -> String {
     if tag == "private" {
         return i18n::display("location.private");
     }
@@ -63,7 +46,7 @@ pub fn place(sh: &Shell, tag: &str) -> String {
     if parsed.age_gate && !sh.prefs.show_age_gated {
         return i18n::display("dialog.user.info.instance_age_restricted");
     }
-    let mut parts = vec![world_name(sh, tag)];
+    let mut parts = vec![world_name(s, tag)];
     if !parsed.instance_id.is_empty() {
         parts.push(access(tag));
         if !parsed.region.is_empty() {
@@ -73,7 +56,7 @@ pub fn place(sh: &Shell, tag: &str) -> String {
             parts.push(format!("#{}", parsed.instance_name));
         }
     }
-    parts.extend(head_count(sh, tag));
+    parts.extend(head_count(s, sh, tag));
     if sh.population.get(tag).is_some_and(|p| p.closed) {
         parts.push(i18n::display("dialog.user.info.instance_closed"));
     }
@@ -85,10 +68,10 @@ pub fn place(sh: &Shell, tag: &str) -> String {
 
 /// The line for someone travelling to `destination`.
 #[must_use]
-pub fn traveling(sh: &Shell, destination: &str) -> String {
+pub fn traveling(s: &State, sh: &Shell, destination: &str) -> String {
     let base = i18n::display("location.traveling");
     if crate::location::is_real_instance(destination) {
-        format!("{base} → {}", place(sh, destination))
+        format!("{base} → {}", place(s, sh, destination))
     } else {
         base
     }

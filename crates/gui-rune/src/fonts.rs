@@ -4,11 +4,26 @@
 //! The web build loads these over the network and swaps a CSS value; Rune asks
 //! the platform for the family by name, so only the family stacks carry over.
 
-/// `APP_FONT_DEFAULT_KEY`.
-pub const APP_FONT_DEFAULT_KEY: &str = "geist";
-
 /// `APP_CJK_FONT_PACK_DEFAULT_KEY`.
 pub const APP_CJK_FONT_PACK_DEFAULT_KEY: &str = "noto";
+
+/// The default font, shipped with the app (licence: `LICENSES/geist-OFL.txt`).
+pub const GEIST: &[u8] = include_bytes!("../assets/fonts/Geist-wght.ttf");
+
+/// Ends every family list. The named fonts are for marks that belong to no
+/// script, such as `【】` and `！`: Rune finds other writing by its script, but
+/// draws those as boxes unless a listed font has them.
+pub const BACKUP_FAMILIES: &str = "system-ui, sans-serif, 'Noto Sans CJK JP', 'Noto Sans JP', \
+    'Source Han Sans', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', 'Hiragino Sans', \
+    'PingFang SC'";
+
+/// What the window draws with until the stored choice is read.
+#[must_use]
+pub fn default_families() -> &'static str {
+    static STACK: std::sync::LazyLock<String> =
+        std::sync::LazyLock::new(|| format!("'Geist', {BACKUP_FAMILIES}"));
+    &STACK
+}
 
 /// One entry of `APP_FONT_CONFIG`.
 pub struct Font {
@@ -54,12 +69,6 @@ pub const APP_FONT_CONFIG: &[Font] = &[
     },
 ];
 
-/// `APP_FONT_FAMILIES`.
-#[must_use]
-pub fn families() -> Vec<&'static str> {
-    APP_FONT_CONFIG.iter().map(|font| font.key).collect()
-}
-
 /// The stack for a stored key, or `None` when the key is not one of the listed
 /// families. `custom` resolves to the empty stack, which the caller replaces.
 #[must_use]
@@ -83,8 +92,6 @@ mod tests {
 
     #[test]
     fn the_defaults_are_listed_and_resolve_to_their_stacks() {
-        assert!(families().contains(&APP_FONT_DEFAULT_KEY));
-        assert_eq!(css_name(APP_FONT_DEFAULT_KEY), Some("'Geist Variable', 'Geist'"));
         assert_eq!(css_name("system_ui"), Some("system-ui"));
         assert_eq!(css_name("custom"), Some(""));
     }
@@ -96,7 +103,5 @@ mod tests {
         assert!(APP_CJK_FONT_PACKS
             .iter()
             .any(|(key, _)| *key == APP_CJK_FONT_PACK_DEFAULT_KEY));
-        assert_eq!(families().len(), APP_FONT_CONFIG.len());
     }
 }
-

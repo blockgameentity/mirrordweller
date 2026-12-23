@@ -3,25 +3,6 @@
 //! tools with their actions and host capabilities, and the quick-access and
 //! recent-tool key handling the page's toolbar uses.
 
-/// `ToolCategory`: one section of the tools page.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Category {
-    pub key: &'static str,
-    pub label_key: &'static str,
-}
-
-/// `toolCategories`, in page order.
-pub static CATEGORIES: [Category; 8] = [
-    Category { key: "image", label_key: "view.tools.pictures.header" },
-    Category { key: "shortcuts", label_key: "view.tools.shortcuts.header" },
-    Category { key: "automation", label_key: "view.tools.category.automation" },
-    Category { key: "group", label_key: "view.tools.group.header" },
-    Category { key: "vrchat", label_key: "view.tools.category.vrchat" },
-    Category { key: "data", label_key: "view.tools.category.data" },
-    Category { key: "debug", label_key: "view.tools.category.debug" },
-    Category { key: "other", label_key: "view.tools.other.header" },
-];
-
 /// What a tool click does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {

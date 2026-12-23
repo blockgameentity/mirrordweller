@@ -1,11 +1,10 @@
 //! The tab strip and the controls every list shares.
 
 use rune::{El, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem, Select, TextField};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Select, TextField};
 
 use super::lists::{self, Tab};
-use super::load::is_me;
-use super::{tab_history, tab_info, tab_lists};
+use super::{tab_history, tab_info, tab_lists, tab_mutual};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -26,106 +25,10 @@ pub(super) fn label(tab: Tab) -> String {
     }
 }
 
-/// The tabs that stay in the dock's one line; the others are under "More".
-const DOCKED: [Tab; 4] = [Tab::Info, Tab::Mutual, Tab::Groups, Tab::Activity];
-const MORE: &str = "profile-tabs-more";
-
-fn counted(s: &State, tab: Tab, name: String) -> String {
-    match s.features.profile.lists.count(tab) {
-        Some(count) => format!("{name} {count}"),
-        None => name,
-    }
-}
-
-/// A tab narrow enough for five to share the dock.
-fn pill(
-    k: &Kit,
-    key: &str,
-    name: String,
-    on: bool,
-    press: impl Fn(&mut State, &mut Tx) + 'static,
-) -> El {
-    let (fill, border, color) = if on {
-        (k.c.surface_raised, k.c.border_strong, k.c.text_base)
-    } else {
-        (rune::Color::TRANSPARENT, k.c.border_muted, k.c.text_muted)
-    };
-    row()
-        .key(key.to_owned())
-        .role("button")
-        .label(name.clone())
-        .h(26.0)
-        .px(7.0)
-        .items_center()
-        .radius(13.0)
-        .fill(fill)
-        .border(1.0, border)
-        .hover_fill(k.c.hover)
-        .on_press_tx(press)
-        .child(text(name).font(k.ty.small_medium).color(color))
-}
-
-/// All of them on the wide page. In the dock only the open tab shows its count,
-/// so that the line holds.
-pub(super) fn strip(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El {
-    let open = lists::current(s);
-    let offered = lists::offered(is_me(s), lists::opted_out(s));
-    if wide {
-        let tabs = offered.into_iter().map(|tab| {
-            let name = counted(s, tab, label(tab));
-            crate::ui::chip(k, &format!("tab-{}", tab.key()), &name, tab == open, move |s, tx| {
-                lists::choose(s, tab, tx);
-            })
-        });
-        return row().key("tabs").w_full().flex_wrap().gap(4.0).children(tabs);
-    }
-    let (docked, rest): (Vec<Tab>, Vec<Tab>) =
-        offered.into_iter().partition(|tab| DOCKED.contains(tab));
-    let pills = docked.into_iter().map(|tab| {
-        let mut name = match tab {
-            Tab::Mutual => i18n::t("ui.profile.mutual", "Mutual"),
-            _ => label(tab),
-        };
-        if tab == open {
-            name = counted(s, tab, name);
-        }
-        pill(k, &format!("tab-{}", tab.key()), name, tab == open, move |s, tx| {
-            lists::choose(s, tab, tx);
-        })
-    });
-    let hidden = rest.contains(&open);
-    let trigger = pill(
-        k,
-        "tab-more",
-        i18n::t("ui.profile.more", "More"),
-        hidden,
-        |s, _| s.ui.toggle(MORE),
-    );
-    let mut menu = Menu::new(MORE)
-        .trigger(trigger)
-        .open(s.ui.is_open(MORE))
-        .on_close(|s: &mut State| s.ui.open = None);
-    for tab in rest {
-        let name = counted(s, tab, label(tab));
-        menu = menu.item(MenuItem::new(name).checked(tab == open).on_select_tx(
-            move |s: &mut State, tx| {
-                s.ui.open = None;
-                lists::choose(s, tab, tx);
-            },
-        ));
-    }
-    let line = row().w_full().gap(3.0).children(pills).child(menu.build(k, layer));
-    let block = col().key("tabs").w_full().gap(8.0).child(line);
-    // A tab from the menu is not named by the line above, so say which it is.
-    block.children(hidden.then(|| {
-        text(counted(s, open, label(open))).font(k.ty.ui_medium).color(k.c.text_base)
-    }))
-}
-
 pub(super) fn body(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El {
     match lists::current(s) {
         Tab::Info => tab_info::build(s, k, wide),
-        Tab::Mutual => tab_lists::mutual(s, k, layer),
+        Tab::Mutual => tab_mutual::build(s, k, layer, wide),
         Tab::Groups => tab_lists::groups(s, k, layer),
         Tab::Worlds => tab_lists::worlds(s, k, layer, wide),
         Tab::FavoriteWorlds => tab_lists::favorite_worlds(s, k, wide),
@@ -162,7 +65,7 @@ pub(super) fn waiting(
         ),
         Load::Failed(error) => Some(
             col().key("tab-error").w_full().gap(8.0).items_start().child(note(k, error)).child(
-                Button::new(i18n::t("ui.profile.retry", "Try again"))
+                Button::new(i18n::display("device_login.retry"))
                     .variant(ButtonVariant::Neutral)
                     .control_size(ControlSize::Small)
                     .on_press_tx(retry)
@@ -187,6 +90,7 @@ pub(super) fn select(
     let chosen = options.iter().find(|(value, _)| *value == current).map(|(_, label)| label.as_str());
     let values = options.clone();
     Select::new(key, &labels)
+        .label(picker_name(key))
         .width(150.0)
         .current(chosen)
         .open(s.ui.is_open(key))
@@ -217,7 +121,7 @@ pub(super) fn search(s: &State, k: &Kit, tab: Tab, placeholder: &str) -> El {
 pub(super) fn more(k: &Kit, tab: Tab, total: usize, shown: usize) -> Option<El> {
     (total > shown).then(|| {
         let left = total - shown;
-        Button::new(format!("{} ({left})", i18n::t("ui.profile.show_more", "Show more")))
+        Button::new(format!("{} ({left})", i18n::display("dialog.group.posts.expand")))
             .variant(ButtonVariant::Ghost)
             .control_size(ControlSize::Small)
             .on_press(move |s: &mut State| s.features.profile.lists.more(tab))
@@ -234,4 +138,18 @@ pub(super) fn refresh(k: &Kit, tab: Tab) -> El {
         .on_press_tx(move |s: &mut State, tx| super::fetch::fetch(s, tab, tx))
         .build(k)
         .key(format!("refresh-{}", tab.key()))
+}
+
+/// What a screen reader calls the picker `key`, which shows only its value.
+fn picker_name(key: &str) -> String {
+    let hours = |end: &str| {
+        let what = i18n::display("dialog.user.activity.overlap.exclude_hours");
+        format!("{what}: {}", i18n::display(end))
+    };
+    match key {
+        "activity-period" => i18n::display("dialog.user.activity.period").trim_end_matches(':').to_owned(),
+        "exclude-start" => hours("ui.dates.from"),
+        "exclude-end" => hours("ui.dates.to"),
+        _ => i18n::display("view.my_avatars.label.sort_by"),
+    }
 }

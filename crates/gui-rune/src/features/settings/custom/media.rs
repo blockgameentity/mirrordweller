@@ -3,6 +3,7 @@
 use rune::{El, FileDialogOptions, Tx};
 use rune_kit::{Button, ButtonVariant, Kit};
 
+use super::Open;
 use crate::features::settings::{rows, save};
 use crate::i18n;
 use crate::settingsmanifest::Entry;
@@ -42,15 +43,10 @@ fn delete_metadata(s: &mut State) {
 
 /// Offered when cropping is switched on: crop what was saved before.
 pub fn ask_crop_existing(s: &mut State) {
-    s.ui.confirm = Some(Confirm::new(
-        i18n::display("view.settings.modal.crop_existing_prints"),
-        i18n::display("view.settings.modal.crop_already_saved_instance_prints_in_the_config"),
-        i18n::display("view.settings.modal.crop_prints"),
-        |s: &mut State, _tx| crop_existing(s),
-    ));
+    s.features.settings.custom.open = Open::CropPrints;
 }
 
-fn crop_existing(s: &mut State) {
+pub(super) fn crop_existing(s: &mut State) {
     let configured = s.features.settings.prefs.str(FOLDER);
     s.backend.blocking(
         "appCropAllPrints",
@@ -129,7 +125,7 @@ pub fn row(s: &State, k: &Kit, entry: &Entry) -> Option<El> {
     }
     let label = i18n::display(entry.label_key);
     let detail = entry.description_key.map(i18n::display);
-    let button = Button::new(label.clone())
+    let button = Button::new(i18n::display("common.actions.delete"))
         .variant(ButtonVariant::Danger)
         .on_press_tx(ask_delete_metadata)
         .build(k)
@@ -143,6 +139,7 @@ pub fn folder_card(s: &State, k: &Kit) -> El {
     let mut buttons = rune::row()
         .w_full()
         .px(12.0)
+        .py(6.0)
         .gap(8.0)
         .flex_wrap()
         .child(rows::button(k, "ugc-open", &words("user_content.folder"), open_folder))

@@ -31,6 +31,20 @@ pub fn entry(id: &str) -> Option<&'static Entry> {
     entries().find(|entry| entry.id == id)
 }
 
+/// A row's name where its card is not in sight. Several rows share a label
+/// ("Enable"), so those say their card's too.
+#[must_use]
+pub fn full_label(entry: &Entry) -> String {
+    let label = crate::i18n::display(entry.label_key);
+    let same = |other: &&Entry| crate::i18n::display(other.label_key) == label;
+    match card(entry.card_id) {
+        Some(card) if entries().filter(same).count() > 1 => {
+            format!("{}: {label}", crate::i18n::display(card.title_key))
+        }
+        _ => label,
+    }
+}
+
 /// `getSettingsCard`.
 #[must_use]
 pub fn card(id: &str) -> Option<&'static Card> {
@@ -130,15 +144,6 @@ pub fn ancestors(start: &Entry) -> Vec<&'static Entry> {
     out
 }
 
-/// `getSettingDeepLinkPath`: `/settings?tab=…&setting=…`, or `/settings`.
-#[must_use]
-pub fn deep_link_path(id: &str) -> String {
-    match entry(id) {
-        Some(entry) => format!("/settings?tab={}&setting={}", entry.tab, entry.id),
-        None => "/settings".to_owned(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,7 +184,7 @@ mod tests {
     #[test]
     fn the_manifest_has_every_card_and_setting() {
         assert_eq!(CARDS.len(), 45);
-        assert_eq!(entries().count(), 175);
+        assert_eq!(entries().count(), 174);
         // Ids are unique, and every label is a dotted translation key.
         let mut seen = std::collections::BTreeSet::new();
         for entry in entries() {
@@ -247,24 +252,14 @@ mod tests {
     }
 
     #[test]
-    fn deep_links_point_at_the_tab_and_the_setting() {
-        assert_eq!(
-            deep_link_path("system.startup.start-at-login"),
-            "/settings?tab=system&setting=system.startup.start-at-login"
-        );
-        assert_eq!(deep_link_path("nonsense"), "/settings");
-        assert_eq!(deep_link_path(""), "/settings");
-    }
-
-    #[test]
     fn a_tab_lists_only_the_rows_its_host_shows() {
         let linux = Context { platform: "linux", ..Context::default() };
         let rows = visible_entries("system", linux);
         assert!(!rows.is_empty());
-        assert!(!rows.iter().any(|row| row.id == "system.window.system-window-frame"));
+        // This window always has the system frame, so there is nothing to choose.
         let windows = Context { platform: "windows", ..Context::default() };
         let rows = visible_entries("system", windows);
-        assert!(rows.iter().any(|row| row.id == "system.window.system-window-frame"));
+        assert!(!rows.iter().any(|row| row.id == "system.window.system-window-frame"));
         assert!(visible_entries("nonsense", linux).is_empty());
         assert_eq!(visible_card_entries("system.startup", linux).len(), 2);
         assert!(visible_card_entries("nope", linux).is_empty());

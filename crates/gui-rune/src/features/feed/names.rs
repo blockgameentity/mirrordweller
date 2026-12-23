@@ -62,6 +62,7 @@ pub fn resolve(s: &mut State, column: Option<&str>) {
         }
         missing.push(id.clone());
     }
+    super::places::resolve(s, column);
     for row in &avatars {
         super::avatar::lookup(s, row);
     }

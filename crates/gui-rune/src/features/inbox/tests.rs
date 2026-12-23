@@ -34,9 +34,12 @@ fn each_kind_offers_its_answers() {
     assert_eq!(keys(&note("a", "friendRequest", at)), ["accept", "hide", "mark-seen"]);
     assert_eq!(
         keys(&note("a", "requestInvite", at)),
-        ["invite", "decline-with-message", "hide", "mark-seen"]
+        ["invite", "hide", "decline-with-message", "mark-seen"]
     );
-    assert_eq!(keys(&note("a", "invite", at)), ["decline-with-message", "hide", "mark-seen"]);
+    assert_eq!(keys(&note("a", "invite", at)), ["hide", "decline-with-message", "mark-seen"]);
+    let mut there = note("a", "invite", at);
+    there["details"] = json!({ "worldId": "wrld_1:2" });
+    assert_eq!(keys(&there)[0], "join");
     let mut mine = note("a", "invite", at);
     mine["senderUserId"] = "usr_me".into();
     assert!(keys(&mine).is_empty());
@@ -93,4 +96,44 @@ fn marking_everything_read_asks_vrchat_and_counts() {
     assert_eq!(s.features.inbox.progress, Some((0, 1)));
     assert!(s.backend.calls().contains(&"app__notification_mark_seen_batch"));
     assert_eq!(s.notification_unseen, 0);
+}
+
+#[test]
+fn the_filter_and_the_first_part_count_the_same() {
+    let at = "2026-01-01T00:00:00Z";
+    let mut mine = note("e", "invite", at);
+    mine["senderUserId"] = "usr_me".into();
+    let rows = vec![
+        note("a", "friendRequest", at),
+        note("b", "invite", at),
+        note("c", "boop", at),
+        note("d", "group.joinRequest", at),
+        mine,
+    ];
+    let mut s = signed_in(rows);
+    s.store.session = Some(crate::store::Session { user_id: "usr_me".into(), ..Default::default() });
+    let now = load::now();
+    let all = view::typed(&s);
+    let filtered: Vec<String> = all
+        .iter()
+        .filter(|n| view::quick_match(**n, super::Quick::Action, "usr_me", now))
+        .map(|n| n.id())
+        .collect();
+    let first: Vec<String> =
+        all.iter().filter(|n| view::needs_answer(**n, "usr_me", now)).map(|n| n.id()).collect();
+    assert_eq!(filtered, first);
+    assert_eq!(first.len(), 2);
+}
+
+#[test]
+fn an_invite_is_asked_about_before_it_is_sent() {
+    let mut s = State::default();
+    crate::demo::fill(&mut s);
+    s.features.inbox.rows = vec![note("a", "requestInvite", "2026-01-01T00:00:00Z")];
+    if let Some(session) = s.store.session.as_mut() {
+        session.user["location"] = "wrld_1:2".into();
+    }
+    let s = run(s, |s, _tx| super::ops_answers::send_invite(s, "a"));
+    assert!(s.ui.confirm.is_some());
+    assert!(!s.backend.calls().contains(&"app__notification_request_invite_accept"));
 }

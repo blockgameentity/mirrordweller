@@ -200,7 +200,7 @@ fn header(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .map(|(_, name)| *name);
     let language = Select::new("login-language", &names)
         .current(current)
-        .label(i18n::t("ui.login.language", "Language"))
+        .label(i18n::display("view.settings.appearance.appearance.language"))
         .width(160.0)
         .open(s.ui.is_open("login-language"))
         .on_toggle(|s: &mut State| {

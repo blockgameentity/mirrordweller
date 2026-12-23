@@ -6,7 +6,7 @@ use rune_kit::{Kit, SegmentedControl};
 
 use super::event_model::{self as model, Fault, Form};
 use super::model::{roles, str_of};
-use super::widgets::{area, button, caption, check, flip, footer, form, input, languages, note, problem, scrolling, select};
+use super::widgets::{area, button, caption, check, flip, footer, form, input, languages, locked, note, problem, scrolling, select};
 use super::{editor, event_form, events, image_field};
 use crate::i18n;
 use crate::state::State;
@@ -102,6 +102,7 @@ fn audience(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Form) -> El {
             SegmentedControl::new(&labels, Some(usize::from(event.public)))
                 .label(key("access_type"))
                 .on_pick(|s: &mut State, at, _| edited(s).public = at == 1)
+                .fit()
                 .build(k)
                 .key("event-access"),
         );
@@ -117,7 +118,7 @@ fn audience(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Form) -> El {
         .child(input(k, "event-tags", &key("tags"), &event.tags, |s| &mut edited(s).tags))
         .child(note(k, &key("tags_help")))
         .child(languages(
-            s, k, layer, "event-language", &i18n::t("ui.groupview.languages", "Languages"),
+            s, k, layer, "event-language", &i18n::display("dialog.user.label.languages"),
             &event.languages, model::LANGUAGE_LIMIT, |s| &mut edited(s).languages,
         ));
     let mut platforms = row().w_full().gap(12.0).flex_wrap();
@@ -128,7 +129,7 @@ fn audience(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Form) -> El {
             flip(&mut edited(s).platforms, platform);
         }));
     }
-    body = body.child(caption(k, &i18n::t("ui.groupview.platforms", "Platforms"))).child(platforms);
+    body = body.child(caption(k, &i18n::display("dialog.group_event_edit.platforms"))).child(platforms);
     if !roles(group).is_empty() {
         let mut list = col().w_full().gap(4.0).child(note(k, &key("roles_help")));
         for role in roles(group) {
@@ -167,7 +168,9 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         ("event-guest-minutes", "guest_early_join", &event.guest_minutes, |s| &mut edited(s).guest_minutes),
         ("event-close-minutes", "close_after_end", &event.close_minutes, |s| &mut edited(s).close_minutes),
     ] {
-        body = body.child(input(k, name, &key(label), edit, on));
+        // VRChat only takes these when the event is made.
+        let label = key(label);
+        body = body.child(if editing { locked(k, name, &label, edit) } else { input(k, name, &label, edit, on) });
     }
     if faults.contains(&Fault::Minutes) {
         body = body.child(problem(k, &i18n::t("ui.groupview.bad_minutes", "Minutes must be a whole number from 0 to 60")));

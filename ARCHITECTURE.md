@@ -2,14 +2,14 @@
 
 This document is a map of how VRCX-0 is built. It explains where things live and which boundaries the code keeps, so you can find your way around before reading the source.
 
-The one rule behind most of the structure: **Rust owns the facts, React renders them.** Business logic, the VRChat protocol, persistence and background work all live in Rust. The interface receives results over typed IPC and events, and keeps only what it needs to render.
+The one rule behind most of the structure: **The runtime owns the facts, the interface renders them.** Business logic, the VRChat protocol, persistence and background work all live in the shared runtime. The interface receives results and events from it, and keeps only what it needs to render.
 
 ## Overview
 
 ```mermaid
 flowchart TB
     subgraph Hosts
-        GUI["Desktop app<br/>(Tauri 2 + React 19)"]
+        GUI["Desktop app<br/>(Rune)"]
         Headless["Headless CLI"]
         Recorder["Self-hosted Recorder"]
     end
@@ -46,7 +46,7 @@ The same runtime runs in several hosts. Each host only decides how the runtime i
 
 | Host            | What it is                                                                                                                               | Entry point                                 |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Desktop app     | Tauri 2 shell with a React 19 interface                                                                                                  | `src-tauri/src/app.rs`, `src/app/`          |
+| Desktop app     | A native interface rendered with Rune, without a web view                                                                                | `crates/gui-rune/src/main.rs`               |
 | Headless        | The data runtime without a UI                                                                                                            | `crates/headless/`                          |
 | Recorder        | A small server binary that keeps recording the Feed while the desktop app is closed; the gap is filled in the next time the app connects | `crates/logger/`, `crates/logger-protocol/` |
 | MCP server      | Exposes local social data to external AI tools                                                                                           | `crates/mcp/`                               |
@@ -66,7 +66,7 @@ The backend is a Cargo workspace of about 30 crates. They form layers, and depen
 | Infrastructure  | `persistence`, `vrchat-client`, `integrations`, `media`, `platform`                                   | SQLite, VRChat HTTP and WebSocket transport, other remote services, media processing, OS paths and machine keys                                                      |
 | Adapters        | `outbound-adapters`                                                                                   | Implementations of the application ports on top of the infrastructure crates                                                                                         |
 | Composition     | `composition`                                                                                         | Builds the runtime from its parts and owns its lifecycle                                                                                                             |
-| Desktop hosting | `runtime-host-desktop`, `host-desktop`, `src-tauri`                                                   | The IPC facade, desktop OS and device features, and the Tauri shell                                                                                                  |
+| Desktop hosting | `runtime-host-desktop`, `host-desktop`, `gui-rune`                                                    | The desktop host facade, desktop OS and device features, and the Rune interface                                                                                      |
 | VR              | `overlay-runtime`, `vr-overlay-backend`, `vr-overlay`                                                 | VR overlay lifecycle, compositor backends and rendering                                                                                                              |
 | Local servers   | `local-server`, `mcp`, `assistant`, `integration-api`                                                 | Shared loopback server primitives and the AI and integration surfaces                                                                                                |
 
@@ -77,27 +77,26 @@ Two conventions keep the layers honest:
 
 ## Boundaries are tested
 
-The layering is not only a convention. [`src-tauri/tests/backend_architecture.rs`](src-tauri/tests/backend_architecture.rs) reads the Cargo metadata and the source tree and fails CI when a boundary is crossed. Its 30 tests include, for example:
+The layering is not only a convention. [`crates/core/tests/architecture/`](crates/core/tests/architecture/main.rs) reads the Cargo metadata and the source tree and fails CI when a boundary is crossed. Its tests include, for example:
 
 - application crates do not depend on outbound implementations
 - shared contracts stay synchronous data and protocol only
-- the Tauri shell does not depend on concrete infrastructure crates
+- the Rune interface does not depend on concrete infrastructure crates
 - the MCP server and the assistant depend only on application capabilities, not on the full host state
 - the Recorder stays free of the desktop stack
-- expensive Tauri commands leave the async workers, and blocking commands are limited to an allowlist
+- blocking work in the interface leaves the UI thread and the async workers
 - persistence and media code does not silently drop errors
-- IPC commands that take a file path declare where that path is checked
+- functions that take a file path check that path
 
 Some lists in these tests, such as the modules allowed to reach infrastructure directly, are ratchets: they may only shrink.
 
 ## Frontend
 
-The interface is React 19 with TypeScript, Tailwind CSS and shadcn/ui on Base UI.
+The interface is written in Rust and drawn with Rune, in `crates/gui-rune/`. Its layout and visual rules are in [`crates/gui-rune/DESIGN.md`](crates/gui-rune/DESIGN.md).
 
-- **Typed IPC.** IPC types are defined in Rust and exported with [tauri-specta](https://github.com/specta-rs/tauri-specta) into [`src/platform/tauri/bindings.ts`](src/platform/tauri/bindings.ts), which covers more than 600 commands. CI regenerates the bindings and fails if they differ from the committed file.
-- **State.** Zustand stores hold a synchronous render mirror of what Rust reports, read through narrow selectors. IPC calls, optimistic updates and cross-store effects live in `src/services/`, not in the stores.
-- **Charts and graphs.** ECharts for statistics, sigma.js for the friend graph.
-- **Shared parsers.** Where the same parsing exists on both sides, such as VRChat location strings, Rust and TypeScript tests read the same table of cases, so the two implementations cannot drift apart.
+- **No IPC.** Features call the runtime directly through `Backend` (`src/backend/`), which does the work off the UI thread and lands the answer back in the interface state. Handlers on the UI thread never wait.
+- **State.** `src/store/` holds a synchronous mirror of what the runtime reports, kept current by its events. Each feature keeps its own data in its own slice under `src/features/`.
+- **Shell.** `src/shell/` lays out the window: sections on the left, the page in the middle, friends or the open detail on the right.
 
 ## Data
 
@@ -127,16 +126,14 @@ The VR overlay is rendered natively with [Slint](https://slint.dev/) instead of 
 
 CI runs on every push:
 
-- frontend format, lint, typecheck, build and tests with coverage
 - Rust format, Clippy and `cargo deny`
 - the architecture tests above
-- a bindings drift check
 - a static Linux build of the Recorder
 - workspace test coverage with `cargo llvm-cov`
 
 ## Where to start reading
 
-- `src-tauri/src/app.rs`: how the desktop app starts
+- `crates/gui-rune/src/main.rs`: how the desktop app starts
 - `crates/composition/`: how the runtime is assembled
-- `src/app/`: the frontend entry and routes
-- `src-tauri/tests/backend_architecture.rs`: the rules above, in code
+- `crates/gui-rune/src/shell/`: the window layout and navigation
+- `crates/core/tests/architecture/`: the rules above, in code

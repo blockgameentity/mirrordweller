@@ -21,7 +21,7 @@ fn picture_url(s: &State, note: Note) -> String {
     if !own.is_empty() && !rules::is_group_event_type(&note.kind()) && note.kind() != "boop" {
         return thumbnail(&own);
     }
-    let id = if note.from_group() { note.group_id() } else { note.sender_id() };
+    let id = if note.is_from_group() { note.group_id() } else { note.sender_id() };
     s.features.inbox.pictures.get(&id).cloned().unwrap_or_default()
 }
 
@@ -41,7 +41,7 @@ pub(super) fn face(s: &State, k: &Kit, note: Note) -> El {
     if let Some(friend) = s.store.roster.friends.get(&sender) {
         return ui::avatar(s, k, friend, 32.0);
     }
-    let person = !note.from_group() && !sender.is_empty();
+    let person = !note.is_from_group() && !sender.is_empty();
     let radius = if person { 16.0 } else { 6.0 };
     let url = picture_url(s, note);
     let frame = el().size(32.0, 32.0).radius(radius);

@@ -52,18 +52,7 @@ pub fn count_text(users: Option<i64>, capacity: Option<i64>) -> String {
     }
 }
 
-/// How long, as "2d 3h", "1h 5m" or "4m".
-pub fn duration(ms: i64) -> String {
-    let minutes = ms.max(0) / 60_000;
-    let (days, hours, minutes) = (minutes / 1440, minutes / 60 % 24, minutes % 60);
-    if days > 0 {
-        format!("{days}d {hours}h")
-    } else if hours > 0 {
-        format!("{hours}h {minutes}m")
-    } else {
-        format!("{minutes}m")
-    }
-}
+pub use crate::i18n::duration::text as duration;
 
 /// "Visited 5 min ago", for an instance I left within the last three hours.
 pub fn visited(s: &State, location: &str, now_ms: i64) -> Option<String> {
@@ -77,7 +66,14 @@ pub fn visited(s: &State, location: &str, now_ms: i64) -> Option<String> {
     } else {
         ("side_panel.visited_hours_ago", elapsed / 3_600_000)
     };
-    Some(crate::i18n::display_with(key, &[("count", &count.to_string())]))
+    Some(crate::i18n::plural(key, usize::try_from(count).unwrap_or(0)))
+}
+
+/// The catalogue's English says "Request Invite"; the rest of this interface is
+/// in sentence case. Other languages pass through as translated.
+pub fn request_invite(key: &str) -> String {
+    let label = crate::i18n::display(key);
+    if label == "Request Invite" { "Request invite".to_owned() } else { label }
 }
 
 #[cfg(test)]
@@ -89,7 +85,7 @@ mod tests {
         assert_eq!(count_text(Some(3), Some(32)), "3/32");
         assert_eq!(count_text(None, None), "");
         assert_eq!(duration(65 * 60_000), "1h 5m");
-        assert_eq!(duration(30_000), "0m");
+        assert_eq!(duration(30_000), "30s");
     }
 
     #[test]

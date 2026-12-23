@@ -22,6 +22,8 @@ pub fn of(friend: &Friend, sh: &Shell) -> Facts {
         Presence::Offline => Kind::Offline,
     };
     let mut location = match &friend.presence {
+        // Somebody leaving is not listed with the others where they were.
+        _ if friend.leaving => String::new(),
         Presence::InGame(Place::Instance(tag)) => tag.clone(),
         Presence::InGame(Place::Private) => "private".to_owned(),
         Presence::InGame(Place::Traveling) => "traveling".to_owned(),
@@ -83,12 +85,28 @@ pub fn in_my_room(sh: &Shell) -> HashSet<String> {
         .collect()
 }
 
+/// Whether the answer to a status change still says more than the session: it
+/// does until the session user moves on from what it was then.
+fn still_newer(copy: &Value, base: &Value, session: &Value) -> bool {
+    copy.is_object() && base == session
+}
+
+fn newest<'a>(copy: &'a Value, base: &Value, session: &'a Value) -> &'a Value {
+    if still_newer(copy, base, session) { copy } else { session }
+}
+
+/// Forgets the answer once a newer session update has arrived.
+pub fn expire_self_copy(sh: &mut Shell, session: &Value) {
+    if sh.self_extra.is_object() && !still_newer(&sh.self_extra, &sh.self_base, session) {
+        sh.self_extra = Value::Null;
+    }
+}
+
 /// The signed-in user drawn like a friend.
 #[must_use]
 pub fn myself(s: &State, sh: &Shell) -> Option<Friend> {
     let session = s.store.session.as_ref()?;
-    // A refresh after a status change is newer than the session's snapshot.
-    let user = if sh.self_extra.is_object() { &sh.self_extra } else { &session.user };
+    let user = newest(&sh.self_extra, &sh.self_base, &session.user);
     let mut friend = Friend::from_values(&session.user_id, user, None);
     if friend.name == session.user_id {
         friend.name.clone_from(&session.display_name);
@@ -143,4 +161,24 @@ pub fn favorite_sets(s: &State) -> Vec<FavoriteSet> {
         });
     }
     sets
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_newer_session_update_replaces_the_status_answer() {
+        let before = json!({ "status": "active" });
+        let answer = json!({ "status": "busy" });
+        assert_eq!(newest(&answer, &before, &before), &answer);
+        let later = json!({ "status": "join me" });
+        assert_eq!(newest(&answer, &before, &later), &later);
+
+        let mut sh = Shell { self_extra: answer, self_base: before, ..Shell::default() };
+        expire_self_copy(&mut sh, &later);
+        assert!(sh.self_extra.is_null());
+    }
 }

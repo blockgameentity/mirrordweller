@@ -29,21 +29,13 @@ pub fn list(value: Value, key: &str) -> Vec<Value> {
     }
 }
 
+fn or(text: &str, other: &str) -> String {
+    if text.is_empty() { other.to_owned() } else { text.to_owned() }
+}
+
 fn status(group: &Value) -> String {
-    first(&group["myMember"], &["membershipStatus"])
-        .to_owned()
-        .max_or(str_of(group, "membershipStatus"))
+    or(str_of(&group["myMember"], "membershipStatus"), str_of(group, "membershipStatus"))
         .to_lowercase()
-}
-
-trait OrElse {
-    fn max_or(self, other: &str) -> String;
-}
-
-impl OrElse for String {
-    fn max_or(self, other: &str) -> String {
-        if self.is_empty() { other.to_owned() } else { self }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,7 +57,7 @@ impl Standing {
             owner: !me.is_empty() && str_of(group, "ownerId") == me,
             representing: mine["isRepresenting"].as_bool().unwrap_or(false),
             subscribed: mine["isSubscribedToAnnouncements"].as_bool().unwrap_or(false),
-            visibility: str_of(mine, "visibility").to_owned().max_or("visible"),
+            visibility: or(str_of(mine, "visibility"), "visible"),
             status,
         }
     }

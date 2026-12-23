@@ -77,7 +77,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     } else {
         let ids: Vec<String> = people.iter().map(|(id, _)| id.clone()).collect();
         col().key("invite-list").w_full().h(240.0).scroll(ScrollSpec::default()).child(
-            col().key("invite-rows").w_full().growth(rune::GrowthSpec::default()).virtual_rows(
+            col().key("invite-rows").w_full().growth(rune::GrowthSpec::default()).focus_group().virtual_rows(
                 count,
                 36.0,
                 move |_s: &State, i| ids[i].clone().into(),
@@ -142,7 +142,8 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
                             None => &mut s.side_panel_filter,
                         })
                         .build(k)
-                        .key("invite-search"),
+                        .key("invite-search")
+                        .w_full(),
                 )
                 .child(list)
                 .child(footer),
@@ -161,7 +162,11 @@ fn person(people: Vec<(String, String)>, k: Kit) -> impl Fn(&State, usize) -> El
             .as_ref()
             .is_some_and(|dialog| dialog.selected.contains(&id));
         let friend = s.store.roster.friends.get(&id);
-        let face = friend.map(|friend| ui::avatar(s, &k, friend, 24.0));
+        // Oneself has no face here; the name still lines up with the others.
+        let face = friend.map_or_else(
+            || rune::el().size(24.0, 24.0),
+            |friend| ui::avatar(s, &k, friend, 24.0),
+        );
         let groups = invite::groups(s);
         let mut labels = groups.iter().filter(|(_, ids)| ids.contains(&id)).map(|(l, _)| l);
         let badge = labels.next().map(|first| match labels.count() {
@@ -182,7 +187,7 @@ fn person(people: Vec<(String, String)>, k: Kit) -> impl Fn(&State, usize) -> El
             .radius(6.0)
             .hover_fill(k.c.hover)
             .on_press(move |s: &mut State| invite::toggle(s, &toggled))
-            .children(face)
+            .child(face)
             .child(text(name).font(k.ty.ui).color(k.c.text_base).grow(1.0).w(0.0).truncate())
             .children(badge.map(|badge| text(badge).font(k.ty.small).color(k.c.text_faint)))
             .children(selected.then(|| rune::icon(&icons::CIRCLE_CHECK, 16.0).color(k.c.icon_base)))

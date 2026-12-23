@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use vrcx_0_contracts::ConfigWriteEntry;
 
-use super::grid::{self, Layout};
+use crate::ui::table_layout::kit;
 use super::list::layout::Friends;
 use super::log::Columns as LogColumns;
 use super::moderation::Columns as ModerationColumns;
@@ -40,7 +40,11 @@ pub struct Prefs {
     pub random_colours: bool,
     pub colour_style: String,
     pub hide_unfriends: bool,
+    /// Sunday is 0.
+    pub week_starts_on: Option<u32>,
     pub trust_colors: Option<Value>,
+    /// The "max table size" setting.
+    pub max_rows: usize,
 }
 
 impl Prefs {
@@ -50,7 +54,9 @@ impl Prefs {
             random_colours: get("config:vrcx_randomusercolours") == Some("true"),
             colour_style: get("config:vrcx_randomusercolourstyle").unwrap_or("classic").to_owned(),
             hide_unfriends: get("config:vrcx_hideunfriends") == Some("true"),
+            week_starts_on: get("weekStartsOn").and_then(|raw| raw.trim().parse::<u32>().ok()).map(|day| day % 7),
             trust_colors: get("config:vrcx_trustcolor").and_then(|raw| serde_json::from_str(raw).ok()),
+            max_rows: get("config:vrcx_maxtablesize_v2").and_then(|raw| raw.parse().ok()).unwrap_or(500),
         }
     }
 }
@@ -62,6 +68,7 @@ pub fn load_prefs(s: &mut State, _tx: &mut Tx) {
             host.local_data().config_list_values().map(|rows| {
                 let mut rows: HashMap<String, String> =
                     rows.into_iter().map(|row| (row.key, row.value)).collect();
+                rows.insert("weekStartsOn".to_owned(), host.config_string("weekStartsOn", "1"));
                 for key in [Friends::STORAGE, LogColumns::STORAGE, ModerationColumns::STORAGE] {
                     if let Some(value) = host.storage_get(key) {
                         rows.insert(key.to_owned(), value);
@@ -72,7 +79,7 @@ pub fn load_prefs(s: &mut State, _tx: &mut Tx) {
         },
         |s, result, _tx| match result {
             Ok(rows) => apply_prefs(s, &rows),
-            Err(error) => s.ui.toasts.error(format!("Settings could not be read: {error}")),
+            Err(error) => s.ui.toasts.error(format!("{}: {error}", crate::i18n::t("ui.tools.settings_read_failed", "Settings could not be read"))),
         },
     );
 }
@@ -80,9 +87,9 @@ pub fn load_prefs(s: &mut State, _tx: &mut Tx) {
 pub fn apply_prefs(s: &mut State, rows: &HashMap<String, String>) {
     let previous = s.features.people.prefs.clone();
     s.features.people.prefs = Prefs::from_rows(rows);
-    grid::apply::<Friends>(s, rows.get(Friends::STORAGE).map(String::as_str));
-    grid::apply::<LogColumns>(s, rows.get(LogColumns::STORAGE).map(String::as_str));
-    grid::apply::<ModerationColumns>(s, rows.get(ModerationColumns::STORAGE).map(String::as_str));
+    kit::apply(Friends, s, rows.get(Friends::STORAGE).map(String::as_str));
+    kit::apply(LogColumns, s, rows.get(LogColumns::STORAGE).map(String::as_str));
+    kit::apply(ModerationColumns, s, rows.get(ModerationColumns::STORAGE).map(String::as_str));
     super::log::apply_filters(s, rows.get(TYPE_FILTERS_LOG).map(String::as_str), &previous);
     super::moderation::apply_filters(s, rows.get(TYPE_FILTERS_MODERATION).map(String::as_str));
 }
@@ -95,7 +102,7 @@ pub fn save(s: &State, key: &'static str, value: String) {
         },
         |s, result, _tx| {
             if let Err(error) = result {
-                s.ui.toasts.error(format!("The setting could not be saved: {error}"));
+                s.ui.toasts.error(crate::i18n::t("ui.people.setting_save_failed", "The setting could not be saved: {error}").replace("{error}", &error.to_string()));
             }
         },
     );
@@ -159,18 +166,10 @@ pub fn apply_baseline(s: &mut State, output: &Value) {
     super::list::roster_changed(s);
 }
 
-/// Writes a table layout to the storage the web build kept it in.
-pub fn store(s: &State, key: &'static str, value: String) {
-    s.backend.blocking(
-        "storage_set",
-        move |host| {
-            host.storage_set(key.to_owned(), value);
-            host.storage_flush().map_err(|error| error.to_string())
-        },
-        |s, result, _tx| {
-            if let Err(error) = result {
-                s.ui.toasts.error(format!("The column layout could not be saved: {error}"));
-            }
-        },
-    );
+/// A timestamp in this machine's time; anything else as it came.
+pub fn when(value: &str) -> String {
+    chrono::DateTime::parse_from_rfc3339(value).map_or_else(
+        |_| value.to_owned(),
+        |at| at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string(),
+    )
 }

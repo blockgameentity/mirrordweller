@@ -69,7 +69,7 @@ fn remote_row(k: &Kit, edit: &Edit, group: GroupView, on: bool) -> El {
     let full = group.capacity > 0 && group.count >= group.capacity;
     let key = group.key.clone();
     Checkbox::new(on)
-        .label(&format!("{} ({})", group.label, group.counted()))
+        .label(format!("{} ({})", group.label, group.counted()))
         .disabled(edit.busy || (full && !on))
         .on_toggle(move |s: &mut State| edit::pick_remote(s, &key))
         .build(k)
@@ -99,7 +99,7 @@ fn local(s: &State, k: &Kit, edit: &Edit) -> El {
         let id: i64 = group.key.parse().unwrap_or_default();
         list = list.child(
             Checkbox::new(on)
-                .label(&format!("{} ({})", group.label, group.count))
+                .label(format!("{} ({})", group.label, group.count))
                 .on_toggle(move |s: &mut State| edit::toggle_local(s, id))
                 .build(k)
                 .key(format!("favorite-local-{}", group.key)),
@@ -108,7 +108,7 @@ fn local(s: &State, k: &Kit, edit: &Edit) -> El {
     if kept.groups.is_empty() {
         list = list.child(
             Checkbox::new(false)
-                .label("Favorites (0)")
+                .label(format!("{} (0)", crate::i18n::display("nav_tooltip.favorites")))
                 .on_toggle(edit::add_to_default)
                 .build(k),
         );
@@ -132,12 +132,12 @@ fn new_group(k: &Kit, edit: &Edit) -> El {
         );
     }
     let field = TextInput::new(&edit.new_group)
-        .placeholder(&i18n::display("view.favorites.modal.enter_the_new_local_group_name"))
-        .build(k)
+        .placeholder(i18n::display("view.favorites.modal.enter_the_new_local_group_name"))
         .on_edit(|s: &mut State| {
             &mut s.features.favorites.edit.get_or_insert_with(Edit::default).new_group
         })
-        .on_submit(edit::submit_new_group);
+        .on_submit(edit::submit_new_group)
+        .build(k);
     row().gap(8.0).items_center().child(field.grow(1.0).min_w(0.0)).child(
         Button::new(&label)
             .variant(ButtonVariant::Neutral)

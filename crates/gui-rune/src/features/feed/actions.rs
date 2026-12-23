@@ -1,6 +1,7 @@
 //! What a row lets you do with its person and its place.
 
 use rune::Tx;
+use vrcx_0_application::game::{InstanceLaunchInput, InstanceLaunchMode, InstanceLaunchOutcome};
 
 use super::control;
 use super::prefs;
@@ -18,16 +19,20 @@ pub fn open_person(s: &mut State, user_id: &str, name: &str, tx: &mut Tx) {
 
 pub fn open_world(s: &mut State, location: &str, name: &str, tx: &mut Tx) {
     let parsed = parse_location(location);
-    if parsed.world_id.is_empty() {
+    if parsed.world_id.is_empty()
+        || (!s.features.feed.prefs.show_age_gated && parsed.age_gate)
+    {
         return;
     }
-    let title = if name.is_empty() { parsed.world_id.clone() } else { name.to_owned() };
-    shell::inspect(s, Kind::World, &parsed.world_id, &title, tx);
+    let title = if name.is_empty() { i18n::t("ui.feed.a_world", "a world") } else { name.to_owned() };
+    // With an instance, the world panel opens on that room.
+    let target = if parsed.instance_id.is_empty() { &parsed.world_id } else { &parsed.tag };
+    shell::inspect(s, Kind::World, target, &title, tx);
 }
 
 pub fn open_group(s: &mut State, location: &str, name: &str, tx: &mut Tx) {
     if let Some(id) = parse_location(location).group_id {
-        let title = if name.is_empty() { id.clone() } else { name.to_owned() };
+        let title = if name.is_empty() { i18n::display("dialog.new_instance.access_type_group") } else { name.to_owned() };
         shell::inspect(s, Kind::Group, &id, &title, tx);
     }
 }
@@ -55,9 +60,27 @@ pub fn can_self_invite(s: &State, location: &str) -> bool {
     }
 }
 
-pub fn self_invite(s: &mut State, location: &str, tx: &mut Tx) {
-    let me = s.store.me().to_owned();
-    invites::invite_to_instance(s, location, vec![me], tx);
+fn self_invite_input(location: &str) -> Option<InstanceLaunchInput> {
+    let parsed = parse_location(location);
+    (is_real_instance(location) && !parsed.instance_id.is_empty()).then(|| InstanceLaunchInput {
+        location: format!("{}:{}", parsed.world_id, parsed.instance_id),
+        // Some instances only let in a caller who names them by this.
+        short_name: parsed.short_name,
+        mode: InstanceLaunchMode::SelfInviteOnly,
+    })
+}
+
+pub fn self_invite(s: &mut State, location: &str, _tx: &mut Tx) {
+    let Some(input) = self_invite_input(location) else { return };
+    s.backend.call(
+        "app__vrchat_instance_join",
+        move |host| async move { host.instance_launch().join(input).await },
+        |s, result, _| match result {
+            Ok(InstanceLaunchOutcome::Failed { reason }) => s.ui.toasts.error(reason),
+            Ok(_) => s.ui.toasts.success(i18n::display("message.invite.self_sent")),
+            Err(error) => s.ui.toasts.error(error),
+        },
+    );
 }
 
 /// Where an invitation would point, when the signed-in user may send one.
@@ -116,4 +139,18 @@ pub fn copy(s: &mut State, text: &str, what: &str, tx: &mut Tx) {
         "view.feed.dynamic.value_copied",
         &[("value", what)],
     ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_self_invite_carries_the_short_name_apart_from_the_instance() {
+        let input = self_invite_input("wrld_1:2~region(eu)&shortName=abcd1234").unwrap();
+        assert_eq!(input.location, "wrld_1:2~region(eu)");
+        assert_eq!(input.short_name, "abcd1234");
+        assert!(self_invite_input("wrld_1").is_none());
+        assert!(self_invite_input("private").is_none());
+    }
 }

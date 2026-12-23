@@ -1,6 +1,6 @@
 [package]
 name = "vrcx-0-gui-rune"
-version = "0.1.0"
+version = "2.35.0"
 edition = "2021"
 license.workspace = true
 description = "Rune-rendered desktop interface for VRCX-0"
@@ -14,15 +14,16 @@ name = "vrcx_0_gui_rune"
 path = "src/lib.rs"
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04", features = ["native-file-dialog"] }
 serde_json = { workspace = true }
 chrono = { workspace = true }
 regex = { workspace = true }
+iana-time-zone = "0.1.65"
 thiserror = { workspace = true }
 rune-kit = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04", features = ["markdown"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
 serde = { workspace = true, features = ["derive"] }
-tokio = { workspace = true, features = ["fs", "macros", "rt-multi-thread", "sync", "time"] }
+tokio = { workspace = true, features = ["fs", "macros", "rt-multi-thread", "signal", "sync", "time"] }
 tracing = { workspace = true }
 vrcx-0-application = { path = "../application" }
 vrcx-0-application-activity = { path = "../application-activity" }
@@ -34,13 +35,10 @@ vrcx-0-contracts = { path = "../contracts" }
 vrcx-0-core = { path = "../core" }
 vrcx-0-host-desktop = { path = "../host-desktop" }
 vrcx-0-i18n = { path = "../i18n" }
-vrcx-0-integrations = { path = "../integrations" }
 vrcx-0-mcp = { path = "../mcp" }
 vrcx-0-media = { path = "../media" }
-vrcx-0-persistence = { path = "../persistence" }
 vrcx-0-platform = { path = "../platform" }
 vrcx-0-runtime-host-desktop = { path = "../runtime-host-desktop" }
-vrcx-0-store-fjall = { path = "../store-fjall" }
 
 # Rune loads fontconfig at run time, which switches yeslogic-fontconfig-sys to `dlopen` for the
 # whole build. Slint's older fontique (in the VR overlay) has to agree or it won't compile.
@@ -48,4 +46,8 @@ vrcx-0-store-fjall = { path = "../store-fjall" }
 fontique = { version = "0.11.1", default-features = false, features = ["fontconfig-dlopen"] }
 
 [dev-dependencies]
+vrcx-0-persistence = { path = "../persistence" }
 tempfile = "3"
+
+[build-dependencies]
+tauri-winres = "0.3.7"

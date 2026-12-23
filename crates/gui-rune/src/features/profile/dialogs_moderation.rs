@@ -27,7 +27,7 @@ fn endpoint(s: &State) -> String {
 
 pub(super) fn open_group_moderation(s: &mut State) {
     s.features.profile.modal =
-        Some(Modal::GroupModeration(Quick { load: Load::Loading, ..Quick::default() }));
+        Some(Modal::GroupModeration(Box::new(Quick { load: Load::Loading, ..Quick::default() })));
     let (me, target, endpoint) =
         (s.store.me().to_owned(), s.features.profile.id.clone(), endpoint(s));
     load(
@@ -68,9 +68,9 @@ pub(super) fn open_group_moderation(s: &mut State) {
 fn ask(s: &mut State, group: String, name: String, ban: bool) {
     let who = head::name(s);
     let (action, verb) = if ban {
-        (i18n::t("ui.profile.ban", "Ban"), "ban")
+        (i18n::display("dialog.group_member_moderation.ban"), "ban")
     } else {
-        (i18n::t("ui.profile.kick", "Kick"), "kick")
+        (i18n::display("dialog.group_member_moderation.kick"), "kick")
     };
     let user = s.features.profile.id.clone();
     let title = format!("{action}: {who}");
@@ -136,9 +136,9 @@ fn group_rows(k: &Kit, dialog: &Quick, key: &str, ban: bool) -> El {
             .collect::<Vec<_>>()
             .join(" · ");
         let label = if ban {
-            i18n::t("ui.profile.ban", "Ban")
+            i18n::display("dialog.group_member_moderation.ban")
         } else {
-            i18n::t("ui.profile.kick", "Kick")
+            i18n::display("dialog.group_member_moderation.kick")
         };
         let (open_id, open_name) = (id.clone(), name.clone());
         let manage = id.clone();
@@ -207,8 +207,10 @@ pub(super) fn moderation(s: &State, k: &Kit, layer: &mut Vec<El>, dialog: &Quick
         .open(true)
         .description(head::name(s))
         .width(460.0)
-        .child(content.w_full())
-        .child(row().w_full().pt(8.0).child(manage))
+        .fit()
+        .child(super::dialogs::padded(
+            col().w_full().child(content.w_full()).child(row().w_full().pt(8.0).child(manage)),
+        ))
         .on_close(close)
         .build(k, layer);
 }

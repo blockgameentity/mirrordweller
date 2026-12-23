@@ -27,8 +27,13 @@ let
         ../Cargo.lock
         ../.cargo
         ../crates
+        # The notices shipped with the program, and what writes them.
+        ../scripts
+        ../LICENSE
+        ../LICENSES
+        ../NOTICE
+        ../DISCLAIMER.txt
         ../src-tauri
-        ../src/localization
       ];
     };
     cargoVendorDir = craneLib.vendorCargoDeps {
@@ -45,7 +50,7 @@ let
             # Cargo skips entries that start with a dot.
             postInstall = ''
               mkdir $out/.repository
-              cp -r crates themes tools vendor $out/.repository/
+              cp -r LICENSE Cargo.toml crates themes tools vendor $out/.repository/
               for crate in $out/.repository/crates/*/; do
                 name=$(basename "$crate")
                 for packaged in "$out/$name"-[0-9]*; do
@@ -81,7 +86,11 @@ craneLib.buildPackage (
     cargoArtifacts = craneLib.buildDepsOnly common;
     # Only the program itself links it.
     buildInputs = common.buildInputs ++ [ pkgs.libxkbcommon ];
+    nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.nodejs_24 ];
     postInstall = ''
+      node scripts/generate-third-party-licenses.ts --app $out/share/vrcx-0/licenses \
+        --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget}
+      cp -r LICENSE NOTICE DISCLAIMER.txt LICENSES $out/share/vrcx-0/licenses/
       wrapProgram $out/bin/vrcx-0-gui \
         --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs} \
         --suffix LD_LIBRARY_PATH : /run/opengl-driver/lib

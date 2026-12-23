@@ -25,11 +25,27 @@ fn fact(k: &Kit, label: &str, value: El) -> El {
     col().w_full().gap(2.0).child(caption(k, label)).child(value)
 }
 
-pub fn view(s: &State, k: &Kit, _layer: &mut Vec<El>, pad: f32) -> El {
+pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
     let gv = &s.features.groupview;
     let group = &gv.profile;
     let id = str_of(group, "id");
     let mut body = col().gap(16.0);
+
+    // Who is where comes first: it is what people open a group to find out.
+    let rooms = super::rooms_view::ordered(s);
+    if !rooms.is_empty() {
+        let label = i18n::display_with("dialog.group.overview.open_instances", &[("count", &rooms.len().to_string())]);
+        let all = button(k, "group-open-instances", &label, ButtonVariant::Ghost, |s, tx| {
+            load::show(s, Tab::Instances, tx);
+        });
+        let mut list = col().w_full().gap(8.0);
+        let member = str_of(&group["myMember"], "membershipStatus") == "member";
+        for (at, room) in rooms.iter().take(3).enumerate() {
+            list = list.child(super::rooms_view::card(s, k, layer, at, room, at == 0 && member));
+        }
+        let title = i18n::display("dialog.group.info.instances");
+        body = body.child(block(k, &title, (rooms.len() > 3).then_some(all), list));
+    }
 
     let description = str_of(group, "description");
     if !description.is_empty() {
@@ -37,13 +53,6 @@ pub fn view(s: &State, k: &Kit, _layer: &mut Vec<El>, pad: f32) -> El {
         body = body.child(block(k, &i18n::display("dialog.group.overview.description"), None, text));
     }
 
-    let rooms = super::instances_model::of_group(s).len();
-    if rooms > 0 {
-        let label = i18n::display_with("dialog.group.overview.open_instances", &[("count", &rooms.to_string())]);
-        body = body.child(button(k, "group-open-instances", &label, ButtonVariant::Neutral, |s, tx| {
-            load::show(s, Tab::Instances, tx);
-        }));
-    }
 
     let announcement = posts::announcement(s);
     if !str_of(announcement, "id").is_empty() || !str_of(announcement, "title").is_empty() {
@@ -108,9 +117,9 @@ fn basics(s: &State, k: &Kit) -> El {
     if !created.is_empty() {
         body = body.child(fact(k, &i18n::display("dialog.group.info.created_at"), plain(date(created))));
     }
-    if !gv.last_visited.is_empty() {
+    if let Some(last) = gv.visits.first() {
         let (id, name) = (gv.id.clone(), str_of(group, "name").to_owned());
-        let visited = button(k, "group-last-visited", &date(&gv.last_visited), ButtonVariant::Ghost, move |s, tx| {
+        let visited = button(k, "group-last-visited", &date(&last.at), ButtonVariant::Ghost, move |s, tx| {
             crate::features::invites::previous_instances(s, crate::entitydialog::Kind::Group, &id, &name, tx);
         });
         body = body.child(fact(k, &i18n::display("dialog.group.info.last_visited"), row().w_full().child(visited)));

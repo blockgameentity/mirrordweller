@@ -170,6 +170,7 @@
             "title": "你說的「{query}」是哪一位？",
             "description": "紀錄裡有好幾個人符合這個名字。選一位，助手就能查對人。",
             "friend": "好友",
+            "encounters_one": "遇見過 {count} 次",
             "encounters_other": "遇見過 {count} 次",
             "last_seen": "最近見到：{date}",
             "required": "請選擇一位，或者略過。",
@@ -1315,12 +1316,15 @@
         "filter_groups": "篩選群組",
         "filter_instances": "篩選房間",
         "filter_no_results": "沒有符合的項目",
+        "group_instances": "活躍的群組房間",
         "self_more_actions": "更多",
         "switch_account": "切換帳號",
         "favorite": "收藏",
         "same_instance": "在同個房間",
         "you_are_here": "你在這裡",
+        "visited_minutes_ago_one": "1 分鐘前來過",
         "visited_minutes_ago_other": "{count} 分鐘前來過",
+        "visited_hours_ago_one": "1 小時前來過",
         "visited_hours_ago_other": "{count} 小時前來過",
         "visited_at": "上次進入：{time}",
         "online": "線上",
@@ -1347,6 +1351,8 @@
             "group_by_instance": "將同一房間的好友分組",
             "split_favorite_friends": "收藏好友依群組顯示",
             "compact_rows": "緊湊好友列表",
+            "hide_empty_group_instances": "隱藏空的群組房間",
+            "hide_empty_group_instances_description": "在群組分頁和導覽卡片中隱藏沒有玩家的群組房間。",
             "show_grouped_friends": "同房好友也顯示在其他列表",
             "same_instance_above_favorites": "“同一房間”排在“收藏”前",
             "sort_secondary": "其次依據",
@@ -1681,6 +1687,7 @@
                 "start": "開始",
                 "end": "結束",
                 "game_log_is_disabled": "已關閉遊戲紀錄的儲存功能",
+                "showing_summary_one": "顯示 <b>{shown}</b> / <b>{count}</b> 筆遊戲日誌",
                 "showing_summary_other": "顯示 <b>{shown}</b> / <b>{count}</b> 筆遊戲紀錄"
             },
             "success": {
@@ -1873,8 +1880,11 @@
                 "discover": "發現",
                 "shuffle": "換一批",
                 "rooms": "{count} 個房間",
+                "friends_here_one": "{count} 位好友在此",
                 "friends_here_other": "{count} 位好友在此",
+                "friends_visited_one": "7 天內 {count} 位好友來過",
                 "friends_visited_other": "7 天內 {count} 位好友來過",
+                "friends_visited_short_one": "7 天 · {count} 位好友",
                 "friends_visited_short_other": "7 天 · {count} 位好友",
                 "empty": "暫時沒有可顯示的世界"
             },
@@ -2285,6 +2295,7 @@
             "label": {
                 "friend_details_are_already_loaded": "好友詳細資訊已載入",
                 "shared_connections_are_opted_out_for_the_current_account": "這個帳號已選擇不分享共同連線",
+                "showing_summary_one": "顯示 <b>{shown}</b> / <b>{count}</b> 位好友",
                 "showing_summary_other": "顯示 <b>{shown}</b> / <b>{count}</b> 位好友",
                 "friend": "個好友",
                 "try_turning_off_favorites_only_or_broadening_the_search_query": "請關閉僅收藏，或放寬搜尋條件。",
@@ -2871,6 +2882,7 @@
                     "name_separator": "、",
                     "with_names": "與 {names}",
                     "with_names_more": "與 {names} 等 {total} 人",
+                    "with_count_one": "另有 {count} 人",
                     "with_count_other": "與 {count} 位同伴",
                     "in_room": "同房 {count} 人",
                     "stayed": "停留 {duration}"
@@ -3235,7 +3247,9 @@
             "interface": {
                 "navigation": {
                     "header": "導覽",
-                    "show_new_dashboard_button": "顯示新儀表板按鈕"
+                    "show_new_dashboard_button": "顯示新儀表板按鈕",
+                    "show_group_instance_cards": "顯示群組房間卡片",
+                    "show_group_instance_cards_description": "將你的群組目前開放的房間以卡片形式顯示在導覽側邊欄中。"
                 },
                 "lists_tables": {
                     "header": "清單與表格"
@@ -4592,9 +4606,13 @@
             "journey": {
                 "alone": "獨自一人",
                 "open_in_screenshots": "查看全部截圖",
+                "others_count_one": "另有 {count} 人",
                 "others_count_other": "另有 {count} 人",
+                "world_count_one": "{count} 個世界",
                 "world_count_other": "{count} 個世界",
+                "friend_count_one": "{count} 位好友",
                 "friend_count_other": "{count} 位好友",
+                "photo_count_one": "{count} 張截圖",
                 "photo_count_other": "{count} 張截圖",
                 "empty": {
                     "title": "還沒有造訪紀錄",
@@ -5508,6 +5526,15 @@
                 "uncompressed_size": "未壓縮容量",
                 "texture_memory": "貼圖容量",
                 "analysis_loading": "正在取得詳細效能分析",
+                "ranks": {
+                    "Excellent": "極佳",
+                    "Good": "良好",
+                    "Medium": "中等",
+                    "Poor": "差",
+                    "VeryPoor": "極差"
+                },
+                "pc_rules": "PC 效能規則",
+                "mobile_rules": "Android / iOS 效能規則",
                 "analysis_pending": "詳細效能分析尚未完成。請重新整理角色資料後再試一次。",
                 "analysis_unavailable": "此平台沒有可用的詳細效能分析。",
                 "yes": "是",
@@ -5929,13 +5956,13 @@
             "access_type_invite": "邀請",
             "group_access_type": "群組開放權限",
             "group_access_type_members": "成員",
-            "group_access_type_plus": "成員+",
+            "group_access_type_plus": "群組+",
             "group_access_type_public": "公開",
             "minimum_avatar_performance": "角色性能評級限制",
             "minimum_avatar_performance_none": "無限制",
-            "minimum_avatar_performance_poor": "Poor",
-            "minimum_avatar_performance_medium": "Medium",
-            "minimum_avatar_performance_good": "Good",
+            "minimum_avatar_performance_poor": "差",
+            "minimum_avatar_performance_medium": "中等",
+            "minimum_avatar_performance_good": "良好",
             "region": "地區",
             "region_usw": "美國西部",
             "region_use": "美國東部",
@@ -5992,6 +6019,7 @@
                 "furry": "獸圈",
                 "horror": "恐怖",
                 "karaoke": "唱歌",
+                "liminal": "閾限空間",
                 "meme": "迷因",
                 "military": "軍事",
                 "newcomer_friendly": "新手友善",

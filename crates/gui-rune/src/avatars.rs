@@ -43,56 +43,6 @@ pub fn tag_color(tag_name: &str) -> &'static TagColor {
     &TAG_COLORS[index]
 }
 
-/// `resolveMyAvatarTagBadgeStyle`: a custom colour wins, with its alpha
-/// stripped from the text colour.
-#[must_use]
-pub fn tag_badge_style(custom_color: Option<&str>, tag: &str) -> (String, String) {
-    match custom_color.filter(|color| !color.is_empty()) {
-        Some(color) => (color.to_owned(), strip_alpha_from_oklch(color)),
-        None => {
-            let color = tag_color(tag);
-            (color.bg.to_owned(), color.text.to_owned())
-        }
-    }
-}
-
-/// `/\/ [\d.]+\)$/` replaced with `)`: `oklch(0.5 0.1 20 / 0.4)` becomes
-/// `oklch(0.5 0.1 20)`. Text without that suffix is untouched.
-#[must_use]
-pub fn strip_alpha_from_oklch(color: &str) -> String {
-    let Some(stripped) = color.strip_suffix(')') else {
-        return color.to_owned();
-    };
-    let Some(slash) = stripped.rfind('/') else {
-        return color.to_owned();
-    };
-    let alpha = stripped[slash + 1..].trim();
-    let is_alpha = !alpha.is_empty()
-        && alpha
-            .chars()
-            .all(|c| c.is_ascii_digit() || c == '.')
-        && stripped[..slash].ends_with(' ');
-    if !is_alpha {
-        return color.to_owned();
-    }
-    format!("{})", stripped[..slash].trim_end())
-}
-
-/// `MY_AVATAR_TAG_BADGE_CLASS_NAME`.
-pub const MY_AVATAR_TAG_BADGE_CLASS_NAME: &str = "rounded-sm px-1 py-0 text-xs leading-tight";
-
-/// `resolveMyAvatarPerformanceLabel`: `-` when unset.
-#[must_use]
-pub fn performance_label(value: Option<&str>) -> &str {
-    value.filter(|v| !v.is_empty()).unwrap_or("-")
-}
-
-/// `resolveMyAvatarActionDisabled`: no id, or an in-flight update.
-#[must_use]
-pub fn action_disabled(id: Option<&str>, is_updating: bool) -> bool {
-    is_updating || id.filter(|id| !id.is_empty()).is_none()
-}
-
 /// The platforms an avatar ships for.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Platforms {
@@ -258,42 +208,6 @@ mod tests {
             assert!(names.insert(color.name));
         }
         assert_eq!(names.len(), 8);
-    }
-
-    #[test]
-    fn alpha_is_stripped_from_custom_tag_colours() {
-        assert_eq!(strip_alpha_from_oklch("oklch(0.5 0.1 20 / 0.4)"), "oklch(0.5 0.1 20)");
-        assert_eq!(strip_alpha_from_oklch("oklch(0.5 0.1 20)"), "oklch(0.5 0.1 20)");
-        // Non-numeric alpha stays.
-        assert_eq!(strip_alpha_from_oklch("oklch(0.5 0.1 20 / var(--a))"), "oklch(0.5 0.1 20 / var(--a))");
-        assert_eq!(strip_alpha_from_oklch("#fff"), "#fff");
-        assert_eq!(strip_alpha_from_oklch(""), "");
-        assert_eq!(strip_alpha_from_oklch("a / )"), "a / )");
-    }
-
-    #[test]
-    fn a_custom_colour_wins_over_the_palette() {
-        let (bg, text) = tag_badge_style(Some("oklch(0.5 0.1 20 / 0.4)"), "favorite");
-        assert_eq!(bg, "oklch(0.5 0.1 20 / 0.4)");
-        assert_eq!(text, "oklch(0.5 0.1 20)");
-        let (bg, text) = tag_badge_style(None, "favorite");
-        assert_eq!(bg, tag_color("favorite").bg);
-        assert_eq!(text, tag_color("favorite").text);
-        // An empty custom colour falls back too.
-        let (bg, _) = tag_badge_style(Some(""), "favorite");
-        assert_eq!(bg, tag_color("favorite").bg);
-    }
-
-    #[test]
-    fn labels_and_disabled_states() {
-        assert_eq!(performance_label(Some("Poor")), "Poor");
-        assert_eq!(performance_label(None), "-");
-        assert_eq!(performance_label(Some("")), "-");
-        assert!(!action_disabled(Some("avtr_1"), false));
-        assert!(action_disabled(Some("avtr_1"), true));
-        assert!(action_disabled(None, false));
-        assert!(action_disabled(Some(""), false));
-        assert_eq!(MY_AVATAR_TAG_BADGE_CLASS_NAME, "rounded-sm px-1 py-0 text-xs leading-tight");
     }
 
     #[test]

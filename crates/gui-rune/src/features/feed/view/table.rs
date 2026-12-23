@@ -1,11 +1,11 @@
 //! The table: a column per field, sortable while searching, resizable and paged.
 
 use rune::{El, ScrollSpec, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, IconButton, Kit, Menu, MenuItem, Select, Spinner};
+use rune_kit::{IconButtonVariant, Button, ButtonVariant, IconButton, Kit, Menu, Select, Spinner};
 
 use super::super::control;
 use super::super::details;
-use super::super::layout::{Col, TableLayout};
+use super::super::layout::{self, Col, TableLayout};
 use super::super::names;
 use super::super::prefs;
 use super::super::row::Row;
@@ -13,16 +13,17 @@ use super::super::time;
 use super::menus;
 use super::{detail, head, list, now_ms, summary};
 use crate::state::State;
+use crate::ui::table_layout::menu as columns_menu;
 use crate::ui::icons;
-use crate::i18n;
+use crate::{i18n, shell};
 
 const DEFAULT_PAGE: usize = 20;
 
 fn default_width(column: Col) -> f32 {
     match column {
-        Col::Date => 130.0,
-        Col::Person => 170.0,
-        Col::Type => 100.0,
+        Col::Date => 96.0,
+        Col::Person => 130.0,
+        Col::Type => 86.0,
         Col::Detail => 260.0,
     }
 }
@@ -50,7 +51,7 @@ pub(super) fn sorting(s: &State) -> Option<(Col, bool)> {
     s.features.feed.main.query.is_search().then_some(s.features.feed.prefs.table.sort).flatten()
 }
 
-fn sorted<'a>(s: &'a State) -> Vec<&'a Row> {
+fn sorted(s: &State) -> Vec<&Row> {
     let mut rows: Vec<&Row> = s.features.feed.main.rows.iter().collect();
     if let Some((column, descending)) = sorting(s) {
         match column {
@@ -128,7 +129,8 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
         let chevron = if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
         let row_id = id.clone();
         IconButton::new(chevron)
-            .label(i18n::t("ui.feed.details", "Details"))
+            .variant(IconButtonVariant::GhostMuted)
+            .label(i18n::display("dialog.avatar.info.sections.details"))
             .on_press(move |s: &mut State| details::toggle(s, &row_id))
             .build(k)
             .key(format!("feed-expand-{id}"))
@@ -160,7 +162,8 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
                 .truncate(),
             Col::Person => {
                 let (user, title) = (item.user_id.clone(), name.clone());
-                text(name.clone())
+                let who = item.user_id.clone();
+                let press = text(name.clone())
                     .key(format!("feed-who-{id}"))
                     .font(k.ty.ui_medium)
                     .color(k.c.text_base)
@@ -170,7 +173,8 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
                     .hover_fill(k.c.hover)
                     .on_press_tx(move |s: &mut State, tx| {
                         super::super::actions::open_person(s, &user, &title, tx);
-                    })
+                    });
+                shell::person_hover(press, format!("feed-who-{id}"), &who)
             }
             Col::Type => row()
                 .gap(4.0)
@@ -186,14 +190,15 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
         };
         line = line.child(sized(row().px(6.0).items_center().child(content), layout, column));
     }
-    let line = line.child(
+    let more =
         IconButton::new(&icons::ELLIPSIS)
-            .label(i18n::display("nav_tooltip.more"))
-            .help(i18n::display("nav_tooltip.more"))
+            .variant(IconButtonVariant::GhostMuted)
+            .label(i18n::display("accessibility.more"))
+            .help(i18n::display("accessibility.more"))
             .on_press_tx(move |s: &mut State, tx| menus::open_here(s, None, &more_row, tx))
             .build(k)
-            .key(format!("feed-more-{id}")),
-    );
+            .key(format!("feed-more-{id}"));
+    let line = line.child(row().w(28.0).center().child(more));
     col()
         .key(format!("feed-table-entry-{id}"))
         .w_full()
@@ -260,80 +265,11 @@ fn footer(s: &State, k: &Kit, layer: &mut Vec<El>, page: usize, pages: usize) ->
 }
 
 /// The column checklist, the lock and the reset, shared by both menus.
-pub fn options(s: &State, mut menu: Menu) -> Menu {
-    let layout = &s.features.feed.prefs.table;
-    let visible = layout.visible().count();
-    menu = menu.group_label(i18n::display("table.label.columns"));
-    for column in layout.order.clone() {
-        let on = !layout.hidden.contains(&column);
-        menu = menu.item(
-            MenuItem::new(column.label())
-                .checked(on)
-                .disabled(on && visible == 1)
-                .on_select_tx(move |s: &mut State, _| {
-                    s.features.feed.menu = None;
-                    change(s, |layout| layout.toggle(column));
-                }),
-        );
-    }
-    menu.separator()
-        .item(
-            MenuItem::new(i18n::display("table.label.lock_column_order"))
-                .checked(layout.locked)
-                .on_select_tx(|s: &mut State, _| {
-                    s.features.feed.menu = None;
-                    change(s, |layout| layout.locked = !layout.locked);
-                }),
-        )
-        .item(MenuItem::new(i18n::display("table.action.reset_columns")).on_select_tx(
-            |s: &mut State, _| {
-                s.features.feed.menu = None;
-                change(s, |layout| {
-                    let size = layout.page_size;
-                    *layout = TableLayout { page_size: size, ..TableLayout::default() };
-                });
-            },
-        ))
-}
-
-fn entry(label: &str, run: impl Fn(&mut State) + 'static) -> MenuItem {
-    MenuItem::new(i18n::display(label)).on_select_tx(move |s: &mut State, _| {
-        s.features.feed.menu = None;
-        run(s);
-    })
+pub fn options(s: &State, menu: Menu) -> Menu {
+    columns_menu::options(layout::Menu, s, menu)
 }
 
 /// The menu of one column's heading.
-pub fn header_menu(s: &State, mut menu: Menu, column: Col) -> Menu {
-    if s.features.feed.main.query.is_search() && column.sortable() {
-        menu = menu
-            .item(entry("table.action.sort_ascending", move |s| {
-                set_sort(s, Some((column, false)));
-            }))
-            .item(entry("table.action.sort_descending", move |s| {
-                set_sort(s, Some((column, true)));
-            }))
-            .item(entry("table.action.clear_sort", |s| set_sort(s, None)))
-            .separator();
-    }
-    let layout = &s.features.feed.prefs.table;
-    menu = menu
-        .item(
-            entry("table.action.move_column_left", move |s| {
-                change(s, |layout| layout.shift(column, -1));
-            })
-            .disabled(layout.locked),
-        )
-        .item(
-            entry("table.action.move_column_right", move |s| {
-                change(s, |layout| layout.shift(column, 1));
-            })
-            .disabled(layout.locked),
-        )
-        .item(
-            entry("table.action.hide_column", move |s| change(s, |layout| layout.toggle(column)))
-                .disabled(layout.visible().count() == 1),
-        )
-        .separator();
-    options(s, menu)
+pub fn header_menu(s: &State, menu: Menu, column: Col) -> Menu {
+    columns_menu::header(layout::Menu, s, menu, column.id())
 }

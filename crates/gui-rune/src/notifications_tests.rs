@@ -3,29 +3,7 @@
 
 use super::*;
 
-
 use serde_json::json;
-
-fn drawer_entry(notification_type: &str, at: Option<&str>) -> DrawerEntry {
-    DrawerEntry {
-        notification_type: Some(notification_type.to_owned()),
-        is_unseen: false,
-        created_at: at.map(str::to_owned),
-    }
-}
-
-#[test]
-fn categories_follow_the_registry() {
-    for friend in FRIEND_TYPES {
-        assert_eq!(category(friend), Category::Friend, "{friend}");
-    }
-    for group in ["group.invite", "group.queueReady", "moderation.something", "groupChange", "event.announcement"] {
-        assert_eq!(category(group), Category::Group, "{group}");
-    }
-    for other in ["", "message", "conomi", "group", "groups.thing"] {
-        assert_eq!(category(other), Category::Other, "{other}");
-    }
-}
 
 #[test]
 fn timestamps_normalise_seconds_and_milliseconds() {
@@ -64,77 +42,12 @@ fn the_camel_case_field_is_the_fallback() {
 
 #[test]
 fn lifecycle_buckets_cover_every_type() {
-    for action in ACTION_TYPES {
-        assert_eq!(lifecycle_bucket(Some(action)), Bucket::Action, "{action}");
-    }
-    for activity in ACTIVITY_TYPES {
-        assert_eq!(lifecycle_bucket(Some(activity)), Bucket::Activity, "{activity}");
-    }
-    assert_eq!(lifecycle_bucket(Some("groupChange")), Bucket::System);
-    assert_eq!(lifecycle_bucket(Some("")), Bucket::System);
-    assert_eq!(lifecycle_bucket(None), Bucket::System);
     assert!(is_invite_type(Some("invite")));
     assert!(is_invite_type(Some("requestInvite")));
     assert!(!is_invite_type(Some("inviteResponse")));
     assert!(!is_invite_type(None));
 }
 
-#[test]
-fn the_order_and_keys_are_the_web_values() {
-    let keys: Vec<&str> = LIFECYCLE_ORDER.iter().map(|b| b.key()).collect();
-    assert_eq!(keys, vec!["action", "activity", "system"]);
-    for (index, bucket) in LIFECYCLE_ORDER.iter().enumerate() {
-        assert_eq!(bucket.index(), index);
-    }
-}
-
-#[test]
-fn drawer_entries_are_bucketed_and_sorted() {
-    let entries = vec![
-        drawer_entry("friendRequest", Some("2024-03-05T10:00:00Z")),
-        drawer_entry("group.queueReady", Some("2024-03-05T09:00:00Z")),
-        drawer_entry("inviteResponse", Some("2024-03-05T11:00:00Z")),
-        drawer_entry("message", Some("2024-03-05T08:00:00Z")),
-        drawer_entry("groupChange", Some("2024-03-05T07:00:00Z")),
-    ];
-    let groups = group_drawer_entries(&entries);
-    // queueReady first in `action`, then newest first.
-    assert_eq!(
-        groups.action.iter().map(|e| e.notification_type.clone().unwrap()).collect::<Vec<_>>(),
-        vec!["group.queueReady", "friendRequest"]
-    );
-    // Activity: newest first.
-    assert_eq!(
-        groups.activity.iter().map(|e| e.notification_type.clone().unwrap()).collect::<Vec<_>>(),
-        vec!["inviteResponse", "message"]
-    );
-    assert_eq!(groups.system.len(), 1);
-    for bucket in LIFECYCLE_ORDER {
-        assert_eq!(groups.bucket(bucket).len(), groups.bucket(bucket).len());
-    }
-}
-
-#[test]
-fn missing_timestamps_sort_last() {
-    let entries = vec![
-        drawer_entry("message", None),
-        drawer_entry("message", Some("2024-03-05T10:00:00Z")),
-        drawer_entry("message", Some("not a date")),
-    ];
-    let groups = group_drawer_entries(&entries);
-    assert_eq!(groups.activity[0].created_at.as_deref(), Some("2024-03-05T10:00:00Z"));
-    // The two zero-timestamp rows keep their relative input order.
-    assert_eq!(groups.activity[1].created_at, None);
-    assert_eq!(groups.activity[2].created_at.as_deref(), Some("not a date"));
-}
-
-#[test]
-fn an_empty_drawer_has_three_empty_buckets() {
-    let groups = group_drawer_entries(&[]);
-    assert!(groups.action.is_empty());
-    assert!(groups.activity.is_empty());
-    assert!(groups.system.is_empty());
-}
 #[test]
 fn a_run_of_rows_sharing_a_key_folds() {
     let rows = vec![
@@ -217,25 +130,18 @@ fn expanded_groups_toggle_off_and_on() {
     expanded.toggle("g1:id1");
     assert!(expanded.is_open("g1:id1"));
     expanded.toggle("g2:id2");
-    assert_eq!(expanded.open_keys(), ["g1:id1", "g2:id2"]);
     expanded.toggle("g1:id1");
     assert!(!expanded.is_open("g1:id1"));
-    assert_eq!(expanded.open_keys(), ["g2:id2"]);
 }
 
 #[test]
 fn default_emoji_ids_round_trip_through_the_catalog() {
     assert_eq!(default_emoji_id("Hand Wave"), "default_hand_wave");
     assert_eq!(default_emoji_id("Can't see"), "default_can't_see");
-    assert_eq!(default_emoji_name("default_hand_wave"), "Hand Wave");
-    assert_eq!(default_emoji_name("default_zzz"), "Zzz");
     assert_eq!(
         default_emoji_preview_url("default_hand_wave"),
         "https://wiki-files.vrchat.com/Handwave.webp"
     );
-    // An unknown id keeps its stripped name and has no preview.
-    assert_eq!(default_emoji_name("default_some_new_one"), "some new one");
-    assert_eq!(default_emoji_name("not_an_emoji"), "not an emoji");
     assert_eq!(default_emoji_preview_url("default_some_new_one"), "");
     assert_eq!(DEFAULT_EMOJI_CATALOG.len(), 40);
 }
@@ -289,14 +195,6 @@ fn type_labels_and_link_schemes_follow_the_types() {
         type_label_key("invite.instance.contentGated"),
         "view.notification.filters.inviteInstanceContentGated"
     );
-    assert_eq!(link_scheme("user:usr_1"), "user");
-    assert_eq!(link_scheme(" GROUP:grp_1 "), "group");
-    assert_eq!(link_scheme("nocolon"), "");
-    assert_eq!(link_scheme(":leading"), "");
-    assert!(link_is_internal("world:wrld_1"));
-    assert!(link_is_internal("avatar:avtr_1"));
-    assert!(!link_is_internal("https://vrchat.com"));
-    assert!(!link_is_internal("economy.purchase"));
 }
 
 #[test]

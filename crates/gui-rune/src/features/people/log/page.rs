@@ -1,15 +1,16 @@
 //! The history table and the controls above it.
 
-use rune::{Align, El, Icon, Key, TextEdit, Tx, col, el, icon, row, spacer, text};
+use rune::{Align, El, Icon, Key, TextEdit, Tx, col, icon, row, spacer, text};
 use rune_kit::{
-    Button, ButtonVariant, Cell, IconButton, IconButtonVariant, Kit, Spinner, Table, TableColumn,
+    Button, ButtonVariant, Cell, IconButton, IconButtonVariant, Kit, Spinner, TableColumn,
     TextInput,
 };
 
 use super::model::Entry;
 use super::{Columns, data, menus, name_of};
 use crate::entitydialog::Kind;
-use crate::features::people::grid::{self, Layout};
+use crate::ui::table_layout::kit::{self, Persisted};
+use crate::ui::table_layout::menu as columns_menu;
 use crate::features::people::grid_menu;
 use crate::i18n;
 use crate::state::State;
@@ -25,15 +26,15 @@ pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         .on_press(|s: &mut State| data::load(s, false))
         .build(k)
         .key("log-refresh");
-    vec![refresh, grid_menu::columns::<Columns>(s, k, layer)]
+    vec![refresh, grid_menu::columns(Columns, s, k, layer)]
 }
 
 fn search(s: &State, k: &Kit) -> El {
-    TextInput::new(&s.features.people.log.search)
+    let edit = &s.features.people.log.search;
+    let mut input = TextInput::new(edit)
         .placeholder(i18n::display("view.friend_log.search_placeholder"))
         .label(i18n::display("view.friend_log.search_placeholder"))
         .leading_icon(&icons::SEARCH)
-        .clear_button()
         .width(Some(240.0))
         // Enter searches; emptying the field goes back to the full history.
         .on_key(|s: &mut State, event, _tx| {
@@ -51,9 +52,13 @@ fn search(s: &State, k: &Kit) -> El {
                 log.query.clear();
                 data::load(s, false);
             }
-        })
-        .build(k)
+        });
+    if !edit.text.is_empty() {
+        input = input.clear_button();
+    }
+    input
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.people.log.search })
+        .build(k)
         .key("log-search")
 }
 
@@ -81,7 +86,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         _ => body(s, k),
     };
     let anchors = [
-        grid_menu::header::<Columns>(s, k, layer, if log.searching() { Columns::SORTABLE } else { &[] }),
+        columns_menu::kit_header(Columns, s).build(k, layer),
         menus::entry(s, k, layer),
     ];
     let detail = (!log.detail.is_empty()).then(|| {
@@ -143,6 +148,15 @@ fn body(s: &State, k: &Kit) -> El {
                 .color(k.c.text_muted),
         );
     }
+    if log.window_before.is_some() {
+        footer = footer.child(
+            Button::new(i18n::t("ui.people.back_to_latest", "Back to latest"))
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut State| data::load(s, false))
+                .build(k)
+                .key("log-latest"),
+        );
+    }
     if log.has_more && !log.loading_older {
         footer = footer.child(
             Button::new(i18n::display("common.load_more"))
@@ -180,13 +194,21 @@ fn change(k: &Kit, before: &str, after: El) -> [El; 3] {
 }
 
 fn person(s: &State, k: &Kit, entry: &Entry) -> El {
-    let name = text(name_of(s, entry)).font(k.ty.ui).color(k.c.text_base).truncate();
+    let shown = name_of(s, entry);
+    let name = text(shown.clone()).font(k.ty.ui).color(k.c.text_base).truncate();
     let cell = row().w_full().gap(6.0).items_center();
+    // A change can be cut short in a narrow window, so hovering says all of it.
     match entry.r#type.as_str() {
-        "DisplayName" => cell.children(change(k, &entry.previous_display_name, name)),
+        "DisplayName" => cell
+            .help(format!("{} → {shown}", entry.previous_display_name))
+            .children(change(k, &entry.previous_display_name, name)),
         "TrustLevel" => {
             let new = text(entry.trust_level.clone()).font(k.ty.ui).color(k.c.text_base);
-            cell.child(name).child(el().w(6.0)).children(change(k, &entry.previous_trust_level, new))
+            let (before, after) = (&entry.previous_trust_level, &entry.trust_level);
+            // The old rank gives way before the name does.
+            cell.help(format!("{shown}: {before} → {after}"))
+                .child(name.min_w(64.0))
+                .children(change(k, before, new))
         }
         _ => cell.child(name),
     }
@@ -196,13 +218,16 @@ fn delete_button(s: &State, k: &Kit, entry: &Entry) -> El {
     let key = entry.key();
     let busy = s.features.people.log.deleting.as_ref() == Some(&key);
     let id = key.clone();
-    IconButton::new(&icons::TRASH2)
+    let quick = crate::shell::shift_held(s);
+    let button = IconButton::new(if quick { &icons::X } else { &icons::TRASH2 })
         .variant(IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.delete"))
         .help(i18n::t("ui.people.delete_hint", "Delete (Shift-click to skip the question)"))
         .disabled(busy || s.features.people.log.load == Load::Loading)
         .on_press_tx(move |s: &mut State, tx| ask_delete(s, &id, tx))
-        .build(k)
+        .build(k);
+    let button = if quick { button.color(k.c.danger.icon) } else { button };
+    button
         .key(format!("log-delete-{key}"))
 }
 
@@ -231,7 +256,7 @@ pub fn ask_delete(s: &mut State, key: &str, tx: &mut Tx) {
 fn cell(s: &State, k: &Kit, at: usize, column: &str) -> Cell {
     let Some(entry) = s.features.people.log.row(at) else { return Cell::text("") };
     match column {
-        "created_at" => Cell::text(crate::feedtime::exact_time(Some(&entry.created_at), true)).muted(),
+        "created_at" => Cell::text(crate::features::people::host::when(&entry.created_at)).muted(),
         "type" => Cell::el(
             row()
                 .gap(6.0)
@@ -254,14 +279,11 @@ fn open_person(s: &mut State, key: &str, tx: &mut Tx) {
 fn table(s: &State, k: &Kit) -> El {
     let kit = k.clone();
     let searching = s.features.people.log.searching();
-    let mut table = grid::wire::<Columns>(
-        Table::new(
-            |s: &State| &s.features.people.log.grid.table,
-            |s: &mut State| &mut s.features.people.log.grid.table,
-            |s: &State| s.features.people.log.shown.len(),
-            |s: &State, i| s.features.people.log.row(i).map_or_else(String::new, Entry::key).into(),
-        ),
+    let mut table = kit::table(
+        Columns,
         s,
+        |s: &State| s.features.people.log.shown.len(),
+        |s: &State, i| s.features.people.log.row(i).map_or_else(String::new, Entry::key),
     )
     .name(i18n::display("table.friendLog.action"))
     .cell(move |s: &State, i, id| cell(s, &kit, i, id))
@@ -285,18 +307,25 @@ fn table(s: &State, k: &Kit) -> El {
         el
     })
     .on_open(open_person);
-    for id in Columns::COLUMNS {
-        let base = TableColumn::new(*id, if *id == "action" { String::new() } else { Columns::label(id) });
+    for id in Columns.format().columns {
+        let base = TableColumn::new(*id, if *id == "action" { String::new() } else { Columns.label(id) });
         let column = match *id {
-            "created_at" => base.width(170.0).min(110.0),
-            "type" => base.width(190.0).min(120.0),
-            "displayName" => base.width(280.0).flex(1.0).min(160.0),
-            _ => base.width(56.0).resizable(false).align(Align::End),
+            "created_at" => base.width(136.0).min(132.0),
+            "type" => {
+                let keys: Vec<String> = super::model::GROUPS
+                    .iter()
+                    .flat_map(|(_, kinds)| kinds)
+                    .map(|kind| format!("view.friend_log.filters.{kind}"))
+                    .collect();
+                base.width(kit::width_for(178.0, keys.iter().map(String::as_str), 7.0, 30.0)).min(120.0)
+            }
+            "displayName" => base.width(182.0).flex(1.0).min(160.0),
+            _ => base.width(48.0).resizable(false).align(Align::End),
         };
         // Paged history is always newest first; only search results re-sort.
-        let column = if searching && Columns::SORTABLE.contains(id) { column.sortable() } else { column };
+        let column = if searching && Columns.format().sortable.contains(id) { column.sortable() } else { column };
         table = table.column(column);
     }
-    table.build(s, k)
+    table.build(s, k).grow(1.0).min_h(0.0)
 }
 

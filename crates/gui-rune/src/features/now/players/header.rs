@@ -1,12 +1,13 @@
 //! The instance above the table: the world, who made it, how full and how long.
 
-use rune::{El, SurfaceFit, col, el, icon, row, text};
-use rune_kit::{Dialog, Kit};
+use rune::{El, col, icon, row, text};
+use rune_kit::Kit;
 
 use super::model::elapsed;
-use super::rows;
+use super::{preview, rows};
 use crate::entitydialog::Kind;
 use crate::features::now::{info, labels, parts};
+use crate::features::worldview::hover_card;
 use crate::i18n::display;
 use crate::location::parse_location;
 use crate::state::State;
@@ -20,6 +21,7 @@ fn link(k: &Kit, key: &str, label: String, kind: Kind, id: String) -> El {
         .font(k.ty.small_medium)
         .color(k.c.text_base)
         .truncate()
+        .role("button")
         .focusable(true)
         .label(name.clone())
         .on_press_tx(move |s: &mut State, tx| parts::inspect(s, kind, &id, &name, tx))
@@ -64,7 +66,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
     let picture = if full_image.is_empty() {
         picture
     } else {
-        picture.focusable(true).label(name.clone()).on_press(move |s: &mut State| {
+        picture.role("button").focusable(true).label(name.clone()).on_press(move |s: &mut State| {
             s.features.now.players.preview = Some(full_image.clone());
         })
     };
@@ -74,7 +76,8 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
         title = title.child(icon(&icons::HOUSE, 14.0).color(k.c.icon_muted));
     }
     let target = if parsed.is_real_instance && !location.is_empty() { location } else { world_id };
-    title = title.child(link(k, "players-world", name.clone(), Kind::World, target.to_owned()));
+    let world_link = link(k, "players-world", name.clone(), Kind::World, target.to_owned());
+    title = title.child(hover_card(world_link, "players-world", world_id));
     if let Some(world) = world {
         if !world.author_name.is_empty() {
             let author = link(k, "players-author", world.author_name.clone(), Kind::User, world.author_id.clone());
@@ -99,10 +102,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
 
     let mut instance = row().gap(8.0).items_center().w_full();
     instance = instance.child(quiet(k, labels::access(location)));
-    let region = labels::region(location);
-    if !region.is_empty() {
-        instance = instance.child(quiet(k, region));
-    }
+    instance = instance.children(crate::ui::region_badge(k, labels::region(location)));
     if let Some(group) = labels::group(s, location) {
         let id = parsed.group_id.clone().unwrap_or_default();
         instance = instance.child(link(k, "players-group-name", group, Kind::Group, id));
@@ -117,7 +117,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
     if let Some(description) = world.map(|w| w.description.as_str()).filter(|d| !d.is_empty() && *d != name) {
         let body = quiet(k, description.to_owned()).key("players-description").w_full();
         let body = if players.description_open { body.wrap() } else { body.truncate() };
-        middle = middle.child(body.focusable(true).label(description.to_owned()).on_press(|s: &mut State| {
+        middle = middle.child(body.role("button").focusable(true).label(description.to_owned()).on_press(|s: &mut State| {
             s.features.now.players.description_open = !s.features.now.players.description_open;
         }));
     }
@@ -153,18 +153,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
     }
 
     if let Some(url) = &players.preview {
-        let pixels = s.ui.images.get(&s.backend, url, 640.0);
-        let image = match pixels {
-            Some(pixels) => el().w_full().h(360.0).radius(8.0).pixels_fit(&pixels, SurfaceFit::Fit),
-            None => el().w_full().h(360.0).center().child(rune_kit::Spinner::new().build(k)),
-        };
-        Dialog::new("players-preview", name)
-            .open(true)
-            .width(680.0)
-            .fit()
-            .child(image)
-            .on_close(|s: &mut State| s.features.now.players.preview = None)
-            .build(k, layer);
+        preview::full_screen(s, k, layer, url);
     }
 
     Some(

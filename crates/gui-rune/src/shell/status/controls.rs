@@ -10,6 +10,7 @@ use super::{open_menu, segment, stored_clocks};
 use crate::i18n;
 use crate::shell::{config, slice};
 use crate::state::State;
+use vrcx_0_host_desktop::host_capabilities::current_host_capabilities;
 use crate::statusbar::format_clock_label;
 use crate::ui::{Confirm, icons};
 
@@ -90,7 +91,12 @@ pub(super) fn zoom(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .role("button")
         .focusable(true)
         .hover_fill(k.c.hover)
-        .on_press(|s: &mut State| s.ui.toggle("shell-zoom"));
+        .on_press_tx(|s: &mut State, tx| {
+            s.ui.toggle("shell-zoom");
+            // The keyboard goes into the popover with it.
+            let ring = tx.focus_visible();
+            tx.focus_when_shown("zoom-out", ring);
+        });
     let mut popover = Popover::new("shell-zoom")
         .label(title)
         .trigger(trigger)
@@ -267,11 +273,11 @@ pub(super) fn widget_call(
 
 /// Chatbox, do not disturb, game isolation, widget and lock.
 pub(super) fn toggles(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
-    let (chatbox, paused, isolated, widget) = slice::read(s, |sh| {
+    let (chatbox, doing, isolated, widget) = slice::read(s, |sh| {
         let config = &sh.live.chatbox_config;
         (
             config["enabled"].as_bool(),
-            !sh.live.chatbox_status["pauseReason"].is_null(),
+            crate::features::tools::chatbox_status_key(&sh.live.chatbox_status),
             sh.live.ancillary["gameIsolationState"]["enabled"] == true,
             sh.live.ancillary["desktopWidgetState"].clone(),
         )
@@ -279,9 +285,10 @@ pub(super) fn toggles(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let mut out = Vec::new();
     if let Some(on) = chatbox {
         let title = i18n::display("view.tools.chatbox.title");
-        let state = i18n::display(match (on, paused) {
+        let state = i18n::display(match (on, doing) {
             (false, _) => "view.tools.chatbox.status.off",
-            _ => "view.tools.chatbox.status.showing",
+            (true, Some(doing)) => doing,
+            (true, None) => "view.tools.chatbox.status.showing",
         });
         out.push(
             switch(k, "status-chatbox", &icons::MESSAGE_SQUARE_TEXT, format!("{title} · {state}"), on)
@@ -294,13 +301,20 @@ pub(super) fn toggles(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         );
     }
     out.push(do_not_disturb(s, k, layer));
+    let supported = current_host_capabilities().game_process_monitor.available;
     let isolation = i18n::display(if isolated {
         "status_bar.game_isolation_active"
     } else {
         "status_bar.game_isolation"
     });
+    if supported {
+        out.push(
+            switch(k, "status-isolation", &icons::SHIELD, isolation, isolated).on_press(ask_isolation),
+        );
+    }
     out.push(
-        switch(k, "status-isolation", &icons::SHIELD, isolation, isolated).on_press(ask_isolation),
+        switch(k, "status-background", &icons::MINIMIZE2, i18n::display("status_bar.start_background_mode"), false)
+            .on_press(|s: &mut State| crate::features::desktop::start_background(s)),
     );
     if widget["supported"] == true {
         let on = widget["enabled"] == true;

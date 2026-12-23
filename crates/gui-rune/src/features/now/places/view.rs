@@ -3,20 +3,22 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use rune::{El, col, el, icon, row, spacer, text};
+use rune::{El, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::rows::{self, Entry, Item};
+use super::people::{chip, person};
 use super::{Target, menu, toolbar};
 use crate::entitydialog::Kind;
 use crate::features::now::info::{now_ms, world_name};
 use crate::features::now::parts::{icon_button, inspect, picture, press_at};
+use crate::ui::region_badge;
 use crate::features::now::prefs::Density;
 use crate::features::now::{join, labels};
+use crate::features::worldview::hover_card;
 use crate::i18n;
 use crate::location::parse_location;
 use crate::state::{Route, State};
-use crate::store::Friend;
 use crate::ui::{self, icons};
 
 /// The height every row of the list has.
@@ -25,6 +27,15 @@ fn row_height(density: Density) -> f32 {
         Density::Standard => 68.0,
         Density::Compact => 56.0,
         Density::Dense => 42.0,
+    }
+}
+
+/// People with no place to show take one short line each.
+fn person_height(density: Density) -> f32 {
+    match density {
+        Density::Standard => 36.0,
+        Density::Compact => 32.0,
+        Density::Dense => 28.0,
     }
 }
 
@@ -74,6 +85,11 @@ fn list(s: &State, k: &Kit) -> El {
     )
 }
 
+/// A wrapped line of friends needs no more than their chips.
+const MORE_HEIGHT: f32 = 30.0;
+/// With this few friends on a line, their status fits beside their names.
+const ROOMY: usize = 2;
+
 fn line(height: f32) -> El {
     row().w_full().h(height).px(12.0).gap(10.0).items_center()
 }
@@ -81,17 +97,18 @@ fn line(height: f32) -> El {
 fn draw(s: &State, k: &Kit, item: &Item, height: f32) -> El {
     match item {
         Item::Heading { key, title, count, collapse } => {
-            heading(k, key, title, *count, *collapse, height)
+            heading(k, key, title, *count, *collapse)
         }
         Item::World { world_id, instances } => world_heading(s, k, world_id, *instances, height),
         Item::Instance { key, location, friends, here, in_world } => {
             instance(s, k, key, location, friends, *here, *in_world, height)
         }
-        Item::More { location, friends, .. } => line(height)
+        Item::More { location, friends, .. } => line(MORE_HEIGHT)
             .pl(if s.features.now.prefs.worlds_view { 12.0 } else { picture_width(height) + 22.0 })
             .clip_rounded(0.0)
-            .children(friends.iter().map(|friend| chip(s, k, location, friend))),
+            .children(friends.iter().map(|friend| chip(s, k, location, friend, friends.len() <= ROOMY))),
         Item::People { friends, .. } => {
+            let height = person_height(s.features.now.prefs.density);
             let cells = friends.iter().map(|friend| person(s, k, friend, height));
             let spare = (friends.len() < 2).then(|| el().grow(1.0).w(0.0));
             row().w_full().h(height).gap(8.0).children(cells).children(spare)
@@ -99,21 +116,14 @@ fn draw(s: &State, k: &Kit, item: &Item, height: f32) -> El {
     }
 }
 
-fn heading(
-    k: &Kit,
-    key: &str,
-    title: &str,
-    count: usize,
-    collapse: Option<bool>,
-    height: f32,
-) -> El {
+fn heading(k: &Kit, key: &str, title: &str, count: usize, collapse: Option<bool>) -> El {
     let mut head = row()
         .w_full()
-        .h(height)
         .px(12.0)
-        .pb(6.0)
+        .pt(10.0)
+        .pb(4.0)
         .gap(6.0)
-        .items_end()
+        .items_center()
         .children(collapse.map(|folded| {
             let glyph = if folded { &icons::CHEVRON_RIGHT } else { &icons::CHEVRON_DOWN };
             icon(glyph, 14.0).color(k.c.icon_faint)
@@ -142,8 +152,7 @@ fn world_heading(s: &State, k: &Kit, world_id: &str, instances: usize, height: f
     let name = world_name(s, world_id, None);
     let url = s.features.now.info.world(world_id).map_or("", |world| world.thumbnail.as_str());
     let (id, title) = (world_id.to_owned(), name.clone());
-    line(height)
-        .key(format!("world-{world_id}"))
+    let head = line(height)
         .role("button")
         .label(name.clone())
         .radius(8.0)
@@ -155,7 +164,8 @@ fn world_heading(s: &State, k: &Kit, world_id: &str, instances: usize, height: f
             text(i18n::plural("view.friends_locations.world_instances", instances))
                 .font(k.ty.small)
                 .color(k.c.text_faint)
-        }))
+        }));
+    hover_card(head, &format!("world-{world_id}"), world_id)
 }
 
 fn picture_width(height: f32) -> f32 {
@@ -187,33 +197,39 @@ fn instance(
     let (users, capacity) = labels::population(s, location);
     let full = matches!((users, capacity), (Some(users), Some(capacity)) if users >= capacity);
     let (world, title) = (location.to_owned(), name.clone());
-    let world_link = el()
+    // Names give way, so the count and access beside them are never cut.
+    let world_link = row()
+        .shrink()
+        .min_w(0.0)
         .key(format!("{key}-world"))
         .role("button")
         .label(name.clone())
         .on_press_tx(move |s: &mut State, tx| inspect(s, Kind::World, &world, &title, tx))
-        .child(text(name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate());
+        .child(text(name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate().shrink().min_w(0.0));
     let group = labels::group(s, location).zip(parsed.group_id.clone()).map(|(name, id)| {
         let title = name.clone();
-        el()
+        row()
+            .shrink()
+            .min_w(0.0)
             .key(format!("{key}-group"))
             .role("button")
             .label(name.clone())
             .on_press_tx(move |s: &mut State, tx| inspect(s, Kind::Group, &id, &title, tx))
-            .child(text(name).font(k.ty.small).color(k.c.text_muted).truncate())
+            .child(text(name).font(k.ty.small).color(k.c.text_muted).truncate().shrink().min_w(0.0))
     });
     let meta = row()
+        .min_w(0.0)
         .gap(8.0)
         .items_center()
         .clip_rounded(0.0)
-        .children((!in_world).then_some(world_link))
+        .children((!in_world).then(|| hover_card(world_link, &format!("{key}-world"), &parsed.world_id)))
         .children(here.then(|| {
             text(i18n::display("side_panel.you_are_here"))
                 .font(k.ty.small_medium)
                 .color(k.c.text_accent)
         }))
         .children(faint(k, labels::access(location)))
-        .children(faint(k, labels::region(location)))
+        .children(region_badge(k, labels::region(location)))
         .children((users.is_some() || capacity.is_some()).then(|| {
             let color = if full { k.c.warning.fg } else { k.c.text_muted };
             text(labels::count_text(users, capacity)).font(k.ty.small).color(color)
@@ -227,9 +243,9 @@ fn instance(
         .gap(2.0)
         .items_center()
         .clip_rounded(0.0)
-        .children(friends.iter().map(|friend| chip(s, k, location, friend)));
+        .children(friends.iter().map(|friend| chip(s, k, location, friend, friends.len() <= ROOMY)));
     let body = if dense {
-        row().gap(10.0).items_center().child(meta).child(people)
+        row().gap(10.0).items_center().child(meta.shrink()).child(people)
     } else {
         col().gap(2.0).child(meta).child(people)
     };
@@ -280,74 +296,7 @@ fn action(
     }
     let friend = friends.first()?;
     let (id, name) = (friend.id.clone(), friend.name.clone());
-    let ask = button(i18n::display("dialog.user.actions.request_invite"))
+    let ask = button(labels::request_invite("dialog.user.actions.request_invite"))
         .on_press(move |s: &mut State| join::request_invite(s, &id, &name));
     Some(ask.build(k).key(format!("{key}-ask")))
-}
-
-fn timer(since_ms: Option<i64>) -> String {
-    since_ms.map(|since| labels::duration(now_ms() - since)).unwrap_or_default()
-}
-
-fn with_menu(element: El, id: &str) -> El {
-    let id = id.to_owned();
-    element.on_secondary_press(move |s: &mut State, at, _| {
-        s.features.now.places.menu = Some((Target::Friend(id.clone()), at));
-    })
-}
-
-/// A friend inside a place's line.
-fn chip(s: &State, k: &Kit, location: &str, friend: &Entry) -> El {
-    let Some(record) = s.store.roster.friends.get(&friend.id) else { return el() };
-    let mut note = timer(friend.since_ms);
-    if friend.leaving {
-        note = i18n::display("side_panel.pending_offline");
-    } else if friend.traveling {
-        note = i18n::display("location.traveling");
-    }
-    let chip = ui::person_chip(s, k, record)
-        .key(format!("chip-{location}-{}", friend.id))
-        .children(friend.favorite.then(|| icon(&icons::STAR, 11.0).color(k.c.icon_faint)))
-        .children(faint(k, note));
-    with_menu(chip, &friend.id)
-}
-
-/// A friend who has no place to show: compact, two to a line.
-fn person(s: &State, k: &Kit, friend: &Entry, height: f32) -> El {
-    let Some(record) = s.store.roster.friends.get(&friend.id) else { return el().grow(1.0) };
-    let dense = s.features.now.prefs.density == Density::Dense;
-    let (id, name) = (friend.id.clone(), friend.name.clone());
-    let cell = row()
-        .key(format!("person-{}", friend.id))
-        .role("button")
-        .label(friend.name.clone())
-        .grow(1.0)
-        .w(0.0)
-        .h(height)
-        .px(12.0)
-        .gap(8.0)
-        .items_center()
-        .radius(8.0)
-        .hover_fill(k.c.hover)
-        .on_press_tx(move |s: &mut State, tx| inspect(s, Kind::User, &id, &name, tx))
-        .child(ui::avatar(s, k, record, (height - 14.0).min(34.0)))
-        .child(names(k, record, friend, dense))
-        .children(friend.favorite.then(|| icon(&icons::STAR, 11.0).color(k.c.icon_faint)))
-        .child(spacer());
-    with_menu(cell, &friend.id)
-}
-
-fn names(k: &Kit, record: &Friend, friend: &Entry, dense: bool) -> El {
-    let note = if friend.leaving {
-        i18n::display("side_panel.pending_offline")
-    } else {
-        friend.detail.clone()
-    };
-    col()
-        .shrink()
-        .min_w(0.0)
-        .child(text(record.name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate())
-        .children((!dense && !note.is_empty()).then(|| {
-            text(note).font(k.ty.small).color(k.c.text_muted).truncate()
-        }))
 }

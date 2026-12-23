@@ -105,7 +105,7 @@ pub(super) fn group_cards(s: &State, k: &Kit) -> Option<El> {
         if !config::flag(sh, "sidebarShowGroupInstances", false) {
             return Vec::new();
         }
-        crate::shell::dock::groups_data::cards(sh, GROUP_CARDS)
+        crate::shell::dock::groups_data::cards(s, sh, GROUP_CARDS)
     });
     if cards.is_empty() {
         return None;

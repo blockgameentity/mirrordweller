@@ -379,7 +379,7 @@ pub(super) fn send(s: &mut State) {
                 if current(s, generation).is_some() {
                     s.features.invites.boop = None;
                 }
-                s.ui.toasts.success(i18n::t("ui.invites.boop_sent", "Boop sent"));
+                s.ui.toasts.success(i18n::display("common.friend_action.boop_sent"));
             }
             Err(error) => match current(s, generation) {
                 Some(boop) => {

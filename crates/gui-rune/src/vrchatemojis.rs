@@ -76,15 +76,6 @@ pub fn catalog() -> Vec<(&'static str, &'static str)> {
     DEFAULT_EMOJI_CATALOG.to_vec()
 }
 
-/// The preview file an emoji name maps to, if the set has it.
-#[must_use]
-pub fn preview_file(name: &str) -> Option<&'static str> {
-    DEFAULT_EMOJI_CATALOG
-        .iter()
-        .find(|(candidate, _)| *candidate == name)
-        .map(|(_, file)| *file)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -92,10 +83,6 @@ mod tests {
     #[test]
     fn the_catalog_is_non_empty_and_looked_up_by_name() {
         assert!(DEFAULT_EMOJI_CATALOG.len() > 40);
-        assert_eq!(preview_file("Angry"), Some("Angry.webp"));
-        assert_eq!(preview_file("Blushing"), Some("Blush.webp"));
-        assert_eq!(preview_file("NoSuchEmoji"), None);
         assert_eq!(catalog().len(), DEFAULT_EMOJI_CATALOG.len());
     }
 }
-

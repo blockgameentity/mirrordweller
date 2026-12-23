@@ -31,7 +31,7 @@ fn actions(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Value) -> El {
     });
     let (export, download) = (event.clone(), event.clone());
     let trigger_key = key.clone();
-    let trigger = button(k, &format!("{key}-button"), &i18n::t("ui.groupview.more", "More"), ButtonVariant::Ghost, move |s, _| {
+    let trigger = button(k, &format!("{key}-button"), &i18n::display("accessibility.more"), ButtonVariant::Ghost, move |s, _| {
         s.ui.toggle(&trigger_key);
     });
     let mut list = Menu::new(key.clone())
@@ -77,9 +77,9 @@ fn state_line(event: &Value) -> Option<String> {
         return None;
     }
     Some(match model::status(event, Utc::now())? {
-        model::Status::Live => i18n::t("ui.groupview.event_live", "Happening now"),
-        model::Status::Upcoming => i18n::t("ui.groupview.event_upcoming", "Upcoming"),
-        model::Status::Ended => i18n::t("ui.groupview.event_ended", "Ended"),
+        model::Status::Live => i18n::display("dialog.group_calendar.discover.live"),
+        model::Status::Upcoming => i18n::display("dialog.group_calendar.discover.upcoming"),
+        model::Status::Ended => i18n::display("group_event_hover_card.ended"),
     })
 }
 
@@ -163,7 +163,7 @@ fn details(event: &Value) -> String {
         parts.push(i18n::display(&format!("dialog.group_event_edit.access_{access}")));
     }
     if let Some(count) = event["interestedUserCount"].as_u64() {
-        parts.push(format!("{count} {}", i18n::t("ui.groupview.interested", "interested")));
+        parts.push(i18n::t("ui.groupview.interested", "{count} interested").replace("{count}", &count.to_string()));
     }
     let platforms = super::model::strings(&event["platforms"]);
     parts.extend(platforms.iter().map(|it| i18n::display(&format!("dialog.group_event_edit.platform_values.{it}"))));
@@ -195,9 +195,19 @@ pub fn summary(s: &State, k: &Kit) -> El {
     for event in upcoming.into_iter().chain(past).take(3) {
         let id = model::id(event).to_owned();
         let line = format!("{} · {}", model::range(event, true), title_of(event));
-        body = body.child(button(k, &format!("event-summary-{id}"), &line, ButtonVariant::Ghost, |s, tx| {
-            load::show(s, Tab::Events, tx);
-        }));
+        let open = row()
+            .key(format!("event-summary-{id}"))
+            .role("button")
+            .label(line.clone())
+            .w_full()
+            .h(32.0)
+            .px(8.0)
+            .items_center()
+            .radius(8.0)
+            .hover_fill(k.c.hover)
+            .on_press_tx(|s: &mut State, tx| load::show(s, Tab::Events, tx))
+            .child(text(line).font(k.ty.small).color(k.c.text_base).grow(1.0).w(0.0).truncate());
+        body = body.child(open);
     }
     body
 }

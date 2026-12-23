@@ -99,7 +99,7 @@ slint::slint! {
 
 const APP_DIR: &str = "VRCX-0 Logger";
 const SETTINGS_FILE: &str = "logger.env";
-const TRAY_ICON_PNG: &[u8] = include_bytes!("../../../src-tauri/icons/32x32.png");
+const TRAY_ICON_PNG: &[u8] = include_bytes!("../assets/tray-32.png");
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
 const SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
 const PASSWORD_LENGTH: usize = 20;

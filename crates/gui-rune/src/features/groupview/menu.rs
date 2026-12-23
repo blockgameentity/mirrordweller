@@ -2,7 +2,7 @@
 //! rest.
 
 use rune::{El, Tx};
-use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuItem};
+use rune_kit::{Kit, Menu, MenuItem, IconButton};
 use serde_json::json;
 
 use super::editor::{self, Open};
@@ -10,6 +10,7 @@ use super::model::{Standing, can, can_any, str_of};
 use super::{actions, head, load};
 use crate::i18n;
 use crate::state::{Route, State};
+use crate::ui::icons;
 
 /// One of the user's local groups of saved groups.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -95,18 +96,20 @@ fn saved(s: &mut State, result: Result<(), String>, _: &mut Tx) {
     load_collections(s);
 }
 
-fn trigger(k: &Kit, key: &str, label: &str) -> El {
+/// An icon that opens the menu; `label` is its name and tooltip.
+fn trigger(k: &Kit, key: &str, label: &str, icon: &'static rune::Icon) -> El {
     let name = key.to_owned();
-    Button::new(label.to_owned())
-        .variant(ButtonVariant::Ghost)
+    IconButton::new(icon)
+        .label(label.to_owned())
+        .help(label.to_owned())
         .on_press(move |s: &mut State| s.ui.toggle(&name))
         .build(k)
         .key(format!("{key}-button"))
 }
 
-fn menu(s: &State, k: &Kit, key: &str, label: &str) -> Menu {
+fn menu(s: &State, k: &Kit, key: &str, label: &str, icon: &'static rune::Icon) -> Menu {
     Menu::new(key.to_owned())
-        .trigger(trigger(k, key, label))
+        .trigger(trigger(k, key, label, icon))
         .open(s.ui.is_open(key))
         .on_close(|s: &mut State| s.ui.open = None)
 }
@@ -126,7 +129,8 @@ pub fn favorite(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         || i18n::display("saved_group_favorites.toggle"),
         |collection| collection.name.clone(),
     );
-    let mut menu = menu(s, k, "group-favorite", &label);
+    let icon = if holder.is_some() { &icons::STAR } else { &icons::BOOKMARK };
+    let mut menu = menu(s, k, "group-favorite", &label, icon);
     if holder.is_some() {
         menu = menu.item(item(&i18n::display("saved_group_favorites.remove"), |s, _| remove_saved(s)));
         menu = menu.separator();
@@ -146,7 +150,7 @@ pub fn favorite(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 
 pub fn settings(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El {
     let subscribed = standing.subscribed;
-    let mut menu = menu(s, k, "group-settings", &i18n::t("ui.groupview.settings", "Settings")).item(
+    let mut menu = menu(s, k, "group-settings", &i18n::display("common.settings"), &icons::BELL).item(
         item(&i18n::t("ui.groupview.announcements", "Announcement notifications"), move |s, _| {
             actions::set_subscribed(s, !subscribed);
         })
@@ -170,12 +174,12 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El 
     let url = head::web_url(group);
     let id = str_of(group, "id").to_owned();
     let (share, open, copy) = (url.clone(), url, id);
-    let mut menu = menu(s, k, "group-more", &i18n::t("ui.groupview.more", "More"))
-        .item(item(&i18n::t("ui.groupview.refresh", "Refresh"), |s, _| {
+    let mut menu = menu(s, k, "group-more", &i18n::display("accessibility.more"), &icons::ELLIPSIS)
+        .item(item(&i18n::display("common.actions.refresh"), |s, _| {
             load::profile(s);
-            s.ui.toasts.info(i18n::display("success.group_refreshed"));
+            s.ui.toasts.info(i18n::display("dialog.group.success.group_refreshed"));
         }))
-        .item(item(&i18n::t("ui.groupview.copy_link", "Copy link"), move |s, tx| {
+        .item(item(&i18n::display("message.external_link.copy_link"), move |s, tx| {
             actions::copy(s, tx, &share);
         }))
         .item(item(&i18n::t("ui.groupview.open_link", "Open on the web"), move |s, tx| {
@@ -232,6 +236,10 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El 
                 crate::shell::go(s, Route::GroupModeration, tx);
             }));
         }
+    }
+    if standing.can_leave() {
+        let label = i18n::display("dialog.group.modal.leave");
+        menu = menu.separator().item(item(&label, actions::leave).danger(true));
     }
     let blocked = standing.status == "userblocked";
     if standing.can_delete(group) {

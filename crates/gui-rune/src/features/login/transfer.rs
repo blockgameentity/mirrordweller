@@ -24,7 +24,14 @@ fn stop_services(host: &Arc<Host>, tasks: &tokio::runtime::Handle) {
 }
 
 /// Stops the services, starts a fresh copy of the app and quits this one.
-pub fn restart(s: &mut State, _tx: &mut Tx) {
+pub fn restart(s: &mut State, tx: &mut Tx) {
+    if crate::features::maintenance::may_exit(s) {
+        restart_after_task(s, tx);
+    }
+}
+
+/// The restart a finished task asks for, while it still counts as running.
+pub fn restart_after_task(s: &mut State, _tx: &mut Tx) {
     s.backend.call(
         "app_restart_application",
         |host| async move {
@@ -32,10 +39,7 @@ pub fn restart(s: &mut State, _tx: &mut Tx) {
             tokio::task::spawn_blocking(move || {
                 stop_services(&host, &tasks);
                 host.release_profile_lock();
-                let exe = std::env::current_exe()?;
-                std::process::Command::new(exe)
-                    .args(std::env::args_os().skip(1))
-                    .spawn()?;
+                crate::features::desktop::spawn_replacement()?;
                 Ok::<_, std::io::Error>(())
             })
             .await
@@ -119,7 +123,7 @@ pub(super) fn run_migration(s: &mut State, allow_running: bool) {
             const PREFIX: &str = "view.settings.advanced.advanced.database_cleanup";
             match result {
                 Ok(None) => s.features.login.settings.migration = Migration::VrcxRunning,
-                Ok(Some(true)) => restart(s, tx),
+                Ok(Some(true)) => restart_after_task(s, tx),
                 Ok(Some(false)) => {
                     s.features.login.settings.migration = Migration::Closed;
                     s.ui.toasts.info(i18n::display(&format!(
@@ -211,7 +215,7 @@ pub(super) fn confirm_restore(s: &mut State) {
         "app_profile_restore_request",
         move |host| Ok::<_, String>(host.profile_backup().request_restore(sha)),
         |s, result, tx| match result {
-            Ok(request) if request.restart_required => restart(s, tx),
+            Ok(request) if request.restart_required => restart_after_task(s, tx),
             Ok(request) => {
                 if request.outcome.validation.is_none() {
                     s.features.login.settings.restore = Restore::Closed;

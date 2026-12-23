@@ -4,13 +4,13 @@
 use chrono::Utc;
 use rune::{col, row, spacer, text, El, ScrollSpec, Tx};
 use rune_kit::{
-    Button, ButtonVariant, Dialog, IconButton, Kit, SegmentedControl, Select, Spinner, TextArea,
+    Button, ButtonVariant, Dialog, IconButton, Kit, Select, Spinner, TextArea,
 };
 
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
-use crate::ui::icons;
+use crate::ui::{self, icons};
 
 use super::templates::{self, List, MessageKind, Owner, Template, MAX_LENGTH};
 use super::translate;
@@ -321,16 +321,19 @@ pub(super) fn refresh(k: &Kit, owner: Owner, kind: MessageKind, loading: bool) -
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(manager) = &s.features.invites.manage else { return };
     let shown = &manager.list;
-    let labels: Vec<String> = MessageKind::ALL.iter().map(|kind| kind.tab_label()).collect();
-    let at = MessageKind::ALL.iter().position(|kind| *kind == shown.kind);
-    let tabs = SegmentedControl::new(&labels, at)
-        .label(i18n::display("dialog.edit_invite_messages.header"))
-        .on_pick(|s: &mut State, i, _tx: &mut Tx| {
-            if let Some(kind) = MessageKind::ALL.get(i) {
-                templates::load(s, Owner::Manager, *kind);
-            }
+    // Chips rather than a segmented control: the four names need a second line.
+    let chips: Vec<El> = MessageKind::ALL
+        .iter()
+        .enumerate()
+        .map(|(i, kind)| {
+            let kind = *kind;
+            let id = format!("templates-tab-{i}");
+            ui::chip(k, &id, &kind.tab_label(), kind == shown.kind, move |s, _tx| {
+                templates::load(s, Owner::Manager, kind);
+            })
         })
-        .build(k);
+        .collect();
+    let tabs = row().grow(1.0).w(0.0).gap(6.0).flex_wrap().children(chips);
     let body = list(k, layer, s, shown, Owner::Manager, None, None);
     let loading = shown.load == Load::Loading;
     Dialog::new("invite-messages", i18n::display("dialog.edit_invite_messages.header"))
@@ -348,7 +351,6 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
                         .gap(8.0)
                         .items_center()
                         .child(tabs)
-                        .child(spacer())
                         .child(refresh(k, Owner::Manager, shown.kind, loading)),
                 )
                 .child(body),

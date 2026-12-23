@@ -1,20 +1,7 @@
 use super::*;
 
-/// `DashboardPageMetrics`: the counts a page panel's header shows.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct PageMetrics {
-    pub friend_count: usize,
-    pub online_count: usize,
-    pub favorite_friend_count: usize,
-    pub favorite_world_count: usize,
-    pub favorite_avatar_count: usize,
-    pub notification_count: usize,
-}
-
 /// `DASHBOARD_STORAGE_KEY`.
 pub const STORAGE_KEY: &str = "VRCX_dashboardConfigs";
-/// `DASHBOARD_NAV_KEY_PREFIX`.
-pub const NAV_KEY_PREFIX: &str = "dashboard-";
 /// `DEFAULT_DASHBOARD_ICON`.
 pub const DEFAULT_ICON: &str = "lucide:LayoutDashboard";
 /// `DASHBOARD_BLOCKED_PANEL_KEYS`: the page panels the picker refuses.
@@ -109,28 +96,6 @@ pub fn selectable_pages() -> Vec<&'static Panel> {
         .collect()
 }
 
-/// `getDashboardPanelLabel`: the label key, or the panel's own key.
-#[must_use]
-pub fn panel_label(key: Option<&str>) -> String {
-    definition(key).map_or_else(
-        || normalize_panel_key(key),
-        |panel| panel.label_key.to_owned(),
-    )
-}
-
-/// `getDashboardPanelDescription`: the description key, or the panel's path.
-#[must_use]
-pub fn panel_description(key: Option<&str>) -> String {
-    definition(key).map_or_else(
-        || normalize_panel_key(key),
-        |panel| {
-            panel
-                .description_key
-                .map_or_else(|| panel.path.to_owned(), str::to_owned)
-        },
-    )
-}
-
 /// `DASHBOARD_INSTANCE_WIDGET_COLUMN_DEFINITIONS`: the instance widget's
 /// columns and their label keys, with `displayName` required.
 pub static INSTANCE_COLUMN_DEFINITIONS: [(&str, &str, bool); 7] = [
@@ -142,15 +107,6 @@ pub static INSTANCE_COLUMN_DEFINITIONS: [(&str, &str, bool); 7] = [
     ("language", "dashboard.registry.language", false),
     ("status", "dashboard.registry.status", false),
 ];
-
-/// `getDashboardInstanceWidgetColumnLabel`: a column's label key, or its key.
-#[must_use]
-pub fn column_label(key: &str) -> String {
-    INSTANCE_COLUMN_DEFINITIONS
-        .iter()
-        .find(|(column, _, _)| *column == key)
-        .map_or_else(|| key.to_owned(), |(_, label, _)| (*label).to_owned())
-}
 
 /// `createDashboardPanelValue`: a widget becomes its key and default config, a
 /// page its key, and `__none__` or an empty key nothing.
@@ -166,51 +122,6 @@ pub fn panel_value(key: Option<&str>) -> Option<Value> {
         }
         Some(panel) => Some(Value::String(panel.key.to_owned())),
         None => Some(Value::String(key)),
-    }
-}
-
-/// `createDashboardPanelPreviewProps`: the panel's key, its definition's
-/// category and its config, resolved once.
-#[derive(Debug, Clone, PartialEq)]
-pub struct PreviewProps {
-    pub panel_key: String,
-    pub definition_key: String,
-    /// `definition.category`: `widget` or `page`.
-    pub category: String,
-    pub config: Map<String, Value>,
-    pub page_metrics: PageMetrics,
-}
-
-/// `createDashboardPanelPreviewProps`: the preview the dashboard renders for a
-/// panel. A widget's config change rebuilds the panel value; a page's does
-/// not, which is what `onConfigChange` being `None` means here.
-#[must_use]
-pub fn preview_props(panel: Option<&Value>, page_metrics: PageMetrics) -> PreviewProps {
-    let panel_key = resolve_panel_key(panel).unwrap_or_default();
-    let resolved = definition(Some(&panel_key));
-    PreviewProps {
-        definition_key: resolved.map_or_else(|| panel_key.clone(), |panel| panel.key.to_owned()),
-        category: resolved.map_or_else(|| "widget".to_owned(), |panel| panel.category.to_owned()),
-        config: panel_config(panel),
-        panel_key,
-        page_metrics,
-    }
-}
-
-impl PreviewProps {
-    /// Whether a config change would rebuild the panel: only widgets do.
-    #[must_use]
-    pub fn accepts_config_change(&self) -> bool {
-        self.category == "widget"
-    }
-
-    /// The panel value a widget's config change produces.
-    #[must_use]
-    pub fn config_change(&self, next_config: &Value) -> Option<Value> {
-        if !self.accepts_config_change() {
-            return None;
-        }
-        Some(widget_panel_value(&self.definition_key, next_config))
     }
 }
 

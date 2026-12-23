@@ -49,14 +49,14 @@ impl Details {
     /// inside `Ok` means nothing changed.
     pub fn request(&self, world: &World) -> Result<Option<WorldUpdateRequest>, String> {
         let mut out = patch(&world.id);
-        if self.name.text() != world.name {
-            out.name = Some(self.name.text().to_owned());
+        if self.name.text != world.name {
+            out.name = Some(self.name.text.clone());
         }
-        if self.description.text() != world.description {
-            out.description = Some(self.description.text().to_owned());
+        if self.description.text != world.description {
+            out.description = Some(self.description.text.clone());
         }
         let capacity = |edit: &TextEdit, old: i64, key: &str| -> Result<Option<i32>, String> {
-            let raw = edit.text().trim();
+            let raw = edit.text.trim();
             if raw == old.to_string() {
                 return Ok(None);
             }
@@ -71,7 +71,7 @@ impl Details {
         out.capacity = capacity(&self.capacity, world.capacity, "dialog.world.info.capacity")?;
         out.recommended_capacity =
             capacity(&self.recommended, world.recommended_capacity, "dialog.world.label.recommended_capacity")?;
-        let youtube = youtube_id(self.youtube.text())
+        let youtube = youtube_id(&self.youtube.text)
             .ok_or_else(|| i18n::display("dialog.world.label.youtube_preview_must_be_a_video_id_or_valid_url"))?;
         if youtube != world.preview_youtube_id {
             out.preview_youtube_id = Some(youtube);
@@ -184,7 +184,7 @@ impl Tags {
     /// The text box is the list of warnings; the boxes follow it.
     pub fn sync_content(&mut self, existing: &[String]) {
         let typed: Vec<String> =
-            csv(self.content.text()).filter_map(|name| content_tag(name, existing)).collect();
+            csv(&self.content.text).filter_map(|name| content_tag(name, existing)).collect();
         self.on.retain(|tag| !tag.starts_with("content_"));
         for tag in typed {
             if !self.has(&tag) {
@@ -197,8 +197,8 @@ impl Tags {
     #[must_use]
     pub fn request(&self, world: &World) -> WorldUpdateRequest {
         let mut tags: Vec<String> = world.tags.iter().filter(|tag| !managed(tag)).cloned().collect();
-        tags.extend(csv(self.author.text()).map(|name| format!("author_tag_{name}")));
-        tags.extend(csv(self.content.text()).filter_map(|name| content_tag(name, &world.tags)));
+        tags.extend(csv(&self.author.text).map(|name| format!("author_tag_{name}")));
+        tags.extend(csv(&self.content.text).filter_map(|name| content_tag(name, &world.tags)));
         tags.extend(self.on.iter().filter(|tag| explicit(tag)).cloned());
         let mut seen = std::collections::HashSet::new();
         tags.retain(|tag| seen.insert(tag.clone()));

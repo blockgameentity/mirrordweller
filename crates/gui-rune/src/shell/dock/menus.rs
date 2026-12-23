@@ -101,7 +101,16 @@ fn item(
     enabled: bool,
     act: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> MenuItem {
-    MenuItem::new(i18n::display(label)).icon(glyph).disabled(!enabled).on_select_tx(
+    titled(i18n::display(label), glyph, enabled, act)
+}
+
+fn titled(
+    label: String,
+    glyph: &'static rune::Icon,
+    enabled: bool,
+    act: impl Fn(&mut State, &mut Tx) + 'static,
+) -> MenuItem {
+    MenuItem::new(label).icon(glyph).disabled(!enabled).on_select_tx(
         move |s: &mut State, tx| {
             close(s);
             act(s, tx);
@@ -109,7 +118,15 @@ fn item(
     )
 }
 
-fn friend(s: &State, mut menu: Menu, id: &str) -> Menu {
+/// "Open in game", VR and Desktop, for a place the user can get into.
+fn launch_entries(s: &State, k: &Kit, mut menu: Menu, location: &str) -> Menu {
+    for entry in crate::features::invites::launch_menu_closing(s, k, location, close) {
+        menu = menu.item(entry);
+    }
+    menu
+}
+
+fn friend(s: &State, k: &Kit, mut menu: Menu, id: &str) -> Menu {
     let Some(found) = s.store.roster.friends.get(id) else { return menu };
     let location = found.instance().unwrap_or_default().to_owned();
     let online = matches!(found.presence, Presence::InGame(_));
@@ -124,9 +141,13 @@ fn friend(s: &State, mut menu: Menu, id: &str) -> Menu {
         }))
         .separator();
     let target = location.clone();
-    menu = menu.item(item("dialog.launch.header", &icons::ROCKET, usable, move |s, tx| {
+    let join = i18n::display("component.instance_action_bar.join");
+    menu = menu.item(titled(join, &icons::ROCKET, usable, move |s, tx| {
         crate::features::invites::launch(s, &target, tx);
     }));
+    if usable {
+        menu = launch_entries(s, k, menu, &location);
+    }
     let target = location.clone();
     menu = menu
         .item(item("dialog.user.info.self_invite_tooltip", &icons::LOG_IN, usable, move |s, _tx| {
@@ -145,7 +166,7 @@ fn friend(s: &State, mut menu: Menu, id: &str) -> Menu {
     ));
     let (u, n) = args();
     menu = menu.item(item(
-        "dialog.user.actions.invite_message",
+        "dialog.invite_message.header",
         &icons::MESSAGE_CIRCLE,
         invite.is_some(),
         move |s, tx| crate::features::invites::invite_with_message(s, &u, &n, tx),
@@ -159,7 +180,7 @@ fn friend(s: &State, mut menu: Menu, id: &str) -> Menu {
     ));
     let (u, n) = args();
     menu = menu.item(item(
-        "dialog.user.actions.request_invite_message",
+        "dialog.invite_request_message.header",
         &icons::MESSAGE_SQUARE_TEXT,
         online,
         move |s, tx| crate::features::invites::request_invite(s, &u, &n, true, tx),
@@ -184,10 +205,10 @@ fn confirm_invite(s: &mut State, location: &str, user_id: &str) {
 }
 
 /// The menu of an instance: a shared-room heading or a group's room.
-fn instance(s: &State, mut menu: Menu, location: &str) -> Menu {
+fn instance(s: &State, k: &Kit, mut menu: Menu, location: &str) -> Menu {
     let parsed = parse_location(location);
     let usable = can_self_invite(s, location);
-    let title = slice::read(s, |sh| super::text::world_name(sh, location));
+    let title = super::text::world_name(s, location);
     let world = parsed.world_id.clone();
     menu = menu
         .item(item("common.actions.view_details", &icons::EXTERNAL_LINK, true, move |s, tx| {
@@ -195,17 +216,21 @@ fn instance(s: &State, mut menu: Menu, location: &str) -> Menu {
         }))
         .separator();
     let target = location.to_owned();
-    menu = menu.item(item("dialog.launch.header", &icons::ROCKET, usable, move |s, tx| {
+    let join = i18n::display("component.instance_action_bar.join");
+    menu = menu.item(titled(join, &icons::ROCKET, usable, move |s, tx| {
         crate::features::invites::launch(s, &target, tx);
     }));
+    if usable {
+        menu = launch_entries(s, k, menu, location);
+    }
     let target = location.to_owned();
     menu = menu.item(item("dialog.launch.self_invite", &icons::LOG_IN, usable, move |s, _tx| {
         self_invite(s, &target);
     }));
     if let Some(group) = parsed.group_id.clone() {
         let id = group.clone();
-        menu = menu.separator().item(item(
-            "dialog.world.info.view_group",
+        menu = menu.separator().item(titled(
+            i18n::t("ui.dock.view_group", "View group"),
             &icons::BOXES,
             true,
             move |s, tx| crate::shell::inspect(s, Entity::Group, &id, &group, tx),
@@ -218,11 +243,11 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(Context { target, at }) = slice::read(s, |sh| sh.context.clone()) else { return };
     match &target {
         Target::Friend(id) => {
-            super::self_menu::at("shell-friend-menu", at, k, layer, |menu| friend(s, menu, id));
+            super::self_menu::at("shell-friend-menu", at, k, layer, |menu| friend(s, k, menu, id));
         }
         Target::Myself => super::self_menu::at("shell-me-menu", at, k, layer, |menu| fill(s, menu)),
         Target::Instance(location) => {
-            super::self_menu::at("shell-instance-menu", at, k, layer, |menu| instance(s, menu, location));
+            super::self_menu::at("shell-instance-menu", at, k, layer, |menu| instance(s, k, menu, location));
         }
         Target::Tab(id) => {
             let id = id.clone();
@@ -233,5 +258,27 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Target::StatusBar | Target::Chatbox | Target::Widget => {
             crate::shell::status::context_menu(s, k, layer, &target, at);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::features::invites::config::with_action;
+    use crate::store::Session;
+
+    /// What the invite dialogs write is what the friend menu's clock reads.
+    #[test]
+    fn a_recent_action_is_read_back() {
+        let mut s = State::default();
+        s.store.session = Some(Session { user_id: "usr_me".to_owned(), ..Session::default() });
+        crate::shell::set_config(&mut s, "recentActionCooldownEnabled", "true");
+        let now = crate::shell::sync::now_ms();
+        let row = with_action("", "usr_me:usr_b:Request Invite".to_owned(), now);
+        let row = with_action(&row, "usr_me:usr_c:Invite".to_owned(), now - 2 * 3_600_000);
+        crate::shell::set_config(&mut s, "VRCX_recentActions", row);
+        assert!(recent(&s, "usr_b", "Request Invite"));
+        assert!(!recent(&s, "usr_b", "Invite"));
+        assert!(!recent(&s, "usr_c", "Invite"), "past the hour");
     }
 }

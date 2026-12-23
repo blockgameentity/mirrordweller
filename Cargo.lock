@@ -5120,9 +5120,8 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "naga"
-version = "30.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fd0dd362bf26c0ffdd143df6da66a25d287e196eff482f117771010b207ad163"
+version = "30.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=79a187d0e481d638f6a61864063f94492e02ff04#79a187d0e481d638f6a61864063f94492e02ff04"
 dependencies = [
  "arrayvec",
  "bit-set 0.10.0",
@@ -7422,6 +7421,7 @@ dependencies = [
  "png 0.18.1",
  "pollster",
  "raw-window-handle",
+ "rfd",
  "rune-core",
  "rune-edit",
  "rune-gpu",
@@ -10838,6 +10838,7 @@ dependencies = [
 name = "vrcx-0-core"
 version = "0.1.0"
 dependencies = [
+ "cargo_metadata 0.23.1",
  "chrono",
  "compact_str",
  "proptest",
@@ -10850,16 +10851,18 @@ dependencies = [
 
 [[package]]
 name = "vrcx-0-gui-rune"
-version = "0.1.0"
+version = "2.35.0"
 dependencies = [
  "chrono",
  "fontique 0.11.1",
+ "iana-time-zone",
  "regex",
  "rune",
  "rune-kit",
  "rustls",
  "serde",
  "serde_json",
+ "tauri-winres",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -10874,18 +10877,16 @@ dependencies = [
  "vrcx-0-core",
  "vrcx-0-host-desktop",
  "vrcx-0-i18n",
- "vrcx-0-integrations",
  "vrcx-0-mcp",
  "vrcx-0-media",
  "vrcx-0-persistence",
  "vrcx-0-platform",
  "vrcx-0-runtime-host-desktop",
- "vrcx-0-store-fjall",
 ]
 
 [[package]]
 name = "vrcx-0-headless"
-version = "0.1.0"
+version = "2.35.0"
 dependencies = [
  "rpassword",
  "rustls",
@@ -11843,9 +11844,8 @@ dependencies = [
 
 [[package]]
 name = "wgpu-hal"
-version = "30.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a57452fe453658e141aafdb09de1028afa498805fab518238ddf372a518813ff"
+version = "30.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=79a187d0e481d638f6a61864063f94492e02ff04#79a187d0e481d638f6a61864063f94492e02ff04"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -13041,13 +13041,3 @@ dependencies = [
  "syn 3.0.10",
  "winnow 1.0.5",
 ]
-
-[[patch.unused]]
-name = "naga"
-version = "30.0.1"
-source = "git+https://github.com/anomalyco/rune?rev=79a187d0e481d638f6a61864063f94492e02ff04#79a187d0e481d638f6a61864063f94492e02ff04"
-
-[[patch.unused]]
-name = "wgpu-hal"
-version = "30.0.1"
-source = "git+https://github.com/anomalyco/rune?rev=79a187d0e481d638f6a61864063f94492e02ff04#79a187d0e481d638f6a61864063f94492e02ff04"

@@ -152,7 +152,7 @@ impl LegacyMigrationLifecycle for Lifecycle {
 }
 
 /// Imports, asking first when VRCX is still running unless that was allowed.
-fn migrate(s: &mut State, allow_running: bool) {
+pub(super) fn migrate(s: &mut State, allow_running: bool) {
     s.backend.call(
         "app__request_legacy_vrcx_force_migration",
         move |host| async move {
@@ -168,17 +168,7 @@ fn migrate(s: &mut State, allow_running: bool) {
             Ok::<_, String>(Some(lifecycle.restart.load(Ordering::Acquire)))
         },
         |s, result, tx| match result {
-            Ok(None) => {
-                s.ui.confirm = Some(
-                    Confirm::new(
-                        i18n::display("message.database.legacy_vrcx_running_title"),
-                        i18n::display("message.database.legacy_vrcx_running_description"),
-                        i18n::display("message.database.legacy_vrcx_force_migration"),
-                        |s: &mut State, _tx| migrate(s, true),
-                    )
-                    .danger(),
-                );
-            }
+            Ok(None) => s.features.settings.custom.open = Open::VrcxRunning,
             Ok(Some(true)) => crate::features::login::restart(s, tx),
             Ok(Some(false)) => {
                 s.ui.toasts.info(database("legacy_migration_restart_manually"));

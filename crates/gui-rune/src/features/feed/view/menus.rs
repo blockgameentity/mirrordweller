@@ -1,7 +1,7 @@
 //! The row's context menu and the view's options menu.
 
 use rune::{El, PointerPress, Tx, el};
-use rune_kit::{IconButton, Kit, Menu, MenuItem, context_menu};
+use rune_kit::{IconButtonVariant, IconButton, Kit, Menu, MenuItem, context_menu};
 
 use super::super::actions;
 use super::super::control;
@@ -9,12 +9,14 @@ use super::super::details;
 use super::super::layout::Col;
 use super::super::kind::Kind as FeedKind;
 use super::super::names;
+use super::super::places;
 use super::super::prefs::View;
 use super::super::row::Row;
-use super::{columns, table};
+use super::{column_menu, marks, table};
+use crate::features::worldview::{self, Preset};
 use crate::entitydialog::Kind;
 use crate::features::invites;
-use crate::location::{is_real_instance, parse_location};
+use crate::location::{ParsedLocation, is_real_instance, parse_location};
 use crate::state::State;
 use crate::ui::icons;
 use crate::{i18n, vrchatweburls};
@@ -77,25 +79,31 @@ fn row_menu(s: &State, mut menu: Menu, found: &Row, filters: bool) -> Menu {
     if !id.is_empty() {
         let (user, title) = (id.clone(), name.clone());
         menu = menu.item(
-            item(i18n::t("ui.feed.open_profile", "Open profile"), move |s, tx| {
+            item(i18n::display("view.charts.mutual_friend.actions.open_profile"), move |s, tx| {
                 actions::open_person(s, &user, &title, tx);
             })
             .icon(&icons::USER),
         );
     }
     let location = found.shown_location().to_owned();
-    let parsed = parse_location(&location);
+    let known_world = places::world(s, found, &location);
+    let known_group = places::group(s, found, &location);
+    let mut parsed = parse_location(&location);
+    // A hidden instance offers nothing that would say where it is.
+    if marks::restricted(s, &location) {
+        parsed = ParsedLocation::default();
+    }
     if !parsed.world_id.is_empty() {
-        let (target, world) = (location.clone(), found.world_name.clone());
+        let (target, world) = (location.clone(), known_world.clone().unwrap_or_default());
         menu = menu.item(
-            item(i18n::t("ui.feed.open_world", "Open world"), move |s, tx| {
+            item(i18n::display("user_hover_card.open_world"), move |s, tx| {
                 actions::open_world(s, &target, &world, tx);
             })
             .icon(&icons::GLOBE),
         );
     }
     if parsed.group_id.is_some() {
-        let (target, group) = (location.clone(), found.group_name.clone());
+        let (target, group) = (location.clone(), known_group.clone().unwrap_or_default());
         menu = menu.item(
             item(i18n::t("ui.feed.open_group", "Open group"), move |s, tx| {
                 actions::open_group(s, &target, &group, tx);
@@ -104,7 +112,7 @@ fn row_menu(s: &State, mut menu: Menu, found: &Row, filters: bool) -> Menu {
         );
     }
     if !parsed.world_id.is_empty() {
-        menu = place_items(s, menu, found, &location);
+        menu = place_items(s, menu, &location, known_world.as_deref(), known_group.clone());
     }
     let me = s.store.me() == id;
     if !id.is_empty() && !me {
@@ -121,12 +129,19 @@ fn row_menu(s: &State, mut menu: Menu, found: &Row, filters: bool) -> Menu {
         );
     }
     if filters {
-        menu = filter_items(s, menu.separator(), found, &name, &parsed.world_id);
+        let world = known_world.map(|known| (parsed.world_id.clone(), known));
+        menu = filter_items(s, menu.separator(), found, &name, world);
     }
     menu
 }
 
-fn place_items(s: &State, mut menu: Menu, found: &Row, location: &str) -> Menu {
+fn place_items(
+    s: &State,
+    mut menu: Menu,
+    location: &str,
+    known: Option<&str>,
+    places_group: Option<String>,
+) -> Menu {
     if is_real_instance(location) {
         let target = location.to_owned();
         menu = menu.item(item(
@@ -140,12 +155,29 @@ fn place_items(s: &State, mut menu: Menu, found: &Row, location: &str) -> Menu {
             actions::self_invite(s, &target, tx);
         }));
     }
-    let (target, world) = (location.to_owned(), found.world_name.clone());
-    menu = menu.item(item(i18n::display("dialog.world.actions.new_instance"), move |s, tx| {
-        actions::open_world(s, &target, &world, tx);
-    }));
+    // The form opens with the row's group, access and region already chosen.
+    let second = if s.store.connection.game_running {
+        "dialog.world.actions.new_instance_and_open_ingame"
+    } else {
+        "dialog.world.actions.new_instance_and_self_invite"
+    };
+    let parsed = parse_location(location);
+    let preset = Preset {
+        group_id: parsed.group_id,
+        group_name: places_group,
+        group_access: parsed.group_access_type,
+        region: (!parsed.region.is_empty()).then_some(parsed.region),
+        ..Preset::default()
+    };
+    for (label, self_invite) in [("dialog.world.actions.new_instance", false), (second, true)] {
+        let (id, name) = (parsed.world_id.clone(), known.unwrap_or_default().to_owned());
+        let preset = preset.clone();
+        menu = menu.item(item(i18n::display(label), move |s, tx| {
+            worldview::new_instance_with(s, &id, &name, self_invite, preset.clone(), tx);
+        }));
+    }
     let world_id = parse_location(location).world_id;
-    let title = if found.world_name.is_empty() { world_id.clone() } else { found.world_name.clone() };
+    let title = known.map_or_else(|| i18n::t("ui.feed.a_world", "a world"), str::to_owned);
     let id = world_id.clone();
     menu = menu.item(
         item(i18n::display("dialog.world.actions.show_previous_instances"), move |s, tx| {
@@ -191,7 +223,7 @@ fn person_items(s: &State, mut menu: Menu, id: &str, name: &str) -> Menu {
     }));
     if actions::can_boop(s) {
         let (user, title) = (id.to_owned(), name.to_owned());
-        menu = menu.item(item(i18n::t("ui.feed.boop", "Boop"), move |s, tx| {
+        menu = menu.item(item(i18n::display("dialog.boop_dialog.header"), move |s, tx| {
             invites::boop(s, &user, &title, tx);
         }));
     }
@@ -214,7 +246,13 @@ fn filter_label(key: &str, value: &str) -> String {
     format!("{}: {text}", i18n::display("table.filter_action.label"))
 }
 
-fn filter_items(s: &State, mut menu: Menu, found: &Row, name: &str, world_id: &str) -> Menu {
+fn filter_items(
+    s: &State,
+    mut menu: Menu,
+    found: &Row,
+    name: &str,
+    world: Option<(String, String)>,
+) -> Menu {
     let id = found.user_id.clone();
     let only_user = filter_label("table.filter_action.only_user", name);
     if !id.is_empty() {
@@ -249,11 +287,10 @@ fn filter_items(s: &State, mut menu: Menu, found: &Row, name: &str, world_id: &s
             menu = menu.item(item(label, move |s, _| control::set_kinds(s, rest.clone())));
         }
     }
-    if !world_id.is_empty() {
-        let world = if found.world_name.is_empty() { world_id } else { &found.world_name };
-        let label = filter_label("table.filter_action.only_world", world);
-        let search = world_id.to_owned();
-        menu = menu.item(item(label, move |s, _| control::commit_search(s, search.clone())));
+    // Offered when the world has a name: the search box shows it.
+    if let Some((id, world)) = world.filter(|(id, _)| !id.is_empty()) {
+        let label = filter_label("table.filter_action.only_world", &world);
+        menu = menu.item(item(label, move |s, _| control::commit_world(s, id.clone(), world.clone())));
     }
     menu
 }
@@ -262,6 +299,7 @@ fn filter_items(s: &State, mut menu: Menu, found: &Row, name: &str, world_id: &s
 pub fn view_options(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     let label = i18n::display("table.label.columns");
     let trigger = IconButton::new(&icons::SLIDERS_HORIZONTAL)
+        .variant(IconButtonVariant::GhostMuted)
         .label(label.clone())
         .help(label)
         .on_press(|s: &mut State| s.ui.toggle("feed-options"))
@@ -274,7 +312,7 @@ pub fn view_options(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     let menu = match s.features.feed.prefs.view {
         View::Sentences => return None,
         View::Table => table::options(s, menu),
-        View::Columns => columns::options(s, menu),
+        View::Columns => column_menu::options(s, menu),
     };
     Some(menu.build(k, layer))
 }

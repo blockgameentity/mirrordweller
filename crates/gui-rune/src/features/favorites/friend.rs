@@ -22,7 +22,7 @@ pub fn entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
         crate::features::invites::request_invite(s, &asked, &to, false, tx);
     });
     let here = crate::features::invites::current_location(s);
-    if crate::features::invites::can_invite(&here, &here, s.store.me()) {
+    if crate::features::invites::may_invite(s, &here) {
         let (to, name) = (id.clone(), name.clone());
         menu = item(menu, say("dialog.user.actions.invite"), false, move |s, _| {
             ask_invite(s, &to, &name);

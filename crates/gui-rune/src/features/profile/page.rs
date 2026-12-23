@@ -30,7 +30,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, id: &str, wide: boo
                     .child(tabs::note(k, &i18n::display("dialog.user.error.user_profile_unavailable")))
                     .child(tabs::note(k, error))
                     .child(
-                        Button::new(i18n::display("common.actions.retry"))
+                        Button::new(i18n::display("common.action.retry"))
                             .variant(ButtonVariant::Neutral)
                             .control_size(ControlSize::Small)
                             .on_press_tx(super::load::refresh)
@@ -44,8 +44,8 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, id: &str, wide: boo
     } else if let Load::Failed(error) = &p.load {
         page = page.child(tabs::note(k, error));
     }
-    let head = head::build(s, k, layer, wide);
+    let head = head::build(s, k, layer);
     page.child(super::backdrop::behind(s, k, head))
-        .child(tabs::strip(s, k, layer, wide))
+        .child(super::strip::build(s, k, layer, wide))
         .child(tabs::body(s, k, layer, wide))
 }

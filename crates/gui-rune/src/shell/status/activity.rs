@@ -84,12 +84,13 @@ fn task(k: &Kit, key: &str, glyph: &'static Icon, words: String) -> El {
 
 /// Long jobs, shown only while they run or after they failed.
 pub(super) fn tasks(s: &State, k: &Kit) -> Vec<El> {
-    let (migration, backup, friends, graph) = slice::read(s, |sh| {
+    let (migration, backup, friends, graph, import) = slice::read(s, |sh| {
         (
             sh.live.ancillary["dataDirMigrationCurrentStatus"].clone(),
             sh.live.ancillary["profileBackupCurrentStatus"].clone(),
             sh.live.combined["backendRuntime"]["friendProfileLoad"].clone(),
             sh.live.ancillary["mutualGraphFetchStatus"].clone(),
+            sh.live.collection_import.clone(),
         )
     });
     let mut out = Vec::new();
@@ -100,7 +101,7 @@ pub(super) fn tasks(s: &State, k: &Kit) -> Vec<El> {
             return;
         }
         let mut words = if failed {
-            format!("{label}: {}", i18n::t("ui.shell.failed", "failed"))
+            format!("{label}: {}", i18n::display("offline_record.webhook_result_failed"))
         } else {
             label.to_owned()
         };
@@ -113,12 +114,12 @@ pub(super) fn tasks(s: &State, k: &Kit) -> Vec<El> {
         );
     };
     job(&migration, "status-migration", &i18n::t("ui.shell.moving_data", "Moving data"), "data-dir");
-    job(&backup, "status-backup", &i18n::display("profile_backup.title"), "profile-backup");
+    job(&backup, "status-backup", &i18n::display("profile_backup.header"), "profile-backup");
     let number = |value: &Value, key: &str| value[key].as_u64().unwrap_or(0);
     if matches!(text_at(&friends, "/status"), "running" | "cancelling") {
         let words = format!(
             "{} {}/{}",
-            i18n::t("ui.shell.loading_friends", "Loading friend details"),
+            i18n::display("view.friend_list.loading.loading_friend_details"),
             number(&friends, "processed"),
             number(&friends, "total"),
         );
@@ -127,7 +128,7 @@ pub(super) fn tasks(s: &State, k: &Kit) -> Vec<El> {
     if matches!(text_at(&graph, "/status"), "running" | "cancelling") {
         let words = format!(
             "{} {}/{}",
-            i18n::t("ui.shell.mutual_graph", "Mutual graph"),
+            i18n::display("status_bar.mutual_graph"),
             number(&graph, "processedFriends"),
             number(&graph, "totalFriends"),
         );
@@ -136,6 +137,16 @@ pub(super) fn tasks(s: &State, k: &Kit) -> Vec<El> {
                 |s: &mut State, tx| crate::shell::go(s, crate::state::Route::ChartsMutual, tx),
             ),
         );
+    }
+    if text_at(&import, "/status") == "running" {
+        let words = i18n::display_with(
+            "status_bar.world_collection_importing",
+            &[
+                ("progress", &number(&import, "processed").to_string()),
+                ("total", &number(&import, "total").to_string()),
+            ],
+        );
+        out.push(task(k, "status-collection-import", &icons::DOWNLOAD, words));
     }
     out
 }

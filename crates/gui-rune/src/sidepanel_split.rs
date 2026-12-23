@@ -16,18 +16,6 @@ pub fn visible_tabs(layout: &[TabItem]) -> Vec<TabItem> {
     layout.iter().filter(|item| item.visible()).cloned().collect()
 }
 
-/// `moveSidebarTab`: out-of-range indices leave the layout alone.
-#[must_use]
-pub fn move_tab(layout: &[TabItem], from: usize, to: usize) -> Vec<TabItem> {
-    if from == to || from >= layout.len() || to >= layout.len() {
-        return layout.to_vec();
-    }
-    let mut next = layout.to_vec();
-    let item = next.remove(from);
-    next.insert(to, item);
-    next
-}
-
 /// `createFavoriteCollectionTab`: a fresh, unique id.
 pub fn create_favorite_collection(layout: &[TabItem], label: &str) -> TabItem {
     let mut index = layout

@@ -271,7 +271,7 @@ pub(super) fn open_sender(s: &mut State, id: &str, tx: &mut Tx) {
     let note = Note(&row);
     let (sender, name) = (note.sender_id(), note.sender_name());
     let group = note.group_id();
-    if note.from_group() && !group.is_empty() {
+    if note.is_from_group() && !group.is_empty() {
         crate::shell::inspect(s, Kind::Group, &group, &name, tx);
     } else if !sender.is_empty() {
         crate::shell::inspect(s, Kind::User, &sender, &name, tx);

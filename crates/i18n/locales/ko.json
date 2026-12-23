@@ -1,0 +1,231 @@
+{
+  "notifications": {
+    "has_joined": "입장",
+    "has_left": "퇴장",
+    "joined_with_others": "외 {count}명 입장",
+    "left_with_others": "외 {count}명 퇴장",
+    "is_joining": "입장 중",
+    "gps": "{location}에 있음",
+    "online": "온라인",
+    "online_location": "{location}에서 온라인",
+    "offline": "오프라인",
+    "status_update": "{status} 상태로 변경 {description}",
+    "avatar_change": "{avatar} 아바타로 변경",
+    "friend": "새 친구",
+    "unfriend": "친구 해제",
+    "display_name": "이름을 {displayName}(으)로 변경",
+    "trust_level": "{trustLevel} 등급으로 변경",
+    "bio": "자기소개 업데이트",
+    "sentence": {
+      "has_joined": "{name}님이 입장했습니다",
+      "has_left": "{name}님이 퇴장했습니다",
+      "is_joining": "{name}님이 입장 중입니다",
+      "gps": "{name}님은 지금 {location}에 있습니다",
+      "online_location": "{name}님이 {location}에서 접속했습니다",
+      "online": "{name}님이 접속했습니다",
+      "offline": "{name}님이 접속을 종료했습니다",
+      "status_update": "{name}님의 상태가 {status} {description}(으)로 변경되었습니다",
+      "invite": "{name}님이 {location}(으)로 초대했습니다 {message}",
+      "request_invite": "{name}님이 참가를 요청했습니다 {message}",
+      "invite_response": "{name}님이 초대에 응답했습니다 {message}",
+      "request_invite_response": "{name}님이 참가 요청에 응답했습니다 {message}",
+      "friend_request": "{name}님이 친구 요청을 보냈습니다",
+      "friend": "{name}님과 친구가 되었습니다",
+      "unfriend": "{name}님과의 친구 관계가 해제되었습니다",
+      "trust_level": "{name}님의 신뢰 등급이 {trustLevel}(으)로 변경되었습니다",
+      "display_name": "{name}님이 이름을 {displayName}(으)로 변경했습니다",
+      "bio": "{name}님이 자기소개를 수정했습니다",
+      "avatar_change": "{name}님이 {avatar} 아바타로 변경했습니다"
+    },
+    "invite": "{location} 초대 {message}",
+    "request_invite": "참가 요청 {message}",
+    "invite_response": "초대 응답 {message}",
+    "request_invite_response": "참가 요청 응답 {message}",
+    "friend_request": "친구 요청",
+    "group_announcement_title": "그룹 공지",
+    "group_event_created_title": "그룹 이벤트 생성",
+    "group_event_starting_title": "그룹 이벤트 시작 예정",
+    "group_informative_title": "그룹 정보",
+    "group_invite_title": "그룹 초대",
+    "group_join_request_title": "그룹 가입 요청",
+    "group_transfer_request_title": "그룹 양도 요청",
+    "group_left": "더 이상 이 그룹의 멤버가 아닙니다",
+    "group_member_updated": "이 그룹의 멤버 정보가 업데이트되었습니다",
+    "group_member_roles": "{roles} 역할로 변경",
+    "group_role_updated": "'{role}' 역할이 변경되었습니다",
+    "group_queue_ready_title": "인스턴스 대기열 준비",
+    "group_instance_opened": "새 인스턴스를 생성했습니다",
+    "group_instance_opened_location": "{location} 인스턴스를 생성했습니다",
+    "group_instances_opened": "새 인스턴스 {count}개를 생성했습니다",
+    "instance_closed_title": "인스턴스가 닫혔습니다.",
+    "instance_closed_location": "{location} 인스턴스가 닫혔습니다.",
+    "event_title": "이벤트",
+    "external_title": "외부 앱",
+    "video_play_title": "비디오 재생",
+    "tracker_title": "트래커",
+    "tracker_disconnected": "연결이 끊겼습니다",
+    "tracker_disconnected_battery": "연결이 끊겼습니다 · 마지막 배터리 {percent}%",
+    "trackers_disconnected": "{count}개의 연결이 끊겼습니다",
+    "blocked_player_joined": "차단한 사용자가 입장했습니다",
+    "blocked_player_left": "차단한 사용자가 퇴장했습니다.",
+    "muted_player_joined": "음소거한 사용자가 입장했습니다",
+    "muted_player_left": "음소거한 사용자가 퇴장했습니다."
+  },
+  "status_bar": {
+    "instance_queue_ready_to_join": "{location}에 입장할 준비가 되었습니다."
+  },
+  "overlay": {
+    "footer": {
+      "players": "{count}명",
+      "instance_duration": "체류 {duration}",
+      "online_duration": "온라인 {duration}"
+    },
+    "generic_instance_location": "인스턴스",
+    "discord": {
+      "title": {
+        "invite": "{name}님의 초대",
+        "request_invite": "{name}님의 참가 요청",
+        "invite_response": "{name}님의 초대 응답",
+        "request_invite_response": "{name}님의 참가 요청 응답",
+        "gps": "{name}님의 현재 위치",
+        "status": "{name}님이 상태를 변경했습니다",
+        "avatar_change": "{name}님이 아바타를 변경했습니다",
+        "online": "{name}님이 온라인 상태가 되었습니다",
+        "offline": "{name}님이 오프라인 상태가 되었습니다"
+      }
+    }
+  },
+  "dialog": {
+    "new_instance": {
+      "access_type_public": "공개",
+      "access_type_invite": "초대",
+      "access_type_invite_plus": "초대+",
+      "access_type_friend": "친구",
+      "access_type_friend_plus": "친구+",
+      "access_type_group": "그룹",
+      "group_access_type_public": "그룹 공개",
+      "group_access_type_plus": "그룹+",
+      "group_access_type_members": "그룹 멤버만"
+    },
+    "user": {
+      "status": {
+        "online": "온라인",
+        "join_me": "참가 환영",
+        "ask_me": "참가 요청 필요",
+        "busy": "방해 금지",
+        "active": "활성",
+        "offline": "오프라인"
+      }
+    }
+  },
+  "view": {
+    "settings": {
+      "discord_presence": {
+        "rpc": {
+          "desktop": "데스크톱",
+          "vr": "VR",
+          "private_world": "프라이빗 월드"
+        }
+      }
+    },
+    "tools": {
+      "chatbox": {
+        "in_game": {
+          "afk": "AFK"
+        }
+      }
+    }
+  },
+  "desktop_widget": {
+    "title": "데스크톱 오버레이",
+    "menu": {
+      "pin": "항상 위에 표시",
+      "click_through": "마우스 클릭 통과",
+      "close": "닫기"
+    },
+    "tray": {
+      "turn_on": "켜기",
+      "show": "맨 앞으로 가져오기"
+    }
+  },
+  "nativeShell": {
+    "tray": {
+      "open": "VRCX-0 열기",
+      "backgroundMode": "백그라운드 모드",
+      "lock": "잠금",
+      "doNotDisturb": "방해 금지",
+      "doNotDisturbOneHour": "1시간",
+      "doNotDisturbThreeHours": "3시간",
+      "doNotDisturbUntilStopped": "끌 때까지",
+      "doNotDisturbTurnOff": "방해 금지 끄기",
+      "gameIsolation": "게임 분리 모드",
+      "rebuildUi": "UI 새로고침",
+      "sidebarMode": "사이드바 모드",
+      "disableTheme": "테마 비활성화",
+      "exit": "종료",
+      "realtimeReconnecting": "실시간 연결이 끊겨 다시 연결하는 중"
+    },
+    "notification": {
+      "backgroundModeStarted": {
+        "title": "백그라운드 모드 시작됨",
+        "body": "VRCX-0이 백그라운드 모드에서 실행 중입니다."
+      },
+      "authFailure": {
+        "title": "VRChat 로그인 만료",
+        "body": "계속하려면 다시 로그인하세요."
+      }
+    },
+    "menu": {
+      "app": {
+        "about": "VRCX-0 정보",
+        "settings": "설정",
+        "checkUpdates": "업데이트 확인",
+        "restart": "VRCX-0 다시 시작",
+        "startBackgroundMode": "백그라운드 모드로 전환",
+        "logout": "로그아웃",
+        "quit": "VRCX-0 종료"
+      },
+      "view": {
+        "title": "보기",
+        "notificationCenter": "알림 센터",
+        "quickSearch": "빠른 검색",
+        "directAccess": "빠른 접근",
+        "toggleNav": "내비게이션 표시/숨기기",
+        "toggleFriendsSidebar": "친구 사이드바 전환",
+        "customNav": "내비게이션 편집",
+        "themes": "테마",
+        "zoomIn": "확대",
+        "zoomOut": "축소",
+        "resetZoom": "줌 재설정"
+      },
+      "tools": {
+        "title": "도구",
+        "allTools": "모든 도구"
+      },
+      "edit": {
+        "title": "편집",
+        "undo": "실행 취소",
+        "redo": "다시 실행",
+        "cut": "잘라내기",
+        "copy": "복사",
+        "paste": "붙여넣기",
+        "selectAll": "모두 선택"
+      },
+      "window": {
+        "title": "윈도우",
+        "minimize": "최소화",
+        "maximize": "최대화",
+        "close": "창 닫기"
+      },
+      "help": {
+        "title": "도움말",
+        "changelog": "변경 내역",
+        "keyboardShortcuts": "키보드 단축키",
+        "sendFeedback": "피드백 보내기",
+        "reportIssue": "GitHub에서 문제 보고",
+        "openDevtools": "DevTools 열기",
+        "supportVrcx": "VRCX-0 후원"
+      }
+    }
+  }
+}

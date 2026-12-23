@@ -9,7 +9,7 @@ use crate::i18n;
 use crate::shell::slice::{self, Context, Shell, Target};
 use crate::state::State;
 use crate::store::Friend;
-use crate::ui::{self, icons};
+use crate::ui::icons;
 
 /// What a press on a section header toggles.
 pub fn toggle_section(s: &mut State, key: &str) {
@@ -43,13 +43,14 @@ pub fn toggle_section(s: &mut State, key: &str) {
 }
 
 fn section_title(key: &str) -> String {
-    i18n::display(match key {
+    let key = match key {
         "favorites" => "side_panel.favorite",
         "online" => "side_panel.online",
         "active" => "side_panel.active",
         "offline" => "side_panel.offline",
-        _ => "side_panel.same_instance",
-    })
+        _ => return i18n::t("ui.now.together", "Together"),
+    };
+    i18n::display(key)
 }
 
 /// A heading that folds its rows away.
@@ -82,29 +83,24 @@ fn context(s: &mut State, target: Target, at: PointerPress) {
     });
 }
 
-/// The line under a friend's name, and whether it is about a place.
-fn detail(sh: &Shell, friend: &Friend, facts: &Facts, grouped: bool) -> String {
-    let stay = facts.since_ms.map(|at| super::text::duration(crate::shell::sync::now_ms() - at));
+/// The line under a friend's name: their own words, then where they are.
+/// Under an instance heading the place is said already. Empty means no line.
+fn detail(s: &State, sh: &Shell, friend: &Friend, facts: &Facts, grouped: bool) -> String {
     let traveling = facts.location == "traveling";
-    if grouped && facts.kind == Kind::Online {
-        let time = stay.unwrap_or_else(|| "-".to_owned());
-        return if traveling {
-            format!("{} · {time}", i18n::display("location.traveling"))
-        } else {
-            time
-        };
-    }
-    let real = crate::location::is_real_instance(&facts.location);
-    if traveling {
-        return super::text::traveling(sh, &facts.destination);
-    }
-    if facts.kind == Kind::Online || real {
-        let place = super::text::place(sh, &facts.location);
-        if !place.is_empty() {
-            return place;
-        }
-    }
-    friend.status_text.clone()
+    let place = if grouped && facts.kind == Kind::Online {
+        if traveling { i18n::display("location.traveling") } else { Default::default() }
+    } else if traveling {
+        super::text::traveling(s, sh, &facts.destination)
+    } else if facts.kind == Kind::Online || crate::location::is_real_instance(&facts.location) {
+        super::text::place(s, sh, &facts.location)
+    } else {
+        String::new()
+    };
+    [friend.status_text.trim(), place.as_str()]
+        .into_iter()
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ")
 }
 
 /// One person in the list.
@@ -119,13 +115,12 @@ pub fn person(
 ) -> El {
     let (line, color, compact) = slice::read(s, |sh| {
         (
-            detail(sh, friend, facts, grouped),
-            super::colour::name(sh, friend, s.dark, k.c.text_base),
+            detail(s, sh, friend, facts, grouped),
+            super::colour::name(sh, friend, k),
             sh.prefs.compact,
         )
     });
-    // In a grouped row the line is the time already.
-    let stay = (!grouped && facts.kind == Kind::Online)
+    let stay = (facts.kind == Kind::Online)
         .then(|| facts.since_ms.map(|at| super::text::duration(crate::shell::sync::now_ms() - at)))
         .flatten();
     let (id, name) = (friend.id.clone(), friend.name.clone());
@@ -136,15 +131,16 @@ pub fn person(
         .color(color)
         .truncate();
     let sub = text(line.clone()).font(k.ty.small).color(k.c.text_muted).truncate();
+    let sub = (!line.is_empty()).then_some(sub);
     let words = if compact {
-        row().gap(6.0).items_center().child(title).child(sub.grow(1.0).w(0.0))
+        row().gap(6.0).items_center().child(title).children(sub.map(|sub| sub.grow(1.0).w(0.0)))
     } else {
-        col().child(title).child(sub)
+        col().child(title).children(sub)
     };
-    row()
+    let entry = row()
         .key(key)
         .role("button")
-        .label(format!("{}, {line}", friend.name))
+        .label(if line.is_empty() { friend.name.clone() } else { format!("{}, {line}", friend.name) })
         .w_full()
         .h(if compact { 32.0 } else { 44.0 })
         .px(8.0)
@@ -165,15 +161,17 @@ pub fn person(
                 super::hover::change(s, &hover_id, &hover_key, over);
             }
         })
-        .child(ui::avatar(s, k, friend, size))
+        .children(super::looks::nameplate(s, friend, 8.0))
+        .child(super::looks::avatar(s, k, friend, size))
         .child(words.grow(1.0).w(0.0))
-        .children(stay.map(|stay| text(stay).font(k.ty.small).color(k.c.text_faint)))
+        .children(stay.map(|stay| text(stay).font(k.ty.small).color(k.c.text_faint)));
+    crate::features::now::motion::blink(s, entry, friend.leaving)
 }
 
 /// The heading of an instance several friends share.
 pub fn instance(s: &State, k: &Kit, location: &str, count: usize, current: bool) -> El {
     let (world, line) = slice::read(s, |sh| {
-        (super::text::world_name(sh, location), super::text::place(sh, location))
+        (super::text::world_name(s, location), super::text::place(s, sh, location))
     });
     let detail = line.strip_prefix(&world).map_or(line.as_str(), |rest| rest.trim_start_matches(" · "));
     let tag = location.to_owned();

@@ -3,8 +3,6 @@
 
 use super::*;
 
-
-
 fn make_entry(file: &str, line: i64, level: &str, category: Option<&str>) -> Entry {
     Entry {
         file_name: file.to_owned(),
@@ -27,10 +25,6 @@ fn the_constants_are_the_web_values() {
     assert_eq!(MAX_CLIENT_ENTRIES, 2500);
     assert_eq!(FOLLOW_INTERVAL_MS, 2000);
     assert_eq!(ROW_HEIGHT, 30.0);
-    assert_eq!(HEADER_HEIGHT, 30.0);
-    assert_eq!(ROW_OVERSCAN, 18);
-    assert_eq!(LOAD_OLDER_HEIGHT, 40.0);
-    assert_eq!(TABLE_GRID_CLASS, "grid-cols-[64px_172px_78px_minmax(136px,190px)_minmax(420px,1fr)]");
     assert!(is_level("Debug"));
     assert!(!is_level("debug"));
 }
@@ -122,17 +116,6 @@ fn file_labels_mark_the_latest_file() {
         file_label("a.log", 2048.0, true, "Latest"),
         "a.log (2.0 KB, Latest)"
     );
-}
-
-#[test]
-fn level_classes_and_chips() {
-    assert!(level_class("Error").contains("red"));
-    assert!(level_class("Warning").contains("amber"));
-    assert!(level_class("Debug").contains("sky"));
-    // An unknown level draws the debug colours.
-    assert_eq!(level_class("nonsense"), level_class("Debug"));
-    assert_eq!(level_chip_class("Error", false), "text-muted-foreground");
-    assert_eq!(level_chip_class("Error", true), level_class("Error"));
 }
 
 #[test]

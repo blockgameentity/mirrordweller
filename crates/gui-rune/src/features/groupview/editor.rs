@@ -1,6 +1,6 @@
 //! Which of this feature's dialogs is open, and the small ones.
 
-use rune::{El, SurfaceFit, TextEdit, el};
+use rune::{El, SurfaceFit, TextEdit, col, el};
 use rune_kit::{Dialog, Kit};
 
 use super::widgets::{footer, form, input};
@@ -25,6 +25,7 @@ pub enum Open {
     GalleryImage,
     Rename { location: String },
     CalendarLink { location: String },
+    Visits { location: String },
 }
 
 /// What is typed into the dialogs.
@@ -58,7 +59,9 @@ pub fn shell(k: &Kit, layer: &mut Vec<El>, key: &str, title: &str, description: 
     if !description.is_empty() {
         dialog = dialog.description(description.to_owned());
     }
-    dialog.child(body).on_close(|s: &mut State| close(s)).build(k, layer);
+    // Sized to the body, which keeps the kit's margin and gives way in a short window.
+    let body = col().key(format!("{key}-body")).w_full().shrink().min_h(0.0).px(16.0).pb(16.0).child(body);
+    dialog.fit().child(body).on_close(|s: &mut State| close(s)).build(k, layer);
 }
 
 fn name_of(s: &mut State) -> &mut TextEdit {
@@ -89,7 +92,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Open::Collection => {
             let body = form("group-collection-form")
                 .child(input(k, "group-collection-name", &i18n::t("ui.groupview.collection_name", "Collection name"), &gv.forms.name, name_of))
-                .child(footer(k, &i18n::t("ui.groupview.create", "Create"), !gv.forms.name.text.trim().is_empty(), None, |s, _| {
+                .child(footer(k, &i18n::display("view.my_avatars.modal.create"), !gv.forms.name.text.trim().is_empty(), None, |s, _| {
                     let name = s.features.groupview.forms.name.text.clone();
                     menu::create_collection(s, &name);
                 }));
@@ -104,11 +107,12 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Open::GalleryImage => gallery_view::image_dialog(s, k, layer),
         Open::Rename { location } => instance_actions::rename_dialog(s, k, layer, location),
         Open::CalendarLink { location } => instance_actions::link_dialog(s, k, layer, location),
+        Open::Visits { location } => super::visits::dialog(s, k, layer, location),
     }
 }
 
 fn preview(s: &State, k: &Kit, layer: &mut Vec<El>, url: &str, title: &str) {
-    let picture = el().key("group-preview").w_full().h(420.0).radius(8.0);
+    let picture = el().key("group-preview").w_full().h(420.0).shrink().min_h(0.0).radius(8.0);
     let picture = match s.ui.images.get(&s.backend, url, 1024.0) {
         Some(pixels) => picture.pixels_fit(&pixels, SurfaceFit::Fit),
         None => picture.fill(k.c.surface_raised),

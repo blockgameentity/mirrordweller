@@ -6,7 +6,9 @@ use rune_kit::Kit;
 use super::super::avatar;
 use super::super::kind::Kind;
 use super::super::row::Row;
-use super::sentence;
+use super::{marks, sentence};
+use crate::features::worldview::hover_card;
+use crate::location::parse_location;
 use crate::searchpage::replace_bio_symbols;
 use crate::state::State;
 use crate::ui;
@@ -40,18 +42,34 @@ pub fn build(s: &State, k: &Kit, item: &Row, slot: &str) -> El {
                 return base.child(line(k, "-".to_owned()));
             }
             let name = sentence::place(s, item, &location);
-            let world = item.world_name.clone();
-            base.child(
-                line(k, name.clone())
-                    .key(format!("feed-{slot}-place-{}", item.id()))
-                    .color(k.c.text_base)
-                    .role("button")
-                    .label(name)
-                    .hover_fill(k.c.hover)
-                    .on_press_tx(move |s: &mut State, tx| {
-                        super::super::actions::open_world(s, &location, &world, tx);
-                    }),
-            )
+            let quiet = sentence::instance(s, item, &location);
+            let world = name.clone();
+            let at = location.clone();
+            let link = text(name.clone())
+                .key(format!("feed-{slot}-place-{}", item.id()))
+                .font(k.ty.ui)
+                .color(k.c.text_base)
+                .truncate()
+                .shrink()
+                .role("button")
+                .label(name)
+                .hover_fill(k.c.hover)
+                .on_press_tx(move |s: &mut State, tx| {
+                    super::super::actions::open_world(s, &location, &world, tx);
+                });
+            let quiet = (!quiet.is_empty())
+                .then(|| text(quiet).font(k.ty.small).color(k.c.text_faint).truncate().grow(1.0).w(0.0));
+            let key = format!("{slot}-{}", item.id());
+            let world_id = if marks::restricted(s, &at) {
+                String::new()
+            } else {
+                parse_location(&at).world_id
+            };
+            base.children(marks::before(s, k, &at, &key))
+                .child(hover_card(link, &format!("feed-{slot}-place-{}", item.id()), &world_id))
+                .children(marks::after(s, k, &at, &key))
+                // After the marks: it takes only what the world name leaves.
+                .children(quiet)
         }
         Some(Kind::Status) => {
             let changed = item.status != item.previous_status && !item.previous_status.is_empty();

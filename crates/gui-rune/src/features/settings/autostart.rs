@@ -6,6 +6,7 @@ use std::path::Path;
 use vrcx_0_runtime_host_desktop::AutostartPlatform;
 
 use super::hydrate;
+use crate::backend::Host;
 use crate::state::State;
 
 const NAME: &str = "VRCX-0";
@@ -21,6 +22,19 @@ impl AutostartPlatform for Platform {
             .map_err(|error| format!("find the program: {error}"))?;
         register(&exe, enabled)
     }
+}
+
+/// Writes the startup entry again for someone who asked for one, as the app did at every
+/// launch: the program may have moved. It never removes or adds one unasked.
+pub fn sync(host: &Host) -> Result<(), String> {
+    if wanted(host.try_config_bool(KEY, false)) {
+        Platform.set_enabled(true)?;
+    }
+    Ok(())
+}
+
+fn wanted(stored: Option<bool>) -> bool {
+    stored == Some(true)
 }
 
 pub fn set(s: &mut State, enabled: bool) {
@@ -82,15 +96,25 @@ fn desktop_entry(exe: &Path) -> String {
     )
 }
 
+/// `reg`, without the console window it would flash up from a windowed app.
+#[cfg(target_os = "windows")]
+pub(super) fn reg() -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut command = std::process::Command::new("reg");
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
 #[cfg(target_os = "windows")]
 fn register(exe: &Path, enabled: bool) -> Result<(), String> {
     const RUN: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
-    let mut command = std::process::Command::new("reg");
+    let mut command = reg();
     if enabled {
         let value = format!("\"{}\" --autostart", exe.display());
         command.args(["add", RUN, "/v", NAME, "/t", "REG_SZ", "/d", &value, "/f"]);
     } else {
-        let present = std::process::Command::new("reg")
+        let present = reg()
             .args(["query", RUN, "/v", NAME])
             .output()
             .map_err(|error| format!("read the startup entry: {error}"))?;
@@ -132,6 +156,13 @@ fn register(exe: &Path, enabled: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_stored_yes_is_synchronised() {
+        assert!(wanted(Some(true)));
+        assert!(!wanted(Some(false)));
+        assert!(!wanted(None));
+    }
 
     #[test]
     fn the_entry_starts_the_program_with_the_autostart_flag() {

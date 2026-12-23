@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::slice;
-use super::{config, dock};
+use super::{config, dock, notices};
 use crate::state::{Route, State};
 
 pub fn now_ms() -> i64 {
@@ -44,6 +44,7 @@ fn tick(s: &mut State) {
                 "chatboxConfig": host.chatbox().editor_state().config,
                 "proxy": host.proxy_url(),
                 "gameLocation": host.current_log_location_snapshot(),
+                "collectionImport": host.shared_collection_import_status(),
             }))
         },
         |s, result, _tx| {
@@ -61,10 +62,15 @@ fn land(s: &mut State, mut value: Value) {
     let (vrc_status, chatbox_status, chatbox_config) =
         (take("vrcStatus"), take("chatboxStatus"), take("chatboxConfig"));
     let (proxy, game_location) = (take("proxy"), take("gameLocation"));
+    let collection_import = take("collectionImport");
     s.uptime_ms = now_ms() - slice::read(s, |sh| sh.started_ms);
     let ticks = slice::edit(s, |sh| {
         sh.ticks += 1;
         sh.dwell = dwell_of(&combined);
+        let phase = &combined["authenticatedRuntimePhase"];
+        if phase["realtime"]["status"] == "ready" {
+            sh.connected_at = phase["updatedAt"].as_str().unwrap_or_default().to_owned();
+        }
         sh.live.combined = combined;
         sh.live.ancillary = ancillary;
         sh.live.vrc_status = vrc_status;
@@ -73,6 +79,7 @@ fn land(s: &mut State, mut value: Value) {
         sh.live.proxy_server = proxy.as_str().unwrap_or_default().to_owned();
         sh.live.proxy_enabled = !proxy.is_null();
         sh.live.game_location = game_location;
+        sh.live.collection_import = collection_import;
         sh.ticks
     });
     let account = s.store.me().to_owned();
@@ -83,6 +90,7 @@ fn land(s: &mut State, mut value: Value) {
         }
     }
     config::persist_window(s);
+    notices::isolation_account(s);
     // Other pages write config rows too; pick them up without a restart.
     if ticks % 30 == 0 {
         config::load(s);
@@ -92,6 +100,11 @@ fn land(s: &mut State, mut value: Value) {
             players(s);
         }
         dock::places::request(s);
+        dock::looks::want(s);
+        name_own_group(s);
+        if let Some(user) = s.store.session.as_ref().map(|it| it.user.clone()) {
+            slice::edit(s, |sh| dock::facts::expire_self_copy(sh, &user));
+        }
         let worlds: Vec<String> = s
             .side_panel_layout
             .iter()
@@ -104,10 +117,26 @@ fn land(s: &mut State, mut value: Value) {
         for world in worlds {
             dock::rooms::refresh(s, &world, false);
         }
+        if ticks % 3 == 0 {
+            dock::groups_data::load_saved(s);
+        }
         if ticks % 300 == 0 {
             dock::groups_data::refresh(s);
         }
     }
+}
+
+/// The header links the group of the user's own instance by name.
+fn name_own_group(s: &mut State) {
+    let Some(group) = slice::read(s, |sh| {
+        let tag = dock::facts::myself(s, sh).map(|me| dock::facts::of(&me, sh))?;
+        let group = crate::location::parse_location(&tag.location).group_id?;
+        (sh.self_group != group).then_some(group)
+    }) else {
+        return;
+    };
+    slice::edit(s, |sh| sh.self_group = group.clone());
+    dock::groups_data::name_groups(s, vec![group]);
 }
 
 fn account_changed(s: &mut State) {
@@ -116,12 +145,15 @@ fn account_changed(s: &mut State) {
         sh.saved_groups.clear();
         sh.rooms.clear();
         sh.profiles.clear();
+        sh.recorder = Default::default();
+        sh.connected_at.clear();
         sh.groups_loaded = false;
     });
     config::load(s);
     dock::groups_data::refresh(s);
     dock::groups_data::load_saved(s);
     dock::places::load_last_seen(s);
+    crate::shell::status::record::ask(s);
 }
 
 fn players(s: &mut State) {
@@ -152,11 +184,18 @@ fn dwell_of(combined: &Value) -> std::collections::HashMap<String, (String, Opti
         .collect()
 }
 
-/// The queue position is the one thing only an event tells.
+/// What the shell alone says or shows about an event.
 pub fn on_event(s: &mut State, event: &crate::backend::events::Event, _tx: &mut rune::Tx) {
     match event.name.as_str() {
-        "realtimeInstanceQueueProjection" => queue(s, event),
+        "realtimeInstanceQueueProjection" => notices::queue(s, &event.payload),
+        "realtimeCurrentUserProjection" => notices::current_user(s, &event.payload["patch"]),
+        "gameClientEvent" => notices::game_client(s, &event.payload),
         "realtimeFriendProjection" => friend_log_dot(s, &event.payload),
+        "feedLoggerHealth" => {
+            let probe = event.payload.clone();
+            slice::edit(s, |sh| sh.recorder.probe = probe);
+        }
+        "feedLoggerSync" => slice::edit(s, |sh| sh.recorder.synced(&event.payload)),
         _ => {}
     }
 }
@@ -171,14 +210,4 @@ fn friend_log_dot(s: &mut State, payload: &Value) {
         return;
     }
     s.notified_keys.push("friend-log".into());
-}
-
-fn queue(s: &mut State, event: &crate::backend::events::Event) {
-    let queued = event.payload.get("kind").and_then(Value::as_str) != Some("left");
-    s.instance_queue = queued
-        .then(|| event.payload.get("position").and_then(Value::as_u64))
-        .flatten()
-        .and_then(|position| u32::try_from(position).ok());
-    let payload = if queued { event.payload.clone() } else { Value::Null };
-    slice::edit(s, |sh| sh.live.queue = payload);
 }

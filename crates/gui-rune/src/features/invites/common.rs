@@ -87,6 +87,13 @@ pub fn can_invite(location: &str, here: &str, me: &str) -> bool {
     kind != "invite" && kind != "friends" && here == location
 }
 
+/// Whether the user can offer `location` to someone from where they are now.
+#[must_use]
+pub fn may_invite(s: &State, location: &str) -> bool {
+    !super::closed::is_closed(s, location)
+        && can_invite(location, &current_location(s), s.store.me())
+}
+
 /// The name shown for `user_id`: oneself, a friend, or the id.
 #[must_use]
 pub fn name_of(s: &State, user_id: &str) -> String {

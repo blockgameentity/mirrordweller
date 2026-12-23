@@ -26,7 +26,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
 
 fn dialog(k: &Kit, layer: &mut Vec<El>, kind: Kind, naming: &Naming) {
     let (title, action) = match (naming.src, &naming.group) {
-        (_, None) => ("view.favorite.worlds.new_group", "common.actions.add"),
+        (_, None) => ("view.favorite.worlds.new_group", "view.my_avatars.action.add"),
         (Src::Local, _) => {
             ("view.favorites.modal.rename_local_favorite_group", "common.actions.save")
         }
@@ -41,8 +41,7 @@ fn dialog(k: &Kit, layer: &mut Vec<El>, kind: Kind, naming: &Naming) {
         "view.favorites.modal.enter_the_new_local_group_name"
     };
     let field = TextInput::new(&naming.text)
-        .placeholder(&i18n::display(hint))
-        .build(k)
+        .placeholder(i18n::display(hint))
         .on_edit(move |s: &mut State| -> &mut TextEdit {
             let page = &mut s.features.favorites.pages[kind as usize];
             &mut page
@@ -55,6 +54,7 @@ fn dialog(k: &Kit, layer: &mut Vec<El>, kind: Kind, naming: &Naming) {
                 .text
         })
         .on_submit(move |s: &mut State, tx| groups::submit_naming(s, kind, tx))
+        .build(k)
         .key("favorite-group-name");
     let buttons = row()
         .justify_end()

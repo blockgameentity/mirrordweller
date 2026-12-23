@@ -106,7 +106,7 @@ pub(super) fn land(s: &mut State, attempt: u64, state: LoginSessionState) {
             if device {
                 s.features.login.qr = QrView::Closed;
             } else {
-                s.features.login.error = Some("The login session was cancelled.".to_owned());
+                s.features.login.error = Some(crate::i18n::t("ui.login.cancelled", "The login session was cancelled."));
             }
         }
     }
@@ -245,13 +245,13 @@ fn challenge(s: &mut State, attempt_id: String, mode: TwoFactorMethod, rejected:
             _ => "prompt.totp.input_error",
         })
     });
-    s.features.login.step = Step::Challenge(Challenge {
+    s.features.login.step = Step::Challenge(Box::new(Challenge {
         attempt_id,
         mode,
         code: TextEdit::default(),
         busy: false,
         error,
-    });
+    }));
 }
 
 /// Sends the typed code.

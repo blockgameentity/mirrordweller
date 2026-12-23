@@ -150,12 +150,12 @@ impl<'a> Note<'a> {
         self.responses().into_iter().find(|r| r.kind == "delete")
     }
 
-    pub fn from_group(self) -> bool {
+    pub fn is_from_group(self) -> bool {
         rules::is_group_sender(&self.sender_id(), &self.kind())
     }
 
     pub fn sender_name(self) -> String {
-        if self.from_group() {
+        if self.is_from_group() {
             return self.first(&[
                 "data.groupName", "data.ownerName", "details.groupName", "groupName",
                 "senderUsername",
@@ -183,7 +183,7 @@ impl<'a> Note<'a> {
 
     /// The raw picture the notification itself carries.
     pub fn picture(self) -> String {
-        let icon = if self.from_group() { "" } else { "senderUserIcon" };
+        let icon = if self.is_from_group() { "" } else { "senderUserIcon" };
         let url = self.first(&["details.imageUrl", "imageUrl", icon]);
         if url.starts_with("default_") { String::new() } else { url }
     }

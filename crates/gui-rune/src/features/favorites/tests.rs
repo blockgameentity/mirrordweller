@@ -238,7 +238,7 @@ fn the_page_fits_the_smallest_window() {
     rt.frame(0.016);
     for key in [
         "favorites-search",
-        "favorites-density",
+        "favorites-view",
         "favorite-group-remote-world:worlds1",
         "favorite-remote:world:worlds1:wrld_b",
     ] {
@@ -248,4 +248,67 @@ fn the_page_fits_the_smallest_window() {
             "{key} at {found:?}"
         );
     }
+}
+
+#[test]
+fn a_person_in_several_groups_is_listed_and_counted_once() {
+    let mut s = state();
+    let (a, b) = ("usr_a", "usr_b");
+    s.store.favorites = Favorites::from_snapshot(
+        &json!({
+            "favoriteFriendIds": [a, b],
+            "favoriteFriendGroups": [{ "key": "friend:group_0", "displayName": "Close", "count": 2 }],
+            "remoteFavoritesById": {
+                "1": { "favoriteId": a, "type": "friend", "$groupKey": "friend:group_0" },
+                "2": { "favoriteId": b, "type": "friend", "$groupKey": "friend:group_0" },
+            },
+        }),
+        1,
+    );
+    for (id, tag) in [(a, "wrld_1:2"), (b, "")] {
+        let presence = if tag.is_empty() {
+            crate::store::Presence::Offline
+        } else {
+            crate::store::Presence::InGame(crate::store::Place::Instance(tag.into()))
+        };
+        let friend = crate::store::Friend {
+            id: id.into(),
+            name: format!("Friend {id}"),
+            presence,
+            ..crate::store::Friend::default()
+        };
+        s.store.roster.friends.insert(id.into(), friend);
+    }
+    let local = &mut s.features.favorites.local[Kind::Friend as usize];
+    local.load = Load::Ready;
+    local.groups = vec![LocalGroup { id: 1, name: "Games".into() }];
+    local.members.insert("1".into(), vec![a.into(), b.into()]);
+    s.route = Route::FavoriteFriends;
+    let check = |s: &State| {
+        let shown = page::visible(s, Kind::Friend);
+        let ids: Vec<&str> = shown.iter().map(|item| item.id.as_str()).collect();
+        assert_eq!(ids, [a, b]);
+        let lines = super::list::lines(&shown, true, None);
+        assert_eq!(lines[0], super::list::Line::Heading(0, 1));
+    };
+    assert_eq!(super::groups::all_group(&s, Kind::Friend).count, 2);
+    check(&s);
+    s.features.favorites.pages[0].search = rune::TextEdit::new("friend".to_owned());
+    check(&s);
+}
+
+#[test]
+fn moving_puts_the_entry_where_it_was_dropped() {
+    let mut list = vec![1, 2, 3, 4];
+    assert!(super::order::moved(&mut list, 0, 2));
+    assert_eq!(list, [2, 3, 1, 4]);
+    assert!(super::order::moved(&mut list, 3, 0));
+    assert_eq!(list, [4, 2, 3, 1]);
+    for (from, to) in [(1, 1), (4, 0), (0, 4)] {
+        assert!(!super::order::moved(&mut list, from, to));
+    }
+    let ids: Vec<String> = ["a", "b", "c", "d"].map(String::from).to_vec();
+    let chosen = ["b".to_owned(), "d".to_owned()];
+    assert_eq!(super::order::to_end(ids.clone(), &chosen, true), ["b", "d", "a", "c"]);
+    assert_eq!(super::order::to_end(ids, &chosen, false), ["a", "c", "b", "d"]);
 }

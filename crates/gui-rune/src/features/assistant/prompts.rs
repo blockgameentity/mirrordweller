@@ -178,6 +178,7 @@ pub fn follow_up_list(k: &Kit, prompts: Vec<Prompt>) -> El {
                 .px(8.0)
                 .py(6.0)
                 .gap(8.0)
+                .items_center()
                 .radius(6.0)
                 .hover_fill(k.c.hover)
                 .on_press_tx(move |s: &mut State, tx| actions::send(s, send.clone(), tx))

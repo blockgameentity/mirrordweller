@@ -8,24 +8,18 @@ use crate::state::State;
 
 pub type Edit = fn(&mut State) -> &mut TextEdit;
 
-/// A tab's scrolling body.
+/// A tab's body. The whole page scrolls, so this only pads.
 pub fn scroller(key: &str, pad: f32, content: El) -> El {
-    col()
-        .key(key.to_owned())
-        .w_full()
-        .h_full()
-        .min_h(0.0)
-        .scroll(ScrollSpec::default())
-        .child(content.w_full().px(pad).pb(16.0))
+    col().key(key.to_owned()).w_full().child(content.w_full().px(pad).pb(16.0))
 }
 
 /// The body of a dialog, which scrolls when the window is short.
 pub fn form(key: &str) -> El {
-    col().key(key.to_owned()).w_full().gap(8.0)
+    col().key(key.to_owned()).w_full().shrink().min_h(0.0).gap(8.0)
 }
 
 pub fn scrolling(key: &str, body: El) -> El {
-    col().key(format!("{key}-scroll")).w_full().max_h(460.0).scroll(ScrollSpec::default()).child(body)
+    col().key(format!("{key}-scroll")).w_full().shrink().min_h(0.0).max_h(460.0).scroll(ScrollSpec::default()).child(body)
 }
 
 pub fn caption(k: &Kit, label: &str) -> El {
@@ -43,6 +37,13 @@ pub fn problem(k: &Kit, content: &str) -> El {
 pub fn input(k: &Kit, key: &str, label: &str, edit: &TextEdit, on: Edit) -> El {
     col().w_full().gap(4.0).child(caption(k, label)).child(
         TextInput::new(edit).label(label.to_owned()).on_edit(on).build(k).key(key.to_owned()).w_full(),
+    )
+}
+
+/// A field shown but not for changing.
+pub fn locked(k: &Kit, key: &str, label: &str, edit: &TextEdit) -> El {
+    col().w_full().gap(4.0).child(caption(k, label)).child(
+        TextInput::new(edit).label(label.to_owned()).disabled(true).build(k).key(key.to_owned()).w_full(),
     )
 }
 
@@ -91,6 +92,7 @@ pub fn select(
     let control = Select::new(key, &labels)
         .label(label.to_owned())
         .current(chosen.as_deref())
+        .placeholder(i18n::t("ui.groupview.choose", "Choose…"))
         .open(s.ui.is_open(key))
         .on_toggle(move |s: &mut State| s.ui.toggle(key))
         .on_close(|s: &mut State| s.ui.open = None)
@@ -201,7 +203,8 @@ pub fn languages(
             flip(list(s), &value);
         }));
     }
-    let mut block = col().w_full().gap(4.0).child(chips);
+    // The label comes first: over the list of what can be added, or alone when full.
+    let mut block = col().w_full().gap(4.0);
     if chosen.len() < limit {
         let options: Vec<(String, String)> = crate::trust::fallback_language_options()
             .into_iter()
@@ -210,6 +213,8 @@ pub fn languages(
         block = block.child(select(s, k, layer, key, label, "", options, move |s, code, _| {
             flip(list(s), code);
         }));
+    } else {
+        block = block.child(caption(k, label));
     }
-    block
+    block.child(chips)
 }

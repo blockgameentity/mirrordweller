@@ -26,6 +26,9 @@ mod i18n_data_18;
 
 mod locale;
 
+pub mod ago;
+pub mod duration;
+
 pub use locale::{language, lookup, plural_category, set_language, LANGUAGES};
 
 /// Every block of entries, each sorted by key.
@@ -91,14 +94,14 @@ pub fn plural(base: &str, count: usize) -> String {
     )
 }
 
-/// Every entry, for a check that compares this table with the dictionary.
-#[must_use]
-pub fn entries() -> Vec<(&'static str, &'static str)> {
+#[cfg(test)]
+mod locale_tests;
+/// Every entry, for the checks on the tables.
+#[cfg(test)]
+fn entries() -> Vec<(&'static str, &'static str)> {
     BLOCKS.iter().flat_map(|block| block.iter().copied()).collect()
 }
 
-#[cfg(test)]
-mod locale_tests;
 #[cfg(test)]
 mod tests;
 
@@ -106,7 +109,7 @@ mod tests;
 /// some language translates `key`.
 #[must_use]
 pub fn t(key: &str, english: &str) -> String {
-    lookup(key).unwrap_or(english).to_owned()
+    lookup(key).map_or_else(|| locale::fallback(english), str::to_owned)
 }
 
 /// `display`, with each `{name}` placeholder filled in.

@@ -262,7 +262,10 @@ pub(super) fn instance(s: &mut State, force: bool) {
         "app__vrchat_instance_get",
         move |host| async move { body(host.vrchat_remote().instance_get(world, instance).await) },
         |s, result, _tx| match result {
-            Ok(instance) => s.features.profile.instance = instance,
+            Ok(instance) => {
+                s.store.closed.learn(&instance);
+                s.features.profile.instance = instance;
+            }
             Err(error) => {
                 s.features.profile.instance = Value::Null;
                 tracing::warn!(%error, "instance of the shown profile");
@@ -271,7 +274,48 @@ pub(super) fn instance(s: &mut State, force: bool) {
     );
 }
 
+/// The name of their home world, which the user object only has an id for.
+pub(super) fn home(s: &mut State) {
+    let world = parse_location(text(&s.features.profile.user, "homeLocation")).world_id;
+    if world.is_empty() || s.features.profile.home_world == world {
+        return;
+    }
+    s.features.profile.home_world.clone_from(&world);
+    s.features.profile.home_name.clear();
+    load(
+        s,
+        "app__world_get",
+        move |host| async move {
+            let query = input(json!({ "worldId": world }))?;
+            body(host.local_data().world_get(query).await)
+        },
+        |s, result, _tx| match result {
+            Ok(world) => s.features.profile.home_name = text(&world, "name").to_owned(),
+            Err(error) => tracing::warn!(%error, "home world of the shown profile"),
+        },
+    );
+}
+
 /// Also used by the location refresh button.
 pub(super) fn reload_instance(s: &mut State, _tx: &mut Tx) {
     instance(s, true);
+}
+
+/// Which avatar the profile picture is of, when it is one. VRChat shows that
+/// only through the picture's file record.
+pub(super) fn avatar_info(s: &mut State) {
+    let url = text(&s.features.profile.user, "iconUrl").to_owned();
+    if is_me(s) || url.is_empty() {
+        return;
+    }
+    load(
+        s,
+        "app__file_metadata_get",
+        move |host| async move { to_json(Ok::<_, String>(host.local_data().file_metadata_get(url).await)) },
+        |s, result, _tx| {
+            if let Ok(found) = result {
+                s.features.profile.avatar_info = found;
+            }
+        },
+    );
 }

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use rune::Tx;
 use serde_json::Value;
 use vrcx_0_contracts::{ConfigWriteEntry, resolve_config_key};
 
@@ -9,6 +10,7 @@ use super::slice::{self, Shell};
 use crate::state::State;
 use crate::statusbar::{Segment, Visibility};
 
+pub const STATUS_PRESETS: &str = "VRCX_statusPresets";
 pub const RIGHT_OPEN: &str = "rightSidebarOpen";
 pub const NAV_COLLAPSED: &str = "navIsCollapsed";
 const ZOOM: &str = "VRCX_ZoomLevel";
@@ -160,3 +162,31 @@ pub fn set_segment(s: &mut State, segment: Segment, on: bool) {
     set(s, STATUS_VISIBILITY, Value::Object(map).to_string());
 }
 
+
+/// Reads the status presets again, after the status dialog has stored them.
+pub(crate) fn reload_presets(s: &mut State, _tx: &mut Tx) {
+    reread(s, STATUS_PRESETS);
+}
+
+/// Reads one row again after another part of the window has written it. The
+/// short wait lets a write issued just before land first.
+pub(super) fn reread(s: &mut State, key: &str) {
+    let key = resolve_config_key(key);
+    s.backend.call(
+        "app__config_list_values",
+        |host| async move {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            host.local_data().config_list_values().map_err(|e| e.to_string())
+        },
+        move |s, result, _tx| match result {
+            Ok(rows) => {
+                let value = rows.into_iter().find(|row| row.key == key).map(|row| row.value);
+                slice::edit(s, |sh| match value {
+                    Some(value) => sh.config.insert(key, value),
+                    None => sh.config.remove(&key),
+                });
+            }
+            Err(error) => s.ui.toasts.error(error),
+        },
+    );
+}

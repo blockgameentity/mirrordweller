@@ -32,12 +32,6 @@ impl Default for OpenSections {
     }
 }
 
-#[derive(Debug, Clone, Default)]
-pub struct WorldInfo {
-    pub name: String,
-    pub capacity: u64,
-}
-
 #[derive(Debug, Clone)]
 pub struct Population {
     pub users: Option<u64>,
@@ -100,6 +94,7 @@ pub struct Live {
     pub proxy_enabled: bool,
     pub proxy_server: String,
     pub game_location: Value,
+    pub collection_import: Value,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -110,6 +105,8 @@ pub struct Shell {
     /// The account the per-account data below was loaded for.
     pub account: String,
     pub config_loaded: bool,
+    /// The decoded background picture, when it is a local file.
+    pub backdrop: super::backdrop::Decoded,
     /// Config rows by resolved key.
     pub config: HashMap<String, String>,
     pub prefs: Prefs,
@@ -121,8 +118,6 @@ pub struct Shell {
     pub dwell: HashMap<String, (String, Option<i64>, bool)>,
     /// Latest game-log sighting per friend, for the "Last seen" order.
     pub last_seen: HashMap<String, String>,
-    pub worlds: HashMap<String, WorldInfo>,
-    pub asked_worlds: HashSet<String>,
     pub population: HashMap<String, Population>,
     pub asked_population: HashMap<String, Instant>,
 
@@ -152,7 +147,18 @@ pub struct Shell {
     pub profiles: HashMap<String, HoverProfile>,
 
     pub editing_status: bool,
+    /// The newest debug logging check already answered.
+    pub debug_check: u64,
+    /// The `me:player` pair last warned about, and the warning's toast.
+    pub isolation_prompt: Option<(String, u64)>,
     pub self_extra: Value,
+    /// The session user when `self_extra` was taken.
+    pub self_base: Value,
+    /// The group of the instance the user is in, once its name was asked for.
+    pub self_group: String,
+    pub recorder: crate::shell::status::record::Recorder,
+    /// When the realtime connection was last seen up.
+    pub connected_at: String,
 
     pub tabs_draft: Option<Vec<TabItem>>,
     pub order_draft: Option<Vec<String>>,
@@ -165,14 +171,16 @@ pub struct Shell {
     pub dashboard: String,
     /// The window's width, for narrow layouts.
     pub width: f32,
-    pub height: f32,
-    /// The window's size before sidebar mode.
-    pub restore_size: Option<(f32, f32)>,
     pub ctrl_held: bool,
+    /// Ctrl is physically down, whether or not it still counts for the hints.
+    pub ctrl_down: bool,
+    pub shift_held: bool,
     /// The sections show their Ctrl+number.
     pub hints: bool,
     /// Ctrl+wheel travel not yet worth a zoom step.
     pub wheel: f32,
+    /// Something was opened while on Settings.
+    pub settings_dock: bool,
 
 }
 
@@ -190,21 +198,17 @@ pub fn edit<T>(_s: &mut State, f: impl FnOnce(&mut Shell) -> T) -> T {
     SHELL.with(|shell| f(&mut shell.borrow_mut()))
 }
 
-/// A field of the shell for a text input, which wants a borrow from `State`.
-/// The input's edits are copied back by the caller.
+/// A copy of the whole slice.
 pub fn snapshot(s: &State) -> Shell {
     read(s, Clone::clone)
 }
 
 /// The draft of the status text being typed in the dock.
-///
-/// `State` has no field for the shell's inputs yet, and an input must borrow its
-/// text from `State`, so these two use fields only the old pages wrote.
 pub fn status_input(s: &mut State) -> &mut TextEdit {
-    &mut s.feed_date_from
+    &mut s.shell_status_input
 }
 
 /// The one text being typed in a shell dialog (a name, a proxy address).
 pub fn dialog_input(s: &mut State) -> &mut TextEdit {
-    &mut s.feed_date_to
+    &mut s.shell_dialog_input
 }

@@ -76,7 +76,7 @@ pub fn live_location(s: &State) -> Option<String> {
 }
 
 pub fn roster(s: &mut State) {
-    if s.route != Route::PlayerList {
+    if !crate::features::route_on_screen(s, Route::PlayerList) {
         return;
     }
     let Some(location) = live_location(s) else {

@@ -170,6 +170,7 @@
             "title": "你说的“{query}”是哪一位？",
             "description": "记录里有好几个人符合这个名字。选一位，助手就能查对人。",
             "friend": "好友",
+            "encounters_one": "碰见过 {count} 次",
             "encounters_other": "碰见过 {count} 次",
             "last_seen": "最近见到：{date}",
             "required": "请选择一位，或者跳过。",
@@ -1315,12 +1316,15 @@
         "filter_groups": "筛选群组",
         "filter_instances": "筛选房间",
         "filter_no_results": "没有匹配项",
+        "group_instances": "活跃的群组房间",
         "self_more_actions": "更多",
         "switch_account": "切换账号",
         "favorite": "已分组的好友",
         "same_instance": "同一房间",
         "you_are_here": "你在这里",
+        "visited_minutes_ago_one": "1 分钟前来过",
         "visited_minutes_ago_other": "{count} 分钟前来过",
+        "visited_hours_ago_one": "1 小时前来过",
         "visited_hours_ago_other": "{count} 小时前来过",
         "visited_at": "上次进入：{time}",
         "online": "在线",
@@ -1347,6 +1351,8 @@
             "group_by_instance": "将同一房间的好友分组显示",
             "split_favorite_friends": "收藏好友按分组显示",
             "compact_rows": "紧凑好友列表",
+            "hide_empty_group_instances": "隐藏空的群组房间",
+            "hide_empty_group_instances_description": "在群组标签页和导航卡片中隐藏没有玩家的群组房间。",
             "show_grouped_friends": "同房好友也显示在其他列表",
             "same_instance_above_favorites": "“同一房间”排在“收藏”前",
             "sort_secondary": "次要排序方式",
@@ -1681,6 +1687,7 @@
                 "start": "开始",
                 "end": "结束",
                 "game_log_is_disabled": "游戏日志记录已关闭",
+                "showing_summary_one": "显示 <b>{shown}</b> / <b>{count}</b> 条游戏日志",
                 "showing_summary_other": "显示 <b>{shown}</b> / <b>{count}</b> 条游戏日志"
             },
             "success": {
@@ -1873,8 +1880,11 @@
                 "discover": "发现",
                 "shuffle": "换一批",
                 "rooms": "{count} 个房间",
+                "friends_here_one": "{count} 位好友在此",
                 "friends_here_other": "{count} 位好友在此",
+                "friends_visited_one": "7 天内 {count} 位好友来过",
                 "friends_visited_other": "7 天内 {count} 位好友来过",
+                "friends_visited_short_one": "7 天 · {count} 位好友",
                 "friends_visited_short_other": "7 天 · {count} 位好友",
                 "empty": "暂时没有可显示的世界"
             },
@@ -2285,6 +2295,7 @@
             "label": {
                 "friend_details_are_already_loaded": "已加载好友详情",
                 "shared_connections_are_opted_out_for_the_current_account": "当前账号已关闭共同关系功能",
+                "showing_summary_one": "显示 <b>{shown}</b> / <b>{count}</b> 位好友",
                 "showing_summary_other": "显示 <b>{shown}</b> / <b>{count}</b> 位好友",
                 "friend": "个好友",
                 "try_turning_off_favorites_only_or_broadening_the_search_query": "请关闭仅收藏（分组）选项，或放宽搜索条件。",
@@ -2871,6 +2882,7 @@
                     "name_separator": "、",
                     "with_names": "与 {names}",
                     "with_names_more": "与 {names} 等 {total} 人",
+                    "with_count_one": "另有 {count} 人",
                     "with_count_other": "与 {count} 位同伴",
                     "in_room": "同房 {count} 人",
                     "stayed": "停留 {duration}"
@@ -2895,7 +2907,7 @@
                 },
                 "name": "名称",
                 "name_description": "选择模型时会作为分组名显示。",
-                "base_url": "Base URL",
+                "base_url": "基础网址",
                 "base_url_invalid": "请填写完整的 http:// 或 https:// 地址。",
                 "models": "模型",
                 "models_description": "检测可用模型后，勾选要在 Social AI 和翻译中使用的模型。",
@@ -3235,7 +3247,9 @@
             "interface": {
                 "navigation": {
                     "header": "导航",
-                    "show_new_dashboard_button": "显示“新建仪表板”按钮"
+                    "show_new_dashboard_button": "显示“新建仪表板”按钮",
+                    "show_group_instance_cards": "显示群组房间卡片",
+                    "show_group_instance_cards_description": "将你的群组当前开放的房间以卡片形式显示在导航侧边栏中。"
                 },
                 "lists_tables": {
                     "header": "列表与表格"
@@ -3616,7 +3630,7 @@
                         "pause_with_do_not_disturb_description": "开启勿扰模式时，通知 Webhook 也暂停发送。VRChat 的“请勿打扰”状态和隐私锁不会暂停 Webhook。自动登录失败通知仍会发送。",
                         "auth_events_enabled": "自动登录失败时发送通知",
                         "auth_events_description": "当 VRCX-0 后台掉线后无法自动重新登录时发送通知。",
-                        "url": "Webhook URL",
+                        "url": "Webhook 地址",
                         "url_placeholder": "https://example.com/webhook",
                         "format": "载荷格式",
                         "format_generic": "通用 JSON",
@@ -4592,9 +4606,13 @@
             "journey": {
                 "alone": "独自一人",
                 "open_in_screenshots": "查看全部截图",
+                "others_count_one": "另有 {count} 人",
                 "others_count_other": "另有 {count} 人",
+                "world_count_one": "{count} 个世界",
                 "world_count_other": "{count} 个世界",
+                "friend_count_one": "{count} 位好友",
                 "friend_count_other": "{count} 位好友",
+                "photo_count_one": "{count} 张截图",
                 "photo_count_other": "{count} 张截图",
                 "empty": {
                     "title": "还没有访问记录",
@@ -5440,7 +5458,7 @@
                 "private": "私人",
                 "fallback": "备用",
                 "impostor": "模型替身",
-                "future_proofing": "Future Proofing",
+                "future_proofing": "未来兼容",
                 "cache": "缓存",
                 "marketplace": "商店模型"
             },
@@ -6001,6 +6019,7 @@
                 "furry": "福瑞",
                 "horror": "恐怖",
                 "karaoke": "K 歌",
+                "liminal": "阈限空间",
                 "meme": "玩梗",
                 "military": "军事",
                 "newcomer_friendly": "新人友好",
@@ -7350,7 +7369,7 @@
             "rotate_clockwise": "顺时针旋转",
             "rotate_counterclockwise": "逆时针旋转",
             "reset": "重置为默认",
-            "close": "关闭并保存",
+            "close": "关闭",
             "previous": "上一张",
             "next": "下一张",
             "copy_failed": "复制图片失败",

@@ -99,47 +99,6 @@ impl NavModel {
         Self { layout, hidden, menu }
     }
 
-    /// The JSON shape `saveNavMenuModel` writes.
-    #[must_use]
-    pub fn to_json(&self) -> Value {
-        json!({
-            "layout": layout_to_json(&self.layout),
-            "hiddenKeys": self.hidden,
-        })
-    }
-
-    /// The menu row for `route`, if the layout shows it.
-    #[must_use]
-    pub fn entry_for(&self, route: Route) -> Option<&MenuItem> {
-        fn find(items: &[MenuItem], route: Route) -> Option<&MenuItem> {
-            for item in items {
-                if item.route == Some(route) {
-                    return Some(item);
-                }
-                if let Some(found) = find(&item.children, route) {
-                    return Some(found);
-                }
-            }
-            None
-        }
-        find(&self.menu, route)
-    }
-
-    /// Every route the sidebar currently offers.
-    #[must_use]
-    pub fn routes(&self) -> Vec<Route> {
-        fn walk(items: &[MenuItem], out: &mut Vec<Route>) {
-            for item in items {
-                if let Some(route) = item.route {
-                    out.push(route);
-                }
-                walk(&item.children, out);
-            }
-        }
-        let mut out = Vec::new();
-        walk(&self.menu, &mut out);
-        out
-    }
 }
 
 pub(super) fn parse_layout(value: &Value) -> Vec<Entry> {
@@ -211,45 +170,6 @@ pub(super) fn parse_layout(value: &Value) -> Vec<Entry> {
     out
 }
 
-pub(super) fn layout_to_json(layout: &[Entry]) -> Value {
-    Value::Array(
-        layout
-            .iter()
-            .map(|entry| match entry {
-                Entry::Item(item) => {
-                    let mut map = serde_json::Map::new();
-                    map.insert("type".into(), Value::String("item".into()));
-                    map.insert("key".into(), Value::String(item.key.clone()));
-                    if let Some(icon) = &item.icon {
-                        map.insert("icon".into(), Value::String(icon.clone()));
-                    }
-                    Value::Object(map)
-                }
-                Entry::Folder(folder) => {
-                    let items = folder
-                        .items
-                        .iter()
-                        .map(|item| match &item.icon {
-                            None => Value::String(item.key.clone()),
-                            Some(icon) => json!({ "key": item.key, "icon": icon }),
-                        })
-                        .collect();
-                    let mut map = serde_json::Map::new();
-                    map.insert("type".into(), Value::String("folder".into()));
-                    map.insert("id".into(), Value::String(folder.id.clone()));
-                    map.insert("name".into(), Value::String(folder.name.clone()));
-                    if let Some(name_key) = &folder.name_key {
-                        map.insert("nameKey".into(), Value::String(name_key.clone()));
-                    }
-                    map.insert("icon".into(), Value::String(folder.icon.clone()));
-                    map.insert("items".into(), Value::Array(items));
-                    Value::Object(map)
-                }
-            })
-            .collect(),
-    )
-}
-
 /// Whether a route is reachable without a session, as `isPublicRoute` decides.
 #[must_use]
 pub fn is_public(route: Route) -> bool {
@@ -259,3 +179,23 @@ pub fn is_public(route: Route) -> bool {
 #[cfg(test)]
 #[path = "nav_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+impl NavModel {
+    /// The menu row for `route`, if the layout shows it.
+    #[must_use]
+    pub fn entry_for(&self, route: Route) -> Option<&MenuItem> {
+        fn find(items: &[MenuItem], route: Route) -> Option<&MenuItem> {
+            for item in items {
+                if item.route == Some(route) {
+                    return Some(item);
+                }
+                if let Some(found) = find(&item.children, route) {
+                    return Some(found);
+                }
+            }
+            None
+        }
+        find(&self.menu, route)
+    }
+}

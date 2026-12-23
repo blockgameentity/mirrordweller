@@ -53,7 +53,7 @@ fn change(s: &mut State, f: impl FnOnce(&mut Layout)) {
 }
 
 fn commit_name(s: &mut State) {
-    let typed = s.feed_date_to.text.trim().to_owned();
+    let typed = s.shell_dialog_input.text.trim().to_owned();
     let Some(folder) = slice::edit(s, |sh| sh.nav_draft.as_mut()?.renaming.take()) else { return };
     if typed.is_empty() {
         return;
@@ -166,7 +166,7 @@ fn add_folder(s: &mut State) {
     commit_name(s);
     let name = i18n::display("nav_menu.custom_nav.new_folder");
     let id = format!("custom-folder-{}", crate::shell::sync::now_ms());
-    s.feed_date_to = TextEdit::new(name.clone());
+    s.shell_dialog_input = TextEdit::new(name.clone());
     slice::edit(s, |sh| {
         if let Some(draft) = sh.nav_draft.as_mut() {
             draft.layout.nodes.push(Node::Folder {

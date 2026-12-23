@@ -6,11 +6,12 @@ use std::fmt;
 use std::sync::Arc;
 
 use rune::{El, ImageCache, SurfaceFit, col, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Dialog, Kit};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use vrcx_0_core::screenshots::ScreenshotLibraryImage;
 
 use super::panel;
 use super::wire::Screenshots;
+use crate::features::media::{Open, open_screenshots};
 use crate::i18n;
 use crate::state::{Route, State};
 use crate::ui::icons;
@@ -26,8 +27,6 @@ struct Shot {
 #[derive(Clone, Default)]
 pub struct Shots {
     found: HashMap<String, Vec<Shot>>,
-    /// The path of the one being looked at.
-    preview: Option<String>,
 }
 
 impl fmt::Debug for Shots {
@@ -91,9 +90,12 @@ fn picture(k: &Kit, shot: &Shot, width: f32, height: f32) -> El {
     }
 }
 
-fn to_page(s: &mut State, tx: &mut rune::Tx) {
+fn to_page(s: &mut State, what: Option<Open>, tx: &mut rune::Tx) {
     panel::close(s);
-    crate::shell::go(s, Route::ScreenshotMetadata, tx);
+    match what {
+        Some(what) => open_screenshots(s, what, tx),
+        None => crate::shell::go(s, Route::ScreenshotMetadata, tx),
+    }
 }
 
 pub fn strip(s: &State, k: &Kit, found: &Screenshots) -> El {
@@ -108,12 +110,13 @@ pub fn strip(s: &State, k: &Kit, found: &Screenshots) -> El {
                 .role("button")
                 .label(shot.name.clone())
                 .focusable(true)
-                .on_press(move |s: &mut State| {
-                    s.features.assistant.chat.shots.preview = Some(path.clone());
+                .on_press_tx(move |s: &mut State, tx| {
+                    to_page(s, Some(Open::Path(path.clone())), tx);
                 }),
         );
     }
     let total = found.total.to_string();
+    let filter = found.filter.clone();
     col()
         .key(format!("shots-{}", ids.first().map_or("", String::as_str)))
         .w_full()
@@ -129,34 +132,13 @@ pub fn strip(s: &State, k: &Kit, found: &Screenshots) -> El {
             .variant(ButtonVariant::Ghost)
             .control_size(ControlSize::Small)
             .icon(&icons::IMAGES)
-            .on_press_tx(to_page)
+            .on_press_tx(move |s: &mut State, tx| {
+                let filter = serde_json::from_value(filter.clone()).ok();
+                to_page(s, filter.map(Open::Filter), tx);
+            })
             .build(k)
             .key("shots-all")
             .self_start(),
         )
 }
 
-/// The dialog for the screenshot being looked at.
-pub fn preview(s: &State, k: &Kit, layer: &mut Vec<El>) {
-    let shots = &s.features.assistant.chat.shots;
-    let Some(path) = &shots.preview else { return };
-    let Some(shot) = shots.found.values().flatten().find(|shot| shot.path == *path) else { return };
-    let close = |s: &mut State| s.features.assistant.chat.shots.preview = None;
-    Dialog::new("assistant-shot", shot.name.clone())
-        .open(true)
-        .width(640.0)
-        .child(picture(k, shot, 592.0, 333.0))
-        .child(
-            row().w_full().child(rune::spacer()).child(
-                Button::new(i18n::t("ui.assistant.open_screenshots", "Open Screenshots page"))
-                    .variant(ButtonVariant::Neutral)
-                    .on_press_tx(move |s: &mut State, tx| {
-                        close(s);
-                        to_page(s, tx);
-                    })
-                    .build(k),
-            ),
-        )
-        .on_close(close)
-        .build(k, layer);
-}

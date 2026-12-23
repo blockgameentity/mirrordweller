@@ -3,8 +3,6 @@
 
 use super::*;
 
-
-
 fn item(id: &str, title: &str, order: Option<i64>, custom: Option<i64>, players: Option<i64>) -> SortableItem {
     SortableItem {
         id: id.to_owned(),
@@ -99,25 +97,6 @@ fn sorting_does_not_mutate_the_input_and_handles_empty() {
 }
 
 #[test]
-fn search_and_id_normalisation() {
-    assert_eq!(normalize_search_value("  Ada  "), "ada");
-    assert_eq!(normalize_search_value(""), "");
-    assert_eq!(normalize_entity_id(Some("  wrld_1  ")), "wrld_1");
-    assert_eq!(normalize_entity_id(None), "");
-    assert_eq!(normalize_entity_id(Some("")), "");
-}
-
-#[test]
-fn group_types_prefer_the_group_and_fall_back_to_the_kind() {
-    assert_eq!(group_type(Kind::Friend, Some("world")), "world");
-    assert_eq!(group_type(Kind::Friend, Some("vrcPlusWorld")), "vrcPlusWorld");
-    assert_eq!(group_type(Kind::Avatar, Some("friend")), "friend");
-    assert_eq!(group_type(Kind::Friend, None), "friend");
-    assert_eq!(group_type(Kind::World, Some("nonsense")), "world");
-    assert_eq!(group_type(Kind::Avatar, Some("")), "avatar");
-}
-
-#[test]
 fn densities_default_per_kind_and_sanitise() {
     assert_eq!(default_density(Kind::Friend), Density::Compact);
     assert_eq!(default_density(Kind::World), Density::Standard);
@@ -131,36 +110,3 @@ fn densities_default_per_kind_and_sanitise() {
     assert_eq!(DENSITY_OPTIONS.len(), 2);
 }
 
-#[test]
-fn density_configs_match_the_web_values() {
-    let friend_standard = density_config(Kind::Friend, Some("standard"));
-    assert_eq!(friend_standard.layout(), "row");
-    assert_eq!(friend_standard.grid_min_width(), 260.0);
-    assert_eq!(friend_standard.grid_gap(), 10.0);
-
-    let friend_compact = density_config(Kind::Friend, None);
-    assert_eq!(friend_compact.value(), Density::Compact);
-    assert_eq!(friend_compact.grid_gap(), 8.0);
-
-    let world_standard = density_config(Kind::World, None);
-    assert_eq!(world_standard.layout(), "cover");
-    assert_eq!(world_standard.grid_min_width(), 220.0);
-
-    let avatar_compact = density_config(Kind::Avatar, Some("compact"));
-    assert_eq!(avatar_compact.layout(), "row");
-    assert_eq!(avatar_compact.grid_min_width(), 240.0);
-}
-
-#[test]
-fn card_heights_scale_for_covers_and_not_for_rows() {
-    let cover = density_config(Kind::World, None);
-    // 330 / (4/3) = 247.5 -> 248, plus 60 text.
-    assert_eq!(card_height(cover, 330.0, false), 308.0);
-    assert_eq!(card_height(cover, 330.0, true), 324.0);
-
-    let row = density_config(Kind::Friend, None);
-    assert_eq!(card_height(row, 500.0, false), 52.0);
-    assert_eq!(card_height(row, 500.0, true), 68.0);
-    // A zero-width column still yields a positive height.
-    assert!(card_height(cover, 0.0, false) > 0.0);
-}

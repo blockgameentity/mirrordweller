@@ -87,7 +87,8 @@ pub fn ask_bulk(s: &mut State) {
     let more = targets.len().saturating_sub(30);
     let mut detail = names.join(", ");
     if more > 0 {
-        detail.push_str(&format!(" and {more} more"));
+        detail.push(' ');
+        detail.push_str(&i18n::t("ui.people.and_more", "and {count} more").replace("{count}", &more.to_string()));
     }
     let title = i18n::display_with(
         "view.friends.dynamic.unfriend_value_friends",

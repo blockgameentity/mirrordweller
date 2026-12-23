@@ -21,7 +21,10 @@ pub fn row(s: &State, k: &Kit, entry: &Entry) -> Option<El> {
                 .color(k.c.text_muted)
         }
         "system.network.proxy" => proxy(s, k),
-        // The tray shortcut needs a global key the desktop layer registers.
+        // As in React, which only offered it on Windows.
+        "system.window.tray-shortcut" if cfg!(windows) => {
+            return Some(crate::features::desktop::tray_shortcut_row(s, k, entry.id))
+        }
         _ => return None,
     };
     Some(rows::line(k, s, entry.id, &label, detail.as_deref(), control))
@@ -90,7 +93,7 @@ fn renderer(s: &State, k: &Kit, id: &str) -> El {
             .build(k)
             .key("renderer")
     } else {
-        text(Renderer::Cpu.label()).font(k.ty.ui).color(k.c.text_muted)
+        text(crate::i18n::t("ui.settings.renderer_software", "Software rendering")).font(k.ty.ui).color(k.c.text_muted)
     };
     rows::line(k, s, id, &label, Some(&detail), control)
 }

@@ -1,0 +1,202 @@
+{
+  "notifications": {
+    "has_joined": "Присоединился(-ась)",
+    "has_left": "Вышел(-ла)",
+    "joined_with_others": "Присоединились ещё {count}",
+    "left_with_others": "Вышли ещё {count}",
+    "is_joining": "Подключается",
+    "gps": "В {location}",
+    "online": "В сети",
+    "online_location": "Онлайн в {location}",
+    "offline": "Не в сети",
+    "status_update": "Сменил(а) статус на {status} {description}",
+    "avatar_change": "Сменил(а) аватар на {avatar}",
+    "friend": "Теперь в друзьях",
+    "unfriend": "Больше не в друзьях",
+    "display_name": "Сменил(а) имя на {displayName}",
+    "trust_level": "Уровень доверия теперь {trustLevel}",
+    "invite": "Приглашение в {location} {message}",
+    "request_invite": "Запрос приглашения {message}",
+    "invite_response": "Ответ на приглашение {message}",
+    "request_invite_response": "Ответ на запрос приглашения {message}",
+    "friend_request": "Заявка в друзья",
+    "group_announcement_title": "Групповое объявление",
+    "group_event_created_title": "Создано групповое мероприятие",
+    "group_event_starting_title": "Скоро начнётся групповое мероприятие",
+    "group_informative_title": "Информационная группа",
+    "group_invite_title": "Приглашение группы",
+    "group_join_request_title": "Запрос на вступление в группу",
+    "group_transfer_request_title": "Запрос на передачу группы",
+    "group_left": "Вы больше не состоите в этой группе",
+    "group_member_updated": "Ваше участие в этой группе обновлено",
+    "group_member_roles": "Ваши роли теперь {roles}",
+    "group_role_updated": "Роль «{role}» изменена",
+    "group_queue_ready_title": "Очередь в инстанс готова",
+    "group_instance_opened": "Создан новый инстанс",
+    "group_instance_opened_location": "Создан новый инстанс {location}",
+    "group_instances_opened": "Созданы новые инстансы ({count})",
+    "instance_closed_title": "Инстанс закрыт",
+    "instance_closed_location": "Инстанс {location} закрыт",
+    "blocked_player_joined": "Заблокированный пользователь присоединился",
+    "blocked_player_left": "Заблокированный пользователь ушел",
+    "muted_player_joined": "Заглушённый пользователь присоединился",
+    "muted_player_left": "Заглушённый пользователь вышел"
+  },
+  "status_bar": {
+    "instance_queue_ready_to_join": "Инстанс {location} готов к входу"
+  },
+  "overlay": {
+    "footer": {
+      "players": "Игроки {count}",
+      "instance_duration": "Инстанс {duration}",
+      "online_duration": "Онлайн {duration}"
+    },
+    "generic_instance_location": "инстанс",
+    "discord": {
+      "title": {
+        "invite": "Приглашение от {name}",
+        "request_invite": "Запрос приглашения от {name}",
+        "invite_response": "Ответ на приглашение от {name}",
+        "request_invite_response": "Ответ на запрос приглашения от {name}",
+        "gps": "Локация {name}",
+        "status": "{name} изменил(а) статус",
+        "avatar_change": "{name} сменил аватар",
+        "online": "{name} в сети",
+        "offline": "{name} не в сети"
+      }
+    }
+  },
+  "dialog": {
+    "new_instance": {
+      "access_type_public": "Публичный",
+      "access_type_invite": "Инвайт",
+      "access_type_invite_plus": "Инвайт+",
+      "access_type_friend": "Друзья",
+      "access_type_friend_plus": "Друзья+",
+      "access_type_group": "Группа",
+      "group_access_type_public": "Публичный в группе",
+      "group_access_type_plus": "Группа+",
+      "group_access_type_members": "Участники"
+    },
+    "user": {
+      "status": {
+        "online": "Онлайн",
+        "join_me": "Присоединиться ко мне",
+        "ask_me": "Спросить меня",
+        "busy": "Занят",
+        "active": "Активный",
+        "offline": "Офлайн"
+      }
+    }
+  },
+  "view": {
+    "settings": {
+      "discord_presence": {
+        "rpc": {
+          "desktop": "Десктоп",
+          "vr": "VR",
+          "private_world": "Приватный мир"
+        }
+      }
+    },
+    "tools": {
+      "chatbox": {
+        "in_game": {
+          "afk": "AFK"
+        }
+      }
+    }
+  },
+  "desktop_widget": {
+    "title": "Оверлей рабочего стола",
+    "menu": {
+      "pin": "Поверх всех окон",
+      "click_through": "Пропускать клики мыши",
+      "close": "Закрыть"
+    },
+    "tray": {
+      "turn_on": "Включить",
+      "show": "На передний план"
+    }
+  },
+  "nativeShell": {
+    "tray": {
+      "open": "Открыть VRCX-0",
+      "backgroundMode": "Фоновый режим",
+      "lock": "Заблокировать",
+      "doNotDisturb": "Не беспокоить",
+      "doNotDisturbOneHour": "1 час",
+      "doNotDisturbThreeHours": "3 часа",
+      "doNotDisturbUntilStopped": "До отключения",
+      "doNotDisturbTurnOff": "Отключить",
+      "gameIsolation": "Изоляция от игры",
+      "rebuildUi": "Перезагрузить интерфейс",
+      "sidebarMode": "Режим боковой панели",
+      "disableTheme": "Отключить тему",
+      "exit": "Выход",
+      "realtimeReconnecting": "Соединение в реальном времени потеряно, идёт переподключение"
+    },
+    "notification": {
+      "backgroundModeStarted": {
+        "title": "Фоновый режим запущен",
+        "body": "VRCX-0 работает в фоновом режиме."
+      },
+      "authFailure": {
+        "title": "Срок действия входа в VRChat истек",
+        "body": "Войдите снова, чтобы продолжить."
+      }
+    },
+    "menu": {
+      "app": {
+        "about": "О VRCX-0",
+        "settings": "Настройки",
+        "checkUpdates": "Проверить обновления",
+        "restart": "Перезапустить VRCX-0",
+        "startBackgroundMode": "Перейти в фоновый режим",
+        "logout": "Выйти из аккаунта",
+        "quit": "Закрыть VRCX-0"
+      },
+      "view": {
+        "title": "Вид",
+        "notificationCenter": "Центр уведомлений",
+        "quickSearch": "Быстрый поиск",
+        "directAccess": "Прямой доступ",
+        "toggleNav": "Показать/скрыть навигацию",
+        "toggleFriendsSidebar": "Показать/скрыть панель друзей",
+        "customNav": "Настроить навигацию",
+        "themes": "Тема",
+        "zoomIn": "Увеличить",
+        "zoomOut": "Уменьшить",
+        "resetZoom": "Сбросить масштаб"
+      },
+      "tools": {
+        "title": "Инструменты",
+        "allTools": "Все инструменты"
+      },
+      "edit": {
+        "title": "Правка",
+        "undo": "Отменить",
+        "redo": "Повторить",
+        "cut": "Вырезать",
+        "copy": "Копировать",
+        "paste": "Вставить",
+        "selectAll": "Выделить все"
+      },
+      "window": {
+        "title": "Окно",
+        "minimize": "Свернуть",
+        "maximize": "Развернуть",
+        "close": "Закрыть окно"
+      },
+      "help": {
+        "title": "Справка",
+        "changelog": "Список изменений",
+        "keyboardShortcuts": "Горячие клавиши",
+        "sendFeedback": "Отправить отзыв",
+        "reportIssue": "Сообщить о проблеме на GitHub",
+        "openDevtools": "Открыть DevTools",
+        "supportVrcx": "Поддержать VRCX-0"
+      }
+    }
+  }
+}

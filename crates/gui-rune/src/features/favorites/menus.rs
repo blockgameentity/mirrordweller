@@ -10,7 +10,7 @@ use crate::favorites::Kind;
 use crate::i18n;
 use crate::location::parse_location;
 use crate::state::State;
-use crate::ui::{icons, Confirm};
+use crate::ui::Confirm;
 use crate::{vrchatweburls, vrcxdeeplinks};
 
 #[must_use]
@@ -67,7 +67,25 @@ fn copy(menu: Menu, label: String, text: String, said: &'static str) -> Menu {
     })
 }
 
-fn world_entries(mut menu: Menu, it: &Item) -> Menu {
+fn new_instance_entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
+    let follow_up = if s.store.connection.game_running {
+        "dialog.world.actions.new_instance_and_open_ingame"
+    } else {
+        "dialog.world.actions.new_instance_and_self_invite"
+    };
+    for (key, self_invite) in [("dialog.world.actions.new_instance", false), (follow_up, true)] {
+        let (id, name) = (it.id.clone(), it.title.clone());
+        menu = item(menu, say(key), false, move |s, tx| {
+            crate::features::worldview::new_instance(s, &id, &name, self_invite, tx);
+        });
+    }
+    menu
+}
+
+fn world_entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
+    if !it.unavailable && !it.deleted {
+        menu = new_instance_entries(menu, s, it);
+    }
     menu = web(menu, vrchatweburls::world_url(&it.id));
     let link = vrcxdeeplinks::world_deep_link(&it.id);
     if !link.is_empty() {
@@ -186,16 +204,19 @@ pub fn fill(mut menu: Menu, s: &State, kind: Kind, it: &Item) -> Menu {
     });
     menu = match kind {
         Kind::Friend => super::friend::entries(menu, s, it),
-        Kind::World => world_entries(menu, it),
+        Kind::World => world_entries(menu, s, it),
         Kind::Avatar => avatar_entries(menu, s, it),
     };
     let (id, title) = (it.id.clone(), it.title.clone());
+    if super::order::can_move_selection(s, kind) && it.src == Src::Local {
+        menu = move_entries(menu, s, kind, it);
+    }
     let label = i18n::t("ui.favorites.edit_groups", "Favorite groups\u{2026}");
     menu = item(menu, label, false, move |s, tx| super::edit(s, kind, &id, &title, tx));
     if it.src == Src::History {
         return menu;
     }
-    let label = if it.src == Src::Local {
+    let label = if it.src == Src::Local && kind != Kind::Friend {
         say("common.actions.delete")
     } else {
         say("view.favorite.action.remove_favorite")
@@ -223,24 +244,22 @@ pub fn context(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind, items: &[Ite
     menu.build(k, layer)
 }
 
-/// The "more" button of a row or card.
-pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind, it: &Item) -> El {
-    let key = format!("favorite-more-{}", it.key);
-    let toggled = key.clone();
-    let trigger = rune_kit::IconButton::new(&icons::ELLIPSIS)
-        .variant(rune_kit::IconButtonVariant::GhostMuted)
-        .label(say("common.actions.more"))
-        .help(say("common.actions.more"))
-        .on_press(move |s: &mut State| s.ui.toggle(&toggled))
-        .build(k)
-        .key(format!("{key}-button"));
-    let open = s.ui.is_open(&key);
-    let mut menu = Menu::new(key)
-        .trigger(trigger)
-        .open(open)
-        .on_close(|s: &mut State| s.ui.open = None);
-    if open {
-        menu = fill(menu, s, kind, it);
+
+/// The keyboard's and the mouse's other way to what dragging does.
+fn move_entries(mut menu: Menu, s: &State, kind: Kind, it: &Item) -> Menu {
+    let items = super::page::visible(s, kind);
+    let Some(at) = items.iter().position(|item| item.key == it.key) else { return menu };
+    let last = items.len().saturating_sub(1);
+    let places = [
+        (say("view.favorite.order.move_to_top"), 0),
+        (i18n::display("side_panel.settings.custom_tabs.move_up"), at.saturating_sub(1)),
+        (i18n::display("side_panel.settings.custom_tabs.move_down"), (at + 1).min(last)),
+        (say("view.favorite.order.move_to_bottom"), last),
+    ];
+    menu = menu.separator();
+    for (label, to) in places {
+        let id = it.id.clone();
+        menu = item(menu, label, false, move |s, _| super::order::place(s, kind, &id, to));
     }
-    menu.build(k, layer)
+    menu.separator()
 }

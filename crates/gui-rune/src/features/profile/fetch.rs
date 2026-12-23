@@ -40,9 +40,15 @@ fn mutual(s: &mut State) {
         move |host| async move {
             let query = input(json!({ "userId": id }))?;
             let out = to_json(host.local_data().user_mutual_friends_list(query).await)?;
-            Ok(array(&out, "rows").to_vec())
+            let persisted = out.get("persisted").and_then(Value::as_bool) == Some(true);
+            Ok((array(&out, "rows").to_vec(), persisted))
         },
-        |s, result, _tx| land(s, Tab::Mutual, result),
+        |s, result: Result<(Vec<Value>, bool), String>, _tx| {
+            if matches!(result, Ok((_, true))) {
+                crate::features::people::mutual_backfilled(s);
+            }
+            land(s, Tab::Mutual, result.map(|(rows, _)| rows));
+        },
     );
 }
 
@@ -201,4 +207,3 @@ fn avatars(s: &mut State) {
         |s, result, _tx| land(s, Tab::Avatars, result),
     );
 }
-

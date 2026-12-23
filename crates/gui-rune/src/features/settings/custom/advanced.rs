@@ -320,7 +320,7 @@ pub fn storage_extra(s: &State, k: &Kit) -> Vec<El> {
     );
     extra.push(notice("data_dir_migration.cleanup.settings_title"));
     extra.push(rows::note(k, &words).px(12.0));
-    let mut buttons = rune::row().w_full().px(12.0).gap(8.0);
+    let mut buttons = rune::row().w_full().px(12.0).py(6.0).gap(8.0);
     let (old, label) = (old.to_owned(), i18n::display("data_dir_migration.cleanup.action"));
     buttons = buttons.child(rows::button(k, "data-dir-cleanup", &label, move |s, _tx| {
         maintenance::ask_cleanup(s, &old, bytes, load_data_dir);
@@ -358,8 +358,8 @@ pub fn recovery_extra(k: &Kit) -> Vec<El> {
     let backup = rows::button(
         k,
         "profile-backup",
-        &i18n::display("profile_backup.title"),
+        &i18n::display("profile_backup.header"),
         |s, _tx| s.ui.open = Some("maintenance:profile-backup".into()),
     );
-    vec![rune::row().w_full().px(12.0).child(backup)]
+    vec![rune::row().w_full().px(12.0).py(6.0).child(backup)]
 }

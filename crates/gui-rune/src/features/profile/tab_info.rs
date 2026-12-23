@@ -5,6 +5,7 @@ use rune::{El, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use serde_json::Value;
 
+use super::cleanup::{plain_symbols, printable};
 use super::dialogs;
 use super::load::{is_friend, is_me};
 use super::lists::{self, Tab};
@@ -14,7 +15,10 @@ use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
-use crate::ui::{icons, section};
+use crate::ui::section;
+
+/// What pressing a row does.
+type Press = Box<dyn Fn(&mut State, &mut Tx)>;
 
 /// A label over its value; pressing it does something when it can. A row with
 /// nothing to say is left out.
@@ -23,7 +27,7 @@ pub(super) fn stat(
     key: &str,
     label: &str,
     value: &str,
-    press: Option<Box<dyn Fn(&mut State, &mut Tx)>>,
+    press: Option<Press>,
 ) -> Option<El> {
     let shown = printable(value);
     if shown.trim().is_empty() {
@@ -49,52 +53,10 @@ pub(super) fn stat(
 /// A stat whose value is copied by pressing it.
 pub(super) fn copyable(k: &Kit, key: &str, label: &str, value: &str) -> Option<El> {
     let copied = value.to_owned();
-    let press: Option<Box<dyn Fn(&mut State, &mut Tx)>> = (!value.is_empty()).then(|| {
+    let press: Option<Press> = (!value.is_empty()).then(|| {
         Box::new(move |s: &mut State, tx: &mut Tx| super::actions::copy(s, tx, &copied)) as _
     });
     stat(k, key, label, value, press)
-}
-
-/// Text the font can draw: one kind of line break, no other control characters.
-/// Full-width punctuation only has a glyph beside Japanese, Chinese or Korean,
-/// so elsewhere it becomes the ordinary mark.
-pub(super) fn printable(text: &str) -> String {
-    let east_asian = text
-        .chars()
-        .any(|c| matches!(c, '\u{2e80}'..='\u{9fff}' | '\u{ac00}'..='\u{d7af}' | '\u{f900}'..='\u{faff}'));
-    text.replace("\r\n", "\n")
-        .chars()
-        .filter_map(|c| match c {
-            '\r' | '\u{2028}' | '\u{2029}' => Some('\n'),
-            '\t' => Some(' '),
-            '\n' => Some(c),
-            '\u{ff01}'..='\u{ff5e}' if !east_asian => char::from_u32(u32::from(c) - 0xfee0),
-            c if c.is_control() => None,
-            c => Some(c),
-        })
-        .collect()
-}
-
-/// Undoes the look-alike characters VRChat puts into free text.
-pub(super) fn plain_symbols(text: &str) -> String {
-    const SYMBOLS: [(char, char); 27] = [
-        ('＠', '@'), ('＃', '#'), ('＄', '$'), ('％', '%'), ('＆', '&'), ('＝', '='),
-        ('＋', '+'), ('⁄', '/'), ('＼', '\\'), (';', ';'), ('˸', ':'), ('‚', ','),
-        ('？', '?'), ('ǃ', '!'), ('＂', '"'), ('≺', '<'), ('≻', '>'), ('․', '.'),
-        ('＾', '^'), ('｛', '{'), ('｝', '}'), ('［', '['), ('］', ']'), ('（', '('),
-        ('）', ')'), ('｜', '|'), ('∗', '*'),
-    ];
-    let mapped: String = printable(text)
-        .chars()
-        .map(|c| SYMBOLS.iter().find(|(from, _)| *from == c).map_or(c, |(_, to)| *to))
-        .collect();
-    let mut out = String::with_capacity(mapped.len());
-    for c in mapped.chars() {
-        if !(c == ' ' && out.ends_with(' ')) {
-            out.push(c);
-        }
-    }
-    out.trim_end().to_owned()
 }
 
 fn notes(s: &State, k: &Kit) -> Option<El> {
@@ -126,32 +88,6 @@ fn notes(s: &State, k: &Kit) -> Option<El> {
     Some(section(k, &title, parts))
 }
 
-fn link_button(k: &Kit, index: usize, link: &str) -> El {
-    let (open, copied) = (link.to_owned(), link.to_owned());
-    row()
-        .w_full()
-        .px(12.0)
-        .gap(4.0)
-        .items_center()
-        .child(
-            col()
-                .key(format!("bio-link-{index}"))
-                .role("button")
-                .label(link.to_owned())
-                .grow(1.0)
-                .w(0.0)
-                .on_press_tx(move |s: &mut State, tx| super::actions::open_link(s, tx, &open))
-                .child(text(link.to_owned()).font(k.ty.small).color(k.c.text_muted).truncate()),
-        )
-        .child(
-            rune_kit::IconButton::new(&icons::COPY)
-                .label(i18n::display("common.actions.copy"))
-                .on_press_tx(move |s: &mut State, tx| super::actions::copy(s, tx, &copied))
-                .build(k)
-                .key(format!("bio-copy-{index}")),
-        )
-}
-
 fn bio(s: &State, k: &Kit) -> Option<El> {
     let user = &s.features.profile.user;
     let source = plain_symbols(field(user, "bio"));
@@ -171,12 +107,15 @@ fn bio(s: &State, k: &Kit) -> Option<El> {
     if !shown.is_empty() {
         parts.push(text(shown).font(k.ty.ui).color(k.c.text_base).px(12.0).wrap());
     }
-    parts.extend(links.iter().enumerate().map(|(i, link)| link_button(k, i, link)));
-    let mut actions = row().w_full().px(12.0).gap(4.0);
+    let status = crate::features::assistant::translation_status(s, k, &key);
+    parts.extend(status.map(|line| line.px(12.0)));
+    parts.extend((!links.is_empty()).then(|| super::links::buttons(k, &links)));
+    // The buttons pad themselves, so their words line up with the text above.
+    let mut actions = row().w_full().pl(2.0).pr(12.0).gap(4.0);
     if !source.is_empty() {
         let (key, source) = (key.clone(), source.clone());
         actions = actions.child(
-            Button::new(i18n::t("ui.profile.translate", "Translate"))
+            Button::new(i18n::display("translation.translate"))
                 .variant(ButtonVariant::Ghost)
                 .control_size(ControlSize::Small)
                 .on_press_tx(move |s: &mut State, tx| {
@@ -237,6 +176,26 @@ fn represented(s: &State, k: &Kit) -> Option<El> {
     )
 }
 
+/// The avatar their picture shows; pressing it opens whoever made it.
+fn avatar_of_picture(s: &State, k: &Kit) -> Option<El> {
+    let found = &s.features.profile.avatar_info;
+    let (name, owner) = (field(found, "avatarName"), field(found, "ownerId").to_owned());
+    if name.is_empty() && owner.is_empty() {
+        return None;
+    }
+    let shown = if name.is_empty() {
+        i18n::display("dialog.user.info.unknown_avatar")
+    } else {
+        name.to_owned()
+    };
+    let press: Option<Press> = (!owner.is_empty()).then(|| {
+        Box::new(move |s: &mut State, tx: &mut Tx| {
+            crate::shell::inspect(s, Kind::User, &owner, "", tx);
+        }) as _
+    });
+    stat(k, "picture-avatar", &i18n::display("dialog.user.info.avatar_info"), &shown, press)
+}
+
 fn profile(s: &State, k: &Kit) -> El {
     let p = &s.features.profile;
     let me = is_me(s);
@@ -258,6 +217,7 @@ fn profile(s: &State, k: &Kit) -> El {
             ));
         }
     } else {
+        parts.extend(avatar_of_picture(s, k));
         let cloning = i18n::display(if flag(&p.user, "allowAvatarCopying") {
             "dialog.user.info.avatar_cloning_allow"
         } else {
@@ -271,8 +231,11 @@ fn profile(s: &State, k: &Kit) -> El {
     if !home.is_empty() && home != "offline" && home != "private" {
         let world = crate::location::parse_location(&home).world_id;
         let label = i18n::display("dialog.user.info.home_location");
-        let shown = if world.is_empty() { home.clone() } else { world.clone() };
-        let title = shown.clone();
+        let title = p.home_name.clone();
+        let shown = match title.as_str() {
+            "" => i18n::display("browse_history.unknown.world"),
+            name => name.to_owned(),
+        };
         parts.extend(stat(
             k,
             "home",
@@ -283,7 +246,7 @@ fn profile(s: &State, k: &Kit) -> El {
             })),
         ));
         parts.push(row().px(12.0).child(
-            Button::new(i18n::t("ui.profile.launch_home", "Launch home"))
+            Button::new(i18n::t("ui.profile.join_home", "Join home"))
                 .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .on_press_tx(move |s: &mut State, tx| {
@@ -296,8 +259,22 @@ fn profile(s: &State, k: &Kit) -> El {
     section(k, &i18n::display("dialog.user.info.profile_details"), parts)
 }
 
-fn go_tab(tab: Tab) -> Option<Box<dyn Fn(&mut State, &mut Tx)>> {
+fn go_tab(tab: Tab) -> Option<Press> {
     Some(Box::new(move |s: &mut State, tx: &mut Tx| lists::choose(s, tab, tx)))
+}
+
+/// A credit balance as VRChat writes it: thousands grouped, then "V".
+pub(super) fn amount(value: i64) -> String {
+    let digits = value.unsigned_abs().to_string();
+    let mut grouped = String::new();
+    for (index, digit) in digits.chars().enumerate() {
+        if index > 0 && (digits.len() - index).is_multiple_of(3) {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    let sign = if value < 0 { "-" } else { "" };
+    format!("{sign}{grouped}V")
 }
 
 fn activity(s: &State, k: &Kit) -> Option<El> {
@@ -320,7 +297,12 @@ fn activity(s: &State, k: &Kit) -> Option<El> {
         parts.extend(stat(k, "play", &label, &spent, go_tab(Tab::Instances)));
         if let Some(credits) = p.credits {
             let label = i18n::display("dialog.user.info.vrc_credits");
-            parts.extend(stat(k, "credits", &label, &credits.to_string(), None));
+            // The balance is asked again and the history opened, as React does.
+            let open: Press = Box::new(|s: &mut State, tx: &mut Tx| {
+                super::load::credits(s);
+                crate::features::tooldialogs::open(s, "purchase-history", tx);
+            });
+            parts.extend(stat(k, "credits", &label, &amount(credits), Some(open)));
         }
     } else {
         let label = i18n::display("dialog.user.info.join_count");

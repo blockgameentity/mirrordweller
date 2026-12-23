@@ -64,13 +64,30 @@ pub(super) fn launch_location(tag: &str) -> String {
     }
 }
 
+/// What a link brought along to get into its instance with.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Given {
+    pub short_name: String,
+    pub token: String,
+}
+
+/// The short name and token to start from: the link's own before the tag's.
+fn tokens(given: Given, parsed_short_name: &str) -> (String, String) {
+    let either = |first: String, second: &str| {
+        let first = first.trim();
+        if first.is_empty() { second.to_owned() } else { first.to_owned() }
+    };
+    let short_name = either(given.short_name, parsed_short_name);
+    let token = either(given.token, &short_name);
+    (short_name, token)
+}
+
 /// Fills in the links, asking VRChat for the short name when none came along.
-async fn resolve(host: &Host, tag: String) -> Result<Details, String> {
+async fn resolve(host: &Host, tag: String, given: Given) -> Result<Details, String> {
     let Some(parsed) = common::concrete(&tag).filter(|_| is_real_instance(&tag)) else {
         return Ok(Details { location: tag, ..Details::default() });
     };
-    let mut short_name = parsed.short_name.clone();
-    let mut token = short_name.clone();
+    let (mut short_name, mut token) = tokens(given, &parsed.short_name);
     if token.is_empty() {
         let response = host
             .vrchat_remote()
@@ -108,7 +125,6 @@ fn details(
         world_id: &parsed.world_id,
         instance_id: &parsed.instance_id,
         short_name: &short_name,
-        ..LaunchUrl::default()
     });
     let short_url = if short_name.is_empty() {
         String::new()
@@ -129,7 +145,7 @@ pub(super) fn current(s: &mut State, generation: u64) -> Option<&mut Launch> {
     s.features.invites.launch.as_mut().filter(|launch| launch.generation == generation)
 }
 
-pub(super) fn open(s: &mut State, location: &str, _tx: &mut Tx) {
+pub(super) fn open(s: &mut State, location: &str, given: Given, _tx: &mut Tx) {
     let tag = location.trim().to_owned();
     if tag.is_empty() {
         return;
@@ -147,7 +163,7 @@ pub(super) fn open(s: &mut State, location: &str, _tx: &mut Tx) {
     });
     s.backend.call(
         "app__vrchat_instance_short_name_get",
-        move |host| async move { resolve(&host, tag).await },
+        move |host| async move { resolve(&host, tag, given).await },
         move |s, result, _tx| {
             let Some(launch) = current(s, generation) else { return };
             match result {
@@ -275,7 +291,7 @@ fn run(s: &mut State, action: Action) {
 }
 
 /// Starts the game at `location`, with the user's launch options.
-async fn start(host: &Host, location: &str, token: &str, desktop: bool) -> Result<(), String> {
+pub(super) async fn start(host: &Host, location: &str, token: &str, desktop: bool) -> Result<(), String> {
     let rows = config::read(host)?;
     let url = vrc_launch_url(host, location, token).await;
     let mut arguments = vec![url];
@@ -342,4 +358,22 @@ pub(super) fn invite_others(s: &mut State, tx: &mut Tx) {
     };
     let token = if details.token.is_empty() { details.short_name } else { details.token };
     invite::open_with(s, details.location, token, details.world_name, tx);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_links_own_token_wins() {
+        let given = |short: &str, token: &str| Given {
+            short_name: short.into(),
+            token: token.into(),
+        };
+        let pair = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+        assert_eq!(tokens(given("s", "t"), "p"), pair("s", "t"));
+        assert_eq!(tokens(given("", "t"), "p"), pair("p", "t"));
+        assert_eq!(tokens(given("s", ""), ""), pair("s", "s"));
+        assert_eq!(tokens(given("", ""), ""), pair("", ""));
+    }
 }

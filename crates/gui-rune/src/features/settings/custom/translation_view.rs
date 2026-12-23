@@ -231,13 +231,14 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         model_fields(s, k, &mut popups, &mut body);
     } else {
         let deepl = data.provider == "deepl";
-        let label = i18n::display(if deepl {
-            "dialog.translation_api.deepl.api_key"
+        let label = if deepl {
+            i18n::display("dialog.translation_api.deepl.api_key")
         } else {
-            "dialog.translation_api.description"
-        });
+            i18n::t("ui.settings.google_api_key", "Google API key")
+        };
         let placeholder =
             if deepl { "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx:fx" } else { "AIzaSy..." };
+        body.push(rows::note(k, &label));
         body.push(
             TextInput::new(&data.key)
                 .label(label)

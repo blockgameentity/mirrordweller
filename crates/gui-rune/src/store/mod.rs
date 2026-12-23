@@ -4,10 +4,13 @@
 //! The runtime owns these facts. This is the synchronous mirror the view draws,
 //! kept current by the runtime's events, so no feature fetches them again.
 
+mod closed;
 mod favorites;
+pub mod history;
 mod reduce;
 mod roster;
 
+pub use closed::Closed;
 pub use favorites::{FavoriteGroup, Favorites};
 pub use reduce::on_event;
 pub use roster::{Friend, Place, Presence, Roster};
@@ -55,6 +58,7 @@ pub struct Store {
     pub roster: Roster,
     pub favorites: Favorites,
     pub connection: Connection,
+    pub closed: Closed,
 }
 
 impl Store {

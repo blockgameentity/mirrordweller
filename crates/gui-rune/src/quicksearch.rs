@@ -6,11 +6,7 @@
 //! model's prefix-then-name ordering, keeps the eight-row limit and remembers
 //! the last five picks per account.
 
-use rune::tok::{radius, space, type_};
-use rune::{El, TextEdit, col, el, row, text, text_input};
-use rune::TextStyle;
-
-use crate::theme::Palette;
+use rune::TextEdit;
 
 /// `QuickSearchEntityType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -62,12 +58,8 @@ impl EntityType {
 pub const RESULT_LIMIT: usize = 8;
 /// `USER_QUERY_MIN_LENGTH`: below this the dialog shows its overview.
 pub const USER_QUERY_MIN_LENGTH: usize = 1;
-/// `DETAIL_QUERY_MIN_LENGTH`: group instances join the results from here.
-pub const DETAIL_QUERY_MIN_LENGTH: usize = 2;
 /// `HISTORY_LIMIT`.
 pub const HISTORY_LIMIT: usize = 5;
-/// `HISTORY_VERSION`.
-pub const HISTORY_VERSION: u32 = 1;
 
 /// One result row, the fields `QuickSearchResult` carries.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -82,19 +74,6 @@ pub struct Result {
     pub user_colour: String,
     /// `source`: `search`, `instances` or `history`.
     pub source: String,
-}
-
-impl Result {
-    /// The row's display text: the name, or the type's label.
-    #[must_use]
-    pub fn display(&self) -> String {
-        let name = normalize_value(&self.name);
-        if name.is_empty() {
-            self.kind.label().to_owned()
-        } else {
-            name
-        }
-    }
 }
 
 /// `normalizeSearchValue`: trimmed text.
@@ -198,9 +177,7 @@ fn confusable(c: char) -> char {
 }
 
 fn digit_char(value: u8) -> char {
-    match value.min(9) {
-        n => char::from(b'0' + n),
-    }
+    char::from(b'0' + value.min(9))
 }
 
 /// `filterQuickSearchResults`: the matching rows, prefix matches first, then

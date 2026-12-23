@@ -42,10 +42,10 @@ fn label(axis: &str, key: &str) -> String {
         "dayOfWeek" => {
             // Monday is day 0.
             let day = key.parse::<usize>().unwrap_or(0) % 7;
-            i18n::t(
-                &format!("ui.assistant.weekday.{day}"),
-                ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][day],
-            )
+            i18n::display(&format!(
+                "dialog.user.activity.days.{}",
+                ["mon", "tue", "wed", "thu", "fri", "sat", "sun"][day],
+            ))
         }
         _ => key.to_owned(),
     }

@@ -1316,6 +1316,7 @@
         "filter_groups": "Filtrar grupos",
         "filter_instances": "Filtrar instancias",
         "filter_no_results": "Sin coincidencias",
+        "group_instances": "Instancias de grupo activas",
         "self_more_actions": "Más",
         "switch_account": "Cambiar de cuenta",
         "favorite": "Favoritos",
@@ -1350,6 +1351,8 @@
             "group_by_instance": "Agrupar amigos en la misma instancia",
             "split_favorite_friends": "Separar favoritos por grupo",
             "compact_rows": "Lista de amigos compacta",
+            "hide_empty_group_instances": "Ocultar instancias de grupo vacías",
+            "hide_empty_group_instances_description": "Las instancias de grupo sin jugadores se ocultan en la pestaña de grupos y en las tarjetas de navegación.",
             "show_grouped_friends": "Mostrar también a los amigos de la misma instancia en otras listas",
             "same_instance_above_favorites": "Mostrar la misma instancia encima de Favoritos",
             "sort_secondary": "Luego por",
@@ -3246,7 +3249,9 @@
             "interface": {
                 "navigation": {
                     "header": "Navegación",
-                    "show_new_dashboard_button": "Mostrar el botón de nuevo panel"
+                    "show_new_dashboard_button": "Mostrar el botón de nuevo panel",
+                    "show_group_instance_cards": "Mostrar tarjetas de instancias de grupo",
+                    "show_group_instance_cards_description": "Muestra como tarjetas en la barra lateral de navegación las instancias que tus grupos tienen abiertas."
                 },
                 "lists_tables": {
                     "header": "Listas y tablas"
@@ -5707,7 +5712,7 @@
                 "description": "Descripción",
                 "basics": "Información básica",
                 "recent_events": "Eventos recientes",
-                "open_events": "Eventos abiertos",
+                "open_events": "Abrir eventos",
                 "no_active_instances": "No hay instancias activas",
                 "no_active_instances_description": "Actualmente no hay instancias públicas ni de grupo listadas para este grupo.",
                 "no_recent_events": "No hay eventos de grupo recientes",
@@ -5995,8 +6000,11 @@
             },
             "vibe_options": {
                 "adventure": "Aventura",
+                "anime": "Anime",
                 "arts": "Arte",
+                "casual": "Casual",
                 "chill": "Tranquilo",
+                "club": "Discoteca",
                 "combat": "Combate",
                 "comedy": "Comedia",
                 "competitive": "Competitivo",
@@ -6010,14 +6018,21 @@
                 "fantasy": "Fantasía",
                 "flight": "Vuelo",
                 "fun": "Diversión",
+                "furry": "Furry",
                 "horror": "Terror",
+                "karaoke": "Karaoke",
+                "liminal": "Liminal",
+                "meme": "Memes",
                 "military": "Militar",
                 "newcomer_friendly": "Para principiantes",
                 "open_mic": "Micrófono abierto",
                 "racing": "Carreras",
+                "rave": "Rave",
                 "relaxing": "Relajante",
+                "shader": "Shaders",
                 "showcase": "Exhibición",
                 "sleep": "Dormir",
+                "social": "Social",
                 "visualizer": "Visualizador",
                 "wellness": "Bienestar",
                 "world_hop": "Saltar entre mundos"
@@ -7424,6 +7439,12 @@
         "trust_level": "Su nivel de confianza ahora es {trustLevel}",
         "display_name": "Cambió su nombre a {displayName}",
         "bio": "Actualizó su biografía",
+        "sentence": {
+            "online": "{name} se ha conectado",
+            "offline": "{name} se ha desconectado",
+            "bio": "{name} ha actualizado su biografía",
+            "avatar_change": "{name} ha cambiado al avatar {avatar}"
+        },
         "group_announcement_title": "Anuncio del grupo",
         "group_event_created_title": "Evento de grupo creado",
         "group_event_starting_title": "Evento de grupo a punto de empezar",

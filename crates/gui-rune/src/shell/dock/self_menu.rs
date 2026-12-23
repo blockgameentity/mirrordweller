@@ -3,6 +3,7 @@
 use rune::{El, PointerPress};
 use rune_kit::{Kit, Menu, MenuEntry, MenuItem};
 use serde_json::Value;
+use vrcx_0_host_desktop::host_capabilities::current_host_capabilities;
 
 use crate::entitydialog::Kind as Entity;
 use crate::i18n;
@@ -44,6 +45,7 @@ pub fn fill(s: &State, mut menu: Menu) -> Menu {
             },
         ))
         .separator();
+    menu = menu.item(account_entry(s)).separator();
     for (value, label) in STATUSES {
         menu = menu.item(
             MenuItem::new(i18n::display(label))
@@ -119,13 +121,31 @@ pub fn fill(s: &State, mut menu: Menu) -> Menu {
             submenu.as_deref(),
         ));
     }
-    menu = menu.separator().item(
-        MenuItem::new(i18n::display("game_isolation.menu_item")).on_select(|s: &mut State| {
-            close(s);
-            crate::shell::status::ask_isolation(s);
-        }),
-    );
+    if current_host_capabilities().game_process_monitor.available {
+        menu = menu.separator().item(
+            MenuItem::new(i18n::display("game_isolation.menu_item")).on_select(|s: &mut State| {
+                close(s);
+                crate::shell::status::ask_isolation(s);
+            }),
+        );
+    }
     menu
+}
+
+/// "VRChat Account", in amber while the account is not in good standing.
+fn account_entry(s: &State) -> MenuItem {
+    let item = MenuItem::new(i18n::display("dialog.user.actions.vrchat_account")).key("self-account-entry");
+    let item = match crate::features::selfprofile::standing_warning(s) {
+        Some(warning) => {
+            let amber = crate::ui::kit(s).c.warning.icon;
+            item.lead(rune::icon(warning.icon, 14.0).color(amber))
+        }
+        None => item.icon(&icons::CIRCLE_USER),
+    };
+    item.on_select_tx(|s: &mut State, tx| {
+        close(s);
+        crate::features::selfprofile::open_account(s, tx);
+    })
 }
 
 fn dot(status: &str) -> El {
@@ -186,12 +206,14 @@ pub fn accounts(s: &State, mut menu: Menu) -> Menu {
         }
     }
     menu.separator()
-        .item(MenuItem::new(i18n::display("privacy_lock.action.lock")).icon(&icons::LOCK).on_select(
-            |s: &mut State| {
-                close(s);
-                lock(s);
-            },
-        ))
+        .item(
+            MenuItem::new(i18n::display("privacy_lock.action.lock"))
+                .icon(&icons::LOCK)
+                .on_select_tx(|s: &mut State, tx| {
+                    close(s);
+                    crate::features::lock::request(s, tx);
+                }),
+        )
         .separator()
         .item(MenuItem::new(i18n::display("view.login.useOtherAccount")).on_select_tx(
             |s: &mut State, tx| {
@@ -205,13 +227,6 @@ pub fn accounts(s: &State, mut menu: Menu) -> Menu {
                 crate::features::login::request_sign_out(s);
             },
         ))
-}
-
-/// Covers the window until the password is typed.
-pub fn lock(s: &mut State) {
-    s.backend.send("app__privacy_lock_engage", |host| async move {
-        host.privacy_lock().engage().map(|_| ())
-    });
 }
 
 /// A menu at the point that was right clicked.

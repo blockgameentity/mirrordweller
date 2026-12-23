@@ -198,6 +198,9 @@ jobs:
             - name: Test backend architecture
               if: runner.os == 'Linux'
               run: cargo test --manifest-path src-tauri/Cargo.toml --locked --test backend_architecture
+            - name: Test crate boundaries
+              if: runner.os == 'Linux'
+              run: cargo test -p vrcx-0-core --locked --test architecture
             - uses: ./.github/actions/setup-node
               if: runner.os == 'Linux'
             - name: Regenerate Tauri bindings

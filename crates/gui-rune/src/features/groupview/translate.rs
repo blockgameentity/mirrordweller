@@ -14,7 +14,7 @@ pub fn block(s: &State, k: &Kit, key: &str, source: &str, lines: usize) -> El {
     let label = if translated.is_some() {
         i18n::t("ui.groupview.show_original", "Show original")
     } else {
-        i18n::t("ui.groupview.translate", "Translate")
+        i18n::display("translation.translate")
     };
     let (name, text) = (key.to_owned(), source.to_owned());
     col()
@@ -22,6 +22,7 @@ pub fn block(s: &State, k: &Kit, key: &str, source: &str, lines: usize) -> El {
         .gap(2.0)
         .items_start()
         .child(expandable(s, k, key, translated.unwrap_or(source), lines))
+        .children(assistant::translation_status(s, k, key))
         .child(button(k, &format!("translate-{key}"), &label, ButtonVariant::Ghost, move |s, tx| {
             assistant::translate(s, name.clone(), text.clone(), tx);
         }))

@@ -189,7 +189,7 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .child(area(k, "profile-description", &i18n::display("dialog.group.overview.description"), &data.description, 4, |s| &mut edited(s).description))
         .child(area(k, "profile-rules", &i18n::display("dialog.group.info.rules"), &data.rules, 4, |s| &mut edited(s).rules))
         .child(languages(
-            s, k, layer, "profile-language", &i18n::t("ui.groupview.languages", "Languages"),
+            s, k, layer, "profile-language", &i18n::display("dialog.user.label.languages"),
             &data.languages, PROFILE_LIST_LIMIT, |s| &mut edited(s).languages,
         ))
         .child(links(k, data));

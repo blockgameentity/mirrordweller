@@ -26,15 +26,36 @@ pub fn history_group(s: &State) -> GroupView {
     }
 }
 
+#[must_use]
+pub fn all_group(s: &State, kind: Kind) -> GroupView {
+    let mut all = GroupView {
+        src: Src::All,
+        key: "all".to_owned(),
+        label: i18n::display("dialog.wrist_feed_notifications.scopes.allFavorites"),
+        ..GroupView::default()
+    };
+    all.count = super::items::ids_of(s, kind, &all).len() as u64;
+    all
+}
+
 /// VRChat's groups, the local ones, and for avatars the history.
 #[must_use]
 pub fn all(s: &State, kind: Kind) -> Vec<GroupView> {
-    let mut groups = model::remote_groups(s, kind);
+    let mut groups = Vec::new();
+    if kind == Kind::Friend {
+        groups.push(all_group(s, kind));
+    }
+    groups.extend(model::remote_groups(s, kind));
     groups.extend(model::local_groups(s, kind));
     if kind == Kind::Avatar {
         groups.push(history_group(s));
     }
     groups
+}
+
+/// Stable: groups with something in them come before the empty ones.
+pub fn filled_first(groups: &mut [GroupView]) {
+    groups.sort_by_key(|group| group.count == 0);
 }
 
 /// The group the page shows: the one it was left on, else the first with
@@ -173,18 +194,24 @@ pub fn ask_delete_local(s: &mut State, kind: Kind, key: &str) {
     );
 }
 
+
 /// Moves a local group one place up or down the rail.
 pub fn shift_local(s: &mut State, kind: Kind, key: &str, down: bool) {
-    let local = &mut s.features.favorites.local[kind as usize];
-    let Some(at) = local.groups.iter().position(|group| group.id.to_string() == key) else {
+    let groups = &s.features.favorites.local[kind as usize].groups;
+    let Some(at) = groups.iter().position(|group| group.id.to_string() == key) else {
         return;
     };
     let to = if down { at + 1 } else { at.wrapping_sub(1) };
-    if to >= local.groups.len() {
+    move_local(s, kind, at, to);
+}
+
+/// Puts the local group at `from` where the one at `to` is.
+pub fn move_local(s: &mut State, kind: Kind, from: usize, to: usize) {
+    let groups = &mut s.features.favorites.local[kind as usize].groups;
+    if !super::order::moved(groups, from, to) {
         return;
     }
-    local.groups.swap(at, to);
-    let order: Vec<i64> = local.groups.iter().map(|group| group.id).collect();
+    let order: Vec<i64> = groups.iter().map(|group| group.id).collect();
     s.backend.blocking(
         "app__favorite_local_group_reorder",
         move |host| {

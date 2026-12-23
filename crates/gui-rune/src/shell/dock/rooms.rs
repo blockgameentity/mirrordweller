@@ -204,10 +204,9 @@ fn visited(sh: &Shell, location: &str) -> Option<String> {
     }
     let hours = ago / 3_600_000;
     Some(if hours == 0 {
-        let minutes = (ago / 60_000).max(1).to_string();
-        i18n::display_with("side_panel.visited_minutes_ago", &[("count", &minutes)])
+        i18n::plural("side_panel.visited_minutes_ago", (ago / 60_000).max(1) as usize)
     } else {
-        i18n::display_with("side_panel.visited_hours_ago", &[("count", &hours.to_string())])
+        i18n::plural("side_panel.visited_hours_ago", hours as usize)
     })
 }
 
@@ -368,7 +367,7 @@ pub fn list(s: &State, k: &Kit, world_id: &str) -> El {
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key("room-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).virtual_rows(
+        .child(col().key("room-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(
             rooms.len(),
             48.0,
             move |_: &State, i| keys.get(i).map_or_else(String::new, |r| r.location.clone()).into(),

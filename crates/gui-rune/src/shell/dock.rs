@@ -2,13 +2,16 @@
 //! opened last.
 
 pub(super) mod actions;
+mod badges;
 mod colour;
-mod facts;
+pub(super) mod facts;
 mod friends;
 mod groups;
 pub(super) mod groups_data;
-mod hover;
+pub(super) mod hover;
+pub(super) mod looks;
 mod menus;
+pub(crate) use menus::{can_self_invite, self_invite};
 mod model;
 pub(super) mod places;
 pub(super) mod prefs;
@@ -16,9 +19,10 @@ pub(super) mod rooms;
 mod rows;
 pub(super) mod self_header;
 pub(super) mod self_menu;
+mod self_place;
 mod settings;
 mod tab_dialog;
-mod tabs;
+pub(super) mod tabs;
 pub(super) mod text;
 
 use rune::{El, TextEdit, col, el, icon, row, spacer, text as words};
@@ -29,7 +33,6 @@ use crate::features::FEATURES;
 use crate::i18n;
 use crate::sidepanel::{SystemTab, TabItem};
 use crate::state::State;
-use crate::store::{Friend, Place, Presence};
 use crate::ui::{self, icons};
 
 pub(super) const WIDTH: f32 = 316.0;
@@ -63,9 +66,16 @@ pub(super) fn full(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 /// The dock's menus, cards and dialogs, shared with the rest of the shell.
 pub(super) fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     menus::overlay(s, k, layer);
-    hover::overlay(s, k, layer);
     tab_dialog::overlay(s, k, layer);
     settings::overlay(s, k, layer);
+}
+
+pub(super) fn hover_overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
+    hover::overlay(s, k, layer);
+}
+
+pub(super) fn demo_hover(s: &mut State, name: &str) {
+    friends::demo_hover(s, name);
 }
 
 /// The open entity, with the way back above it.
@@ -154,7 +164,8 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .w_full()
         .gap(6.0)
         .pb(6.0)
-        .children(self_header::build(s, k, layer))
+        // The friend rows' side margins, so its nameplate and frame line up.
+        .children(self_header::build(s, k, layer).map(|header| col().w_full().px(4.0).child(header)))
         .child(
             row()
                 .w_full()
@@ -181,18 +192,4 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         }
     };
     col().w_full().h_full().min_h(0.0).child(head).child(body.w_full().grow(1.0).min_h(0.0))
-}
-
-/// One line on where a friend is.
-#[must_use]
-pub fn whereabouts(friend: &Friend) -> String {
-    match &friend.presence {
-        Presence::InGame(Place::Instance(_)) => "In a world you can join".to_owned(),
-        Presence::InGame(Place::Private) => "In a private world".to_owned(),
-        Presence::InGame(Place::Traveling) => "Traveling".to_owned(),
-        Presence::InGame(Place::Unknown) => "In game".to_owned(),
-        Presence::Website if friend.status_text.is_empty() => "On the website".to_owned(),
-        Presence::Website => friend.status_text.clone(),
-        Presence::Offline => "Offline".to_owned(),
-    }
 }

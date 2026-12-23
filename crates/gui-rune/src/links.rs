@@ -2,12 +2,6 @@
 
 use crate::vrchatweburls::{password_url, register_url};
 
-/// `AVTRDB_AVATAR_SEARCH_URL`.
-pub const AVTRDB_AVATAR_SEARCH_URL: &str = "https://api.avtrdb.com/v3/avatar/search/vrcx";
-
-/// `OPENROUTER_API_BASE_URL`.
-pub const OPENROUTER_API_BASE_URL: &str = "https://openrouter.ai/api/v1";
-
 /// `links`: the named destinations the about dialog and the tools open.
 pub const LINKS: &[(&str, &str)] = &[
     ("wiki", "https://github.com/Map1en/VRCX-0/wiki"),
@@ -66,6 +60,7 @@ pub fn link(key: &str) -> Option<String> {
         .or_else(|| derived(key))
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,4 +84,3 @@ mod tests {
         assert_eq!(derived("wiki"), None);
     }
 }
-

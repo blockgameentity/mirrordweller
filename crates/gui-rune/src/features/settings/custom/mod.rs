@@ -14,6 +14,7 @@ pub mod interface;
 pub mod mcp;
 pub mod media;
 pub mod notify;
+mod prompts;
 pub mod social;
 pub mod system;
 pub mod tables;
@@ -47,6 +48,8 @@ pub enum Open {
     Purge,
     ApiTypes,
     Connect,
+    CropPrints,
+    VrcxRunning,
     Filters(filters::Surface),
 }
 
@@ -84,6 +87,7 @@ pub fn load_tab(s: &mut State, tab: &str, tx: &mut Tx) {
         }
         "vr" => filters::load(s),
         "ai" => ai::load(s, tx),
+        "interface" => interface::load(s),
         "integrations" => {
             integrations::load(s);
             api::load(s);
@@ -113,7 +117,7 @@ pub fn restart_banner(k: &Kit) -> El {
             k,
             "restart-now",
             &i18n::display("view.settings.restart_pending.restart_now"),
-            |s, tx| crate::features::login::restart(s, tx),
+            crate::features::login::restart,
         ))
 }
 
@@ -148,6 +152,7 @@ pub fn card_extra(s: &State, k: &Kit, layer: &mut Vec<El>, card: &str) -> Vec<El
         "advanced.storage" => advanced::storage_extra(s, k),
         "advanced.troubleshooting" => advanced::troubleshooting_extra(s, k),
         "advanced.import-recovery" => advanced::recovery_extra(k),
+        "ai.endpoints" => ai::endpoints_extra(k),
         _ => Vec::new(),
     }
 }
@@ -156,7 +161,6 @@ pub fn card_extra(s: &State, k: &Kit, layer: &mut Vec<El>, card: &str) -> Vec<El
 #[must_use]
 pub fn tab_extra(s: &State, k: &Kit, _layer: &mut Vec<El>, tab: &str) -> Option<El> {
     match tab {
-        "interface" => Some(interface::themes(k)),
         "media" => Some(media::folder_card(s, k)),
         "feedback" => Some(feedback::view(s, k)),
         _ => None,
@@ -172,6 +176,8 @@ pub fn dialog(k: &Kit, layer: &mut Vec<El>, key: &str, title: String, width: f32
         .child(
             col()
                 .key("settings-dialog-body")
+                .px(16.0)
+                .pb(16.0)
                 .w_full()
                 .max_h(520.0)
                 .gap(10.0)
@@ -186,6 +192,7 @@ pub fn dialog(k: &Kit, layer: &mut Vec<El>, key: &str, title: String, width: f32
 }
 
 pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
+    crate::features::desktop::tray_shortcut_dialog(s, k, layer);
     match &s.features.settings.custom.open {
         Open::None => {}
         Open::PageSizes => tables::page_sizes(s, k, layer),
@@ -199,6 +206,8 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Open::Purge => maintenance::purge(s, k, layer),
         Open::ApiTypes => api::types(k, layer),
         Open::Connect => mcp::connect(s, k, layer),
+        Open::CropPrints => prompts::crop(k, layer),
+        Open::VrcxRunning => prompts::vrcx_running(k, layer),
         Open::Filters(surface) => filters::overlay(s, k, layer, *surface),
     }
 }

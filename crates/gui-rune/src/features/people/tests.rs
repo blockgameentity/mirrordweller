@@ -7,7 +7,8 @@ use rune_kit::SortDir;
 use serde_json::json;
 
 use super::list::layout::Friends;
-use super::{grid, host, list, log};
+use super::{host, list, log};
+use crate::ui::table_layout::kit;
 use crate::state::{Route, State};
 use crate::store::{Friend, Load, Session};
 
@@ -56,16 +57,16 @@ fn a_friend_hidden_by_the_search_is_not_unfriended_with_the_selection() {
 fn a_stored_layout_is_restored_and_only_changes_are_written_back() {
     let mut s = signed_in(Route::FriendList);
     list::open(&mut s);
-    grid::save::<Friends>(&mut s);
+    kit::save(Friends, &mut s);
     assert!(!s.backend.calls().contains(&"storage_set"), "nothing is written before it was read");
     let stored = r#"{"sorting":[{"id":"friendNumber","desc":false}],"columnVisibility":{"rank":false}}"#;
-    grid::apply::<Friends>(&mut s, Some(stored));
+    kit::apply(Friends, &mut s, Some(stored));
     assert_eq!(names(&s), ["Ada", "Bea", "Cy"]);
     assert!(s.features.people.list.grid.table.is_column_hidden("rank"));
-    grid::save::<Friends>(&mut s);
+    kit::save(Friends, &mut s);
     assert!(!s.backend.calls().contains(&"storage_set"));
     s.features.people.list.grid.table.set_sort("friendNumber", SortDir::Descending);
-    grid::save::<Friends>(&mut s);
+    kit::save(Friends, &mut s);
     assert!(s.backend.calls().contains(&"storage_set"));
 }
 
@@ -133,18 +134,17 @@ fn friends_who_arrive_after_the_page_opened_get_their_details_read() {
     assert_eq!(reads, 1);
 }
 
+/// A table left to size itself inside its box draws no rows at all.
+pub fn assert_table_has_room(s: State, key: &str) {
+    let mut runtime = Runtime::new(s, alone, (640.0, 480.0), Env::new(true, 1.0));
+    runtime.frame(0.0);
+    let (rect, _) = runtime.presented(key).unwrap_or_else(|| panic!("{key} is not drawn"));
+    assert!(rect[3] > 100.0, "{key} is {} pt tall", rect[3]);
+}
+
 #[test]
-fn zz_tmp_shell() {
-    for route in [Route::FriendList, Route::FriendLog, Route::Moderation] {
-        for size in [(880.0, 560.0), (1280.0, 800.0)] {
-            eprintln!("TMP {route:?} {size:?}");
-            let mut s = signed_in(route);
-            list::open(&mut s);
-            log::open(&mut s);
-            let mut runtime = Runtime::new(s, crate::shell::view, size, Env::new(true, 1.0));
-            runtime.frame(0.0);
-            runtime.frame(0.1);
-            runtime.frame(0.2);
-        }
-    }
+fn the_friend_table_gets_room_for_its_rows() {
+    let mut s = signed_in(Route::FriendList);
+    list::open(&mut s);
+    assert_table_has_room(s, "friend-table");
 }

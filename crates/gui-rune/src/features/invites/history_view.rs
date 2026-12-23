@@ -1,15 +1,16 @@
 //! The dialog listing past instances.
 
-use rune::{col, row, spacer, text, El, Tx};
+use rune::{col, row, text, El, Tx};
 use rune_kit::{Button, ButtonVariant, Dialog, IconButton, Kit, Menu, MenuItem, TextInput};
 
 use crate::i18n;
+use crate::location::{display_location, parse_location, resolve_region};
 use crate::state::State;
 use crate::ui::{self, icons};
 
 use super::history::{self, History};
 use super::history_model::{self as model, Sort};
-use super::history_details;
+use crate::features::worlds::visit;
 
 const HEIGHT: f32 = 440.0;
 
@@ -33,11 +34,15 @@ pub(super) fn next_sort(sort: Sort, descending: bool, key: Sort) -> (Sort, bool)
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(history) = &s.features.invites.history else { return };
     // These take its place until they close.
-    if s.features.invites.launch.is_some() || s.features.invites.invite.is_some() {
+    if s.features.invites.launch.is_some()
+        || s.features.invites.invite.is_some()
+        || visit::dialogs::open(s)
+    {
         return;
     }
-    if let Some(details) = &history.details {
-        let body = history_details::build(s, k, layer, history, details);
+    if history.details.is_some() {
+        let panel = visit::build(s, k, layer, history::PLACE);
+        let body = col().w_full().h(540.0).child(panel);
         Dialog::new("history-details", i18n::display("dialog.previous_instances.info"))
             .open(true)
             .fit()
@@ -104,11 +109,11 @@ fn table(s: &State, k: &Kit, layer: &mut Vec<El>, history: &History) -> El {
         })
         .build(k)
         .key("history-search");
-    let sorts = row()
-        .w_full()
+    // Laid out like a line below, so each heading stands over its column.
+    let middle = row()
+        .grow(1.0)
+        .w(0.0)
         .gap(4.0)
-        .items_center()
-        .child(header(k, history, Sort::Date, "table.previous_instances.date", "history-date"))
         .child(header(
             k,
             history,
@@ -122,13 +127,25 @@ fn table(s: &State, k: &Kit, layer: &mut Vec<El>, history: &History) -> El {
             Sort::Creator,
             "table.previous_instances.instance_creator",
             "history-creator",
-        ))
+        ));
+    let sorts = row()
+        .w_full()
+        .gap(12.0)
+        .items_center()
+        .child(row().w(120.0).child(header(
+            k,
+            history,
+            Sort::Date,
+            "table.previous_instances.date",
+            "history-date",
+        )))
+        .child(middle)
         .child(header(k, history, Sort::Duration, "table.previous_instances.time", "history-time"))
-        .child(spacer())
         .child(
             text(format!("{}/{}", shown.len(), history.visits.len()))
                 .font(k.ty.small)
-                .color(k.c.text_muted),
+                .color(k.c.text_muted)
+                .w(28.0),
         );
     let body = if shown.is_empty() {
         let detail = if history.query.text.trim().is_empty() {
@@ -167,12 +184,12 @@ fn menu(s: &State, k: &Kit, layer: &mut Vec<El>, history: &History, index: usize
     let copied = location.clone();
     let joined = location;
     let key = format!("history-more-{index}");
-    Menu::new(key.clone())
+    let mut menu = Menu::new(key.clone())
         .trigger(col())
         .open(s.ui.is_open(&key))
         .on_close(|s: &mut State| s.ui.open = None)
         .item(
-            MenuItem::new(i18n::display("dialog.launch.header"))
+            MenuItem::new(i18n::display("component.instance_action_bar.join"))
                 .disabled(empty)
                 .on_select_tx(move |s: &mut State, tx| {
                     s.ui.open = None;
@@ -190,7 +207,11 @@ fn menu(s: &State, k: &Kit, layer: &mut Vec<El>, history: &History, index: usize
                     ));
                 }),
         )
-        .separator()
+        .separator();
+    for item in visit::actions::items(s, &history.visits[index].location) {
+        menu = menu.item(item);
+    }
+    menu.separator()
         .item(
             MenuItem::new(i18n::display("common.actions.delete"))
                 .disabled(empty)
@@ -202,21 +223,29 @@ fn menu(s: &State, k: &Kit, layer: &mut Vec<El>, history: &History, index: usize
         .build(k, layer)
 }
 
+/// World, room number, access type, group and region: what tells one record from
+/// another, even in a single world's history.
+fn room_line(location: &str, world: &str, group: &str) -> String {
+    let parsed = parse_location(location);
+    let mut name = if world.is_empty() { parsed.world_id.clone() } else { world.to_owned() };
+    if !parsed.instance_name.is_empty() {
+        name = format!("{name} #{}", parsed.instance_name);
+    }
+    let mut line = display_location(location, &name, group);
+    let region = resolve_region(&parsed).to_uppercase();
+    if !region.is_empty() {
+        line = format!("{line} \u{b7} {region}");
+    }
+    line
+}
+
 fn line(s: &State, k: &Kit, index: usize) -> El {
     let Some(history) = &s.features.invites.history else { return col() };
     let Some(visit) = history.visits.get(index) else { return col() };
-    let place = if visit.world_name.is_empty() {
-        visit.location.clone()
-    } else {
-        visit.world_name.clone()
-    };
-    let group = if visit.group_name.is_empty() {
-        String::new()
-    } else {
-        format!(" \u{b7} {}", visit.group_name)
-    };
+    let place = room_line(&visit.location, &visit.world_name, &visit.group_name);
     let creator = history.owner_name(s, visit);
     let toggle = format!("history-more-{index}");
+    let room = visit.location.clone();
     let label = i18n::display("dialog.previous_instances.action.more_actions");
     row()
         .key(format!("visit-{index}"))
@@ -231,7 +260,7 @@ fn line(s: &State, k: &Kit, index: usize) -> El {
         .hover_fill(k.c.hover)
         .on_press(move |s: &mut State| history::show_details(s, index))
         .child(
-            text(model::stamp(model::ms(&visit.created_at), "%Y-%m-%d %H:%M"))
+            text(visit::stamp(model::ms(&visit.created_at), "%Y-%m-%d %H:%M"))
                 .font(k.ty.small)
                 .color(k.c.text_muted)
                 .w(112.0),
@@ -241,16 +270,19 @@ fn line(s: &State, k: &Kit, index: usize) -> El {
                 .grow(1.0)
                 .w(0.0)
                 .child(
-                    text(format!("{place}{group}")).font(k.ty.ui).color(k.c.text_base).truncate(),
+                    text(place).font(k.ty.ui).color(k.c.text_base).truncate(),
                 )
                 .child(text(creator).font(k.ty.small).color(k.c.text_muted).truncate()),
         )
-        .child(text(model::length(visit.time)).font(k.ty.small).color(k.c.text_muted))
+        .child(text(visit::length(visit.time)).font(k.ty.small).color(k.c.text_muted))
         .child(
             IconButton::new(&icons::ELLIPSIS)
                 .label(label.clone())
                 .help(label)
-                .on_press(move |s: &mut State| s.ui.toggle(&toggle))
+                .on_press(move |s: &mut State| {
+                    visit::actions::ensure(s, &room);
+                    s.ui.toggle(&toggle);
+                })
                 .build(k)
                 .key(format!("history-more-button-{index}")),
         )

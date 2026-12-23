@@ -98,6 +98,19 @@ fn add_custom(s: &mut State, _tx: &mut Tx) {
     }
 }
 
+/// "OK" also takes a size that was typed and not yet entered.
+fn close_page_sizes(s: &mut State, tx: &mut Tx) {
+    if !s.features.settings.custom.tables.custom.text.trim().is_empty() {
+        add_custom(s, tx);
+        // A size out of range stays in the field.
+        if !s.features.settings.custom.tables.custom.text.trim().is_empty() {
+            return;
+        }
+        s.ui.toasts.success(i18n::display("common.settings_saved"));
+    }
+    s.features.settings.custom.open = Open::None;
+}
+
 pub fn page_sizes(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let data = &s.features.settings.custom.tables;
     let options = build_table_page_size_options(&data.sizes);
@@ -116,8 +129,10 @@ pub fn page_sizes(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .on_submit(add_custom)
         .build(k)
         .key("page-size-add");
-    let title = i18n::display("view.settings.interface.lists_tables.table_page_sizes");
-    dialog(k, layer, "settings-page-sizes", title, 460.0, vec![chips, custom]);
+    let title = i18n::display("view.settings.appearance.appearance.table_page_sizes");
+    let ok = rows::button(k, "page-sizes-ok", &i18n::display("dialog.alertdialog.ok"), close_page_sizes);
+    let footer = row().w_full().child(rune::spacer()).child(ok);
+    dialog(k, layer, "settings-page-sizes", title, 460.0, vec![chips, custom, footer]);
 }
 
 fn within(text: &str, (min, max, _): (i64, i64, i64)) -> Option<i64> {

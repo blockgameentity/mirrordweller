@@ -3,15 +3,16 @@
 use std::rc::Rc;
 
 use rune::{Align, Color, El, SurfaceFit, Tx, el, icon, row, text};
-use rune_kit::{Cell, IconButton, IconButtonVariant, Kit, SortDir, Table, TableColumn};
+use rune_kit::{Cell, IconButton, IconButtonVariant, Kit, TableColumn};
 
 use super::model::{Row, elapsed};
-use super::{colour, groups, layout, load, mutual};
+use super::{circles, colour, groups, layout, load, mutual};
 use crate::entitydialog::Kind;
 use crate::features::now::parts;
 use crate::i18n::{self, display, display_with};
 use crate::state::State;
 use crate::ui::{self, icons};
+use crate::ui::table_layout::kit;
 
 const EMPTY: &str = "\u{2014}";
 
@@ -22,7 +23,13 @@ fn column(id: &'static str) -> TableColumn {
         "timer" => column.width(96.0).align(Align::End),
         "displayName" => column.flex(1.0).min(160.0),
         "mutualFriends" | "icon" => column.width(140.0),
-        "rank" | "platform" | "bioLink" => column.width(116.0),
+        "rank" => column.width(kit::width_for(
+            116.0,
+            crate::trust::TRUST_COLORS.iter().map(|entry| entry.label_key),
+            7.2,
+            24.0,
+        )),
+        "platform" | "bioLink" => column.width(116.0),
         "groupRoles" | "note" => column.width(180.0),
         "status" => column.width(200.0),
         _ => column.width(120.0),
@@ -42,10 +49,6 @@ fn picture(s: &State, k: &Kit, url: &str, size: f32) -> El {
             .center()
             .child(icon(&icons::USER, size * 0.55).color(k.c.icon_faint)),
     }
-}
-
-fn hex(value: &str) -> Option<Color> {
-    u32::from_str_radix(value.trim_start_matches('#'), 16).ok().map(ui::kit::rgb)
 }
 
 fn flag(k: &Kit, key: String, glyph: &'static rune::Icon, label: String, color: Color) -> El {
@@ -99,22 +102,48 @@ fn mutual_cell(s: &State, k: &Kit, player: &Row) -> Cell {
         )),
         mutual::Cell::Ready(0, _) => Cell::text(""),
         mutual::Cell::Ready(count, people) => {
-            let names = people.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(", ");
-            let tip = display_with(
-                "view.player_list.mutual_friends.cell_tooltip",
-                &[("names", &names), ("count", &count.to_string())],
-            );
+            let names = people.iter().map(|p| p.name.as_str()).collect::<Vec<_>>().join(&display("user_hover_card.name_separator"));
+            let count_words = count.to_string();
+            let circle = mutual::circle(s, &player.user_id);
+            let tip = match circle {
+                Some(circle) => display_with(
+                    "view.player_list.mutual_friends.cell_tooltip_circle",
+                    &[("names", &names), ("count", &count_words), ("circle", s.features.now.players.scan.circles.label(circle))],
+                ),
+                None => display_with(
+                    "view.player_list.mutual_friends.cell_tooltip",
+                    &[("names", &names), ("count", &count_words)],
+                ),
+            };
+            let dot = circle.map(|circle| el().size(8.0, 8.0).radius(4.0).fill(circles::colour(circle, s.dark)));
             Cell::el(
                 row()
                     .key(format!("mutual-{}", player.key))
                     .gap(4.0)
                     .items_center()
                     .children(people.iter().map(|p| picture(s, k, &p.image, 20.0).key(format!("mutual-{}", p.id))))
-                    .child(text(count.to_string()).font(k.ty.ui))
+                    .children(dot)
+                    .child(text(count_words).font(k.ty.ui).color(k.c.text_base))
                     .help(tip),
             )
         }
     }
+}
+
+/// The name, with the person's card on hover.
+fn name_cell(s: &State, k: &Kit, player: &Row) -> Cell {
+    if player.user_id.is_empty() {
+        return Cell::text(player.name.clone());
+    }
+    let colours = &s.features.now.players.colours;
+    let color = if colours.random {
+        crate::ui::contrast::on_page(colour::name_colour(&player.user_id, s.dark, &colours.style), k)
+    } else {
+        k.c.text_base
+    };
+    let name = text(player.name.clone()).font(k.ty.ui).color(color).truncate().w_full();
+    let key = format!("name-{}", player.key);
+    Cell::el(crate::shell::person_hover(name, key, &player.user_id))
 }
 
 fn cell(s: &State, k: &Kit, player: &Row, id: &str, now_ms: i64) -> Cell {
@@ -125,15 +154,7 @@ fn cell(s: &State, k: &Kit, player: &Row, id: &str, now_ms: i64) -> Cell {
         "avatar" => Cell::el(picture(s, k, &player.image, 24.0)),
         "timer" => Cell::text(if player.joined_ms > 0 { elapsed(player.timer_ms(now_ms)) } else { String::new() })
             .mono(),
-        "displayName" => {
-            let cell = Cell::text(player.name.clone());
-            let colours = &s.features.now.players.colours;
-            if colours.random && !player.user_id.is_empty() {
-                cell.color(colour::name_colour(&player.user_id, s.dark, &colours.style))
-            } else {
-                cell
-            }
-        }
+        "displayName" => name_cell(s, k, player),
         "mutualFriends" => mutual_cell(s, k, player),
         "rank" => {
             let class = player.trust_class.trim_start_matches("x-tag-");
@@ -141,7 +162,8 @@ fn cell(s: &State, k: &Kit, player: &Row, id: &str, now_ms: i64) -> Cell {
             let user = serde_json::json!({ "$trustClass": entry.class_name });
             let colors = s.features.now.players.colours.trust.as_ref();
             let cell = Cell::text(display(entry.label_key));
-            match hex(&crate::trust::trust_color_for(Some(&user), colors)) {
+            let chosen = crate::trust::trust_color_for(Some(&user), colors);
+            match crate::ui::contrast::hex_on_page(&chosen, k) {
                 Some(color) => cell.color(color),
                 None => cell,
             }
@@ -161,7 +183,7 @@ fn cell(s: &State, k: &Kit, player: &Row, id: &str, now_ms: i64) -> Cell {
                     .items_center()
                     .w_full()
                     .child(el().size(9.0, 9.0).radius(4.5).fill(ui::status_color(&player.status)))
-                    .child(text(player.status_text.clone()).font(k.ty.ui).truncate().grow(1.0).w(0.0)),
+                    .child(text(player.status_text.clone()).font(k.ty.ui).color(k.c.text_base).truncate().grow(1.0).w(0.0)),
             )
         }
         "icon" => Cell::el(flags(k, player)),
@@ -195,7 +217,7 @@ fn cell(s: &State, k: &Kit, player: &Row, id: &str, now_ms: i64) -> Cell {
                 .help(link.clone())
                 .on_press_tx(move |s: &mut State, tx| {
                     if let Err(error) = tx.open_url(&url) {
-                        s.ui.toasts.error(format!("The link could not be opened: {error:?}"));
+                        s.ui.toasts.error(crate::i18n::t("ui.people.link_failed", "The link could not be opened: {error}").replace("{error}", &format!("{error:?}")));
                     }
                 })
                 .build(k)
@@ -217,11 +239,11 @@ pub fn open(s: &mut State, user_id: &str, name: &str, tx: &mut Tx) {
 
 pub fn build(s: &State, k: &Kit, rows: Rc<Vec<Row>>, now_ms: i64) -> El {
     let (len, ids, cells, painted, opened) = (rows.len(), rows.clone(), rows.clone(), rows.clone(), rows);
-    let mut table = Table::new(
-        |s: &State| &s.features.now.players.layout.table,
-        |s: &mut State| &mut s.features.now.players.layout.table,
+    let mut table = kit::table(
+        layout::Players,
+        s,
         move |_: &State| len,
-        move |_: &State, i| ids.get(i).map_or_else(String::new, |row| row.key.clone()).into(),
+        move |_: &State, i| ids.get(i).map_or_else(String::new, |row| row.key.clone()),
     )
     .name(i18n::t("ui.now.players_table", "Players in this instance"));
     for id in layout::COLUMNS {
@@ -232,7 +254,6 @@ pub fn build(s: &State, k: &Kit, rows: Rc<Vec<Row>>, now_ms: i64) -> El {
     let kit = k.clone();
     let row_kit = k.clone();
     let table = table
-        .scroll_wide(true)
         .cell(move |s: &State, i, id| {
             cells.get(i).map_or_else(|| Cell::text(""), |player| cell(s, &kit, player, id, now_ms))
         })
@@ -257,15 +278,6 @@ pub fn build(s: &State, k: &Kit, rows: Rc<Vec<Row>>, now_ms: i64) -> El {
                 let (id, name) = (player.user_id.clone(), player.name.clone());
                 open(s, &id, &name, tx);
             }
-        })
-        .on_sort(|s: &mut State, _, _: SortDir, _| layout::save(s))
-        .on_header_secondary_press(|s: &mut State, id, press, _| {
-            s.features.now.players.menu = Some((id.to_owned(), press));
         });
-    let table = if s.features.now.players.layout.locked {
-        table
-    } else {
-        table.on_reorder(|s: &mut State, _, _, _| layout::save(s))
-    };
     table.build(s, k)
 }

@@ -4,6 +4,8 @@
 mod activity;
 mod controls;
 mod menus;
+mod realtime;
+pub(in crate::shell) mod record;
 
 pub(in crate::shell) use controls::ask_isolation;
 
@@ -59,7 +61,12 @@ fn servers(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let name = i18n::display("status_bar.servers");
     let words = if issue && !link.summary.is_empty() { link.summary.clone() } else { name.clone() };
     let trigger = pressable(k, segment(k, "status-servers", Some(color), words))
-        .on_press(|s: &mut State| s.ui.toggle("shell-servers"));
+        .on_press_tx(|s: &mut State, tx| {
+            s.ui.toggle("shell-servers");
+            // The keyboard goes into the popover with it.
+            let ring = tx.focus_visible();
+            tx.focus_when_shown("status-page", ring);
+        });
     let open = s.ui.is_open("shell-servers");
     let mut popover = Popover::new("shell-servers")
         .label(name)
@@ -115,32 +122,6 @@ fn servers(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     popover.build(k, layer)
 }
 
-fn realtime(s: &State, k: &Kit) -> El {
-    let link = &s.store.connection;
-    let color = match (link.interrupted, link.realtime) {
-        (true, _) => k.c.danger.icon,
-        (false, true) => status_color("active"),
-        (false, false) => k.c.icon_faint,
-    };
-    let mut words = i18n::display("status_bar.realtime_connection");
-    if link.interrupted {
-        words = format!("{words} · {}", i18n::display("status_bar.realtime_reconnecting"));
-    }
-    let error = slice::read(s, |sh| text_at(&sh.live.combined, "/backendRuntime/lastError").to_owned());
-    let mut out = segment(k, "status-ws", Some(color), words);
-    if link.interrupted {
-        out = pressable(k, out).on_press(|s: &mut State| {
-            s.backend.send("app__realtime_retry_now", |host| async move {
-                host.retry_realtime_now();
-                Ok::<_, String>(())
-            });
-        });
-        if !error.is_empty() {
-            out = out.help(error);
-        }
-    }
-    out
-}
 
 fn vrchat(s: &State, k: &Kit) -> El {
     let running = s.store.connection.game_running;
@@ -218,7 +199,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         left = left.child(servers(s, k, layer));
     }
     if is(Segment::Ws) {
-        left = left.child(realtime(s, k));
+        left = left.child(realtime::build(s, k));
     }
     if !sidebar {
         if shown.is_visible(Segment::Vrchat) {
@@ -254,6 +235,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                     .help(i18n::display("status_bar.app_uptime")),
             );
         }
+        right = right.children(record::light(s, k));
         if shown.is_visible(Segment::Proxy) {
             right = right.child(controls::proxy(s, k));
         }
@@ -288,7 +270,8 @@ pub fn context_menu(s: &State, k: &Kit, layer: &mut Vec<El>, target: &slice::Tar
 fn stored_clocks(s: &State) -> ([i64; 3], usize) {
     slice::read(s, |sh| {
         let local = i64::from(chrono::Local::now().offset().local_minus_utc()) / 3600;
-        let mut offsets = [if local >= 0 { -5 } else { 9 }, local, 0];
+        // The computer's own zone first: it is the one clock shown by default.
+        let mut offsets = [local, if local >= 0 { -5 } else { 9 }, 0];
         let stored: Vec<Value> = config::get(sh, config::STATUS_CLOCKS)
             .and_then(|raw| serde_json::from_str(raw).ok())
             .unwrap_or_default();

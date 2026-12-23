@@ -17,7 +17,7 @@ pub fn context(s: &State) -> Context {
     Context {
         platform: settingsmanifest::host_platform(),
         game_log_ingest: s.features.settings.facts.game_log,
-        update_check_disabled_build: option_env!("VRCX_0_DISABLE_UPDATE_CHECK") == Some("1"),
+        update_check_disabled_build: crate::release::updates_off(),
     }
 }
 
@@ -47,8 +47,8 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         super::search::results(s, k, &query)
     };
     let search = TextInput::new(&s.features.settings.search)
-        .label(i18n::t("ui.settings.search", "Search settings"))
-        .placeholder(i18n::t("ui.settings.search", "Search settings"))
+        .label(i18n::display("view.settings.search.placeholder"))
+        .placeholder(i18n::display("view.settings.search.placeholder"))
         .width(Some(320.0))
         .on_edit(|s: &mut State| &mut s.features.settings.search)
         .build(k)
@@ -75,28 +75,38 @@ fn categories(s: &State, k: &Kit) -> El {
     let active = s.features.settings.tab();
     col()
         .key("settings-categories")
-        .w(170.0)
+        .w(182.0)
         .h_full()
-        .px(8.0)
+        // The list starts on the same edge as the title and the search box.
+        .pl(20.0)
+        .pr(8.0)
         .gap(2.0)
         .scroll(ScrollSpec::default())
         .children(TABS.iter().map(|(tab, key)| {
             let tab = *tab;
             let label = i18n::display(key);
-            let on = tab == active;
+            // While searching, the results come from every category.
+            let on = tab == active && s.features.settings.search.text.trim().is_empty();
             row()
                 .key(format!("tab:{tab}"))
                 .role("button")
                 .label(label.clone())
                 .w_full()
-                .h(30.0)
+                .min_h(30.0)
                 .px(10.0)
                 .items_center()
                 .radius(6.0)
                 .fill(if on { k.c.surface_raised } else { rune::Color::TRANSPARENT })
                 .hover_fill(k.c.hover)
                 .on_press_tx(move |s: &mut State, tx| open_tab(s, tab, tx))
-                .child(text(label).font(k.ty.ui).color(if on { k.c.text_base } else { k.c.text_muted }))
+                .child(
+                    text(label)
+                        .font(k.ty.ui)
+                        .color(if on { k.c.text_base } else { k.c.text_muted })
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .wrap(),
+                )
         }))
 }
 
@@ -115,6 +125,10 @@ fn tab_body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut body = col().w_full().gap(4.0);
     if s.features.settings.restart_pending {
         body = body.child(custom::restart_banner(k));
+    }
+    // First, or nobody finds it: this category is several screens long.
+    if tab == "interface" {
+        body = body.child(custom::interface::themes(s, k));
     }
     for card in settingsmanifest::cards_of(tab) {
         let mut children = Vec::new();

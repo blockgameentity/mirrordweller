@@ -1,6 +1,7 @@
 //! Friendship history: who was added and removed, renames and rank changes.
 
 mod data;
+mod demo;
 mod menus;
 mod model;
 mod page;
@@ -8,13 +9,15 @@ mod page;
 use std::collections::{HashMap, HashSet};
 
 use rune::{PointerPress, TextEdit};
-use rune_kit::SortDir;
-
+pub use demo::demo;
+pub use data::cancel_lookups;
 pub use page::{actions, page};
 
 use model::{Entry, UNKNOWN, parse_types, real_name};
 
-use crate::features::people::grid::{Keep, Layout};
+use rune_kit::SortDir;
+use crate::ui::table_layout::Format;
+use crate::ui::table_layout::kit::{Kept, Persisted};
 use crate::features::people::host::Prefs;
 use crate::state::{Route, State as App};
 use crate::store::Load;
@@ -33,13 +36,16 @@ pub struct State {
     /// Committed local days, `YYYY-MM-DD` or empty.
     from: String,
     to: String,
-    from_edit: TextEdit,
-    to_edit: TextEdit,
+    picker: crate::ui::date_range::Picker,
     target: Option<(String, String)>,
     /// Bumped by every new question, so a late answer is dropped.
     request: u64,
     lookups: u64,
     cursor: Option<(String, i64)>,
+    /// Set once the newest entries were dropped to hold the table size.
+    window_before: Option<(String, i64)>,
+    /// Name lookups still out, so leaving can stop them.
+    pending: Vec<String>,
     has_more: bool,
     loading_older: bool,
     older_failed: bool,
@@ -47,7 +53,7 @@ pub struct State {
     attempted: HashSet<String>,
     deleting: Option<String>,
     detail: String,
-    grid: Keep<Columns>,
+    grid: Kept<Columns>,
     menu: Option<(String, PointerPress)>,
 }
 
@@ -114,7 +120,8 @@ pub fn open(s: &mut App) {
 
 /// The history gained entries.
 pub fn changed(s: &mut App) {
-    if s.route == Route::FriendLog && !s.features.people.log.searching() {
+    let log = &s.features.people.log;
+    if crate::features::route_on_screen(s, Route::FriendLog) && !log.searching() && log.window_before.is_none() {
         data::load(s, true);
     }
 }
@@ -127,23 +134,40 @@ pub fn apply_filters(s: &mut App, raw: Option<&str>, previous: &Prefs) {
         return;
     }
     log.types = types;
-    if s.route == Route::FriendLog {
+    if crate::features::route_on_screen(s, Route::FriendLog) {
         data::load(s, false);
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Columns;
 
-impl Layout for Columns {
-    const NAME: &'static str = "friend-log";
-    const STORAGE: &'static str = "vrcx-0:table:friendLog";
-    const COLUMNS: &'static [&'static str] = &["created_at", "type", "displayName", "action"];
-    const HIDEABLE: &'static [&'static str] = Self::COLUMNS;
-    const SORTABLE: &'static [&'static str] = &["created_at", "type"];
-    const SORT: (&'static str, SortDir) = ("created_at", SortDir::Descending);
+const FORMAT: Format = Format {
+    columns: &["created_at", "type", "displayName", "action"],
+    hideable: &["created_at", "type", "displayName", "action"],
+    sortable: &["created_at", "type"],
+    default_sort: Some(("created_at", true)),
+    ..Format::DEFAULT
+};
 
-    fn label(id: &str) -> String {
+impl Columns {
+    pub const STORAGE: &'static str = "vrcx-0:table:friendLog";
+}
+
+impl Persisted for Columns {
+    fn name(self) -> &'static str {
+        "friend-log"
+    }
+
+    fn storage(self) -> String {
+        Self::STORAGE.to_owned()
+    }
+
+    fn format(self) -> &'static Format {
+        &FORMAT
+    }
+
+    fn label(self, id: &str) -> String {
         let key = match id {
             "created_at" => "date",
             "displayName" => "user",
@@ -152,15 +176,20 @@ impl Layout for Columns {
         crate::i18n::display(&format!("table.friendLog.{key}"))
     }
 
-    fn keep(s: &App) -> &Keep<Self> {
+    fn kept(self, s: &App) -> &Kept<Self> {
         &s.features.people.log.grid
     }
 
-    fn keep_mut(s: &mut App) -> &mut Keep<Self> {
+    fn kept_mut(self, s: &mut App) -> &mut Kept<Self> {
         &mut s.features.people.log.grid
     }
 
-    fn resorted(s: &mut App) {
+    // Paged history is always newest first; only search results re-sort.
+    fn sorts(self, s: &App, id: &str) -> bool {
+        s.features.people.log.searching() && FORMAT.sortable.contains(&id)
+    }
+
+    fn resorted(self, s: &mut App) {
         refilter(s);
     }
 }

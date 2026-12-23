@@ -31,7 +31,7 @@ pub struct Stream {
 /// Something the runtime added or corrected since the app started.
 #[derive(Debug, Clone)]
 pub enum Delta {
-    Add(Row),
+    Add(Box<Row>),
     Fix { id: String, display_name: String, world_name: String },
 }
 
@@ -95,7 +95,7 @@ impl Stream {
                 if before == self.rows.len() && !self.at_top {
                     self.new_count += 1;
                 }
-                self.rows.insert(0, row.clone());
+                self.rows.insert(0, Row::clone(row));
                 if self.at_top && !self.dropped_latest {
                     self.trim_oldest(limits);
                 }

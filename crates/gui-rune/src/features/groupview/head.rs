@@ -4,11 +4,11 @@ use rune::{El, SurfaceFit, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::model::{Standing, first, str_of, strings};
-use super::{Tab, actions, load, menu};
+use super::{actions, menu};
 use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
-use crate::ui::{self, icons};
+use crate::ui::icons;
 
 /// A picture from the network, or a quiet block while it is not there.
 pub fn picture(s: &State, k: &Kit, url: &str, width: f32, height: f32) -> El {
@@ -65,9 +65,9 @@ fn role_of(group: &serde_json::Value, standing: &Standing) -> String {
     }
     match standing.status.as_str() {
         "requested" => i18n::t("ui.groupview.requested", "Join requested"),
-        "invited" => i18n::t("ui.groupview.invited", "Invited"),
-        "userblocked" => i18n::t("ui.groupview.blocked", "Blocked"),
-        _ => i18n::t("ui.groupview.not_member", "Not a member"),
+        "invited" => i18n::display("dialog.group.values.membership.invited"),
+        "userblocked" => i18n::display("dialog.group.values.membership.userblocked"),
+        _ => i18n::display("dialog.group.values.membership.inactive"),
     }
 }
 
@@ -84,7 +84,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El
 
     let banner = str_of(group, "bannerUrl");
     let banner = (!banner.is_empty())
-        .then(|| zoomable(s, k, "group-banner", banner, &name, 0.0, if wide { 140.0 } else { 56.0 }));
+        .then(|| zoomable(s, k, "group-banner", banner, &name, 0.0, if wide { 72.0 } else { 56.0 }));
 
     let copy = name.clone();
     let mut title = row().w_full().gap(6.0).items_center().child(
@@ -107,16 +107,9 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El
     let facts = [
         code,
         super::model::value_label("privacy", str_of(group, "privacy")),
-        format!(
-            "{} {}",
-            group["memberCount"].as_u64().unwrap_or(0),
-            i18n::t("ui.groupview.members_word", "members")
-        ),
-        format!(
-            "{} {}",
-            group["onlineMemberCount"].as_u64().unwrap_or(0),
-            i18n::t("ui.groupview.online_word", "online")
-        ),
+        i18n::plural("ui.groupview.members_count", group["memberCount"].as_u64().unwrap_or(0) as usize),
+        i18n::t("ui.groupview.online_count", "{count} online")
+            .replace("{count}", &group["onlineMemberCount"].as_u64().unwrap_or(0).to_string()),
     ];
     let join_state = str_of(group, "joinState");
     let mut own = vec![role_of(group, &standing)];
@@ -197,52 +190,7 @@ fn buttons(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El {
         if standing.representing || str_of(group, "privacy") != "private" {
             bar = bar.child(button(k, "group-represent", &label, ButtonVariant::Neutral, actions::represent));
         }
-        if standing.can_leave() {
-            bar = bar.child(button(
-                k,
-                "group-leave",
-                &i18n::t("ui.groupview.leave", "Leave"),
-                ButtonVariant::Danger,
-                actions::leave,
-            ));
-        }
         bar = bar.child(menu::settings(s, k, layer, standing));
     }
     bar.child(menu::favorite(s, k, layer)).child(menu::more(s, k, layer, standing))
-}
-
-pub fn tabs(s: &State, k: &Kit, pad: f32) -> El {
-    let gv = &s.features.groupview;
-    let rooms = super::instances_model::of_group(s).len();
-    let all = [
-        (Tab::Info, "info", "dialog.group.info.header", "Info"),
-        (Tab::Instances, "instances", "ui.groupview.tab_instances", "Instances"),
-        (Tab::Events, "events", "ui.groupview.tab_events", "Events"),
-        (Tab::Posts, "posts", "dialog.group.posts.header", "Posts"),
-        (Tab::Members, "members", "dialog.group.members.header", "Members"),
-        (Tab::Gallery, "gallery", "dialog.group.gallery.header", "Gallery"),
-        (Tab::Store, "store", "ui.groupview.tab_store", "Store"),
-        (Tab::Json, "json", "dialog.group.json.header", "JSON"),
-    ];
-    let mut bar = row().w_full().px(pad).pb(8.0).gap(4.0).flex_wrap();
-    for (tab, key, label, english) in all {
-        if !load::has_tab(s, tab) {
-            continue;
-        }
-        let mut label = i18n::t(label, english);
-        if tab == Tab::Instances {
-            label = format!("{label} {rooms}");
-        }
-        bar = bar.child(ui::chip(k, &format!("tab-{key}"), &label, gv.tab == tab, move |s, tx| {
-            load::show(s, tab, tx);
-        }));
-    }
-    let (id, title) = (gv.id.clone(), str_of(&gv.profile, "name").to_owned());
-    bar.child(ui::chip(
-        k,
-        "tab-history",
-        &i18n::t("ui.groupview.history", "Visit history"),
-        false,
-        move |s, tx| crate::features::invites::previous_instances(s, Kind::Group, &id, &title, tx),
-    ))
 }

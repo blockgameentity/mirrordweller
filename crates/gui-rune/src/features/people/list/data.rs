@@ -70,7 +70,7 @@ pub fn load(s: &mut State) {
             match result {
                 Ok((extras, failed)) => {
                     if let Some(error) = failed.first() {
-                        s.ui.toasts.error(format!("Some friend details could not be read: {error}"));
+                        s.ui.toasts.error(crate::i18n::t("ui.people.details_read_failed", "Some friend details could not be read: {error}").replace("{error}", &error.to_string()));
                     }
                     s.features.people.list.extras = extras;
                     super::rebuild(s);

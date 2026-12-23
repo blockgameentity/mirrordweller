@@ -4,7 +4,7 @@ use rune::Tx;
 use serde_json::{Value, json};
 
 use super::api::group_call;
-use super::model::{str_of, strings};
+use super::model::str_of;
 use super::{Slice, Tab, events, gallery, instances, instances_model, members, menu, posts, store_tab};
 use crate::state::State;
 use crate::store::Load;
@@ -51,6 +51,8 @@ pub fn arrived(s: &mut State, group: Value, tx: &mut Tx) {
             active.title = name;
         }
     }
+    let id = s.features.groupview.id.clone();
+    crate::store::history::details(s, crate::entitydialog::Kind::Group, &id, str_of(&group, "name"), &group);
     let first_time = s.features.groupview.load != Load::Ready;
     s.features.groupview.profile = group;
     s.features.groupview.load = Load::Ready;
@@ -59,9 +61,10 @@ pub fn arrived(s: &mut State, group: Value, tx: &mut Tx) {
     }
     if first_time {
         owner(s);
-        last_visited(s);
+        super::visits::load(s);
         // The overview shows the announcement and what is coming up.
         posts::ensure(s);
+        posts::name_people(s);
         events::ensure(s);
         show(s, s.features.groupview.tab, tx);
     } else if s.features.groupview.tab == Tab::Gallery {
@@ -119,26 +122,6 @@ fn owner(s: &mut State) {
                     s.features.groupview.owner_name = str_of(&user, "displayName").to_owned();
                 }
             }
-        },
-    );
-}
-
-fn last_visited(s: &mut State) {
-    let (id, generation) = (s.features.groupview.id.clone(), s.features.groupview.generation);
-    s.backend.blocking(
-        "game_log_previous_instances_by_group_id",
-        move |host| host.local_data().previous_instances_by_group_id(id),
-        move |s, result, _| {
-            if s.features.groupview.generation != generation {
-                return;
-            }
-            let Ok(rows) = result else {
-                return;
-            };
-            let rows = serde_json::to_value(rows).unwrap_or_default();
-            let dates = rows.as_array().into_iter().flatten();
-            let last = dates.flat_map(|row| strings(&json!([row["created_at"], row["createdAt"]]))).max();
-            s.features.groupview.last_visited = last.unwrap_or_default();
         },
     );
 }

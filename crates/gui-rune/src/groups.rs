@@ -39,19 +39,6 @@ pub fn move_group_in_order(order: &[String], group_id: &str, to_index: usize) ->
     Some(next)
 }
 
-/// `getLoginUserDisplayName`: display name, then username, then id, then a
-/// literal `account`.
-#[must_use]
-pub fn login_user_display_name(user: Option<&(Option<String>, Option<String>, Option<String>)>) -> String {
-    let Some((display_name, username, id)) = user else {
-        return "account".to_owned();
-    };
-    [display_name, username, id]
-        .iter()
-        .find_map(|value| value.as_deref().filter(|text| !text.is_empty()))
-        .map_or_else(|| "account".to_owned(), str::to_owned)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,18 +103,4 @@ mod tests {
         assert!(move_group_in_order(&[], "a", 0).is_none());
     }
 
-    #[test]
-    fn the_login_name_falls_through_the_fields() {
-        let all = (Some("Ada".to_owned()), Some("ada".to_owned()), Some("usr_1".to_owned()));
-        assert_eq!(login_user_display_name(Some(&all)), "Ada");
-        let no_display = (None, Some("ada".to_owned()), Some("usr_1".to_owned()));
-        assert_eq!(login_user_display_name(Some(&no_display)), "ada");
-        let only_id = (None, None, Some("usr_1".to_owned()));
-        assert_eq!(login_user_display_name(Some(&only_id)), "usr_1");
-        let empty_display = (Some(String::new()), Some("ada".to_owned()), None);
-        assert_eq!(login_user_display_name(Some(&empty_display)), "ada");
-        let nothing = (None, None, None);
-        assert_eq!(login_user_display_name(Some(&nothing)), "account");
-        assert_eq!(login_user_display_name(None), "account");
-    }
 }

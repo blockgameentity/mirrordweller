@@ -1,5 +1,8 @@
-//! Whether the friends panel shows. Three pages are wide enough that they hide
-//! it unless it was asked for there, and each remembers that on its own.
+//! Whether the side panel shows.
+//!
+//! Three pages are wide enough that the friends list hides there unless asked
+//! for, each remembering that on its own. Settings has no list at all. An open
+//! profile follows the person around, except into Settings.
 
 use std::collections::BTreeMap;
 
@@ -8,7 +11,11 @@ use crate::state::{Route, State};
 
 const ROUTE_STATE: &str = "rightSidebarRouteOpenState";
 
-/// The key of the current page when it hides the panel by default.
+pub(super) fn is_settings(route: Route) -> bool {
+    matches!(route, Route::Settings | Route::Themes)
+}
+
+/// The key of the current page when it hides the list by default.
 fn hidden_path(s: &State) -> Option<&'static str> {
     match s.visible_route() {
         Route::FriendLocations => Some("/friends-locations"),
@@ -27,17 +34,38 @@ fn stored(s: &State) -> BTreeMap<String, bool> {
 }
 
 pub(super) fn visible(s: &State) -> bool {
+    if is_settings(s.visible_route()) {
+        return slice::read(s, |sh| sh.settings_dock);
+    }
     match hidden_path(s) {
-        Some(path) => stored(s).get(path) == Some(&true),
+        Some(path) => {
+            stored(s).get(path) == Some(&true) || (s.side_panel_open && s.dialog.is_open())
+        }
         None => s.side_panel_open,
     }
 }
 
-pub(super) fn set(s: &mut State, open: bool) {
+/// Something was opened to be looked at.
+pub(super) fn show_entity(s: &mut State) {
+    s.side_panel_open = true;
+    if is_settings(s.visible_route()) {
+        slice::edit(s, |sh| sh.settings_dock = true);
+    }
+}
+
+fn set(s: &mut State, open: bool) {
+    if is_settings(s.visible_route()) {
+        slice::edit(s, |sh| sh.settings_dock = open);
+        return;
+    }
     let Some(path) = hidden_path(s) else {
         s.side_panel_open = open;
         return;
     };
+    // An open profile would keep the panel up, so closing closes it for real.
+    if !open && s.dialog.is_open() {
+        s.side_panel_open = false;
+    }
     let mut routes = stored(s);
     routes.insert(path.to_owned(), open);
     if let Ok(raw) = serde_json::to_string(&routes) {

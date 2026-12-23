@@ -64,6 +64,14 @@ pub(super) fn batch(
                     .map(|item| (item.receiver_user_id.clone(), item.message.clone()))
                     .collect();
                 report(s, batch.succeeded as usize, &failed);
+                // React marks an invite sent straight to someone, not the picker's.
+                if dialog.is_none() {
+                    for item in &batch.items {
+                        if !failed.iter().any(|(id, _)| *id == item.receiver_user_id) {
+                            config::recent_action(s, &item.receiver_user_id, "Invite");
+                        }
+                    }
+                }
                 invite::sent(s, dialog, failed.into_iter().map(|(id, _)| id).collect());
             }
             Err(error) => {
@@ -188,7 +196,7 @@ fn send_request(s: &mut State, user_id: String, picked: Option<Picked>) {
         move |s, result, _tx| {
             match &result {
                 Ok(()) => {
-                    s.ui.toasts.success(i18n::display("message.invite.request_sent"));
+                    s.ui.toasts.success(i18n::display("common.friend_action.invite_request_sent"));
                     let action =
                         if from_dialog { "Request Invite Message" } else { "Request Invite" };
                     config::recent_action(s, &user_id, action);

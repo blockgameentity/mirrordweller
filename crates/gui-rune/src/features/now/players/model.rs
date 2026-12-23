@@ -233,18 +233,4 @@ pub fn sort(rows: &mut [Row], column: &str, descending: bool, now_ms: i64, extra
     });
 }
 
-/// `timeToText`'s short form, down to seconds.
-pub fn elapsed(ms: i64) -> String {
-    let seconds = ms / 1000;
-    let (days, hours, minutes, seconds) =
-        (seconds / 86_400, seconds % 86_400 / 3600, seconds % 3600 / 60, seconds % 60);
-    if days > 0 {
-        format!("{days}d {hours}h")
-    } else if hours > 0 {
-        format!("{hours}h {minutes}m")
-    } else if minutes > 0 {
-        format!("{minutes}m {seconds}s")
-    } else {
-        format!("{seconds}s")
-    }
-}
+pub use crate::i18n::duration::precise as elapsed;

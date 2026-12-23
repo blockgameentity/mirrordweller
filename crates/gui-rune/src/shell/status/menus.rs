@@ -42,6 +42,72 @@ fn widget_menu(s: &State, mut menu: Menu) -> Menu {
     )
 }
 
+/// Custom status, each page and AFK, then the settings.
+fn chatbox_menu(s: &State, mut menu: Menu) -> Menu {
+    let (config, afk) = slice::read(s, |sh| {
+        (sh.live.chatbox_config.clone(), sh.live.chatbox_status["manualAfk"] == true)
+    });
+    let custom = config["statusEnabled"] == true;
+    menu = menu.item(
+        MenuItem::new(i18n::display("view.tools.chatbox.pages.enabled"))
+            .checked(custom)
+            .on_select(move |s: &mut State| {
+                run(s, "app__chatbox_status_enabled_set", move |host| {
+                    host.chatbox().set_status_enabled(!custom).map(|_| ()).map_err(|e| e.to_string())
+                });
+            }),
+    );
+    let pages = config["pages"].as_array().map(Vec::as_slice).unwrap_or_default();
+    if !pages.is_empty() {
+        menu = menu.separator().group_label(i18n::display("status_bar.chatbox_pages"));
+    }
+    for (index, page) in pages.iter().enumerate() {
+        let (id, on) = (page["id"].as_str().unwrap_or_default().to_owned(), page["enabled"] == true);
+        let number = (index + 1).to_string();
+        let lines: Vec<String> = page["lines"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|line| line["template"].as_str())
+            .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
+            .filter(|line| !line.is_empty())
+            .collect();
+        let name = i18n::display_with("view.tools.chatbox.pages.page", &[("index", &number)]);
+        let mut entry = MenuItem::new(name).checked(on).disabled(!custom).on_select(
+            move |s: &mut State| {
+                let id = id.clone();
+                run(s, "app__chatbox_page_enabled_set", move |host| {
+                    let done = host.chatbox().set_page_enabled(&id, !on);
+                    done.map(|_| ()).map_err(|e| e.to_string())
+                });
+            },
+        );
+        if !lines.is_empty() {
+            entry = entry.description(lines.join(" / "));
+        }
+        menu = menu.item(entry);
+    }
+    menu.separator()
+        .item(
+            MenuItem::new(i18n::display("view.tools.chatbox.afk.go_afk")).checked(afk).on_select(
+                move |s: &mut State| {
+                    run(s, "app__chatbox_afk_set", move |host| {
+                        host.chatbox().set_manual_afk(!afk);
+                        Ok(())
+                    });
+                },
+            ),
+        )
+        .separator()
+        .item(
+            MenuItem::new(i18n::display("status_bar.chatbox_open"))
+                .icon(&icons::SETTINGS)
+                .on_select_tx(|s: &mut State, tx| {
+                    crate::shell::go(s, crate::state::Route::Chatbox, tx);
+                }),
+        )
+}
+
 fn bar_menu(s: &State, mut menu: Menu) -> Menu {
     for segment in Segment::ALL {
         let on = s.status_bar.is_visible(segment);
@@ -92,13 +158,7 @@ pub(super) fn context_menu(s: &State, k: &Kit, layer: &mut Vec<El>, target: &sli
     match target {
         slice::Target::Chatbox => {
             crate::shell::dock::self_menu::at("shell-chatbox-menu", at, k, layer, |menu| {
-                menu.item(
-                    MenuItem::new(i18n::display("view.tools.chatbox.title"))
-                        .icon(&icons::SETTINGS)
-                        .on_select_tx(|s: &mut State, tx| {
-                            crate::shell::go(s, crate::state::Route::Chatbox, tx);
-                        }),
-                )
+                chatbox_menu(s, menu)
             });
         }
         slice::Target::Widget => {

@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::roles_model::{self, Form, Viewer};
-use super::{Tab, events, gallery, instances, instances_model, load, members, roles, store_tab};
+use super::{Tab, events, gallery, instances, instances_model, load, members, roles, store_tab, strip, visits};
 use crate::entitydialog::Kind;
 use crate::state::State;
 
@@ -278,4 +278,48 @@ fn every_dialog_draws_over_the_group() {
         s.features.groupview.dialog = Some(dialog.clone());
         assert!(drawn(s, key), "{dialog:?} did not draw {key}");
     }
+}
+
+#[test]
+fn a_visit_is_marked_for_three_hours_but_not_while_there() {
+    let at = |time: &str| chrono::DateTime::parse_from_rfc3339(time).unwrap().with_timezone(&chrono::Utc);
+    let visits = visits::read(&[
+        json!({ "location": "wrld_a:1~group(grp_1)", "created_at": "2026-05-01T10:00:00Z", "time": 120_000 }),
+        json!({ "location": "wrld_a:1~group(grp_1)", "created_at": "2026-05-01T12:00:00Z", "time": 60_000 }),
+    ]);
+    assert_eq!(visits[0].at, "2026-05-01T12:00:00Z");
+    let room = "wrld_a:1~group(grp_1)~region(eu)";
+    assert!(visits::badge(&visits, room, "", at("2026-05-01T12:40:00Z")).is_some());
+    assert!(visits::badge(&visits, room, "", at("2026-05-01T16:00:00Z")).is_none());
+    assert!(visits::badge(&visits, room, room, at("2026-05-01T12:40:00Z")).is_none());
+    assert!(visits::badge(&visits, "wrld_a:2", "", at("2026-05-01T12:40:00Z")).is_none());
+}
+
+#[test]
+fn tabs_that_do_not_fit_make_way_for_more() {
+    let widths = [60.0; 4];
+    assert_eq!(strip::fitting(&widths, 50.0, 400.0), 4);
+    let shown = strip::fitting(&widths, 50.0, 200.0);
+    assert!(shown < 4);
+    assert!(shown as f32 * 60.0 + 50.0 <= 200.0);
+}
+
+#[test]
+fn an_instance_lists_the_people_it_names() {
+    let rows = vec![json!({
+        "location": "wrld_a:1~group(grp_1)",
+        "users": [{ "id": "usr_1", "displayName": "Marlowe" }],
+    })];
+    let rooms = instances_model::rooms(&rows, GROUP, "");
+    assert_eq!(rooms[0].people, [("usr_1".to_owned(), "Marlowe".to_owned())]);
+}
+
+#[test]
+fn an_unnamed_author_is_looked_up_once() {
+    let mut s = loaded();
+    s.features.groupview.profile["announcement"] = json!({ "id": "not_1", "authorId": "usr_stranger" });
+    super::posts::name_people(&mut s);
+    super::posts::name_people(&mut s);
+    let asked = s.backend.calls().iter().filter(|call| **call == "group_post_author_get").count();
+    assert_eq!(asked, 1);
 }

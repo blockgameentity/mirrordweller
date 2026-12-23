@@ -114,16 +114,6 @@ pub static THEME_COLOR_CONFIG: &[ThemeColor] = &[
     },
 ];
 
-/// `THEME_COLOR_STYLE_PROPERTIES`: the CSS variables a colour writes to.
-pub static THEME_COLOR_STYLE_PROPERTIES: [(&str, &str); 6] = [
-    ("primary", "--vrcx-theme-primary"),
-    ("primaryDark", "--vrcx-theme-primary-dark"),
-    ("foreground", "--vrcx-theme-primary-foreground"),
-    ("foregroundDark", "--vrcx-theme-primary-foreground-dark"),
-    ("ring", "--vrcx-theme-ring"),
-    ("ringDark", "--vrcx-theme-ring-dark"),
-];
-
 /// Looks a colour up by key.
 #[must_use]
 pub fn theme_color(key: &str) -> Option<&'static ThemeColor> {
@@ -160,18 +150,6 @@ pub enum Source {
     BuiltIn,
     Background,
     Community,
-}
-
-impl Source {
-    /// The source's stable key.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::BuiltIn => "built-in",
-            Self::Background => "background",
-            Self::Community => "community",
-        }
-    }
 }
 
 /// `resolveActiveThemeSource`: a local preview or an enabled community theme
@@ -255,14 +233,6 @@ mod tests {
     }
 
     #[test]
-    fn the_style_properties_are_the_css_variables() {
-        assert_eq!(THEME_COLOR_STYLE_PROPERTIES.len(), 6);
-        assert!(THEME_COLOR_STYLE_PROPERTIES
-            .iter()
-            .all(|(_, value)| value.starts_with("--vrcx-theme-")));
-    }
-
-    #[test]
     fn labels_are_the_translation_keys() {
         assert_eq!(
             theme_mode_label_key("dark"),
@@ -284,8 +254,6 @@ mod tests {
         // A local preview implies community even when nothing is enabled.
         assert_eq!(active_theme_source(false, false, true), Source::Community);
         assert_eq!(active_theme_source(true, true, true), Source::Community);
-        assert_eq!(Source::BuiltIn.key(), "built-in");
-        assert_eq!(Source::Community.key(), "community");
     }
 
     #[test]

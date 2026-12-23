@@ -23,6 +23,7 @@ pub fn format_bytes(value: f64) -> String {
     }
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;

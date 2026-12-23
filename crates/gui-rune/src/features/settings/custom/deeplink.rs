@@ -1,9 +1,11 @@
-//! Whether `vrcx-0://` links open this app, and making them do so. macOS
-//! takes this from the app bundle, so there is nothing to show there.
+//! Whether `vrcx-0://` links open this app, and making them do so. macOS is
+//! asked through `osascript`, because this crate allows no `unsafe` calls.
 
 use std::process::Command;
 
 const SCHEME: &str = "vrcx-0";
+#[cfg(target_os = "macos")]
+const BUNDLE: &str = "com.vrcx-0.app";
 
 /// `None` where the registration cannot be read or changed.
 pub fn status() -> Option<bool> {
@@ -19,12 +21,22 @@ pub fn status() -> Option<bool> {
     #[cfg(target_os = "windows")]
     {
         let key = format!(r"HKCU\Software\Classes\{SCHEME}\shell\open\command");
-        let output = Command::new("reg").args(["query", &key, "/ve"]).output().ok()?;
+        let mut query = super::super::autostart::reg();
+        let output = query.args(["query", &key, "/ve"]).output().ok()?;
         let exe = std::env::current_exe().ok()?;
         let value = String::from_utf8_lossy(&output.stdout).to_lowercase();
         Some(value.contains(&exe.to_string_lossy().to_lowercase()))
     }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "macos")]
+    {
+        let script = format!(
+            "ObjC.import('CoreServices'); \
+             const h = $.LSCopyDefaultHandlerForURLScheme($('{SCHEME}')); \
+             h ? ObjC.unwrap(ObjC.castRefToObject(h)) : ''"
+        );
+        Some(javascript(&script).ok()? == BUNDLE)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         None
     }
@@ -49,17 +61,32 @@ pub fn repair() -> Result<(), String> {
         let file = format!("{SCHEME}-url-handler.desktop");
         std::fs::write(folder.join(&file), desktop_entry(&exe))
             .map_err(|error| error.to_string())?;
-        run("xdg-mime", &["default", &file, &format!("x-scheme-handler/{SCHEME}")])
+        run(Command::new("xdg-mime"), &["default", &file, &format!("x-scheme-handler/{SCHEME}")])
     }
     #[cfg(target_os = "windows")]
     {
+        use super::super::autostart::reg;
         let key = format!(r"HKCU\Software\Classes\{SCHEME}");
-        run("reg", &["add", &key, "/ve", "/d", "URL:VRCX-0", "/f"])?;
-        run("reg", &["add", &key, "/v", "URL Protocol", "/d", "", "/f"])?;
+        run(reg(), &["add", &key, "/ve", "/d", "URL:VRCX-0", "/f"])?;
+        run(reg(), &["add", &key, "/v", "URL Protocol", "/d", "", "/f"])?;
         let command = format!(r"{key}\shell\open\command");
-        run("reg", &["add", &command, "/ve", "/d", &format!("\"{exe}\" \"%1\""), "/f"])
+        run(reg(), &["add", &command, "/ve", "/d", &format!("\"{exe}\" \"%1\""), "/f"])
     }
-    #[cfg(not(any(target_os = "linux", target_os = "windows")))]
+    #[cfg(target_os = "macos")]
+    {
+        let _ = exe;
+        let script = format!(
+            "ObjC.import('CoreServices'); \
+             $.LSSetDefaultHandlerForURLScheme($('{SCHEME}'), $('{BUNDLE}'))"
+        );
+        match javascript(&script)?.as_str() {
+            "0" => Ok(()),
+            status => Err(format!(
+                "macOS failed to register the VRCX-0 link handler: OSStatus {status}"
+            )),
+        }
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = exe;
         Err("not supported on this system".to_owned())
@@ -67,11 +94,12 @@ pub fn repair() -> Result<(), String> {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
-fn run(program: &str, args: &[&str]) -> Result<(), String> {
-    let status = Command::new(program).args(args).status().map_err(|error| error.to_string())?;
+fn run(mut command: Command, args: &[&str]) -> Result<(), String> {
+    let status = command.args(args).status().map_err(|error| error.to_string())?;
     if status.success() {
         Ok(())
     } else {
+        let program = command.get_program().to_string_lossy();
         Err(format!("{program} failed with {status}"))
     }
 }
@@ -83,4 +111,17 @@ fn desktop_entry(exe: &str) -> String {
         "[Desktop Entry]\nType=Application\nName=VRCX-0\nExec=\"{quoted}\" %u\n\
          Terminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/{SCHEME};\n"
     )
+}
+
+/// Runs a line of JavaScript for Automation and returns what it answers.
+#[cfg(target_os = "macos")]
+fn javascript(script: &str) -> Result<String, String> {
+    let output = Command::new("osascript")
+        .args(["-l", "JavaScript", "-e", script])
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_owned());
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }

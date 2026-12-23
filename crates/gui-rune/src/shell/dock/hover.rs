@@ -11,7 +11,7 @@ use crate::i18n;
 use crate::location::parse_location;
 use crate::shell::slice::{self, Hover, HoverProfile};
 use crate::state::State;
-use crate::ui;
+use crate::store::Friend;
 
 const OPEN_DELAY: Duration = Duration::from_millis(500);
 const CLOSE_DELAY: Duration = Duration::from_millis(200);
@@ -108,6 +108,11 @@ fn load(s: &mut State, id: &str) {
                 avatar_hidden: flag("hideAvatar"),
                 mutuals,
             };
+            super::looks::want_worn(s, &card.profile);
+            if let Some(friend) = s.store.roster.friends.get(&key) {
+                let worn = Value::Object(friend.extra.clone());
+                super::looks::want_worn(s, &worn);
+            }
             slice::edit(s, |sh| sh.profiles.insert(key, card));
         },
     );
@@ -134,6 +139,13 @@ fn mutual_names(s: &State, graph: Value, user: &str) -> Vec<String> {
         .filter_map(|id| s.store.roster.friends.get(id))
         .map(|friend| friend.name.clone())
         .collect()
+}
+
+/// The friend, or somebody else as far as their profile tells.
+fn person_of(s: &State, id: &str, profile: &Value) -> Option<Friend> {
+    s.store.roster.friends.get(id).cloned().or_else(|| {
+        profile.is_object().then(|| Friend::from_values(id, profile, None))
+    })
 }
 
 /// Where they are and for how long; a public world opens on click.
@@ -167,18 +179,17 @@ fn place_line(k: &Kit, place: String, stay: Option<String>, location: String) ->
 }
 
 pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
-    let Some((hover, card, (compact_place, location), since)) = slice::read(s, |sh| {
+    let Some((hover, card, friend, (compact_place, location), since)) = slice::read(s, |sh| {
         let hover = sh.hover.clone().filter(|h| h.open)?;
-        let friend = s.store.roster.friends.get(&hover.id)?;
-        let facts = super::facts::of(friend, sh);
-        let place = super::text::place(sh, &facts.location);
-        let since = facts.since_ms;
         let card = sh.profiles.get(&hover.id).cloned().unwrap_or_default();
-        Some((hover.clone(), card, (place, facts.location.clone()), since))
+        let friend = person_of(s, &hover.id, &card.profile)?;
+        let facts = super::facts::of(&friend, sh);
+        let place = super::text::place(s, sh, &facts.location);
+        let since = facts.since_ms;
+        Some((hover.clone(), card, friend, (place, facts.location.clone()), since))
     }) else {
         return;
     };
-    let Some(friend) = s.store.roster.friends.get(&hover.id) else { return };
     let field = |key: &str| {
         card.profile
             .get(key)
@@ -192,15 +203,13 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     };
     let joined = field("date_joined");
     let note = if card.memo.is_empty() { field("note") } else { card.memo.clone() };
-    let flags: Vec<String> = [
-        (card.blocked, "dialog.user.tags.blocked"),
-        (card.muted, "dialog.user.tags.muted"),
-        (card.avatar_hidden, "dialog.user.tags.avatar_hidden"),
-    ]
-    .into_iter()
-    .filter(|(on, _)| *on)
-    .map(|(_, key)| i18n::display(key))
-    .collect();
+    let standing = super::badges::Standing {
+        myself: hover.id == s.store.me(),
+        friend: s.store.roster.friends.contains_key(&hover.id),
+        blocked: card.blocked,
+        muted: card.muted,
+        avatar_hidden: card.avatar_hidden,
+    };
     let stay = since.map(|at| super::text::duration(crate::shell::sync::now_ms() - at));
     let (id, name) = (friend.id.clone(), friend.name.clone());
     let mutuals = card.mutuals.len();
@@ -214,26 +223,32 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .key("hover-open")
                 .role("button")
                 .label(friend.name.clone())
-                .gap(8.0)
+                .py(4.0)
+                // An avatar frame reaches 6 px past the picture.
+                .gap(12.0)
                 .items_center()
                 .on_press_tx(move |s: &mut State, tx| {
                     slice::edit(s, |sh| sh.hover = None);
                     crate::shell::inspect(s, Entity::User, &id, &name, tx);
                 })
-                .child(ui::avatar(s, k, friend, 40.0))
+                .children(super::looks::card_nameplate(s, &friend))
+                .child(super::looks::card_avatar(s, k, &friend, 40.0))
                 .child(
                     col()
                         .grow(1.0)
                         .w(0.0)
                         .child(text(friend.name.clone()).font(k.ty.body_medium).color(k.c.text_base).truncate())
-                        .children(line(field("pronouns"), k.c.text_faint)),
+                        .children(line(field("pronouns"), k.c.text_faint))
+                        .children(super::colour::rank_key(&friend).and_then(|key| {
+                            line(i18n::display(key), slice::read(s, |sh| super::colour::name(sh, &friend, k)))
+                        })),
                 ),
         )
         .children(line(friend.status_text.clone(), k.c.text_base))
         .children(place_line(k, compact_place, stay, location))
-        .children(line(flags.join(" · "), k.c.danger.icon))
+        .children(super::badges::row_of(k, standing, &card.profile))
         .children(line(field("bio"), k.c.text_muted))
-        .children(line(field("platform"), k.c.text_faint))
+        .children(line(crate::ui::people::platform_name(&field("platform")), k.c.text_faint))
         .children(line(note, k.c.text_base))
         .children(line(
             if joined.is_empty() {

@@ -1,14 +1,15 @@
 //! The friend table and the controls above it.
 
 use rune::{Align, El, TextEdit, col, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, Kit, Table, TableColumn, TextInput};
+use rune_kit::{Button, ButtonVariant, Kit, Spinner, TableColumn, TextInput};
 
 use super::cells::Cells;
-use super::loads::{mutual_active, opted_out, profiles_active};
+use super::loads::{mutual_active, profiles_active};
 use super::layout::Friends;
 use super::{actions as unfriend, layout, menus, refilter};
 use crate::entitydialog::Kind;
-use crate::features::people::grid::{self, Layout};
+use crate::ui::table_layout::kit::{self, Persisted};
+use crate::ui::table_layout::menu as columns_menu;
 use crate::features::people::grid_menu;
 use crate::i18n;
 use crate::state::State;
@@ -17,14 +18,6 @@ use crate::ui::{self, icons};
 
 pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let list = &s.features.people.list;
-    let signed_out = s.store.me().is_empty();
-    let mutual = Button::new(i18n::display("view.friend_list.load_mutual_friends"))
-        .icon(&icons::WAYPOINTS)
-        .variant(ButtonVariant::Ghost)
-        .disabled(signed_out || mutual_active(s) || opted_out(s))
-        .on_press(super::loads::start_mutual)
-        .build(k)
-        .key("load-mutual");
     let loading = profiles_active(&list.profiles.now.status);
     let label = i18n::display("view.friend_list.load");
     let label = if loading {
@@ -35,38 +28,80 @@ pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let details = Button::new(label)
         .icon(&icons::USER_ROUND)
         .variant(ButtonVariant::Neutral)
-        .disabled(signed_out)
+        .disabled(s.store.me().is_empty())
         .on_press(super::loads::start_profiles)
         .build(k)
+        .help(i18n::t(
+            "ui.people.load_details_help",
+            "Reads every friend's full profile: bio, language, join date and last activity. Takes a while with many friends.",
+        ))
         .key("load-details");
-    vec![mutual, details, menus::more(s, k, layer)]
+    vec![details, menus::more(s, k, layer)]
 }
 
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let content = match ui::loading(k, &s.store.roster.load, |s: &mut State, _tx| {
+    let list = &s.features.people.list;
+    let roster = &s.store.roster;
+    let content = match ui::loading(k, &roster.load, |s: &mut State, _tx| {
         crate::features::people::host::reload_friends(s);
     }) {
-        Some(state) if s.store.roster.friends.is_empty() => state,
-        _ => body(s, k),
+        _ if !roster.friends.is_empty() => body(s, k),
+        // A failure says so; anything else unfinished is still on its way.
+        Some(state) if matches!(roster.load, Load::Failed(_)) => state,
+        Some(_) => waiting(k),
+        None => ui::empty(
+            k,
+            &icons::USERS,
+            &i18n::t("ui.people.no_friends", "You have no friends yet"),
+            &i18n::t("ui.people.no_friends_hint", "People you befriend in VRChat will appear here."),
+            None,
+        ),
     };
     let anchors = [
-        grid_menu::header::<Friends>(s, k, layer, &super::row::SORTABLE),
+        columns_menu::kit_header(Friends, s).build(k, layer),
         menus::friend(s, k, layer),
     ];
     let bar = bar(s, k, layer);
-    ui::page("people-friends", Some(bar), col().w_full().h_full().min_h(0.0).children(anchors).child(content.grow(1.0).min_h(0.0)))
+    let mut content = col().w_full().h_full().min_h(0.0).children(anchors).child(content.grow(1.0).min_h(0.0));
+    // Reached without `opened` (a restored route): build the rows now.
+    if list.all.is_empty() && !roster.friends.is_empty() {
+        content = content.on_layout_tx(|s: &mut State, _rect, _tx| super::rebuild(s));
+    }
+    ui::page("people-friends", Some(bar), content)
+}
+
+fn waiting(k: &Kit) -> El {
+    ui::empty(
+        k,
+        &icons::USERS,
+        &i18n::t("ui.people.loading_friends", "Loading your friends…"),
+        &i18n::t("ui.people.loading_friends_hint", "This can take a moment after signing in."),
+        Some(Spinner::new().build(k)),
+    )
+}
+
+fn clear_filters(s: &mut State) {
+    let list = &mut s.features.people.list;
+    list.favorites_only = false;
+    list.search = TextEdit::default();
+    list.scopes.clear();
+    refilter(s);
 }
 
 fn search(s: &State, k: &Kit) -> El {
-    TextInput::new(&s.features.people.list.search)
+    let edit = &s.features.people.list.search;
+    let mut input = TextInput::new(edit)
         .placeholder(i18n::display("view.friend_list.search_placeholder"))
         .label(i18n::display("view.friend_list.search_placeholder"))
         .leading_icon(&icons::SEARCH)
-        .clear_button()
         .width(Some(240.0))
-        .on_change(|s: &mut State, _tx| refilter(s))
-        .build(k)
+        .on_change(|s: &mut State, _tx| refilter(s));
+    if !edit.text.is_empty() {
+        input = input.clear_button();
+    }
+    input
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.people.list.search })
+        .build(k)
         .key("friend-search")
 }
 
@@ -82,7 +117,7 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         );
     } else {
         let ready = s.store.favorites.load == Load::Ready;
-        let label = i18n::display("view.friend_list.favorites_only_tooltip");
+        let label = i18n::display("view.feed.label.favorites_only");
         if ready {
             items.push(ui::chip(k, "favorites-only", &label, list.favorites_only, |s, _| {
                 let list = &mut s.features.people.list;
@@ -117,7 +152,7 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     } else {
         items.push(menus::scopes(s, k, layer));
         items.push(spacer());
-        items.push(grid_menu::columns::<Friends>(s, k, layer));
+        items.push(grid_menu::columns(Friends, s, k, layer));
     }
     let bar = ui::filter_bar(items);
     if !mutual_active(s) {
@@ -150,7 +185,13 @@ fn body(s: &State, k: &Kit) -> El {
             &icons::USERS,
             &i18n::display("view.friend_list.empty.no_friends_match_the_current_filters"),
             &i18n::display(hint),
-            None,
+            Some(
+                Button::new(i18n::display("common.actions.clear"))
+                    .variant(ButtonVariant::Neutral)
+                    .on_press(clear_filters)
+                    .build(k)
+                    .key("friends-clear"),
+            ),
         );
     }
     let shown = list.shown.len();
@@ -168,26 +209,30 @@ fn body(s: &State, k: &Kit) -> El {
 
 fn column(id: &str) -> TableColumn {
     let title = match id {
-        "bulkSelect" | "unfriend" => String::new(),
-        _ => Friends::label(id),
+        "bulkSelect" | "avatar" | "unfriend" => String::new(),
+        _ => Friends.label(id),
     };
     let base = TableColumn::new(id, title);
     let sized = match id {
         "bulkSelect" => base.width(44.0).resizable(false),
-        "friendNumber" => base.width(70.0).min(50.0).align(Align::End),
+        "friendNumber" => base.width(64.0).min(50.0).align(Align::End),
         "avatar" => base.width(56.0).resizable(false),
-        "displayName" => base.width(200.0).flex(1.0).min(140.0),
-        "rank" => base.width(120.0).min(90.0),
-        "status" => base.width(220.0).min(120.0),
+        "displayName" => base.width(150.0).flex(1.0).min(120.0),
+        "rank" => base.width(kit::width_for(110.0, rank_keys(), 7.2, 24.0)).min(90.0),
+        "status" => base.width(180.0).min(120.0),
         "language" => base.width(110.0).min(70.0),
-        "bioLink" => base.width(130.0).min(70.0),
-        "joinCount" | "mutualFriends" => base.width(120.0).min(80.0).align(Align::End),
+        "bioLink" => base.width(100.0).min(70.0),
+        "joinCount" | "mutualFriends" => base.width(110.0).min(80.0).align(Align::End),
         "timeTogether" => base.width(130.0).min(90.0).align(Align::End),
         "lastSeen" | "lastActivity" | "lastLogin" => base.width(170.0).min(110.0),
         "dateJoined" => base.width(120.0).min(90.0),
         _ => base.width(56.0).resizable(false),
     };
     if super::row::SORTABLE.contains(&id) { sized.sortable() } else { sized }
+}
+
+fn rank_keys() -> impl Iterator<Item = &'static str> {
+    crate::trust::TRUST_COLORS.iter().map(|entry| entry.label_key)
 }
 
 pub fn open_friend(s: &mut State, id: &str, tx: &mut rune::Tx) {
@@ -197,14 +242,11 @@ pub fn open_friend(s: &mut State, id: &str, tx: &mut rune::Tx) {
 
 fn table(s: &State, k: &Kit) -> El {
     let cells = Cells::new(k);
-    let mut table = grid::wire::<Friends>(
-        Table::new(
-            |s: &State| &s.features.people.list.grid.table,
-            |s: &mut State| &mut s.features.people.list.grid.table,
-            |s: &State| s.features.people.list.shown.len(),
-            |s: &State, i| s.features.people.list.row(i).map_or("", |r| r.id.as_str()).into(),
-        ),
+    let mut table = kit::table(
+        Friends,
         s,
+        |s: &State| s.features.people.list.shown.len(),
+        |s: &State, i| s.features.people.list.row(i).map_or_else(String::new, |r| r.id.clone()),
     )
     .name(i18n::display("table.friendList.displayName"))
     .cell(move |s: &State, i, id| cells.cell(s, i, id))
@@ -225,5 +267,5 @@ fn table(s: &State, k: &Kit) -> El {
     for id in ids {
         table = table.column(column(id));
     }
-    table.build(s, k)
+    table.build(s, k).grow(1.0).min_h(0.0)
 }

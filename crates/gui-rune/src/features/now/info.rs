@@ -115,7 +115,7 @@ pub fn world_name(s: &State, location: &str, record: Option<&serde_json::Map<Str
     }
     match s.features.now.info.worlds.get(&parsed.world_id) {
         Some(Lookup::Pending) => crate::i18n::t("ui.now.world_loading", "Loading world\u{2026}"),
-        _ => crate::i18n::t("ui.now.world_unknown", "Unknown world"),
+        _ => crate::i18n::display("browse_history.unknown.world"),
     }
 }
 
@@ -205,6 +205,7 @@ pub fn want_instances<'a>(s: &mut State, locations: impl IntoIterator<Item = &'a
             move |s, result, _| {
                 // A closed or private instance has no count; the row then shows none.
                 let Ok(json) = result else { return };
+                s.store.closed.learn(&json);
                 let number = |key: &str| json.get(key).and_then(Value::as_i64);
                 if let Some(entry) = s.features.now.info.instances.get_mut(&key) {
                     entry.users = number("userCount").or_else(|| number("n_users"));

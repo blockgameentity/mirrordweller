@@ -71,7 +71,7 @@ fn fix(id: String, fields: Fields) -> Delta {
 /// The first route after signing in arrives without `opened`, and another
 /// account may sign in while the feed is up: both are noticed by any event.
 fn wake(s: &mut State, tx: &mut Tx) {
-    if s.visible_route() != Route::Feed {
+    if !crate::features::route_on_screen(s, Route::Feed) {
         return;
     }
     let feed = &s.features.feed;
@@ -98,7 +98,7 @@ pub fn on_event(s: &mut State, event: &Event, tx: &mut Tx) {
                 .into_iter()
                 .filter_map(|upsert| {
                     let row = Row::from_live(&upsert.entry, &projection.owner_user_id)?;
-                    Some((upsert.sequence, Delta::Add(row)))
+                    Some((upsert.sequence, Delta::Add(Box::new(row))))
                 })
                 .collect();
             deltas.extend(
@@ -135,7 +135,7 @@ pub fn on_event(s: &mut State, event: &Event, tx: &mut Tx) {
             // Favourites narrow several lists; follow them when they change.
             let feed = &s.features.feed;
             let stale = feed.load == Load::Ready
-                && s.visible_route() == Route::Feed
+                && crate::features::route_on_screen(s, Route::Feed)
                 && feed.favorites_seen != s.store.favorites.revision;
             if stale && uses_favorites(s) {
                 control::reload(s);
@@ -167,10 +167,14 @@ fn apply(s: &mut State, deltas: Vec<(i64, Delta)>) {
     }
     let excess = feed.replay.len().saturating_sub(REPLAY);
     feed.replay.drain(..excess);
-    if !fresh.is_empty() && s.visible_route() == Route::Feed {
+    if !fresh.is_empty() && crate::features::route_on_screen(s, Route::Feed) {
         feed_fade(s, fresh);
     }
     super::names::resolve(s, None);
+    let columns: Vec<String> = s.features.feed.column_streams.keys().cloned().collect();
+    for column in columns {
+        super::names::resolve(s, Some(&column));
+    }
 }
 
 /// Tints new rows, then lets them settle.

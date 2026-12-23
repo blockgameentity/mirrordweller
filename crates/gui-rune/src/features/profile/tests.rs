@@ -3,7 +3,7 @@ use serde_json::json;
 use super::dialogs::Modal;
 use super::lists::Tab;
 use super::model::Mods;
-use super::{actions, dialogs_report, dialogs_social, tab_details, tab_history, tab_info};
+use super::{actions, dialogs_report, dialogs_social, tab_details, tab_history};
 use crate::entitydialog::Kind;
 use crate::state::State;
 
@@ -61,7 +61,7 @@ fn saving_nothing_new_keeps_the_note_local_and_closes() {
         super::dialogs::open_memo(s);
         super::dialogs::save_memo(s, tx);
     });
-    assert!(s.backend.calls().iter().any(|call| *call == "app__memo_save_user"));
+    assert!(s.backend.calls().contains(&"app__memo_save_user"));
 }
 
 #[test]
@@ -93,17 +93,22 @@ fn group_invites_are_offered_where_you_may_send_them() {
 fn the_group_dialog_opens_and_asks_who_you_can_invite_for() {
     let s = run(inspected("usr_a"), |s, _| super::dialogs::open_group_invite(s));
     assert!(matches!(s.features.profile.modal, Some(Modal::GroupInvite(_))));
-    assert!(s.backend.calls().iter().any(|call| *call == "app__user_groups_overview_get"));
+    assert!(s.backend.calls().contains(&"app__user_groups_overview_get"));
 }
 
 #[test]
 fn text_from_vrchat_reads_as_typed() {
-    assert_eq!(tab_info::plain_symbols("a＠b․com   hi  "), "a@b.com hi");
+    assert_eq!(super::cleanup::plain_symbols("a＠b․com   hi  "), "a@b.com hi");
     let user = json!({ "tags": ["language_eng", "system_x"], "last_platform": "android" });
     assert_eq!(tab_details::languages(&user), ["English"]);
     assert_eq!(tab_details::platform_name(&user), "Android");
     let entry = json!({ "type": "GPS", "worldName": "Home", "groupName": "Club" });
-    assert_eq!(tab_history::feed_detail(&entry), "Home (Club)");
+    let mut s = State::default();
+    assert_eq!(tab_history::feed_detail(&s, &entry), "Home (Club)");
+    let bare = json!({ "type": "GPS", "worldName": "wrld_a", "location": "wrld_a:1~group(grp_a)", "groupName": "grp_a" });
+    s.features.now.info.groups.insert("grp_a".into(), None);
+    let said = tab_history::feed_detail(&s, &bare);
+    assert!(!said.contains("wrld_") && !said.contains("grp_"), "{said}");
     assert_eq!(tab_history::json_lines(&json!({ "a": 1, "b": 2 }), "B").len(), 1);
 }
 
@@ -118,7 +123,48 @@ fn a_friend_status_answer_lands_on_the_user() {
 
 #[test]
 fn free_text_keeps_its_lines_and_only_drawable_characters() {
-    assert_eq!(tab_info::printable("a\r\nb\rc\u{0}\td"), "a\nb\nc d");
-    assert_eq!(tab_info::printable("hi！ ok．"), "hi! ok.");
-    assert_eq!(tab_info::printable("日本語！"), "日本語！");
+    assert_eq!(super::cleanup::printable("a\r\nb\rc\u{0}\td"), "a\nb\nc d");
+    assert_eq!(super::cleanup::printable("【hi】！ ok．"), "【hi】！ ok．");
+}
+
+#[test]
+fn head_text_reads_over_any_picture_in_both_themes() {
+    for dark in [true, false] {
+        let (ink, page) = if dark {
+            (rune::Color::WHITE, rune::Color::BLACK)
+        } else {
+            (rune::Color::BLACK, rune::Color::WHITE)
+        };
+        let alpha = super::contrast::alpha_for(ink, page);
+        assert!(alpha < 1.0, "the picture still shows");
+        assert!(super::contrast::worst(ink, page, alpha) >= 4.5);
+    }
+}
+
+#[test]
+fn links_are_named_after_their_service() {
+    assert_eq!(super::tab_info::amount(0), "0V");
+    assert_eq!(super::tab_info::amount(1_234_567), "1,234,567V");
+    use super::links::service;
+    assert_eq!(service("https://www.instagram.com/ann"), "Instagram");
+    assert_eq!(service("https://discord.gg/x"), "Discord");
+    assert_eq!(service("https://ann.carrd.co/#a"), "Carrd");
+    assert_eq!(service("https://notx.com/ann"), "notx.com");
+    assert_eq!(service("example.org:8080/a?b"), "example.org");
+}
+
+#[test]
+fn your_own_profile_follows_what_vrchat_changes() {
+    let mut s = inspected("usr_me");
+    s.store.session = Some(crate::store::Session {
+        user_id: "usr_me".to_owned(),
+        ..Default::default()
+    });
+    s.features.profile.user = json!({ "id": "usr_me", "statusDescription": "before" });
+    let home = "wrld_00000000-0000-4000-8000-000000000001";
+    let patch = json!({ "statusDescription": "after", "homeLocation": home });
+    let s = run(s, move |s, _| super::load::own_user_changed(s, &patch));
+    assert_eq!(s.features.profile.user["statusDescription"], "after");
+    assert_eq!(s.features.profile.home_world, home);
+    assert!(s.backend.calls().contains(&"app__world_get"), "the home world needs its name");
 }

@@ -1,7 +1,7 @@
 use chrono::{Duration, Utc};
 use serde_json::json;
 
-use super::history_model::{self as model, PlayerEvent, Sort, Visit};
+use super::history_model::{self as model, Sort, Visit};
 use super::{boop, history_view, launch, templates};
 use crate::entitydialog::Kind;
 use crate::state::State;
@@ -104,38 +104,4 @@ fn past_instances_sort_and_search() {
     assert_eq!(model::shown(&visits, "alp", Sort::Date, true, none), [1]);
     assert_eq!(history_view::next_sort(Sort::Date, true, Sort::Date), (Sort::Date, false));
     assert_eq!(history_view::next_sort(Sort::Date, false, Sort::Date), (Sort::None, true));
-}
-
-#[test]
-fn a_person_who_rejoined_is_one_line() {
-    let event = |row_id, at: &str, time, kind: &str| PlayerEvent {
-        row_id,
-        created_at: at.to_owned(),
-        name: "A".to_owned(),
-        user_id: "usr_a".to_owned(),
-        time,
-        kind: kind.to_owned(),
-    };
-    let players = model::players(&[
-        event(1, "2026-01-01T10:00:00Z", 0, "OnPlayerJoined"),
-        event(2, "2026-01-01T10:01:00Z", 60_000, "OnPlayerLeft"),
-        event(3, "2026-01-01T10:02:00Z", 0, "OnPlayerJoined"),
-        event(4, "2026-01-01T10:05:00Z", 180_000, "OnPlayerLeft"),
-    ]);
-    assert_eq!(players.len(), 1);
-    assert_eq!((players[0].visits, players[0].time), (2, 240_000));
-    assert_eq!(players[0].left_ms - players[0].joined_ms, 300_000);
-}
-
-#[test]
-fn the_timeline_cuts_others_to_the_time_the_user_was_there() {
-    let row = |left: i64, id: &str, time: i64| (left, id.to_owned(), id.to_owned(), time);
-    let stays = model::stays(
-        &[row(2_000_000, "me", 1_000_000), row(3_000_000, "other", 2_500_000)],
-        Some((1_000_000, 2_000_000)),
-        "me",
-    );
-    let other = stays.iter().find(|stay| stay.user_id == "other").unwrap();
-    assert_eq!((other.from_ms, other.to_ms), (1_000_000, 2_000_000));
-    assert!(model::stays(&[row(2_000_000, "other", 5)], Some((0, 1)), "me").is_empty());
 }

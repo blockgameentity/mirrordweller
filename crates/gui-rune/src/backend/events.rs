@@ -5,7 +5,6 @@
 
 use rune::{AppHandle, Tx};
 use serde::de::DeserializeOwned;
-use serde::Deserialize;
 use serde_json::Value;
 use vrcx_0_application_core::RuntimeEventSink;
 

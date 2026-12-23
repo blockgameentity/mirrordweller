@@ -1,7 +1,7 @@
 //! The left navigation: the sections, what the user pinned, open group
 //! instances and Settings.
 
-mod customize;
+pub(super) mod customize;
 mod pinned;
 pub mod layout;
 
@@ -12,11 +12,12 @@ use rune::{El, Icon, PointerPress, Tx, col, el, icon, row, spacer, text};
 use rune_kit::{Kit, Menu, MenuItem};
 
 use self::pinned::{group_cards, pinned};
-use self::layout::{DASHBOARD_PREFIX, Dashboard, Layout, Leaf};
+use self::layout::{DASHBOARD_PREFIX, Dashboard, Layout, Leaf, pinned_tool};
 use super::{config, slice};
 use crate::i18n;
 use crate::section::Section;
 use crate::state::{Route, State};
+use crate::toolscatalog::Action;
 use crate::ui::{icon_table, icons};
 
 /// Group instances listed under the pins.
@@ -44,6 +45,9 @@ pub fn save(s: &mut State, layout: &Layout) {
 pub fn title(key: &str, boards: &[Dashboard]) -> String {
     crate::nav::definition(key).map_or_else(
         || {
+            if let Some(tool) = pinned_tool(key) {
+                return i18n::display(tool.title_key);
+            }
             boards
                 .iter()
                 .find(|board| board.key() == key)
@@ -58,7 +62,9 @@ pub fn glyph(leaf: &Leaf, boards: &[Dashboard]) -> &'static Icon {
     if !leaf.icon.is_empty() {
         return icon_table::by_name(&leaf.icon);
     }
-    let own = crate::nav::definition(&leaf.key).map(|found| found.icon);
+    let own = crate::nav::definition(&leaf.key)
+        .map(|found| found.icon)
+        .or_else(|| pinned_tool(&leaf.key).map(|tool| tool.nav_icon));
     let board = boards.iter().find(|board| board.key() == leaf.key);
     icon_table::by_name(own.or(board.map(|b| b.icon.as_str())).unwrap_or_default())
 }
@@ -86,9 +92,19 @@ pub fn activate(s: &mut State, key: &str, tx: &mut Tx) {
     if let Some(id) = key.strip_prefix(DASHBOARD_PREFIX) {
         super::go(s, Route::Dashboard, tx);
         let id = id.to_owned();
+        crate::features::dashboard::select(s, &id, tx);
         slice::edit(s, |sh| sh.dashboard = id);
     } else if let Some(route) = crate::nav::definition(key).and_then(|found| found.route) {
         super::go(s, route, tx);
+    } else if let Some(tool) = pinned_tool(key) {
+        match tool.action {
+            Action::Dialog("group-calendar") => crate::features::groups::open_calendar(s, tx),
+            Action::Dialog(_) | Action::StoreAction { .. } => {
+                crate::features::tooldialogs::open(s, tool.key, tx);
+            }
+            // Pages have a definition; opening a folder stays with the Tools page.
+            Action::Route(_) | Action::AppApi { .. } => super::go(s, Route::Tools, tx),
+        }
     }
 }
 
@@ -115,6 +131,7 @@ pub fn jump(s: &mut State, position: usize, tx: &mut Tx) -> bool {
 fn unseen(s: &State, key: &str) -> bool {
     s.notified_keys.iter().any(|it| it == key)
         || (key == "notification" && s.notification_unseen > 0)
+        || (key == "tool-inventory" && crate::features::gallery::unseen_bundles(s))
 }
 
 struct Entry<'a> {
@@ -186,7 +203,7 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
             Entry {
                 key: section.key().to_owned(),
                 glyph: section.icon(),
-                label: section.label(),
+                label: &section.label(),
                 on: section_now == Some(section),
                 slim,
                 dot: section.tabs().iter().any(|tab| {
@@ -222,7 +239,7 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
         Entry {
             key: "nav-settings".to_owned(),
             glyph: &icons::SETTINGS,
-            label: "Settings",
+            label: &crate::i18n::display("common.settings"),
             on: matches!(s.route, Route::Settings | Route::Themes),
             slim,
             dot: false,

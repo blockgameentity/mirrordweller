@@ -38,6 +38,8 @@ pub struct Item {
     pub players: i64,
     pub order_index: Option<i64>,
     pub custom_index: Option<i64>,
+    /// Friends only: 0 can be joined, 1 in game, 2 on the website, 3 offline.
+    pub rank: u8,
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -48,6 +50,17 @@ fn text(value: &Value, key: &str) -> String {
 #[must_use]
 pub fn ids_of(s: &State, kind: Kind, group: &GroupView) -> Vec<String> {
     match group.src {
+        Src::All => {
+            let mut groups = model::remote_groups(s, kind);
+            groups.extend(model::local_groups(s, kind));
+            let mut ids: Vec<String> = Vec::new();
+            for id in groups.iter().flat_map(|group| ids_of(s, kind, group)) {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+            ids
+        }
         Src::Local => s.features.favorites.local[kind as usize].members_of(&group.key).to_vec(),
         Src::History => {
             s.features.favorites.history.rows.iter().map(|row| text(row, "id")).collect()
@@ -72,6 +85,9 @@ pub fn ids_of(s: &State, kind: Kind, group: &GroupView) -> Vec<String> {
 /// The items of one group, sorted.
 #[must_use]
 pub fn of_group(s: &State, kind: Kind, group: &GroupView) -> Vec<Item> {
+    if group.src == Src::All {
+        return every(s, kind);
+    }
     let order = &s.features.favorites.meta.sort_order;
     let custom: BTreeMap<&str, i64> = s.features.favorites.local[kind as usize]
         .custom
@@ -138,10 +154,13 @@ pub fn matching(s: &State, kind: Kind, query: &str) -> Vec<Item> {
     let by_tag = kind == Kind::World && s.features.favorites.pages[kind as usize].by_tag;
     let mut groups = model::remote_groups(s, kind);
     groups.extend(model::local_groups(s, kind));
+    let mut seen = std::collections::BTreeSet::new();
     groups
         .iter()
         .flat_map(|group| of_group(s, kind, group))
         .filter(|item| matches(item, query, by_tag))
+        // A friend is one person, however many groups hold them.
+        .filter(|item| kind != Kind::Friend || seen.insert(item.id.clone()))
         .collect()
 }
 
@@ -167,6 +186,7 @@ fn friend(s: &State, id: &str) -> Item {
             .filter(|name| !name.is_empty())
             .unwrap_or_else(|| i18n::display("view.favorites.empty.user_fallback")),
         status_label: "offline".to_owned(),
+        rank: 3,
         ..Item::default()
     };
     let Some(friend) = friend else {
@@ -183,14 +203,17 @@ fn friend(s: &State, id: &str) -> Item {
         Presence::Offline => {}
         Presence::Website => {
             item.status_label = "active".to_owned();
+            item.rank = 2;
             item.status.clone_from(&friend.status);
         }
         Presence::InGame(place) => {
             item.status_label = "online".to_owned();
+            item.rank = 1;
             item.status.clone_from(&friend.status);
             item.subtitle = match place {
                 Place::Instance(tag) => {
                     item.location.clone_from(tag);
+                    item.rank = 0;
                     let parsed = parse_location(tag);
                     let name = details.world_names.get(&parsed.world_id).map(String::as_str);
                     let access = access_label(tag);
@@ -273,8 +296,21 @@ fn history(s: &State, id: &str) -> Item {
     row.map_or_else(Item::default, |row| filled(row, Kind::Avatar))
 }
 
-fn access_label(tag: &str) -> String {
+pub fn access_label(tag: &str) -> String {
     let parsed = parse_location(tag);
     crate::accesstype::AccessType::parse(&parsed.access_type_name)
         .map_or_else(|| parsed.access_type_name.clone(), |kind| kind.label().to_owned())
+}
+
+/// Each thing kept anywhere, once, as an item of the first group holding it.
+fn every(s: &State, kind: Kind) -> Vec<Item> {
+    let mut groups = model::remote_groups(s, kind);
+    groups.extend(model::local_groups(s, kind));
+    let mut seen = std::collections::BTreeSet::new();
+    let items = groups
+        .iter()
+        .flat_map(|group| of_group(s, kind, group))
+        .filter(|item| seen.insert(item.id.clone()))
+        .collect();
+    sorted(items, s.features.favorites.prefs.sort[kind as usize])
 }

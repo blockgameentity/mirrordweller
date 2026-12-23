@@ -7,16 +7,14 @@
 //! sanitising, folder handling, the dashboard entries, the notification-centre
 //! pruning and the `1–9` position mapping — exactly.
 
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(test)]
+use serde_json::json;
 
 use crate::state::Route;
 
 /// The config key the web build stores the layout under.
 pub const NAV_CONFIG_KEY: &str = "VRCX_customNavMenuLayoutList";
-/// `NAV_SHORTCUT_POSITION_LIMIT`: only the first nine visible entries get a digit.
-pub const POSITION_LIMIT: usize = 9;
-/// `NAV_MENU_COLLAPSE_DELAY_MS`.
-pub const COLLAPSE_DELAY_MS: u64 = 200;
 
 /// A sidebar definition, as `navDefinitions` in `src/shared/constants/ui.ts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,8 +70,8 @@ pub static DEFINITIONS: &[Definition] = &[
     nav("tool-inventory", "lucide:Package", "view.tools.pictures.inventory", Route::Inventory),
     nav("tool-vrchat-log", "lucide:FileText", "view.tools.vrchat_log.title", Route::VrchatLog),
     nav("tool-chatbox", "lucide:MessageSquareText", "view.tools.chatbox.title", Route::Chatbox),
-    nav("tool-my-groups", "lucide:Users", "view.tools.my_groups.title", Route::MyGroups),
-    nav("tool-group-moderation", "lucide:ShieldAlert", "view.tools.group_moderation.title", Route::GroupModeration),
+    nav("tool-my-groups", "lucide:Users", "view.tools.group.my_groups", Route::MyGroups),
+    nav("tool-group-moderation", "lucide:ShieldAlert", "view.tools.group.moderation", Route::GroupModeration),
 ];
 
 /// The default icon and folder icon, as `navIcons.ts` declares them.

@@ -53,7 +53,7 @@ pub(super) fn can_invite(groups: &[Value], degraded: bool) -> Vec<Value> {
 
 pub(super) fn open_group_invite(s: &mut State) {
     s.features.profile.modal =
-        Some(Modal::GroupInvite(Invite { load: Load::Loading, ..Invite::default() }));
+        Some(Modal::GroupInvite(Box::new(Invite { load: Load::Loading, ..Invite::default() })));
     let (me, endpoint) = (s.store.me().to_owned(), endpoint(s));
     load(
         s,
@@ -196,8 +196,8 @@ pub(super) fn invite(s: &State, k: &Kit, layer: &mut Vec<El>, dialog: &Invite) {
         .open(true)
         .description(detail)
         .width(420.0)
-        .child(content)
+        .fit()
+        .child(super::dialogs::padded(content))
         .on_close(close)
         .build(k, layer);
 }
-

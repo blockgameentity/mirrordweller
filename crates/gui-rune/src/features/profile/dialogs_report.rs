@@ -14,7 +14,7 @@ use crate::store::Load;
 
 pub(super) fn open_report(s: &mut State) {
     s.features.profile.modal =
-        Some(Modal::Report(Report { load: Load::Loading, ..Report::default() }));
+        Some(Modal::Report(Box::new(Report { load: Load::Loading, ..Report::default() })));
     load(
         s,
         "app__vrchat_auth_config_get",
@@ -115,8 +115,7 @@ fn report_select(
     s: &State,
     k: &Kit,
     layer: &mut Vec<El>,
-    key: &'static str,
-    placeholder: String,
+    (key, placeholder): (&'static str, String),
     options: &[Choice],
     chosen: &str,
     pick: impl Fn(&mut Report, String) + Clone + 'static,
@@ -161,8 +160,7 @@ pub(super) fn report_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, report: &Re
                 s,
                 k,
                 layer,
-                "report-category",
-                i18n::display("dialog.user.report.category"),
+                ("report-category", i18n::display("dialog.user.report.category")),
                 &categories,
                 &report.category,
                 |report, value| {
@@ -178,8 +176,7 @@ pub(super) fn report_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, report: &Re
                     s,
                     k,
                     layer,
-                    "report-reason",
-                    i18n::display("dialog.user.report.reason"),
+                    ("report-reason", i18n::display("dialog.user.report.reason")),
                     &category.reasons,
                     &report.reason,
                     |report, value| report.reason = value,
@@ -192,7 +189,7 @@ pub(super) fn report_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, report: &Re
             }
             content = content.child(
                 TextField::new(
-                    i18n::t("ui.profile.report_details", "Details"),
+                    i18n::display("dialog.avatar.info.sections.details"),
                     &report.description,
                 )
                 .multiline()
@@ -212,8 +209,8 @@ pub(super) fn report_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, report: &Re
         .open(true)
         .description(head::name(s))
         .width(440.0)
-        .child(content)
+        .fit()
+        .child(super::dialogs::padded(content))
         .on_close(close)
         .build(k, layer);
 }
-

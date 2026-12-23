@@ -2,18 +2,15 @@
 
 use rune::{El, col, row};
 use rune_kit::{
-    Button, ButtonVariant, Combobox, ComboboxOption, ControlSize, IconButton, IconButtonVariant,
-    Kit, Menu, MenuItem,
+    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem,
 };
 
 use super::chat::{Health, Selection};
-use super::panel;
+use super::{model_menu, panel};
 use super::runtime::{self, MODES};
 use crate::i18n;
 use crate::state::State;
 use crate::ui::icons;
-
-const SEPARATOR: &str = "::";
 
 fn health_dot(k: &Kit, health: Health) -> El {
     let (color, key) = match health {
@@ -30,47 +27,6 @@ fn health_dot(k: &Kit, health: Health) -> El {
         .role("img")
         .label(i18n::display(key))
         .help(i18n::display(key))
-}
-
-fn model_select(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let chat = &s.features.assistant.chat;
-    let options: Vec<ComboboxOption> = chat
-        .endpoints
-        .iter()
-        .flat_map(|endpoint| {
-            endpoint.models.iter().map(move |model| {
-                let id = format!("{}{SEPARATOR}{model}", endpoint.id);
-                let mut option = ComboboxOption::new(id, model.clone());
-                option.detail = endpoint.name.clone();
-                option
-            })
-        })
-        .collect();
-    let selection = chat.selection();
-    let current = selection
-        .endpoint_id
-        .as_deref()
-        .zip(selection.model.as_deref())
-        .map(|(endpoint, model)| format!("{endpoint}{SEPARATOR}{model}"));
-    Combobox::new("assistant-model", &chat.models, &options, |s: &mut State| {
-        &mut s.features.assistant.chat.models
-    })
-    .label(i18n::display("assistant.runtime.model"))
-    .current(current.as_deref())
-    .placeholder(i18n::display("assistant.runtime.model_unset"))
-    .search_placeholder(i18n::display("assistant.runtime.search_models"))
-    .empty_message(i18n::display("assistant.runtime.model_unset"))
-    .width(200.0)
-    .on_choose(|s: &mut State, id, _tx| {
-        let Some((endpoint, model)) = id.split_once(SEPARATOR) else { return };
-        let next = Selection {
-            endpoint_id: Some(endpoint.to_owned()),
-            model: Some(model.to_owned()),
-            ..s.features.assistant.chat.selection()
-        };
-        runtime::choose(s, next);
-    })
-    .build(k, layer)
 }
 
 fn effort_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
@@ -173,7 +129,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         .gap(6.0)
         .items_center()
         .child(dot)
-        .child(model_select(s, k, layer))];
+        .child(model_menu::build(s, k, layer))];
     items.extend(effort_menu(s, k, layer));
     items.push(settings_menu(s, k, layer));
     items

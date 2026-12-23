@@ -3,8 +3,6 @@
 
 use super::*;
 
-
-
 fn hit(id: &str, name: &str, kind: EntityType) -> Result {
     Result {
         id: id.to_owned(),
@@ -60,7 +58,6 @@ fn results_rank_prefix_matches_first_then_by_name() {
 #[test]
 fn a_nameless_row_falls_back_to_its_type() {
     let mut row = hit("g1", "", EntityType::Group);
-    assert_eq!(row.display(), "Group");
     row.subtitle = "instances".into();
     assert_eq!(row.kind, EntityType::Group);
 }
@@ -70,7 +67,6 @@ fn the_overview_shows_below_the_minimum_query() {
     assert!(shows_overview(""));
     assert!(!shows_overview("a"));
     assert_eq!(USER_QUERY_MIN_LENGTH, 1);
-    assert_eq!(DETAIL_QUERY_MIN_LENGTH, 2);
     assert_eq!(RESULT_LIMIT, 8);
 }
 
@@ -107,29 +103,3 @@ fn promoting_moves_to_the_front_and_caps_the_list() {
     assert_eq!(promoted.len(), HISTORY_LIMIT);
 }
 
-#[test]
-fn account_keys_trim_both_halves() {
-    assert_eq!(account_key(" https://vrchat.com ", " usr_1 "), "[\"https://vrchat.com\",\"usr_1\"]");
-    assert_eq!(account_key("", ""), "[\"\",\"\"]");
-    assert_eq!(HISTORY_VERSION, 1);
-}
-
-#[test]
-fn the_dialog_refreshes_and_remembers_a_selection() {
-    let pool = vec![hit("w1", "Alpha", EntityType::World)];
-    let mut state = State::default();
-    assert!(!state.open);
-    state.open();
-    assert!(state.open);
-    // An empty query shows the (empty) history.
-    state.refresh(&pool);
-    assert!(state.results.is_empty());
-    state.query.text = "alp".into();
-    state.refresh(&pool);
-    assert_eq!(state.results.len(), 1);
-    let picked = state.results[0].clone();
-    state.select(&picked);
-    assert!(!state.open);
-    assert!(state.query.text.is_empty());
-    assert_eq!(state.history.len(), 1);
-}

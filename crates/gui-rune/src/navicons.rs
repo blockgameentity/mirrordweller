@@ -3,15 +3,6 @@
 //! Every key is the lucide icon's component name behind the `lucide:` prefix the
 //! nav model stores, and every label is the name the picker shows.
 
-/// `LUCIDE_ICON_PREFIX`.
-pub const LUCIDE_ICON_PREFIX: &str = "lucide:";
-
-/// `DEFAULT_NAV_ICON_KEY`.
-pub const DEFAULT_NAV_ICON_KEY: &str = "lucide:Circle";
-
-/// `DEFAULT_FOLDER_ICON`.
-pub const DEFAULT_FOLDER_ICON: &str = "lucide:Folder";
-
 /// `navIconEntries`: the key behind the prefix, and its label.
 pub const NAV_ICON_ENTRIES: &[(&str, &str)] = &[
     ("Circle", "Circle"),
@@ -78,51 +69,3 @@ pub const NAV_ICON_ENTRIES: &[(&str, &str)] = &[
     ("List", "List"),
     ("PanelLeft", "Panel"),
 ];
-
-/// The full key for an entry, prefix and all.
-#[must_use]
-pub fn icon_key(name: &str) -> String {
-    format!("{LUCIDE_ICON_PREFIX}{name}")
-}
-
-/// `isNavIconKey`: whether a stored value names a lucide icon.
-#[must_use]
-pub fn is_nav_icon_key(value: &str) -> bool {
-    value.starts_with(LUCIDE_ICON_PREFIX) && value.len() > LUCIDE_ICON_PREFIX.len()
-}
-
-/// The label a picker shows for a key, falling back to the bare name.
-#[must_use]
-pub fn icon_label(value: &str) -> &str {
-    let name = value.strip_prefix(LUCIDE_ICON_PREFIX).unwrap_or(value);
-    NAV_ICON_ENTRIES
-        .iter()
-        .find(|(key, _)| *key == name)
-        .map_or(name, |(_, label)| *label)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_default_keys_are_both_in_the_list_and_prefixed() {
-        assert!(NAV_ICON_ENTRIES
-            .iter()
-            .any(|(key, _)| icon_key(key) == DEFAULT_NAV_ICON_KEY));
-        assert!(is_nav_icon_key(DEFAULT_NAV_ICON_KEY));
-        assert_eq!(icon_label(DEFAULT_NAV_ICON_KEY), "Circle");
-        assert_eq!(icon_label("lucide:Rss"), "RSS");
-    }
-
-    #[test]
-    fn a_key_outside_the_list_keeps_its_bare_name_and_the_prefix_check_is_strict() {
-        assert_eq!(icon_label("lucide:NotAnIcon"), "NotAnIcon");
-        assert_eq!(icon_label("Circle"), "Circle");
-        assert!(!is_nav_icon_key(""));
-        assert!(!is_nav_icon_key("lucide:"));
-        assert!(!is_nav_icon_key("lucide"));
-        assert!(is_nav_icon_key("lucide:Circle"));
-    }
-}
-

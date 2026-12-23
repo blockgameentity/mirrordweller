@@ -34,7 +34,14 @@ pub struct Slice {
     /// Who else is in the instance, from its own record.
     pub(super) instance: Value,
     pub(super) instance_location: String,
+    /// The home world asked about, and its name once known.
+    pub(super) home_world: String,
+    pub(super) home_name: String,
+    /// The open submenu of the "More" menu.
+    pub(super) submenu: Option<&'static str>,
     pub(super) prefs: Prefs,
+    /// Pictures held here and drawn without a download, by URL.
+    pub(super) local: HashMap<String, rune::Image>,
     pub(super) tab: Tab,
     pub(super) lists: Lists,
     /// Your groups in the order the game lists them.
@@ -45,6 +52,10 @@ pub struct Slice {
     pub(super) modal: Option<Modal>,
     /// The friend-list revision the live parts were last asked for at.
     pub(super) seen_rev: u64,
+    /// How wide the tab line was laid out last.
+    pub(super) strip_width: f32,
+    /// What the profile picture is, when it is an avatar's.
+    pub(super) avatar_info: Value,
     /// One change to the account at a time.
     pub(super) busy: bool,
     pub(super) json_search: TextEdit,
@@ -217,19 +228,7 @@ pub fn previous_names(current: &str, sources: &[&[(String, String)]]) -> Vec<(St
     names
 }
 
-/// `12 h 5 min`, the way the rest of the app says a length of time.
-#[must_use]
-pub fn duration(ms: i64) -> String {
-    let minutes = ms / 60_000;
-    let (days, hours, minutes) = (minutes / 1440, minutes / 60 % 24, minutes % 60);
-    let parts: Vec<String> = [(days, "d"), (hours, "h"), (minutes, "min")]
-        .iter()
-        .filter(|(value, _)| *value > 0)
-        .take(2)
-        .map(|(value, unit)| format!("{value} {unit}"))
-        .collect();
-    if parts.is_empty() { "< 1 min".to_owned() } else { parts.join(" ") }
-}
+pub use crate::i18n::duration::text as duration;
 
 /// An ISO timestamp as `2025-03-04 12:30` in local time.
 #[must_use]

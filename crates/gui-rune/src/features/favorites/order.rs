@@ -1,7 +1,8 @@
 //! Putting a local group in order by hand.
 
-use rune::{col, row, text, El, ScrollSpec, Tx};
-use rune_kit::{IconButton, IconButtonVariant, Kit};
+use rune::{col, text, El, ScrollSpec, Tx};
+use rune_kit::shell::SidebarRow;
+use rune_kit::Kit;
 
 use super::items::Item;
 use super::model::{entity_kind, Src};
@@ -62,16 +63,36 @@ fn current(s: &State, kind: Kind) -> Option<(String, Vec<String>)> {
     Some((group.key, ids))
 }
 
+/// Puts the entry at `from` where the one at `to` is; false when nothing moves.
+pub fn moved<T>(list: &mut Vec<T>, from: usize, to: usize) -> bool {
+    if from >= list.len() || to >= list.len() || from == to {
+        return false;
+    }
+    let entry = list.remove(from);
+    list.insert(to, entry);
+    true
+}
+
+/// `ids` with the `chosen` ones at one end, both parts in their old order.
+#[must_use]
+pub fn to_end(ids: Vec<String>, chosen: &[String], top: bool) -> Vec<String> {
+    let (picked, rest): (Vec<String>, Vec<String>) =
+        ids.into_iter().partition(|id| chosen.contains(id));
+    if top {
+        [picked, rest].concat()
+    } else {
+        [rest, picked].concat()
+    }
+}
+
 /// Moves one item to the place `to`.
 pub fn place(s: &mut State, kind: Kind, id: &str, to: usize) {
     let Some((group, mut ids)) = current(s, kind) else { return };
     let Some(at) = ids.iter().position(|it| it == id) else { return };
-    let to = to.min(ids.len() - 1);
-    if at == to {
+    let last = ids.len() - 1;
+    if !moved(&mut ids, at, to.min(last)) {
         return;
     }
-    let moved = ids.remove(at);
-    ids.insert(to, moved);
     save(s, kind, group, ids);
 }
 
@@ -84,54 +105,45 @@ pub fn move_selection(s: &mut State, kind: Kind, top: bool) {
     if chosen.is_empty() {
         return;
     }
-    let (moved, rest): (Vec<String>, Vec<String>) =
-        ids.into_iter().partition(|id| chosen.contains(id));
-    let ids = if top { [moved, rest].concat() } else { [rest, moved].concat() };
+    let ids = to_end(ids, &chosen, top);
     save(s, kind, group, ids);
 }
 
-fn step(k: &Kit, key: String, up: bool, label: &str, run: impl Fn(&mut State) + 'static) -> El {
-    let picture = if up { &icons::ARROW_UP } else { &icons::ARROW_DOWN };
-    IconButton::new(picture)
-        .variant(IconButtonVariant::GhostMuted)
-        .label(label.to_owned())
-        .help(label.to_owned())
-        .on_press(run)
-        .build(k)
-        .key(key)
+/// Puts the item at `from` where the one at `to` is.
+pub fn drop_at(s: &mut State, kind: Kind, from: usize, to: usize) {
+    let id = super::page::visible(s, kind).get(from).map(|item| item.id.clone());
+    if let Some(id) = id {
+        place(s, kind, &id, to);
+    }
 }
 
-pub fn view(k: &Kit, kind: Kind, items: &[Item]) -> El {
-    let top = i18n::display("view.favorite.order.move_to_top");
-    let up = i18n::t("ui.favorites.move_up", "Move up");
-    let down = i18n::t("ui.favorites.move_down", "Move down");
-    let bottom = i18n::display("view.favorite.order.move_to_bottom");
-    let mut list = col().key("favorite-order").w_full().gap(2.0).px(8.0).pb(16.0).child(
+pub fn view(s: &State, k: &Kit, kind: Kind, items: &[Item]) -> El {
+    let mut list = col().key("favorite-order").w_full().px(8.0).pb(16.0).child(
         text(i18n::display("view.favorite.order.hint"))
             .font(k.ty.small)
             .color(k.c.text_muted)
-            .wrap(),
+            .wrap()
+            .pb(6.0),
     );
-    let last = items.len().saturating_sub(1);
+    let count = items.len();
     for (at, item) in items.iter().enumerate() {
-        let mut line = row().w_full().h(36.0).gap(4.0).items_center().child(
-            text(item.title.clone())
-                .font(k.ty.ui)
-                .color(k.c.text_base)
-                .truncate()
-                .grow(1.0),
-        );
-        let steps: [(&str, bool, &str, usize); 4] = [
-            ("top", true, &top, 0),
-            ("up", true, &up, at.saturating_sub(1)),
-            ("down", false, &down, at + 1),
-            ("bottom", false, &bottom, last),
-        ];
-        for (name, upward, label, to) in steps {
-            let id = item.id.clone();
-            let key = format!("favorite-order-{name}-{}", item.id);
-            line = line.child(step(k, key, upward, label, move |s| place(s, kind, &id, to)));
-        }
+        let menu_key = item.key.clone();
+        let line = SidebarRow::new(item.title.clone())
+            .icon(&icons::GRIP_VERTICAL)
+            .height(36.0)
+            .trailing(super::cards::more(k, kind, &item.key))
+            .reorder(
+                &s.features.favorites.pages[kind as usize].item_drag,
+                at,
+                count,
+                move |s: &mut State| &mut s.features.favorites.pages[kind as usize].item_drag,
+                move |s: &mut State, from, to| drop_at(s, kind, from, to),
+            )
+            .build(k)
+            .key(format!("favorite-order-{}", item.id))
+            .on_secondary_press(move |s: &mut State, press, _| {
+                s.features.favorites.pages[kind as usize].menu = Some((menu_key.clone(), press));
+            });
         list = list.child(line);
     }
     col().w_full().grow(1.0).min_h(0.0).scroll(ScrollSpec::default()).child(list)

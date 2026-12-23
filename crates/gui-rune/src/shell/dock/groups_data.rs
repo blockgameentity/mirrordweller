@@ -6,7 +6,7 @@ use crate::shell::slice;
 use crate::state::State;
 
 /// A collection of saved groups.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SavedCollection {
     pub id: String,
     pub name: String,
@@ -138,6 +138,10 @@ pub fn load_saved(s: &mut State) {
                             .collect(),
                     })
                     .collect();
+                // Read often; only a change is worth asking VRChat about.
+                if slice::read(s, |sh| sh.saved_groups == collections) {
+                    return;
+                }
                 slice::edit(s, |sh| sh.saved_groups = collections.clone());
                 name_groups(s, collections.into_iter().flat_map(|it| it.group_ids).collect());
             }
@@ -176,7 +180,7 @@ pub fn name_groups(s: &mut State, ids: Vec<String>) {
 /// `(group id, group name, world, icon)` of the first open instances, for the
 /// sidebar's cards.
 #[must_use]
-pub fn cards(sh: &slice::Shell, limit: usize) -> Vec<(String, String, String, String)> {
+pub fn cards(s: &State, sh: &slice::Shell, limit: usize) -> Vec<(String, String, String, String)> {
     let shown = super::groups::visible(
         &sh.group_instances,
         sh.prefs.show_age_gated,
@@ -194,7 +198,7 @@ pub fn cards(sh: &slice::Shell, limit: usize) -> Vec<(String, String, String, St
                 .or_else(|| super::groups::group_name(instance))
                 .unwrap_or(&id)
                 .to_owned();
-            let world = super::text::world_name(sh, &location_of(instance));
+            let world = super::text::world_name(s, &location_of(instance));
             Some((id, name, world, super::groups::icon_url(instance).to_owned()))
         })
         .collect()

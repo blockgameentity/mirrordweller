@@ -9,7 +9,7 @@ use crate::ui::icons;
 
 /// A rounded picture, or a placeholder while there is none.
 pub fn picture(s: &State, k: &Kit, url: &str, width: f32, height: f32) -> El {
-    let pixels = if url.is_empty() { None } else { s.ui.images.get(&s.backend, url, width) };
+    let pixels = if url.is_empty() { None } else { super::decorations::picture(s, url, width) };
     match pixels {
         Some(pixels) => el()
             .size(width, height)

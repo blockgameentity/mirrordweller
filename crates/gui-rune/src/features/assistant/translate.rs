@@ -24,15 +24,16 @@ pub struct Translations {
 #[derive(Debug, Clone)]
 struct Entry {
     source: String,
-    /// `None` while the answer is on its way.
+    /// `None` while the answer is on its way, or after it failed.
     text: Option<String>,
-    /// Which language into which, for the line under a translation.
+    /// The line beside the text: which language into which, or what went wrong.
     note: String,
     shown: bool,
+    failed: bool,
 }
 
 /// Lets the translation command use the assistant for language models.
-pub(crate) struct Port<'a>(pub &'a Host);
+struct Port<'a>(pub &'a Host);
 
 impl OpenAiTranslationPort for Port<'_> {
     type Error = String;
@@ -86,41 +87,53 @@ pub fn translate(s: &mut State, key: String, text: String, _tx: &mut Tx) {
         return;
     }
     let entries = &mut s.features.assistant.translations.entries;
-    if let Some(entry) = entries.get_mut(&key).filter(|entry| entry.source == text) {
+    let same = entries.get_mut(&key).filter(|entry| entry.source == text && !entry.failed);
+    if let Some(entry) = same {
         if entry.text.is_some() {
             entry.shown = !entry.shown;
         }
         return;
     }
-    let entry = Entry { source: text.clone(), text: None, note: String::new(), shown: true };
+    let entry = Entry {
+        source: text.clone(),
+        text: None,
+        note: String::new(),
+        shown: true,
+        failed: false,
+    };
     entries.insert(key.clone(), entry);
     let source = text.clone();
     s.backend.call(
         "app__translation_translate",
         move |host| async move { request(host.as_ref(), text).await },
         move |s, result, _tx| {
-            let entries = &mut s.features.assistant.translations.entries;
-            // The text may have changed while this was on its way.
-            if entries.get(&key).map_or(true, |entry| entry.source != source) {
-                return;
-            }
-            match result {
-                Ok((text, note)) => {
-                    if let Some(entry) = entries.get_mut(&key) {
-                        entry.text = Some(text);
-                        entry.note = note;
-                    }
-                }
-                Err(error) => {
-                    entries.remove(&key);
-                    s.ui.toasts.error(format!(
-                        "{} {error}",
-                        i18n::t("ui.translation.failed", "Could not translate this.")
-                    ));
-                }
-            }
+            land(&mut s.features.assistant.translations, &key, &source, result);
         },
     );
+}
+
+fn land(
+    translations: &mut Translations,
+    key: &str,
+    source: &str,
+    result: Result<(String, String), String>,
+) {
+    // The text may have changed while this was on its way.
+    let Some(entry) = translations.entries.get_mut(key).filter(|entry| entry.source == source)
+    else {
+        return;
+    };
+    match result {
+        Ok((text, note)) => {
+            entry.text = Some(text);
+            entry.note = note;
+        }
+        Err(error) => {
+            let failed = i18n::t("ui.translation.failed", "Could not translate this.");
+            entry.note = format!("{failed} {error}");
+            entry.failed = true;
+        }
+    }
 }
 
 async fn request(host: &Host, text: String) -> Result<(String, String), String> {
@@ -165,17 +178,25 @@ fn note(detected: Option<&str>, target: &str) -> String {
     }
 }
 
+/// The text that could not be translated, to try again with.
+pub(super) fn failed_source<'a>(s: &'a State, key: &str) -> Option<&'a str> {
+    let entry = s.features.assistant.translations.entries.get(key)?;
+    entry.failed.then_some(entry.source.as_str())
+}
+
 /// Whether the answer for `key` is still on its way, for a spinner.
 #[must_use]
 pub fn translating(s: &State, key: &str) -> bool {
-    s.features.assistant.translations.entries.get(key).is_some_and(|entry| entry.text.is_none())
+    let entry = s.features.assistant.translations.entries.get(key);
+    entry.is_some_and(|entry| entry.text.is_none() && !entry.failed)
 }
 
-/// The line that goes under a shown translation: from which language into which.
+/// The line that goes beside the text: from which language into which, or why it
+/// could not be translated. Views must show this: a failure is reported nowhere else.
 #[must_use]
 pub fn translation_note<'a>(s: &'a State, key: &str) -> Option<&'a str> {
     let entry = s.features.assistant.translations.entries.get(key)?;
-    (entry.shown && entry.text.is_some()).then_some(entry.note.as_str())
+    (entry.shown && (entry.text.is_some() || entry.failed)).then_some(entry.note.as_str())
 }
 
 /// The translation to show for `key`, if there is one and it is switched on.
@@ -188,6 +209,21 @@ pub fn translation<'a>(s: &'a State, key: &str) -> Option<&'a str> {
         .get(key)
         .filter(|entry| entry.shown)
         .and_then(|entry| entry.text.as_deref())
+}
+
+/// An answer that came back as a failure.
+#[cfg(test)]
+pub(super) fn fail_for_test(s: &mut State, key: &str, source: &str, error: &str) {
+    let translations = &mut s.features.assistant.translations;
+    let entry = Entry {
+        source: source.to_owned(),
+        text: None,
+        note: String::new(),
+        shown: true,
+        failed: false,
+    };
+    translations.entries.insert(key.to_owned(), entry);
+    land(translations, key, source, Err(error.to_owned()));
 }
 
 #[cfg(test)]
@@ -209,6 +245,7 @@ mod tests {
             note: String::new(),
             text: text.map(str::to_owned),
             shown,
+            failed: false,
         };
         let entries = &mut s.features.assistant.translations.entries;
         entries.insert("waiting".to_owned(), entry(None, true));
@@ -217,5 +254,23 @@ mod tests {
         assert_eq!(translation(&s, "waiting"), None);
         assert_eq!(translation(&s, "ready"), Some("hello"));
         assert_eq!(translation(&s, "off"), None);
+    }
+
+    #[test]
+    fn a_failure_is_said_beside_the_text_and_can_be_tried_again() {
+        let mut s = State::default();
+        let translations = &mut s.features.assistant.translations;
+        let entry = Entry {
+            source: "hola".to_owned(),
+            text: None,
+            note: String::new(),
+            shown: true,
+            failed: false,
+        };
+        translations.entries.insert("bio".to_owned(), entry);
+        land(translations, "bio", "hola", Err("no key".to_owned()));
+        assert!(translation_note(&s, "bio").is_some_and(|note| note.ends_with("no key")));
+        assert!(!translating(&s, "bio"));
+        assert_eq!(translation(&s, "bio"), None);
     }
 }

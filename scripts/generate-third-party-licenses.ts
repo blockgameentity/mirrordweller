@@ -323,12 +323,26 @@ function parseCargoTreePackages(output: string): Set<string> {
 }
 
 function readCrateLicenseTexts(manifestPath: string): string[] {
-    const crateDir = path.dirname(manifestPath);
-    if (!manifestPath || !fs.existsSync(crateDir)) {
+    if (!manifestPath || !fs.existsSync(manifestPath)) {
         return [];
     }
+    // Vendored crates can be links into their repository.
+    const crateDir = fs.realpathSync(path.dirname(manifestPath));
+    const own = readLicenseTexts(crateDir);
+    if (own.length) {
+        return own;
+    }
+    // A crate from a git repository: its license is kept at the top.
+    const repository = path.join(crateDir, '..', '..');
+    return path.basename(path.dirname(crateDir)) === 'crates' &&
+        fs.existsSync(path.join(repository, 'Cargo.toml'))
+        ? readLicenseTexts(repository)
+        : [];
+}
+
+function readLicenseTexts(directory: string): string[] {
     return fs
-        .readdirSync(crateDir, { withFileTypes: true })
+        .readdirSync(directory, { withFileTypes: true })
         .filter(
             (file) => file.isFile() && crateLicenseFilePattern.test(file.name)
         )
@@ -336,7 +350,7 @@ function readCrateLicenseTexts(manifestPath: string): string[] {
         .sort((left, right) => left.localeCompare(right))
         .map((name) =>
             normalizeWhitespace(
-                fs.readFileSync(path.join(crateDir, name), 'utf8')
+                fs.readFileSync(path.join(directory, name), 'utf8')
             )
         )
         .filter(Boolean);
@@ -427,7 +441,10 @@ function removeIntermediateFrontendManifest(): void {
     }
 }
 
-function readLoggerPackages(target: string): Set<string> {
+function readShippedPackages(
+    packageName: string,
+    target?: string
+): Set<string> {
     const output = execFileSync(
         'cargo',
         [
@@ -435,11 +452,10 @@ function readLoggerPackages(target: string): Set<string> {
             '--manifest-path',
             path.join(rootDir, 'Cargo.toml'),
             '-p',
-            'vrcx-0-logger',
+            packageName,
             '-e',
             'normal',
-            '--target',
-            target,
+            ...(target ? ['--target', target] : []),
             '--prefix',
             'none',
             '--format',
@@ -453,7 +469,7 @@ function readLoggerPackages(target: string): Set<string> {
 function writeLoggerNotices(outputPath: string, target: string): void {
     const entries = rustEntries(
         readCargoMetadata(target),
-        readLoggerPackages(target)
+        readShippedPackages('vrcx-0-logger', target)
     ).sort((left, right) => left.name.localeCompare(right.name));
     fs.mkdirSync(path.dirname(outputPath), { recursive: true });
     fs.writeFileSync(
@@ -468,7 +484,71 @@ function writeLoggerNotices(outputPath: string, target: string): void {
     );
 }
 
+// The fonts and icons the Rune app carries inside the program.
+function bundledAssetEntries(): ThirdPartyLicenseEntry[] {
+    return [
+        ['Geist', 'geist-OFL.txt', 'OFL-1.1', 'https://github.com/vercel/geist-font'],
+        ['Inter', 'inter-OFL.txt', 'OFL-1.1', 'https://github.com/rsms/inter'],
+        ['Lucide', 'lucide-ISC.txt', 'ISC', 'https://github.com/lucide-icons/lucide']
+    ].map(([name, file, license, projectUrl]) => ({
+        id: `asset-${sanitizeId(name)}`,
+        name,
+        version: '',
+        license,
+        sourceType: 'asset',
+        sourceLabel: 'Bundled font or icons',
+        projectUrl,
+        noticeTexts: [
+            normalizeWhitespace(
+                fs.readFileSync(path.join(rootDir, 'LICENSES', file), 'utf8')
+            )
+        ],
+        needsReview: false
+    }));
+}
+
+// Everything linked into the Rune app: the list its About page shows, and the
+// same as plain text.
+function writeAppLicenses(directory: string, target?: string): void {
+    const entries = [
+        ...bundledAssetEntries(),
+        ...rustEntries(
+            readCargoMetadata(target),
+            readShippedPackages('vrcx-0-gui-rune', target)
+        )
+    ].sort((left, right) => left.name.localeCompare(right.name));
+    const manifest = createLicenseManifest(entries);
+    fs.mkdirSync(directory, { recursive: true });
+    fs.writeFileSync(
+        path.join(directory, 'third-party-licenses.json'),
+        JSON.stringify(manifest)
+    );
+    fs.writeFileSync(
+        path.join(directory, 'THIRD_PARTY_NOTICES.txt'),
+        createThirdPartyNoticeText(entries)
+    );
+    const review = entries.filter((entry) => entry.needsReview);
+    const textless = entries.filter((entry) => !entry.noticeTexts.length);
+    console.log(
+        `Generated app third-party licenses with ${entries.length} entries (${review.length} requiring review, ${textless.length} without a text).`
+    );
+}
+
 function main(): void {
+    const appFlag = process.argv.indexOf('--app');
+    if (appFlag >= 0) {
+        const directory = process.argv[appFlag + 1];
+        if (!directory) {
+            throw new Error('--app requires an output directory');
+        }
+        const targetFlag = process.argv.indexOf('--target');
+        writeAppLicenses(
+            path.resolve(directory),
+            targetFlag >= 0 ? process.argv[targetFlag + 1] : undefined
+        );
+        return;
+    }
+
     const loggerFlag = process.argv.indexOf('--logger');
     if (loggerFlag >= 0) {
         const outputPath = process.argv[loggerFlag + 1];

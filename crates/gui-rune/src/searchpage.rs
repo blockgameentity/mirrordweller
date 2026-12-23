@@ -9,70 +9,7 @@
 
 use serde_json::{Value, json};
 
-use rune::tok::{radius, space, type_};
-use rune::{El, TextEdit, col, el, row, text, text_input};
-use rune::TextStyle;
 
-use crate::searchsizes::Tab;
-use crate::theme::Palette;
-
-/// The `hot` tab: the trending worlds, which no request builds.
-pub const HOT: &str = "hot";
-
-/// `SearchPageTab`: a `SearchActiveTab` or `hot`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PageTab {
-    Hot,
-    Kind(Tab),
-}
-
-impl Default for PageTab {
-    /// The page opens on the user tab, as `useSearchPageFilters` does.
-    fn default() -> Self {
-        Self::Kind(Tab::User)
-    }
-}
-
-impl PageTab {
-    /// Every tab, in the order the control band offers them.
-    pub const ALL: [PageTab; 5] = [
-        PageTab::Kind(Tab::User),
-        PageTab::Kind(Tab::World),
-        PageTab::Kind(Tab::Avatar),
-        PageTab::Kind(Tab::Group),
-        PageTab::Hot,
-    ];
-
-    /// The tab's stable key.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Hot => HOT,
-            Self::Kind(kind) => kind.key(),
-        }
-    }
-
-    /// Parses a stored tab key, defaulting to the user tab.
-    #[must_use]
-    pub fn parse(value: &str) -> Self {
-        match value.trim() {
-            HOT => Self::Hot,
-            "world" => Self::Kind(Tab::World),
-            "avatar" => Self::Kind(Tab::Avatar),
-            "group" => Self::Kind(Tab::Group),
-            _ => Self::Kind(Tab::User),
-        }
-    }
-
-    /// The entity kind, when the tab searches one.
-    #[must_use]
-    pub fn kind(self) -> Option<Tab> {
-        match self {
-            Self::Hot => None,
-            Self::Kind(kind) => Some(kind),
-        }
-    }
-}
 
 /// `SearchWorldCategory`: one world ordering the view menu offers.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -234,16 +171,6 @@ pub fn group_request(search_text: &str, page_size: u32, offset: u32) -> Value {
     })
 }
 
-/// `buildAvatarSearchRequest`.
-#[must_use]
-pub fn avatar_request(search_text: &str, provider: &str, offset: u32) -> Value {
-    json!({
-        "provider": provider,
-        "query": search_text,
-        "offset": offset,
-    })
-}
-
 /// `buildUserSearchRequest`.
 #[must_use]
 pub fn user_request(
@@ -263,120 +190,5 @@ pub fn user_request(
     })
 }
 
-/// One row of the user, group or avatar list.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ResultRow {
-    pub id: String,
-    pub name: String,
-    /// A user's trust label, a group's member count, a world's author.
-    pub meta: String,
-    pub description: String,
-    /// The user's online count, for a world card.
-    pub occupants: u32,
-}
-
-/// Implements the page's search over a local table of results.
-///
-/// The real page asks VRChat; the GUI keeps the request shape above and draws
-/// whatever the backend returned, so a row set is all the view needs.
-#[must_use]
-pub fn filter_rows(rows: &[ResultRow], query: &str) -> Vec<ResultRow> {
-    // The query is trimmed and lowercased, as `normalizeSearchValue` does for
-    // the page's own filtering; `replaceBioSymbols` only runs on the request.
-    let needle = replace_bio_symbols(query).trim().to_lowercase();
-    if needle.trim().is_empty() {
-        return rows.to_vec();
-    }
-    rows.iter()
-        .filter(|row| row.name.to_lowercase().contains(&needle))
-        .cloned()
-        .collect()
-}
-
-/// A search result card, the `SearchMediaCard` and `SearchEntityCard` the four
-/// panels draw.
-fn card(p: &Palette, tab: Tab, entry: &ResultRow) -> El {
-    let row = entry;
-    let media = tab == Tab::World || tab == Tab::Avatar;
-    let mut body = if media {
-        col()
-            .key(format!("search-card-{}", row.id))
-            .role("button")
-            .label(row.name.clone())
-            .focusable(true)
-            .w_full()
-            .gap(0.0)
-            .radius(radius::MD)
-            .fill(p.theme.card)
-            .border(1.0, p.theme.card_border)
-            .child(
-                el()
-                    .key(format!("search-card-image-{}", row.id))
-                    .w_full()
-                    .h(120.0)
-                    .fill(p.theme.control_off)
-                    .center()
-                    .child(
-                        text(row.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default())
-                            .font(type_::TITLE)
-                            .color(p.theme.text_secondary),
-                    ),
-            )
-    } else {
-        rune::row()
-            .key(format!("search-card-{}", row.id))
-            .role("button")
-            .label(row.name.clone())
-            .focusable(true)
-            .w_full()
-            .padding(space::S2)
-            .gap(space::S2)
-            .items_center()
-            .radius(radius::MD)
-            .fill(p.theme.card)
-            .border(1.0, p.theme.card_border)
-            .child(
-                el()
-                    .key(format!("search-card-image-{}", row.id))
-                    .size(48.0, 48.0)
-                    .radius(24.0)
-                    .fill(p.theme.control_off),
-            )
-    };
-    let mut details = col().grow(1.0).padding(space::S1).gap(1.0).child(
-        text(row.name.clone())
-            .key(format!("search-card-title-{}", row.id))
-            .font(type_::BODY)
-            .color(p.theme.text),
-    );
-    if !row.meta.is_empty() {
-        details = details.child(
-            text(row.meta.clone())
-                .key(format!("search-card-meta-{}", row.id))
-                .font(type_::MONO_CAPTION)
-                .color(p.theme.text_secondary),
-        );
-    }
-    if !row.description.is_empty() {
-        details = details.child(
-            text(replace_bio_symbols(&row.description))
-                .key(format!("search-card-description-{}", row.id))
-                .font(type_::LABEL)
-                .color(p.theme.text_secondary),
-        );
-    }
-    if media && row.occupants > 0 {
-        details = details.child(
-            text(format!("{} online", row.occupants))
-                .key(format!("search-card-occupants-{}", row.id))
-                .font(type_::MONO_CAPTION)
-                .color(p.theme.text_secondary),
-        );
-    }
-    body = body.child(details);
-    body
-}
-
 #[path = "searchpage_part.rs"]
 mod part;
-pub use part::*;

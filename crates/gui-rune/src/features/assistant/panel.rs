@@ -1,11 +1,11 @@
 //! The panel over the right side of the window: its header, the three columns
 //! and what happens when it opens and closes.
 
-use rune::{El, Key, Tx, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit};
+use rune::{El, Tx, col, el, row, text};
+use rune_kit::{IconButton, IconButtonVariant, Kit};
 
 use super::chat::Chat;
-use super::{actions, composer, mentioned, runtime, shots, sidebar, transcript};
+use super::{actions, composer, mentioned, runtime, sidebar, transcript};
 use crate::i18n;
 use crate::state::{Route, State};
 use crate::ui::icons;
@@ -27,7 +27,10 @@ fn opened(s: &mut State, tx: &mut Tx) {
     let owner = s.store.me().to_owned();
     let chat = &mut s.features.assistant.chat;
     chat.claim(&owner);
-    chat.evict_idle();
+    // Offline (a demo or a test) there is nowhere to read them from again.
+    if s.backend.is_online() {
+        chat.evict_idle();
+    }
     chat.probed = None;
     actions::refresh_sessions(s);
     runtime::load_endpoints(s);
@@ -74,22 +77,6 @@ fn header(s: &State, k: &Kit) -> El {
         line = line.child(text(title).font(k.ty.ui).color(k.c.text_muted).truncate());
     }
     line = line.child(rune::spacer());
-    if !chat.deleting.is_empty() {
-        line = line
-            .child(
-                text(i18n::display("assistant.session_deleted"))
-                    .font(k.ty.small)
-                    .color(k.c.text_muted),
-            )
-            .child(
-                Button::new(i18n::display("assistant.undo"))
-                    .variant(ButtonVariant::Neutral)
-                    .control_size(ControlSize::Small)
-                    .on_press(actions::undo_delete)
-                    .build(k)
-                    .key("assistant-undo"),
-            );
-    }
     line.child(
         IconButton::new(&icons::PANEL_RIGHT)
             .label(entities.clone())
@@ -160,6 +147,9 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         col()
             .key("assistant-panel")
             .role("dialog")
+            // Modal, as the web's: focus stays inside, and Escape or a press outside
+            // closes it.
+            .modal(true, close)
             .label(i18n::display("assistant.title"))
             .pin(None, Some(TOP), Some(off), Some(0.0))
             .w(width)
@@ -167,16 +157,9 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .fill(k.c.page)
             .border_sides([0.0, 0.0, 0.0, 1.0], k.c.border_strong)
             .on_mount(opened)
-            .on_key(|s: &mut State, event, _tx| {
-                let escape = event.key == Key::Escape;
-                if escape {
-                    close(s);
-                }
-                escape
-            })
             .child(header(s, k))
-            .child(columns),
+            .child(columns)
+            .children(crate::ui::overlay::toasts(s, k)),
     );
     layer.append(&mut over);
-    shots::preview(s, k, layer);
 }

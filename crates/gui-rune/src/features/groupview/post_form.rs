@@ -112,10 +112,11 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             *notify = !*notify;
         }));
     }
-    let labels = [i18n::t("ui.groupview.visibility_public", "Public"), i18n::t("ui.groupview.visibility_group", "Group")];
+    let labels = [i18n::display("dialog.new_instance.access_type_public"), i18n::display("dialog.new_instance.access_type_group")];
     let visibility = SegmentedControl::new(&labels, Some(usize::from(!post.public)))
         .label(i18n::display("dialog.group.posts.visibility"))
         .on_pick(|s: &mut State, at, _| s.features.groupview.forms.post.public = at == 0)
+        .fit()
         .build(k)
         .key("post-visibility");
     body = body.child(caption(k, &i18n::display("dialog.group.posts.visibility"))).child(visibility);

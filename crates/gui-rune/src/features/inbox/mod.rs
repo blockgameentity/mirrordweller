@@ -1,6 +1,8 @@
 //! The inbox: what needs an answer, then everything else by day.
 
 mod actions;
+mod bar;
+mod demo;
 mod emojis;
 mod load;
 mod model;
@@ -8,6 +10,7 @@ mod ops;
 mod ops_answers;
 mod parts;
 mod row;
+mod row_actions;
 mod store;
 mod view;
 #[cfg(test)]
@@ -44,6 +47,22 @@ impl Quick {
     }
 }
 
+/// A scroll position shared with the scroll handler, which cannot change state.
+#[derive(Clone)]
+struct Offset(rune::Live<f32>);
+
+impl Default for Offset {
+    fn default() -> Self {
+        Self(rune::Live::new(0.0))
+    }
+}
+
+impl std::fmt::Debug for Offset {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Offset").field(&self.0.get()).finish()
+    }
+}
+
 /// What this feature remembers.
 #[derive(Debug, Clone, Default)]
 pub struct Slice {
@@ -73,6 +92,12 @@ pub struct Slice {
     progress: Option<(usize, usize)>,
     /// Rows that arrived unread while the window was open.
     new_here: HashSet<String>,
+    /// Rows that arrived while the list was scrolled down, not drawn yet.
+    held: HashSet<String>,
+    /// How far down the list is scrolled.
+    scroll: Offset,
+    /// Translated rows showing their original text.
+    original: HashSet<String>,
     /// Picture by sender, for senders who are not friends.
     pictures: HashMap<String, String>,
     /// Title and address of the picture being looked at.
@@ -81,6 +106,8 @@ pub struct Slice {
 
 pub static FEATURE: Feature =
     Feature { page, opened, on_event, overlays, ..Feature::named("inbox") };
+
+pub use demo::{demo, demo_busy, demo_picture};
 
 /// Marks everything read, as the bell's button does.
 pub fn mark_all_seen(s: &mut State) {
@@ -136,7 +163,11 @@ fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some((title, url)) = s.features.inbox.preview.clone() else { return };
     let picture = match s.ui.images.get(&s.backend, &url, 512.0) {
         Some(pixels) => rune::el().w(480.0).h(320.0).pixels_fit(&pixels, rune::SurfaceFit::Fit),
-        None => rune::el().w(480.0).h(320.0).center().child(rune_kit::Spinner::new().build(k)),
+        None => rune::el()
+            .w(480.0)
+            .h(320.0)
+            .center()
+            .child(rune::icon(&crate::ui::icons::IMAGE, 32.0).color(k.c.icon_faint)),
     };
     Dialog::new("inbox-picture", title)
         .open(true)

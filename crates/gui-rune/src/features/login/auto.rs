@@ -19,6 +19,10 @@ const MAX_DELAY_SECONDS: i64 = 10;
 /// Loads what the sign-in page needs and restores the last session. Call once,
 /// after the backend is up.
 pub fn start(s: &mut State, tx: &mut Tx) {
+    // Signing in writes to the database, which may still be upgrading.
+    if crate::features::maintenance::database_held(s) {
+        return;
+    }
     settings::load(s, tx);
     s.features.login.auto_wanted = true;
     accounts::refresh_accounts(s, tx);

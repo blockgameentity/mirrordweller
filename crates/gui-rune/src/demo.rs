@@ -55,12 +55,15 @@ fn person(index: usize, (name, status, words, place): (&str, &str, &str, &str)) 
 
 /// Signs a made-up account in, with friends in a few places.
 pub fn fill(s: &mut State) {
+    crate::features::settings::demo(s);
+    crate::features::media::demo(s);
     s.signed_in = true;
     s.store.session = Some(Session {
         user_id: "usr_00000000-0000-4000-8000-0000000000ff".to_owned(),
         display_name: "You".to_owned(),
         ..Session::default()
     });
+    crate::features::gallery::demo(s);
     let friends = PEOPLE.iter().enumerate().map(|(index, row)| person(index, *row));
     s.store.roster.friends = friends.map(|friend| (friend.id.clone(), friend)).collect();
     s.store.roster.load = Load::Ready;
@@ -82,6 +85,26 @@ pub fn fill(s: &mut State) {
             info.instances.insert(tag, count);
         }
     }
+    crate::features::people::demo(s);
+    crate::features::favorites::demo(s);
+    crate::features::now::players::demo(s);
+    crate::features::worldview::demo(s);
+    crate::features::feed::demo(s);
+    crate::features::sessions::demo(s);
+    crate::features::tools::demo(s);
+    crate::features::activity::demo(s);
+    crate::features::mutual::demo(s);
+    crate::features::groups::demo(s);
+    crate::features::command::demo(s);
+    crate::features::tooldialogs::demo::fill(s);
+    crate::features::avatars::demo(s);
+    crate::features::avatarview::demo(s);
+    crate::features::selfprofile::demo(s);
+    crate::features::worlds::demo(s);
+    crate::features::themes::demo(s);
+    crate::features::dashboard::demo(s);
+    // Last: it says where the user is, which another demo would overwrite.
+    crate::features::inbox::demo(s);
 }
 
 #[cfg(test)]

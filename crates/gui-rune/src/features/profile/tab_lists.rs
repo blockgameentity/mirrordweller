@@ -1,4 +1,4 @@
-//! Mutual friends, groups, worlds, favourite worlds and avatars.
+//! Groups, worlds, favourite worlds and avatars, and the frame of every list.
 
 use rune::{El, SurfaceFit, col, el, icon, row, text};
 use rune_kit::{Kit, Spinner};
@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::lists::{self, Tab};
 use super::load::is_me;
-use super::model::{array, first, flag, number, text as field};
+use super::model::{first, flag, number, text as field};
 use super::tabs::{self, more, note, refresh, search, select};
 use crate::entitydialog::Kind;
 use crate::i18n;
@@ -14,18 +14,13 @@ use crate::state::State;
 use crate::store::Load;
 use crate::ui::icons;
 
-/// VRChat's stand-in for a mutual friend who does not share.
-const UNDISCLOSED: &str = "usr_00000000-0000-0000-0000-000000000000";
-
 /// One row: a picture, a name, one line about it. A press opens it.
 pub(super) fn entry(
     s: &State,
     k: &Kit,
     key: String,
-    picture: &str,
-    round: bool,
-    name: &str,
-    detail: &str,
+    (picture, round): (&str, bool),
+    (name, detail): (&str, &str),
     marks: Vec<&'static rune::Icon>,
     open: Option<(Kind, String)>,
 ) -> El {
@@ -63,7 +58,7 @@ pub(super) fn entry(
 }
 
 /// The frame every remote list is drawn in.
-fn framed(
+pub(super) fn framed(
     s: &State,
     k: &Kit,
     tab: Tab,
@@ -94,7 +89,10 @@ fn framed(
             if rows.is_empty() {
                 note(k, &i18n::display("common.no_data"))
             } else {
-                let (total, limit) = (rows.len(), lists_state.limit(tab));
+                // A graph is of everyone found, not of the first page.
+                let graph = tab == Tab::Mutual && s.features.profile.prefs.mutual_graph;
+                let limit = if graph { usize::MAX } else { lists_state.limit(tab) };
+                let total = rows.len();
                 let shown: Vec<Value> = rows.into_iter().take(limit).collect();
                 col()
                     .w_full()
@@ -105,44 +103,6 @@ fn framed(
         }
     };
     col().w_full().gap(8.0).child(search(s, k, tab, placeholder)).child(toolbar).child(body)
-}
-
-pub(super) fn mutual(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let sort = select(
-        s,
-        k,
-        layer,
-        "profile-mutual-sort",
-        s.features.profile.lists.mutual_sort,
-        ["alphabetical", "lastActive", "friendOrder"]
-            .into_iter()
-            .zip(["alphabetical", "last_active", "friend_order"])
-            .map(|(value, key)| {
-                (value, i18n::display(&format!("dialog.user.mutual_friends.sorting.{key}")))
-            })
-            .collect(),
-        |s, value, _tx| s.features.profile.lists.mutual_sort = value,
-    );
-    let placeholder = i18n::display("dialog.user.action.search_mutual_friends");
-    framed(s, k, Tab::Mutual, &placeholder, vec![sort], |rows| {
-        col().w_full().children(rows.iter().enumerate().map(|(index, row)| {
-            let id = field(row, "id");
-            let friend = s.store.roster.friends.get(id);
-            let hidden = id == UNDISCLOSED;
-            let name = if hidden {
-                i18n::t("ui.profile.undisclosed", "Someone who does not share")
-            } else {
-                lists::name_of(row).to_owned()
-            };
-            let detail = friend.map_or_else(
-                || field(row, "statusDescription").to_owned(),
-                super::head::friend_whereabouts,
-            );
-            let picture = friend.map_or_else(|| super::model::picture(row), |f| f.icon_url.as_str());
-            let open = (!hidden && !id.is_empty()).then(|| (Kind::User, id.to_owned()));
-            entry(s, k, format!("mutual-{index}-{id}"), picture, true, &name, &detail, vec![], open)
-        }))
-    })
 }
 
 fn owns(group: &Value, user: &str) -> bool {
@@ -173,7 +133,7 @@ fn group_entry(s: &State, k: &Kit, group: &Value, me: bool) -> El {
     );
     let picture = first(group, &["iconUrl", "thumbnailImageUrl", "imageUrl"]);
     let open = (!id.is_empty()).then(|| (Kind::Group, id.to_owned()));
-    entry(s, k, format!("group-{id}"), picture, false, lists::name_of(group), &detail, marks, open)
+    entry(s, k, format!("group-{id}"), (picture, false), (lists::name_of(group), &detail), marks, open)
 }
 
 pub(super) fn groups(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -240,7 +200,7 @@ fn world_entry(s: &State, k: &Kit, world: &Value, index: usize) -> El {
     let people = number(world, "occupants");
     let mut detail = field(world, "authorName").to_owned();
     if people > 0 {
-        detail = format!("{people} {} · {detail}", i18n::t("ui.profile.people", "people"));
+        detail = format!("{} · {detail}", i18n::plural("ui.profile.people_count", people as usize));
     }
     let picture = first(world, &["thumbnailImageUrl", "imageUrl"]);
     let mut marks = Vec::new();
@@ -249,7 +209,7 @@ fn world_entry(s: &State, k: &Kit, world: &Value, index: usize) -> El {
     }
     let open = id.starts_with("wrld_").then(|| (Kind::World, id.to_owned()));
     let key = format!("world-{index}-{id}");
-    entry(s, k, key, picture, false, lists::name_of(world), &detail, marks, open)
+    entry(s, k, key, (picture, false), (lists::name_of(world), &detail), marks, open)
 }
 
 /// Two columns on a full page, one in the dock.
@@ -300,7 +260,7 @@ pub(super) fn favorite_worlds(s: &State, k: &Kit, wide: bool) -> El {
     let mut controls = Vec::new();
     if let (false, Some(data)) = (searching, loaded) {
         let chosen = state.favorite_group.as_str();
-        let all = i18n::t("ui.profile.all_groups", "All");
+        let all = i18n::display("browse_history.filter.all");
         controls.push(crate::ui::chip(k, "fav-group-all", &all, chosen.is_empty(), |s, _| {
             s.features.profile.lists.favorite_group.clear();
         }));
@@ -355,8 +315,6 @@ pub(super) fn avatars(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El
         }
     }
     let placeholder = i18n::display("dialog.user.action.search_avatars");
-    let current = array(&s.features.profile.user, "").len();
-    let _ = current;
     framed(s, k, Tab::Avatars, &placeholder, controls, |rows| {
         let items = rows.iter().enumerate().map(|(index, avatar)| {
             let id = field(avatar, "id");
@@ -368,7 +326,7 @@ pub(super) fn avatars(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El
             }
             let open = id.starts_with("avtr_").then(|| (Kind::Avatar, id.to_owned()));
             let key = format!("avatar-{index}-{id}");
-            entry(s, k, key, picture, false, lists::name_of(avatar), detail, marks, open)
+            entry(s, k, key, (picture, false), (lists::name_of(avatar), detail), marks, open)
         });
         grid(wide, items.collect())
     })

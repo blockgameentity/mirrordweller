@@ -12,7 +12,7 @@ use crate::ui::Confirm;
 
 pub(super) fn copy(s: &mut State, tx: &mut Tx, value: &str) {
     tx.copy(value.to_owned());
-    s.ui.toasts.success(i18n::t("ui.profile.copied", "Copied"));
+    s.ui.toasts.success(i18n::display("common.actions.copied"));
 }
 
 pub(super) fn open_link(s: &mut State, tx: &mut Tx, url: &str) {
@@ -105,6 +105,8 @@ fn local_failed(outcome: &Value) -> bool {
     field(outcome, "status") == "remoteOkLocalFailed"
 }
 
+pub(super) const SENT_REQUEST: &str = "Send Friend Request";
+
 fn friend_request(s: &mut State, action: Request, tx: &mut Tx) {
     let id = s.features.profile.id.clone();
     let name = field(&s.features.profile.user, "displayName").to_owned();
@@ -184,6 +186,9 @@ fn friend_request(s: &mut State, action: Request, tx: &mut Tx) {
             }
             Outcome::Done { local_failed } => {
                 settle(s, action);
+                if action == Request::Send {
+                    super::prefs::record(s, SENT_REQUEST);
+                }
                 if local_failed {
                     s.ui.toasts.info(i18n::display(
                         "dialog.user.toast.applied_on_vrchat_but_local_update_failed",

@@ -1,24 +1,33 @@
 //! My instance: the live table of the players in it.
 
+mod circles;
+mod demo;
+mod demo_looks;
 mod groups;
 mod header;
 mod layout;
 pub mod load;
 mod model;
 mod mutual;
+mod preview;
 mod rows;
 mod table;
 #[cfg(test)]
 mod tests;
 pub mod view;
 
-/// The web's `src/features/people/colour.rs`, which its feature keeps private.
-#[path = "../../people/colour.rs"]
-mod colour;
+pub use demo::demo;
+
+use crate::features::people::colour;
+
+/// Asking about strangers is running, so the mutual graph must not fetch.
+pub fn room_scan_running(s: &App) -> bool {
+    s.features.now.players.scan.running()
+}
+
 
 use std::collections::{HashMap, HashSet};
 
-use rune::PointerPress;
 use rune::TextEdit;
 use serde_json::Value;
 
@@ -48,11 +57,11 @@ pub struct State {
     pub scope: Option<Scope>,
     pub query: TextEdit,
     pub layout: layout::Keep,
-    pub menu: Option<(String, PointerPress)>,
     pub groups: groups::Roles,
     pub scan: mutual::Scan,
     pub description_open: bool,
     pub preview: Option<String>,
+    pub zoom: preview::Zoom,
 }
 
 /// A new instance: nothing typed or looked up for the last one carries over.

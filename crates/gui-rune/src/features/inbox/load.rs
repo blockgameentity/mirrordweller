@@ -25,12 +25,15 @@ pub(super) fn recount(s: &mut State) {
         inbox.rows.iter().map(Note).filter(|n| n.unseen(now)).map(Note::id).collect();
     s.notification_unseen = unseen.len();
     inbox.new_here.extend(unseen);
+    if s.notification_unseen == 0 {
+        s.notified_keys.retain(|key| key != "notification");
+    }
 }
 
 pub(super) fn preferences(s: &mut State) {
     s.backend.blocking(
         "config_list_values",
-        |host| config::read(host),
+        config::read,
         |s, result, _tx| {
             let Ok(rows) = result else { return };
             let inbox = &mut s.features.inbox;
@@ -131,9 +134,25 @@ pub(super) fn projection(s: &mut State, payload: &Value) {
     let rows = &mut s.features.inbox.rows;
     store::expire(rows, &ids("expiredIds"));
     store::mark_seen(rows, &ids("seenIds"));
+    let scrolled = s.features.inbox.scroll.0.get() > super::view::SCROLLED;
+    let mut notify = false;
     for upsert in payload["upserts"].as_array().into_iter().flatten() {
+        let notification = &upsert["notification"];
+        let id = Note(notification).id();
+        let new = !rows.iter().any(|row| Note(row).id() == id);
+        if new && scrolled {
+            s.features.inbox.held.insert(id.clone());
+        }
         let defaults = Some(upsert["insertDefaults"].clone());
-        store::upsert(rows, upsert["notification"].clone(), defaults);
+        store::upsert(rows, notification.clone(), defaults);
+        if upsert["notifyMenu"] == true {
+            // A new-style notification already read elsewhere does not ask for attention.
+            let row = rows.iter().map(Note).find(|row| row.id() == id);
+            notify |= row.is_some_and(|row| row.version() != 2 || row.0["seen"] == false);
+        }
+    }
+    if notify && !s.notified_keys.iter().any(|key| key == "notification") {
+        s.notified_keys.push("notification".into());
     }
     recount(s);
     pictures(s);
@@ -147,7 +166,7 @@ fn pictures(s: &mut State) {
         if wanted.len() >= PICTURE_LOOKUPS {
             break;
         }
-        let group = note.from_group();
+        let group = note.is_from_group();
         let id = if group { note.group_id() } else { note.sender_id() };
         let known = id.is_empty()
             || !note.picture().is_empty()

@@ -36,8 +36,7 @@ pub(super) fn labelled(
 /// A field for the four digits. Anything else typed is dropped.
 pub(super) fn digits(
     k: &Kit,
-    key: &str,
-    label: String,
+    (key, label): (&str, String),
     value: &TextEdit,
     disabled: bool,
     error: Option<&String>,

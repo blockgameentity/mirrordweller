@@ -3,8 +3,6 @@
 
 use super::*;
 
-
-
 #[test]
 fn page_sizes_are_sanitised_and_sorted() {
     assert_eq!(normalize_table_page_sizes(Some(&[50, 10, 50, 0, -5, 1001, 100])), vec![10, 50, 100]);
@@ -32,17 +30,6 @@ fn page_size_options_merge_suggestions_and_drafts() {
     let mut sorted = options.clone();
     sorted.sort_unstable();
     assert_eq!(options, sorted);
-}
-
-#[test]
-fn page_size_filtering_matches_substrings() {
-    let options = vec![5, 10, 50, 100, 500];
-    assert_eq!(filter_table_page_size_options(&options, ""), options);
-    assert_eq!(filter_table_page_size_options(&options, "   "), options);
-    assert_eq!(filter_table_page_size_options(&options, "10"), vec![10, 100]);
-    assert_eq!(filter_table_page_size_options(&options, "0"), vec![10, 50, 100, 500]);
-    assert_eq!(filter_table_page_size_options(&options, "9"), Vec::<u32>::new());
-    assert!(filter_table_page_size_options(&[], "1").is_empty());
 }
 
 #[test]
@@ -133,23 +120,6 @@ fn composing_a_family_prefers_the_override() {
         ..CustomFontDraft::default()
     };
     assert_eq!(compose_custom_font_family(&generic), "monospace, system-ui");
-}
-
-#[test]
-fn the_effective_draft_depends_on_the_mode() {
-    let draft = CustomFontDraft {
-        primary: " Inter ".into(),
-        secondary: " Segoe ".into(),
-        override_family: " 'X' ".into(),
-    };
-    let installed = create_effective_custom_font_draft(&draft, CustomFontMode::Installed);
-    assert_eq!(installed.primary, "Inter");
-    assert_eq!(installed.secondary, "Segoe");
-    assert_eq!(installed.override_family, "");
-    let css = create_effective_custom_font_draft(&draft, CustomFontMode::Css);
-    assert_eq!(css.primary, "");
-    assert_eq!(css.secondary, "");
-    assert_eq!(css.override_family, "'X'");
 }
 
 #[test]

@@ -10,7 +10,8 @@ use super::super::kind::Kind;
 use super::super::row::Row;
 use super::super::time;
 use super::diff::{self, Mark};
-use super::sentence;
+use super::{marks, sentence};
+use crate::features::worldview::hover_card;
 use crate::searchpage::replace_bio_symbols;
 use crate::state::State;
 use crate::ui::icons;
@@ -52,17 +53,16 @@ pub fn build(s: &State, k: &Kit, item: &Row) -> El {
 
 fn place_card(s: &State, k: &Kit, item: &Row, location: &str, title: String, slot: &str) -> El {
     let parsed = crate::location::parse_location(location);
-    let thumbnail = s
-        .features
-        .feed
-        .worlds
-        .get(&parsed.world_id)
-        .map(|world| world.thumbnail.clone())
-        .unwrap_or_default();
+    let hidden = marks::restricted(s, location);
+    let world_id = if hidden { String::new() } else { parsed.world_id.clone() };
+    let thumbnail = s.features.now.info.world(&world_id).map_or_else(String::new, |world| {
+        if world.thumbnail.is_empty() { world.image.clone() } else { world.thumbnail.clone() }
+    });
+    let key = format!("{slot}-{}", item.id());
     let name = sentence::place(s, item, location);
+    let quiet = sentence::instance(s, item, location);
     let (target, world) = (location.to_owned(), name.clone());
-    row()
-        .key(format!("feed-place-{slot}-{}", item.id()))
+    let card = row()
         .role("button")
         .label(name.clone())
         .gap(8.0)
@@ -76,8 +76,18 @@ fn place_card(s: &State, k: &Kit, item: &Row, location: &str, title: String, slo
             col()
                 .gap(2.0)
                 .child(caption(k, title))
-                .child(text(name).font(k.ty.ui).color(k.c.text_base).wrap().max_w(220.0)),
+                .child(
+                    row()
+                        .gap(4.0)
+                        .items_center()
+                        .children(marks::before(s, k, location, &key))
+                        .child(text(name).font(k.ty.ui).color(k.c.text_base).wrap().max_w(220.0))
+                        .children(marks::after(s, k, location, &key)),
+                )
+                .children((!quiet.is_empty()).then(|| caption(k, quiet))),
         )
+        ;
+    hover_card(card, &format!("feed-place-{key}"), &world_id)
 }
 
 fn places(s: &State, k: &Kit, item: &Row) -> El {

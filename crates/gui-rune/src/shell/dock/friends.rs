@@ -59,7 +59,7 @@ pub fn list(s: &State, k: &Kit, only: Option<&[String]>) -> El {
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key("friends-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).virtual_rows(
+        .child(col().key("friends-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(
             count,
             44.0,
             move |_: &State, i| keys.rows.get(i).map_or_else(String::new, Row::key).into(),
@@ -76,4 +76,19 @@ pub fn list(s: &State, k: &Kit, only: Option<&[String]>) -> El {
                 })
             },
         ))
+}
+
+/// Holds the card of the friend called `name` open, for the offline scenes.
+pub(super) fn demo_hover(s: &mut State, name: &str) {
+    let found = slice::read(s, |sh| {
+        let listed = arrange(s, sh, None);
+        listed.rows.iter().find_map(|row| match row {
+            Row::Friend { id, .. } if s.store.roster.friends.get(id)?.name == name => {
+                Some((id.clone(), row.key()))
+            }
+            _ => None,
+        })
+    });
+    let Some((id, key)) = found else { return };
+    slice::edit(s, |sh| sh.hover = Some(slice::Hover { id, key, seq: 0, open: true }));
 }

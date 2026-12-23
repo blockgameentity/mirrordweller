@@ -45,6 +45,9 @@ fn apply(s: &mut State, name: &'static str, value: String) {
             host.set_game_log_persistence_disabled(on).map_err(|error| error.to_string())
         }),
         "feedPersistenceDisabled" => {
+            if on {
+                crate::features::feed::forget_live(s);
+            }
             command(s, name, value, "appFeedPersistenceSetDisabled", move |host| {
                 host.local_data()
                     .set_feed_persistence_disabled(on)
@@ -122,7 +125,8 @@ pub fn restart_pending(s: &mut State) {
 }
 
 fn language(s: &mut State, value: String) {
-    save_then(s, vec![("appLanguage".to_owned(), value)], |s, _tx| {
+    save_then(s, vec![("appLanguage".to_owned(), value)], |s, tx| {
+        custom::fonts::apply(s, tx);
         s.ui.toasts.success(i18n::display("common.settings_saved"));
     });
 }

@@ -15,13 +15,7 @@ use crate::ui::section;
 const DEVELOPER: &str = "usr_63f57413-1470-4703-b655-50b7c0845414";
 
 pub(super) fn platform_name(user: &Value) -> String {
-    match first(user, &["$platform", "last_platform", "platform"]) {
-        "standalonewindows" | "pc" => "PC".to_owned(),
-        "android" => "Android".to_owned(),
-        "ios" => "iOS".to_owned(),
-        other if other == "web" || other.is_empty() => String::new(),
-        other => other.to_owned(),
-    }
+    crate::ui::people::platform_name(first(user, &["$platform", "last_platform", "platform"]))
 }
 
 /// The languages in their tags, by name where the app knows one.
@@ -73,11 +67,16 @@ pub(super) fn identity(s: &State, k: &Kit) -> El {
             "Discord",
             &label,
             Some(Box::new(move |s: &mut State, _tx| {
-                if let Err(error) =
-                    vrcx_0_host_desktop::shell_actions::open_discord_profile(&discord)
-                {
-                    s.ui.toasts.error(error.to_string());
-                }
+                let discord = discord.clone();
+                s.backend.blocking(
+                    "open_discord_profile",
+                    move |_| vrcx_0_host_desktop::shell_actions::open_discord_profile(&discord),
+                    |s, opened, _| {
+                        if let Err(error) = opened {
+                            s.ui.toasts.error(error);
+                        }
+                    },
+                );
             })),
         ));
     }
@@ -113,24 +112,24 @@ pub(super) fn identity(s: &State, k: &Kit) -> El {
     if field(user, "ageVerificationStatus") == "18+" {
         marks.push("18+".to_owned());
     } else if flag(user, "ageVerified") {
-        marks.push(i18n::t("ui.profile.age_verified", "Age verified"));
+        marks.push(i18n::display("dialog.user.label.age_verified"));
     }
     if flag(user, "isEconomyCreator") {
-        marks.push(i18n::t("ui.profile.creator", "Creator"));
+        marks.push(i18n::display("dialog.user.label.economy_creator"));
     }
     let friend_number = match number(user, "$friendNumber") {
         0 => number(user, "friendNumber"),
         found => found,
     };
     if friend_number > 0 && is_friend(s) {
-        marks.push(format!("{} #{friend_number}", i18n::t("ui.profile.friend", "Friend")));
+        marks.push(format!("{} #{friend_number}", i18n::display("common.affinity.friend")));
     }
     if !marks.is_empty() {
         parts.push(row().w_full().px(12.0).py(4.0).child(
             text(marks.join(" · ")).font(k.ty.small).color(k.c.text_muted).wrap(),
         ));
     }
-    section(k, &i18n::t("ui.profile.details", "Details"), parts)
+    section(k, &i18n::display("dialog.avatar.info.sections.details"), parts)
 }
 
 fn badge(s: &State, k: &Kit, index: usize, value: &Value) -> El {
@@ -142,7 +141,7 @@ fn badge(s: &State, k: &Kit, index: usize, value: &Value) -> El {
         detail = format!("{detail}\n{assigned}");
     }
     if flag(value, "hidden") {
-        detail = format!("{detail}\n{}", i18n::t("ui.profile.badge_hidden", "Hidden"));
+        detail = format!("{detail}\n{}", i18n::display("dialog.user.badges.hidden"));
     }
     let picture = match s.ui.images.get(&s.backend, &url, 36.0) {
         Some(pixels) => el().size(36.0, 36.0).pixels_fit(&pixels, SurfaceFit::Fit),

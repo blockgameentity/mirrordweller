@@ -43,6 +43,7 @@ pub struct Scan {
     pub graph: HashMap<String, Node>,
     pub graph_loaded: bool,
     pub graph_running: bool,
+    pub circles: super::circles::Circles,
     generation: u64,
 }
 
@@ -209,13 +210,23 @@ fn person(row: &HashMap<String, Value>) -> Person {
     Person { id: text("id"), name: text("displayName"), image }
 }
 
+/// Friends the user hid from the mutual graph.
+const EXCLUDED_KEY: &str = "VRCX_MutualGraphExcludedFriends";
+
 fn load_graph(s: &mut State) {
     let me = s.store.me().to_owned();
     s.backend.blocking(
         "app__mutual_graph_snapshot_get",
-        move |host| host.local_data().mutual_graph_snapshot_get(me).map_err(|error| error.to_string()),
+        move |host| {
+            let excluded = host.storage_get(EXCLUDED_KEY).and_then(|v| serde_json::from_str::<Value>(&v).ok());
+            let snapshot = host.local_data().mutual_graph_snapshot_get(me);
+            let excluded = crate::mutual::normalize_excluded(excluded.as_ref());
+            snapshot.map(|snapshot| (snapshot, excluded)).map_err(|error| error.to_string())
+        },
         |s, result, _| match result {
-            Ok(snapshot) => {
+            Ok((snapshot, excluded)) => {
+                let name_of = |id: &str| s.store.roster.friends.get(id).map(|f| f.name.clone());
+                let circles = super::circles::Circles::new(&snapshot, name_of, &excluded);
                 let mut graph: HashMap<String, Node> = HashMap::new();
                 for link in snapshot.links {
                     graph.entry(link.friend_id).or_default().mutuals.push(link.mutual_id);
@@ -228,11 +239,30 @@ fn load_graph(s: &mut State) {
                 }
                 let scan = &mut s.features.now.players.scan;
                 scan.graph = graph;
+                scan.circles = circles;
                 scan.graph_loaded = true;
             }
             Err(error) => s.ui.toasts.error(error),
         },
     );
+}
+
+/// The friend circle to mark a player with: a friend's own, or the one most of
+/// a stranger's mutual friends are in.
+pub fn circle(s: &State, user_id: &str) -> Option<usize> {
+    let scan = &s.features.now.players.scan;
+    if s.store.roster.friends.contains_key(user_id) {
+        return scan.circles.of(user_id);
+    }
+    let list = scan.results.get(user_id)?.as_ref().ok()?;
+    scan.circles.dominant(list.iter().map(|person| person.id.as_str()))
+}
+
+/// The circles the room's matched strangers mostly come from.
+pub fn room_circles(s: &State) -> Vec<usize> {
+    let strangers = strangers(s);
+    let dominant = strangers.iter().filter_map(|id| circle(s, id));
+    s.features.now.players.scan.circles.summary(dominant)
 }
 
 pub fn graph_status(s: &mut State, payload: &Value) {

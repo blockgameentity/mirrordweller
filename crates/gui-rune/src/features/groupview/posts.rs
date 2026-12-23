@@ -51,6 +51,7 @@ fn page(s: &mut State, offset: usize, mut rows: Vec<Value>) {
                 } else {
                     s.features.groupview.posts.rows = rows;
                     s.features.groupview.posts.load = Load::Ready;
+                    name_people(s);
                 }
             }
             Err(error) => s.features.groupview.posts.load = Load::Failed(error),
@@ -82,18 +83,63 @@ fn role_names(s: &State, post: &Value) -> Vec<String> {
         .collect()
 }
 
+/// The name of `id`, when anything here knows it.
+fn known_name(s: &State, id: &str, given: &str) -> Option<String> {
+    if !given.is_empty() {
+        return Some(given.to_owned());
+    }
+    if id == s.store.me() {
+        return Some(i18n::t("ui.groupview.you", "You"));
+    }
+    let friend = s.store.roster.friends.get(id).map(|friend| friend.name.clone());
+    friend.or_else(|| s.features.groupview.names.get(id).cloned()).filter(|name| !name.is_empty())
+}
+
+/// Asks for the authors and editors of `posts` that nothing names, once each.
+pub fn name_people(s: &mut State) {
+    let gv = &s.features.groupview;
+    let posts = gv.posts.rows.iter().chain(std::iter::once(&gv.profile["announcement"]));
+    let mut missing: Vec<String> = Vec::new();
+    for post in posts {
+        for (ids, names) in [
+            (["authorId", "authorUserId"], ["authorDisplayName", "authorName"]),
+            (["editorId", "editorUserId"], ["editorDisplayName", "editorName"]),
+        ] {
+            let id = first(post, &ids);
+            if !id.is_empty()
+                && known_name(s, id, first(post, &names)).is_none()
+                && !gv.names.contains_key(id)
+                && !missing.iter().any(|it| it == id)
+            {
+                missing.push(id.to_owned());
+            }
+        }
+    }
+    for user in missing {
+        s.features.groupview.names.insert(user.clone(), String::new());
+        let (asked, generation) = (user.clone(), s.features.groupview.generation);
+        s.backend.call(
+            "group_post_author_get",
+            move |host| async move { super::api::unwrap(host.vrchat_remote().user_profile(asked, false).await) },
+            move |s, result: Result<Value, String>, _| {
+                if s.features.groupview.generation != generation {
+                    return;
+                }
+                // An unknown author is left out, so a refusal needs no message.
+                if let Ok(body) = result {
+                    s.features.groupview.names.insert(user, str_of(&body, "displayName").to_owned());
+                }
+            },
+        );
+    }
+}
+
 /// A person named by id, once their name is known.
 fn person(s: &State, k: &Kit, key: &str, prefix: &str, id: &str, known: &str) -> Option<El> {
     if id.is_empty() {
         return (!known.is_empty()).then(|| note(k, &format!("{prefix} {known}")));
     }
-    let name = if !known.is_empty() {
-        known.to_owned()
-    } else if id == s.store.me() {
-        i18n::t("ui.groupview.you", "You")
-    } else {
-        s.store.roster.friends.get(id).map_or_else(|| i18n::t("ui.groupview.profile", "Profile"), |friend| friend.name.clone())
-    };
+    let name = known_name(s, id, known)?;
     let (user, title) = (id.to_owned(), name.clone());
     let label = format!("{prefix} {name}");
     Some(button(k, key, label.trim(), ButtonVariant::Ghost, move |s, tx| {
@@ -252,7 +298,7 @@ pub fn view(s: &State, k: &Kit, pad: f32) -> El {
     match &posts.load {
         Load::Idle | Load::Loading => body = body.child(rune_kit::Spinner::new().build(k)),
         Load::Failed(error) => {
-            body = body.child(problem(k, error)).child(button(k, "post-retry", &i18n::t("ui.groupview.retry", "Try again"), ButtonVariant::Neutral, |s, _| {
+            body = body.child(problem(k, error)).child(button(k, "post-retry", &i18n::display("device_login.retry"), ButtonVariant::Neutral, |s, _| {
                 reload(s);
             }));
         }

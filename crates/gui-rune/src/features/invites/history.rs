@@ -4,8 +4,6 @@ use std::collections::HashMap;
 
 use rune::{TextEdit, Tx};
 use vrcx_0_application_game::InstanceHistoryQueryInput;
-use vrcx_0_contracts::game_log_query::{GameLogQuery, GameLogQueryOutput};
-use vrcx_0_contracts::AvatarWearSegment;
 
 use crate::backend::Host;
 use crate::entitydialog::Kind;
@@ -15,19 +13,8 @@ use crate::store::Load;
 use crate::ui::Confirm;
 
 use super::common;
-use super::history_model::{self as model, Player, PlayerEvent, Sort, Visit};
-
-#[derive(Debug, Clone, Default)]
-pub(super) struct Details {
-    pub visit: Visit,
-    pub load: Load,
-    pub players: Vec<Player>,
-    /// `(leave time, name, user id, duration)` of every stay.
-    pub rows: Vec<(i64, String, String, i64)>,
-    pub avatars: Vec<AvatarWearSegment>,
-    /// The timeline rather than the table.
-    pub timeline: bool,
-}
+use super::history_model::{Sort, Visit};
+use crate::features::worlds::visit as panel;
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct History {
@@ -40,7 +27,7 @@ pub(super) struct History {
     pub query: TextEdit,
     pub sort: Sort,
     pub descending: bool,
-    pub details: Option<Details>,
+    pub details: Option<panel::Details>,
     /// Names of creators and players who are not friends.
     pub names: HashMap<String, String>,
 }
@@ -48,7 +35,7 @@ pub(super) struct History {
 impl History {
     /// The name shown for a visit's creator.
     pub(super) fn owner_name(&self, s: &State, visit: &Visit) -> String {
-        match model::owner(visit) {
+        match visit.owner() {
             Some((true, id)) if visit.group_name.is_empty() => {
                 self.names.get(&id).cloned().unwrap_or(id)
             }
@@ -61,10 +48,6 @@ impl History {
     pub(super) fn name(&self, s: &State, user_id: &str) -> String {
         self.names.get(user_id).cloned().unwrap_or_else(|| common::name_of(s, user_id))
     }
-}
-
-fn query(host: &Host, query: GameLogQuery) -> Result<GameLogQueryOutput, String> {
-    host.local_data().game_log_query(query).map_err(|error| error.to_string())
 }
 
 fn visits(host: &Host, kind: Kind, id: String) -> Result<Vec<Visit>, String> {
@@ -157,7 +140,7 @@ pub(super) fn load(s: &mut State) {
                         .visits
                         .iter()
                         .filter(|visit| visit.group_name.is_empty())
-                        .filter_map(model::owner)
+                        .filter_map(Visit::owner)
                         .collect();
                     resolve_names(s, generation, creators);
                 }
@@ -207,102 +190,30 @@ fn resolve_names(s: &mut State, generation: u64, ids: Vec<(bool, String)>) {
     }
 }
 
-struct Loaded {
-    players: Vec<Player>,
-    rows: Vec<(i64, String, String, i64)>,
-    avatars: Vec<AvatarWearSegment>,
-}
-
-fn load_details(
-    host: &Host,
-    me: String,
-    location: String,
-    window: Option<(i64, i64)>,
-    ongoing: bool,
-) -> Result<Loaded, String> {
-    let request = GameLogQuery::PlayersFromInstanceRows { location: location.clone() };
-    let events = match query(host, request)? {
-        GameLogQueryOutput::PlayersFromInstanceRows(rows) => rows
-            .into_iter()
-            .map(|row| PlayerEvent {
-                row_id: row.row_id,
-                created_at: row.created_at,
-                name: row.display_name.trim().to_owned(),
-                user_id: row.user_id.trim().to_owned(),
-                time: row.time,
-                kind: row.r#type,
-            })
-            .collect::<Vec<_>>(),
-        _ => Vec::new(),
-    };
-    let rows = match query(host, GameLogQuery::PlayerDetailFromInstance { location })? {
-        GameLogQueryOutput::PlayerDetailFromInstance(rows) => rows
-            .into_iter()
-            .map(|row| {
-                (model::ms(&row.created_at), row.display_name, row.user_id, row.time)
-            })
-            .collect(),
-        _ => Vec::new(),
-    };
-    let mut avatars = Vec::new();
-    if let Some((start, end)) = window.filter(|_| !me.is_empty()) {
-        let end = if ongoing { chrono::Utc::now().timestamp_millis() } else { end };
-        avatars = host
-            .local_data()
-            .avatar_wear_segments(me, start, end)
-            .map_err(|error| error.to_string())?;
-        // Each lasts until the next one; the first from arrival.
-        for i in 0..avatars.len() {
-            avatars[i].ended_at_ms = avatars.get(i + 1).map_or(end, |next| next.started_at_ms);
+/// Where the shared visit panel finds the dialog's details.
+pub(super) const PLACE: panel::Place = panel::Place {
+    get: |s| s.features.invites.history.as_ref()?.details.as_ref(),
+    get_mut: |s| s.features.invites.history.as_mut()?.details.as_mut(),
+    close: |s| {
+        if let Some(history) = s.features.invites.history.as_mut() {
+            history.details = None;
         }
-        if let Some(first) = avatars.first_mut() {
-            first.started_at_ms = start;
-        }
-    }
-    Ok(Loaded { players: model::players(&events), rows, avatars })
-}
+    },
+    // A profile opens in the dock, which the dialog would cover.
+    leave: |s| s.features.invites.history = None,
+    width: |_| 720.0,
+};
 
 pub(super) fn show_details(s: &mut State, index: usize) {
-    let me = s.store.me().to_owned();
-    let here = common::current_location(s);
-    let running = s.store.connection.game_running;
     let Some(history) = s.features.invites.history.as_mut() else { return };
     let Some(visit) = history.visits.get(index).cloned() else { return };
-    let location = visit.location.clone();
-    let window = model::window(&visit);
-    let ongoing = running && here == location && window.is_some_and(|(a, b)| b <= a);
-    history.details =
-        Some(Details { visit, load: Load::Loading, ..Details::default() });
-    let generation = history.generation;
-    let wanted = location.clone();
-    s.backend.blocking(
-        "app__game_log_query",
-        move |host| load_details(host, me, location, window, ongoing),
-        move |s, result, _tx| {
-            let Some(history) = current(s, generation) else { return };
-            let Some(details) = history.details.as_mut() else { return };
-            if details.visit.location != wanted {
-                return;
-            }
-            match result {
-                Ok(loaded) => {
-                    details.load = Load::Ready;
-                    details.players = loaded.players;
-                    details.rows = loaded.rows;
-                    details.avatars = loaded.avatars;
-                    let unnamed = details
-                        .players
-                        .iter()
-                        .filter(|p| !p.user_id.is_empty())
-                        .filter(|p| p.name.is_empty() || p.name == p.user_id)
-                        .map(|p| (false, p.user_id.clone()))
-                        .collect();
-                    resolve_names(s, generation, unnamed);
-                }
-                Err(error) => details.load = Load::Failed(error),
-            }
-        },
-    );
+    let (previous, names) = (history.details.take(), history.names.clone());
+    let mut details = panel::start(s, visit, previous.as_ref());
+    details.names.extend(names);
+    if let Some(history) = s.features.invites.history.as_mut() {
+        history.details = Some(details);
+    }
+    panel::load(s, PLACE);
 }
 
 /// Asks, then removes the record of one visit.

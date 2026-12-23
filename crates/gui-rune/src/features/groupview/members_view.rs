@@ -1,6 +1,6 @@
 //! The member list: search, everyone or friends, grouped by their highest role.
 
-use rune::{El, GrowthSpec, ScrollSpec, SurfaceFit, col, el, row, text};
+use rune::{El, GrowthSpec, SurfaceFit, col, el, row, text};
 use rune_kit::{ButtonVariant, IconButton, Kit, Menu, SegmentedControl, Spinner, TextInput};
 use serde_json::Value;
 
@@ -209,6 +209,7 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mode = SegmentedControl::new(&labels, Some(usize::from(data.friends_only)))
         .label(i18n::display("dialog.group.members.header"))
         .on_pick(|s: &mut State, at, _| s.features.groupview.members.friends_only = at == 1)
+        .fit()
         .build(k)
         .key("member-view");
     let refresh = IconButton::new(&icons::REFRESH_CW)
@@ -217,7 +218,7 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .on_press(|s: &mut State| members::refresh(s))
         .build(k)
         .key("member-refresh");
-    let trigger = button(k, "member-more", &i18n::t("ui.groupview.more", "More"), ButtonVariant::Ghost, |s, _| {
+    let trigger = button(k, "member-more", &i18n::display("accessibility.more"), ButtonVariant::Ghost, |s, _| {
         s.ui.toggle("member-menu");
     });
     let loaded = data.rows.len().to_string();
@@ -263,8 +264,6 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
     let mut body = col()
         .key("group-members")
         .w_full()
-        .h_full()
-        .min_h(0.0)
         .px(pad)
         .gap(6.0)
         .child(bar(s, k, layer));
@@ -280,7 +279,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
     let list = col()
         .key("member-rows-list")
         .w_full()
-        .virtual_rows(
+        .focus_group().virtual_rows(
             count,
             44.0,
             move |_, at| std::borrow::Cow::Owned(keys.get(at).map_or_else(String::new, Line::key)),
@@ -291,10 +290,17 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
                 None => col(),
             },
         )
+        .on_visible_rows(move |s: &mut State, range| {
+            let data = &s.features.groupview.members;
+            // A failed page waits for the button rather than retrying forever.
+            let more = range.end + 8 >= count && data.error.is_empty() && data.search.text.trim().is_empty();
+            if more {
+                members::load_more(s);
+            }
+            more
+        })
         .growth(GrowthSpec::default());
-    body = body.child(
-        col().key("member-rows").w_full().grow(1.0).h(0.0).scroll(ScrollSpec::default()).child(list),
-    );
+    body = body.child(list);
     if !data.search.text.trim().is_empty() {
         let found = members::matches(data).len().to_string();
         body = body.child(note(k, &i18n::display_with("dialog.group.members.search_results", &[("count", &found)])));

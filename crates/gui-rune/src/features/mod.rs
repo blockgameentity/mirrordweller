@@ -77,9 +77,17 @@ pub fn dispatch(s: &mut State, event: &Event, tx: &mut Tx) {
     for feature in FEATURES {
         (feature.on_event)(s, event, tx);
     }
+    crate::shell::on_event(s, event, tx);
     if s.signed_in && !was_signed_in {
         settings::hydrate(s);
         let route = s.landing_route();
         crate::shell::go(s, route, tx);
     }
+}
+
+/// Whether `route`'s page is being drawn: it is the current route, or a panel of
+/// the dashboard on screen holds it. Live updates check this, not the route.
+#[must_use]
+pub fn route_on_screen(s: &State, route: Route) -> bool {
+    s.visible_route() == route || dashboard::embeds(s, route)
 }

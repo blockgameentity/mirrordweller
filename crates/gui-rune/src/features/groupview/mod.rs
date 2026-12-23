@@ -7,8 +7,8 @@ mod editor;
 mod event_form;
 mod event_form_view;
 mod event_model;
-mod events;
-mod events_model;
+pub(crate) mod events;
+pub(crate) mod events_model;
 mod events_view;
 mod gallery;
 mod gallery_view;
@@ -32,6 +32,10 @@ mod roles_view;
 mod store_tab;
 mod translate;
 mod widgets;
+mod visits;
+mod strip;
+mod rooms_view;
+mod demo;
 #[cfg(test)]
 mod tests;
 
@@ -80,7 +84,11 @@ pub struct Slice {
     pub store: store_tab::Store,
     pub collections: Vec<menu::Collection>,
     pub owner_name: String,
-    pub last_visited: String,
+    /// Authors and editors looked up by id; empty while asked, or unknown.
+    pub names: std::collections::HashMap<String, String>,
+    pub visits: Vec<visits::Visit>,
+    /// How wide the tab line was drawn.
+    pub strip_width: f32,
     /// The dialog this feature has open, and what is typed into it.
     pub dialog: Option<editor::Open>,
     pub forms: editor::Forms,
@@ -92,6 +100,8 @@ impl Slice {
         self.id == id && self.generation == generation
     }
 }
+
+pub use demo::demo;
 
 pub static FEATURE: Feature = Feature {
     detail,
@@ -131,9 +141,14 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         Tab::Store => store_tab::view(s, k, pad),
         Tab::Json => info::json(s, k, pad),
     };
-    Some(
-        body.child(head::view(s, k, layer, wide, pad))
-            .child(head::tabs(s, k, pad))
-            .child(content.w_full().grow(1.0).min_h(0.0)),
-    )
+    let page = col()
+        .key("group-page")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .scroll(rune::ScrollSpec::default())
+        .child(head::view(s, k, layer, wide, pad))
+        .child(strip::build(s, k, layer, wide, pad))
+        .child(content.w_full());
+    Some(body.child(page))
 }

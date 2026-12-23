@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use rune::{Key, KeyEvent, Modifier, Tx, WheelEvent};
+use rune::{Key, KeyEvent, Mods, Tx, WheelEvent};
 
 use super::{config, slice};
 use crate::i18n;
@@ -36,12 +36,22 @@ fn hold(s: &mut State, pressed: bool) {
     );
 }
 
-/// Releasing Ctrl while something else has the focus.
-pub(super) fn released(s: &mut State, ev: &KeyEvent, _tx: &mut Tx) -> bool {
-    if let Key::Modifier { modifier: Modifier::ControlLeft | Modifier::ControlRight, .. } = ev.key {
-        hide_hints(s);
+/// Every change of the held modifiers, wherever the focus is. All are released
+/// when the window loses focus, so none can stick.
+pub fn modifiers_changed(s: &mut State, mods: Mods, _tx: &mut Tx) {
+    let ctrl_changed = slice::edit(s, |sh| {
+        sh.shift_held = mods.shift;
+        std::mem::replace(&mut sh.ctrl_down, mods.cmd) != mods.cmd
+    });
+    if ctrl_changed {
+        hold(s, mods.cmd);
     }
-    false
+}
+
+/// Whether Shift is down. It skips the question before a delete.
+#[must_use]
+pub fn shift_held(s: &State) -> bool {
+    slice::read(s, |sh| sh.shift_held)
 }
 
 fn toast_zoom(s: &mut State) {
@@ -72,13 +82,31 @@ pub(super) fn wheel(s: &mut State, ev: WheelEvent, _tx: &mut Tx) -> bool {
     true
 }
 
-pub(super) fn handle(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if let Key::Modifier { modifier, pressed } = ev.key {
-        if matches!(modifier, Modifier::ControlLeft | Modifier::ControlRight) {
-            hold(s, pressed);
-        }
+/// The keys nothing in the window took: the shortcuts while nothing has the
+/// focus, and Escape. Menus, dialogs and text fields have had theirs by now.
+pub fn window_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if ev.key == Key::Escape && ev.mods == Mods::default() {
+        return escape(s);
+    }
+    handle(s, ev, tx)
+}
+
+/// Closes an open popover, else what the dock shows.
+fn escape(s: &mut State) -> bool {
+    if s.privacy_lock.phase.covering() {
         return false;
     }
+    if s.ui.open.take().is_some() {
+        return true;
+    }
+    let shown = s.dialog.is_open() && super::panel::visible(s);
+    if shown {
+        super::close_detail(s);
+    }
+    shown
+}
+
+pub(super) fn handle(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     hide_hints(s);
     let Some(shortcut) = shortcuts::find(ev) else {
         return false;
@@ -112,9 +140,9 @@ pub(super) fn handle(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
         "theme-safe-mode" => {
             s.theme_safe_mode = !s.theme_safe_mode;
             s.ui.toasts.info(if s.theme_safe_mode {
-                "Theme safe mode is on: community themes are ignored"
+                crate::i18n::t("ui.shell.safe_mode_on", "Theme safe mode is on: community themes are ignored")
             } else {
-                "Theme safe mode is off"
+                crate::i18n::t("ui.shell.safe_mode_off", "Theme safe mode is off")
             });
             true
         }

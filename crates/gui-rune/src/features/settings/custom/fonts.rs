@@ -5,7 +5,9 @@ use rune_kit::{Kit, TextInput};
 
 use super::{Open, dialog};
 use crate::features::settings::{change, rows, save};
-use crate::fonts::{APP_CJK_FONT_PACK_DEFAULT_KEY, APP_CJK_FONT_PACKS, APP_FONT_CONFIG, css_name};
+use crate::fonts::{
+    APP_CJK_FONT_PACK_DEFAULT_KEY, APP_CJK_FONT_PACKS, APP_FONT_CONFIG, BACKUP_FAMILIES, css_name,
+};
 use crate::i18n;
 use crate::settingsvalues::{
     CustomFontDraft, FontPrefs, compose_custom_font_family, create_custom_font_draft_from_prefs,
@@ -51,17 +53,39 @@ pub fn family_stack(key: &str, custom: &str, cjk: &str) -> String {
             stack.push_str(pack);
         }
     }
-    stack.push_str(", system-ui, sans-serif");
+    stack.push_str(", ");
+    stack.push_str(BACKUP_FAMILIES);
     stack
+}
+
+/// Languages for which the CJK font can be chosen; others take the system's.
+fn chooses_cjk(language: &str) -> bool {
+    matches!(language, "ja" | "ko" | "zh-CN" | "zh-TW")
+}
+
+/// Geist ships with the app, Inter is built into Rune, and the system's own and
+/// a typed one need no file. The rest are offered only when installed.
+fn available(key: &str, installed: &[String]) -> bool {
+    matches!(key, "geist" | "inter" | "system_ui" | "custom")
+        || installed.iter().any(|family| family.eq_ignore_ascii_case(&label_of(key)))
+}
+
+/// The stored choice, or Geist when its font is not on this computer.
+fn effective(stored: &str, installed: &[String]) -> String {
+    if available(stored, installed) { stored.to_owned() } else { "geist".to_owned() }
 }
 
 /// Puts the stored font on the window.
 pub fn apply(s: &State, tx: &mut Tx) {
     let prefs = &s.features.settings.prefs;
     let stack = family_stack(
-        &prefs.str("VRCX_fontFamily"),
+        &effective(&prefs.str("VRCX_fontFamily"), &s.features.settings.custom.font.installed),
         &prefs.str("customFontFamily"),
-        &prefs.str("VRCX_cjkFontPack"),
+        &if chooses_cjk(&prefs.str("appLanguage")) {
+            prefs.str("VRCX_cjkFontPack")
+        } else {
+            "system".to_owned()
+        },
     );
     tx.set_font_families(stack, MONO);
 }
@@ -78,9 +102,11 @@ fn choose_family(s: &mut State, key: String, tx: &mut Tx) {
 #[must_use]
 pub fn controls(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let prefs = &s.features.settings.prefs;
-    let family = prefs.str("VRCX_fontFamily");
+    let installed = &s.features.settings.custom.font.installed;
+    let family = effective(&prefs.str("VRCX_fontFamily"), installed);
     let families = APP_FONT_CONFIG
         .iter()
+        .filter(|font| available(font.key, installed))
         .map(|font| (font.key.to_owned(), label_of(font.key)))
         .collect();
     let packs = APP_CJK_FONT_PACKS
@@ -98,18 +124,15 @@ pub fn controls(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let cjk = i18n::t("ui.settings.cjk_font", "CJK font");
     let cjk_current = prefs.raw("VRCX_cjkFontPack").unwrap_or(APP_CJK_FONT_PACK_DEFAULT_KEY);
     let main = rows::select(k, s, layer, "font-family", &label, families, &family, choose_family);
-    let pack = rows::select(k, s, layer, "cjk-font", &cjk, packs, cjk_current, |s, key, tx| {
+    let shows_cjk = family != "custom" && chooses_cjk(&prefs.str("appLanguage"));
+    let pack = shows_cjk.then(|| rows::select(k, s, layer, "cjk-font", &cjk, packs, cjk_current, |s, key, tx| {
         change::set(s, "VRCX_cjkFontPack", key, tx);
-        // Choosing a CJK pack leaves a hand-written stack behind.
-        if s.features.settings.prefs.str("VRCX_fontFamily") == "custom" {
-            change::set(s, "VRCX_fontFamily", "geist".to_owned(), tx);
-        }
         apply(s, tx);
-    });
+    }));
     let edit = (family == "custom").then(|| {
         rows::button(k, "font-edit", &i18n::display("common.actions.configure"), |s, _tx| open(s))
     });
-    col().gap(6.0).items_end().child(main).child(pack).children(edit)
+    col().gap(6.0).items_end().child(main).children(pack).children(edit)
 }
 
 pub fn open(s: &mut State) {
@@ -229,4 +252,19 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     body.push(rows::button(k, "font-save", &i18n::display("common.actions.save"), save_custom));
     let title = i18n::display("view.settings.appearance.appearance.font_family");
     dialog(k, layer, "settings-font", title, 460.0, body);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::effective;
+
+    #[test]
+    fn a_font_that_is_not_installed_falls_back_to_geist() {
+        let installed = ["noto sans".to_owned()];
+        assert_eq!(effective("noto_sans", &installed), "noto_sans");
+        assert_eq!(effective("nunito_sans", &installed), "geist");
+        assert_eq!(effective("inter", &[]), "inter");
+        assert_eq!(effective("custom", &[]), "custom");
+        assert_eq!(effective("", &[]), "geist");
+    }
 }

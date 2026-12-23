@@ -259,8 +259,12 @@ fn install(s: &mut State, which: McpInstallClient) {
         move |host| async move {
             let url =
                 host.mcp().client_install_url(which).await.map_err(|error| error.to_string())?;
-            vrcx_0_host_desktop::shell_actions::open_secret_uri(&url)
-                .map_err(|error| error.to_string())
+            tokio::task::spawn_blocking(move || {
+                vrcx_0_host_desktop::shell_actions::open_secret_uri(&url)
+            })
+            .await
+            .map_err(|error| error.to_string())?
+            .map_err(|error| error.to_string())
         },
         |s, result, _tx| {
             if let Err(error) = result {

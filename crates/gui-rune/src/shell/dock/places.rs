@@ -4,10 +4,10 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use vrcx_0_runtime_host_desktop::local_data::WorldGetInput;
 
+use crate::features::now::info;
 use crate::location::parse_location;
-use crate::shell::slice::{self, Population, WorldInfo};
+use crate::shell::slice::{self, Population};
 use crate::state::State;
 
 /// Lookups started per tick, so a roster of hundreds does not burst the API.
@@ -61,40 +61,19 @@ fn wanted(s: &State) -> Vec<String> {
     out
 }
 
+/// The names come from the cache the Now page keeps, a few new worlds at a time.
 fn worlds(s: &mut State, locations: &[String]) {
-    let missing: Vec<String> = slice::read(s, |sh| {
-        let mut ids = HashSet::new();
-        locations
-            .iter()
-            .map(|tag| parse_location(tag).world_id)
-            .filter(|id| !id.is_empty() && !sh.asked_worlds.contains(id) && ids.insert(id.clone()))
-            .take(PER_TICK)
-            .collect()
-    });
-    for id in missing {
-        slice::edit(s, |sh| sh.asked_worlds.insert(id.clone()));
-        let requested = id.clone();
-        s.backend.call(
-            "app__world_get",
-            move |host| async move {
-                host.local_data()
-                    .world_get(WorldGetInput { world_id: requested, force: false, full: false })
-                    .await
-            },
-            move |s, result, _tx| {
-                let Ok(response) = result else { return };
-                let Some(world) = parsed_body(&response.data) else { return };
-                let text = |key: &str| {
-                    world.get(key).and_then(Value::as_str).unwrap_or_default().to_owned()
-                };
-                let info = WorldInfo {
-                    name: text("name"),
-                    capacity: world.get("capacity").and_then(Value::as_u64).unwrap_or_default(),
-                };
-                slice::edit(s, |sh| sh.worlds.insert(id, info));
-            },
-        );
-    }
+    let mut seen = HashSet::new();
+    let missing: Vec<&str> = locations
+        .iter()
+        .filter(|tag| {
+            let id = parse_location(tag).world_id;
+            !id.is_empty() && !s.features.now.info.worlds.contains_key(&id) && seen.insert(id)
+        })
+        .map(String::as_str)
+        .take(PER_TICK)
+        .collect();
+    info::want_worlds(s, missing);
 }
 
 fn population(s: &mut State, locations: &[String]) {
@@ -125,6 +104,7 @@ fn population(s: &mut State, locations: &[String]) {
                     return;
                 }
                 let Some(instance) = parsed_body(&response.data) else { return };
+                s.store.closed.learn(&instance);
                 let number = |key: &str| instance.get(key).and_then(Value::as_u64);
                 let population = Population {
                     users: number("userCount").or_else(|| number("n_users")),

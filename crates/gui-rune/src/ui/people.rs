@@ -29,6 +29,7 @@ pub fn avatar(s: &State, k: &Kit, friend: &Friend, size: f32) -> El {
     let dot = (size * 0.3).clamp(8.0, 14.0);
     // On the website the dot is hollow: the person is there, but not in a world.
     let (fill, ring) = match friend.presence {
+        _ if friend.leaving => (status_color("offline"), k.c.page),
         Presence::InGame(_) => (status_color(&friend.status), k.c.page),
         Presence::Website => (k.c.page, status_color(&friend.status)),
         Presence::Offline => (Color::TRANSPARENT, Color::TRANSPARENT),
@@ -86,4 +87,16 @@ pub fn person_chip(s: &State, k: &Kit, friend: &Friend) -> El {
         })
         .child(avatar(s, k, friend, 18.0))
         .child(text(friend.name.clone()).font(k.ty.ui_compact).color(k.c.text_base).truncate())
+}
+
+/// What VRChat calls a platform, in words. Nothing for the website.
+#[must_use]
+pub fn platform_name(platform: &str) -> String {
+    match platform {
+        "standalonewindows" | "pc" => "PC".to_owned(),
+        "android" => "Android".to_owned(),
+        "ios" => "iOS".to_owned(),
+        "web" => String::new(),
+        other => other.to_owned(),
+    }
 }

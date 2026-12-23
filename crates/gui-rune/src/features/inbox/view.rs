@@ -1,29 +1,28 @@
 //! The page: the filter bar, what needs an answer, then the rest by day.
 
-use rune::{El, ScrollSpec, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, Kit, SegmentedControl, Spinner, TextInput};
+use rune::{El, ScrollPos, ScrollSpec, col, el, row, text};
+use rune_kit::{Button, ButtonVariant, Kit};
 
-use crate::features::invites::config;
 use crate::i18n;
 use crate::notifications::{self as rules, Fold};
 use crate::state::State;
 use crate::ui::{self, icons};
 
-use super::model::{Note, SECTIONS, wants_answer};
+use super::bar::{bar, clear, filtered, type_panel};
+use super::model::{Note, wants_answer};
 use super::parts::clock;
 use super::row::{item, line};
 use super::{Quick, load, ops};
 
-const STEP: usize = 50;
+pub(super) const STEP: usize = 50;
+/// How far down the list counts as scrolled away from the top.
+pub(super) const SCROLLED: f32 = 8.0;
 
-fn quick_match(note: Note, quick: Quick, now: i64) -> bool {
+pub(super) fn quick_match(note: Note, quick: Quick, me: &str, now: i64) -> bool {
     match quick {
         Quick::All => true,
         Quick::Unread => note.unseen(now),
-        Quick::Action => {
-            rules::lifecycle_bucket(Some(&note.kind())) == rules::Bucket::Action
-                && !note.expired(now)
-        }
+        Quick::Action => needs_answer(note, me, now),
     }
 }
 
@@ -35,165 +34,17 @@ pub(super) fn typed(s: &State) -> Vec<Note<'_>> {
         .iter()
         .map(Note)
         .filter(|note| inbox.types.is_empty() || inbox.types.contains(&note.kind()))
-        .filter(|note| note.matches(&inbox.query.text))
+        .filter(|note| note.matches(&inbox.query.text) && !inbox.held.contains(&note.id()))
         .collect()
 }
 
-/// Whether a row belongs to the first part.
+/// Whether a row waits for the user: the first part of the list and the "Needs
+/// Action" filter both go by this.
 pub(super) fn needs_answer(note: Note, me: &str, now: i64) -> bool {
     let kind = note.kind();
     (wants_answer(&kind) || kind == "group.queueReady")
         && note.sender_id() != me
         && !note.expired(now)
-}
-
-fn save(s: &mut State, key: &'static str, value: String) {
-    config::save(s, key, value);
-}
-
-fn set_types(s: &mut State, types: Vec<String>) {
-    let value = serde_json::Value::from(types.clone()).to_string();
-    s.features.inbox.types = types;
-    s.features.inbox.more = 0;
-    save(s, "VRCX_notificationTableFilters", value);
-}
-
-fn set_quick(s: &mut State, quick: Quick) {
-    s.features.inbox.quick = quick;
-    s.features.inbox.more = 0;
-    save(s, "VRCX_notificationQuickFilter", quick.key().to_owned());
-}
-
-fn filtered(s: &State) -> bool {
-    let inbox = &s.features.inbox;
-    !inbox.types.is_empty() || inbox.quick != Quick::All || !inbox.query.text.trim().is_empty()
-}
-
-fn clear(s: &mut State) {
-    s.features.inbox.query = rune::TextEdit::default();
-    set_quick(s, Quick::All);
-    set_types(s, Vec::new());
-}
-
-fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
-    let inbox = &s.features.inbox;
-    let count = |quick| all.iter().filter(|n| quick_match(**n, quick, now)).count();
-    let labels = [
-        i18n::display("view.notification.feed.all"),
-        format!(
-            "{} {}",
-            i18n::display("side_panel.notification_center.group_action"),
-            count(Quick::Action)
-        ),
-        format!("{} {}", i18n::display("view.notification.feed.unread"), count(Quick::Unread)),
-    ];
-    let quick = Quick::ALL.iter().position(|q| *q == inbox.quick);
-    let mut types = i18n::t("ui.inbox.types", "Types");
-    if !inbox.types.is_empty() {
-        types = format!("{types} {}", inbox.types.len());
-    }
-    let mut top = vec![
-        SegmentedControl::new(&labels, quick)
-            .label(i18n::t("ui.inbox.show", "Show"))
-            .fit()
-            .on_pick(|s: &mut State, i, _tx| set_quick(s, Quick::ALL[i.min(2)]))
-            .build(k)
-            .key("quick"),
-        ui::chip(k, "types", &types, inbox.types_open || !inbox.types.is_empty(), |s, _tx| {
-            s.features.inbox.types_open = !s.features.inbox.types_open;
-        }),
-    ];
-    let mut under = vec![
-        TextInput::new(&inbox.query)
-            .label(i18n::display("common.actions.search"))
-            .placeholder(i18n::display("common.actions.search"))
-            .leading_icon(&icons::SEARCH)
-            .on_edit(|s: &mut State| &mut s.features.inbox.query)
-            .build(k)
-            .key("search")
-            .grow(1.0),
-    ];
-    if filtered(s) {
-        under.push(
-            Button::new(i18n::display("common.actions.clear"))
-                .variant(ButtonVariant::Ghost)
-                .control_size(ControlSize::Small)
-                .on_press(clear)
-                .build(k)
-                .key("clear"),
-        );
-    }
-    let views = [i18n::t("ui.inbox.list", "List"), i18n::t("ui.inbox.table", "Table")];
-    under.push(
-        SegmentedControl::new(&views, Some(usize::from(inbox.table)))
-            .label(i18n::t("ui.inbox.view", "View"))
-            .fit()
-            .on_pick(|s: &mut State, i, _tx| {
-                s.features.inbox.table = i == 1;
-                save(s, "VRCX_notificationView", if i == 1 { "table" } else { "list" }.to_owned());
-            })
-            .build(k)
-            .key("view"),
-    );
-    top.push(rune::spacer());
-    let refresh = i18n::display("view.notification.refresh_tooltip");
-    top.push(
-        IconButton::new(&icons::REFRESH_CW)
-            .label(refresh.clone())
-            .help(refresh)
-            .on_press(load::refresh)
-            .build(k)
-            .key("refresh"),
-    );
-    match inbox.progress {
-        Some((done, total)) => {
-            top.push(Spinner::new().build(k));
-            top.push(text(format!("{done} / {total}")).font(k.ty.small).color(k.c.text_muted));
-        }
-        None => {
-            let label = i18n::display("side_panel.notification_center.mark_all_read");
-            top.push(
-                IconButton::new(&icons::CHECK_CHECK)
-                    .label(label.clone())
-                    .help(label)
-                    .disabled(ops::markable(s).is_empty())
-                    .on_press(ops::mark_all)
-                    .build(k)
-                    .key("mark-all"),
-            );
-        }
-    }
-    col().w_full().child(ui::filter_bar(top).pb(6.0)).child(ui::filter_bar(under).key("filter-bar-under"))
-}
-
-/// The type chips, one line per section.
-fn type_panel(s: &State, k: &Kit) -> El {
-    let active = &s.features.inbox.types;
-    let mut panel = col().key("type-panel").w_full().px(20.0).pb(12.0).gap(6.0);
-    for (section, types) in SECTIONS {
-        let chips: Vec<El> = types
-            .iter()
-            .map(|kind| {
-                let kind: &'static str = kind;
-                let on = active.iter().any(|it| it == kind);
-                ui::chip(k, kind, &ops::type_label(kind), on, move |s, _tx| {
-                    let mut types = s.features.inbox.types.clone();
-                    match types.iter().position(|it| it == kind) {
-                        Some(index) => {
-                            types.remove(index);
-                        }
-                        None => types.push(kind.to_owned()),
-                    }
-                    set_types(s, types);
-                })
-            })
-            .collect();
-        let title = i18n::display(&format!("view.notification.feed.section.{section}"));
-        panel = panel
-            .child(text(title).font(k.ty.small_medium).color(k.c.text_faint))
-            .child(row().w_full().gap(6.0).flex_wrap().children(chips));
-    }
-    panel
 }
 
 fn heading(k: &Kit, key: String, title: String) -> El {
@@ -322,7 +173,7 @@ fn nothing(s: &State, k: &Kit) -> El {
 fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
     let inbox = &s.features.inbox;
     let shown: Vec<Note> =
-        all.iter().copied().filter(|n| quick_match(*n, inbox.quick, now)).collect();
+        all.iter().copied().filter(|n| quick_match(*n, inbox.quick, s.store.me(), now)).collect();
     if shown.is_empty() {
         return nothing(s, k);
     }
@@ -353,7 +204,7 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
     if older > limit {
         column = column.child(
             el().key("more-row").w_full().pt(8.0).center().child(
-                Button::new(i18n::t("ui.inbox.show_more", "Show more"))
+                Button::new(i18n::display("dialog.group.posts.expand"))
                     .variant(ButtonVariant::Ghost)
                     .on_press(|s: &mut State| s.features.inbox.more += 1)
                     .build(k)
@@ -361,7 +212,24 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
             ),
         );
     }
-    col().key("inbox-scroll").w_full().scroll(ScrollSpec::default()).child(column)
+    let at = inbox.scroll.0.clone();
+    let now_at = inbox.scroll.0.clone();
+    // Back at the top by hand, the rows held back come in.
+    let column = column.on_layout_tx(move |s: &mut State, _, tx| {
+        if s.features.inbox.held.is_empty() || now_at.get() > SCROLLED {
+            tx.live_only();
+        } else {
+            s.features.inbox.held.clear();
+        }
+    });
+    col()
+        .key("inbox-scroll")
+        .w_full()
+        .scroll(ScrollSpec::default())
+        .on_scroll_offset(move |position: ScrollPos| {
+            at.set(position.offset[1]);
+        })
+        .child(column)
 }
 
 pub(super) fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {

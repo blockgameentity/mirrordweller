@@ -125,7 +125,7 @@ pub(super) fn cooldown(updated_at: &str, now: DateTime<Utc>) -> Option<String> {
     let left = updated.with_timezone(&Utc) + chrono::Duration::hours(1) - now;
     (left.num_milliseconds() > 0).then(|| {
         let minutes = (left.num_milliseconds() + 59_999) / 60_000;
-        format!("{minutes}m")
+        crate::i18n::duration::text(minutes * 60_000)
     })
 }
 
