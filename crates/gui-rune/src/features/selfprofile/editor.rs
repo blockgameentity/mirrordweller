@@ -189,7 +189,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let scroll = col()
         .key(format!("editor-scroll-{tab:?}"))
         .w_full()
-        .h(380.0)
+        .h(540.0)
         .shrink()
         .min_h(0.0)
         .scroll(rune::ScrollSpec::default())

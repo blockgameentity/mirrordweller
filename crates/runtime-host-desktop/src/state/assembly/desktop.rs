@@ -17,7 +17,6 @@ use vrcx_0_integration_api::{
 
 use crate::background_image::HostBackgroundImageFileResolver;
 use crate::desktop_widget::DesktopWidget;
-use crate::feed_logger::DesktopFeedLoggerRuntime;
 use crate::integration_api::{
     start_integration_api_input_task, DesktopIntegrationApiConfigStore,
     DesktopIntegrationApiRuntime, IntegrationApiEnrichmentRequest,
@@ -126,18 +125,6 @@ pub(crate) fn build_desktop_runtime(
         session: context.session().clone(),
         app_version: build.app_version.clone(),
     });
-    let feed_logger = Arc::new(
-        DesktopFeedLoggerRuntime::new(
-            Arc::clone(builder.database()),
-            context.config_store(),
-            Arc::clone(context.world_cache()),
-            context.file_cache().clone(),
-            context.event_bus().clone(),
-            context.auth_scope().clone(),
-            context.auth_credentials_shared(),
-        )
-        .for_app_version(&build.app_version),
-    );
     let app_update = AppUpdateRuntime::new(AppUpdateRuntimeDeps {
         release_catalog: Arc::new(vrcx_0_outbound_adapters::GitHubReleaseCatalogAdapter::new(
             Arc::clone(builder.web_client()),
@@ -180,7 +167,6 @@ pub(crate) fn build_desktop_runtime(
         desktop_widget,
         app_update,
         telemetry,
-        feed_logger,
         background_image,
         community_theme,
         integration_api: Arc::clone(&wiring.integration_api_input.runtime),

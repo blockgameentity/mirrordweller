@@ -148,7 +148,7 @@ fn arrows_move_enter_opens_and_escape_and_ctrl_k_close() {
 
 #[test]
 fn each_page_is_listed_once_and_no_setting_is_just_enable() {
-    let all = super::catalog::build(&State::default());
+    let all = super::catalog::build();
     let pages: Vec<_> = all.iter().map(|entry| &entry.item.target).collect();
     for tool in ["vrchat-log", "chatbox", "gallery"] {
         assert!(!pages.iter().any(|it| matches!(it, super::model::Target::Tool(key) if *key == tool)));

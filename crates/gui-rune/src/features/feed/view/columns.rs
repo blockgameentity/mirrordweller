@@ -182,7 +182,7 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
         .key(format!("feed-column-rows-{id}"))
         .w_full()
         .px(4.0)
-        .focus_group().virtual_rows(
+        .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
             count,
             density.row_height,
             move |s: &State, index| {

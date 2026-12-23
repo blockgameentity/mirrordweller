@@ -33,6 +33,23 @@ pub fn head_count(s: &State, sh: &Shell, tag: &str) -> Option<String> {
     Some(if capacity > 0 { format!("{users}/{capacity}") } else { users.to_string() })
 }
 
+/// Who may enter, the region and, when wanted, the instance's own name.
+#[must_use]
+pub fn entry(sh: &Shell, tag: &str) -> Vec<String> {
+    let parsed = parse_location(tag);
+    if parsed.instance_id.is_empty() {
+        return Vec::new();
+    }
+    let mut parts = vec![access(tag)];
+    if !parsed.region.is_empty() {
+        parts.push(parsed.region.to_uppercase());
+    }
+    if sh.prefs.show_instance_id && !parsed.instance_name.is_empty() {
+        parts.push(format!("#{}", parsed.instance_name));
+    }
+    parts
+}
+
 /// One line for a location tag: world, access, who is in and whether it closed.
 #[must_use]
 pub fn place(s: &State, sh: &Shell, tag: &str) -> String {
@@ -47,15 +64,7 @@ pub fn place(s: &State, sh: &Shell, tag: &str) -> String {
         return i18n::display("dialog.user.info.instance_age_restricted");
     }
     let mut parts = vec![world_name(s, tag)];
-    if !parsed.instance_id.is_empty() {
-        parts.push(access(tag));
-        if !parsed.region.is_empty() {
-            parts.push(parsed.region.to_uppercase());
-        }
-        if sh.prefs.show_instance_id && !parsed.instance_name.is_empty() {
-            parts.push(format!("#{}", parsed.instance_name));
-        }
-    }
+    parts.extend(entry(sh, tag));
     parts.extend(head_count(s, sh, tag));
     if sh.population.get(tag).is_some_and(|p| p.closed) {
         parts.push(i18n::display("dialog.user.info.instance_closed"));

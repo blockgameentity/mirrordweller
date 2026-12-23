@@ -36,6 +36,8 @@ fn first_state() -> State {
 const MIN_SIZE: (f32, f32) = (320.0, 240.0);
 
 fn main() {
+    // Before the first thread starts.
+    vrcx_0_host_desktop::memory::keep_small();
     rune::text::add_font(fonts::GEIST);
     rune::set_labels(vrcx_0_gui_rune::ui::rune_words::words);
     // The title bar, taskbar and Alt+Tab on Windows; elsewhere the package names the icon.

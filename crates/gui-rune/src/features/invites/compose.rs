@@ -80,7 +80,7 @@ pub(super) fn attach(_: &mut State, tx: &mut Tx) {
         title: i18n::display("dialog.invite_message.attach_image"),
         ..FileDialogOptions::default()
     }
-    .filter(&crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
+    .filter(crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
     tx.pick_file(options, |s: &mut State, result, _tx| {
         let Some(compose) = s.features.invites.compose.as_mut() else { return };
         match result {

@@ -13,6 +13,9 @@ use crate::{i18n, ui};
 
 const PEOPLE_SHOWN: usize = 50;
 
+/// The narrowest page whose search and filters share a line.
+const ONE_LINE: f32 = 1240.0;
+
 pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     if s.features.feed.prefs.view == View::Columns {
         return Vec::new();
@@ -41,14 +44,9 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let search = field
         .build(k)
         .key("feed-search");
-    let first = ui::filter_bar([
-        search.grow(1.0).w(0.0).max_w(360.0),
-        people(s, k, layer),
-        dates::button(s, k, layer),
-        spacer(),
-    ])
-    .key("feed-search-bar")
-    .pb(8.0);
+    let one_line = crate::shell::page_width(s) >= ONE_LINE;
+    let search = if one_line { search.w(260.0) } else { search.grow(1.0).w(0.0).max_w(360.0) };
+    let first = [search, people(s, k, layer), dates::button(s, k, layer)];
     let mut chips = Vec::new();
     if feed.scoped.is_empty() {
         let label = i18n::display("view.feed.toolbar.grouped_friends_only");
@@ -65,7 +63,15 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         let key = format!("feed-chip-{}", kind.key());
         chips.push(ui::chip(k, &key, &kind.label(), on, move |s, _| control::toggle_kind(s, kind)));
     }
-    let mut out = vec![first, ui::filter_bar(chips).key("feed-chips").flex_wrap().pb(8.0)];
+    let mut out = if one_line {
+        let chips = row().key("feed-chips").pl(8.0).gap(6.0).items_center().children(chips);
+        vec![ui::filter_bar(first.into_iter().chain([chips])).key("feed-search-bar").pb(8.0)]
+    } else {
+        vec![
+            ui::filter_bar(first.into_iter().chain([spacer()])).key("feed-search-bar").pb(8.0),
+            ui::filter_bar(chips).key("feed-chips").flex_wrap().pb(8.0),
+        ]
+    };
     if !feed.scoped.is_empty() {
         out.push(scoped(s, k));
     }

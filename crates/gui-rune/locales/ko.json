@@ -121,195 +121,6 @@
         "clear_failed": "조회 기록을 지우지 못했습니다.",
         "remove_failed": "기록에서 항목을 삭제하지 못했습니다."
     },
-    "assistant": {
-        "title": "소셜 AI",
-        "new_chat": "새 대화",
-        "session_group": {
-            "pinned": "고정됨",
-            "today": "오늘",
-            "yesterday": "어제",
-            "week": "지난 7일",
-            "older": "이전"
-        },
-        "session_menu": {
-            "more": "더보기",
-            "pin": "고정",
-            "unpin": "고정 해제",
-            "rename": "이름 바꾸기"
-        },
-        "session_deleted": "대화를 삭제했어요",
-        "undo": "실행 취소",
-        "sessions_empty": "아직 대화가 없습니다",
-        "composer_placeholder": "무엇이든 물어보세요. @로 친구를 언급할 수 있어요",
-        "mention": {
-            "add": "친구 언급",
-            "list": "친구"
-        },
-        "disclaimer": "답변은 VRCX-0의 로컬 기록을 바탕으로 하므로 불완전하거나 틀릴 수 있어요.",
-        "send": "보내기",
-        "stop": "중지",
-        "empty_title": "무엇이 궁금하세요?",
-        "empty_description": "어시스턴트가 VRCX-0에 기록된 게임 로그, 친구 활동, 기록을 살펴보고 소셜 활동을 돌아보고 분석하도록 도와줘요. 질문을 입력해 시작하세요.",
-        "example_1": "이번 주에 누구와 가장 많이 놀았나요?",
-        "example_2": "요즘 누구와 멀어지고 있나요?",
-        "example_3": "친구들이 접속해 있을 가능성이 가장 높은 시간은?",
-        "not_configured": "시작하려면 LLM 엔드포인트와 모델을 선택하세요.",
-        "setup_title": "먼저 모델을 연결하세요",
-        "open_settings": "AI 설정 열기",
-        "entities_title": "언급됨",
-        "entities_empty": "답변에서 언급된 사람과 월드가 여기에 표시됩니다.",
-        "untitled": "새 대화",
-        "close": "닫기",
-        "thinking": "답변 생성 중",
-        "pending": "생각 중",
-        "trace": {
-            "working": "데이터를 살펴보는 중",
-            "done": "데이터를 살펴봤습니다"
-        },
-        "choice": {
-            "title": "‘{query}’는 누구를 말하나요?",
-            "description": "기록에 이 이름과 맞는 사람이 여러 명 있어요. 한 명을 고르면 어시스턴트가 그 사람을 찾아봐요.",
-            "friend": "친구",
-            "encounters_one": "{count}번 마주침",
-            "encounters_other": "{count}번 마주침",
-            "last_seen": "마지막으로 본 날: {date}",
-            "required": "사람을 고르거나 건너뛰세요.",
-            "skip": "건너뛰기",
-            "confirm": "확인",
-            "picked": "{name} 님을 선택했어요",
-            "skipped": "‘{query}’에 해당하는 사람을 고르지 않았어요"
-        },
-        "approval": {
-            "title": "‘{action}’을(를) 허용할까요?",
-            "description": "어시스턴트가 이 변경을 하려고 해요. 허용해야만 실행돼요.",
-            "approve": "허용",
-            "deny": "거부",
-            "declined": "거부됨: {action}",
-            "backup_hint": "이동하면 현재 그룹에서 먼저 삭제한 뒤 새 그룹에 추가합니다. 먼저 즐겨찾기 ID 목록을 백업해 두는 것을 강력히 권장합니다.",
-            "backup_open": "먼저 백업하기",
-            "approve_all": "모두 허용",
-            "favorite_move": {
-                "summary": "“{target}”(으)로 옮길 즐겨찾기: {count}개",
-                "source": "기존 그룹: {group}",
-                "already_in_target": "이미 이 그룹에 있음",
-                "not_favorited": "VRChat 즐겨찾기에 없어 건너뜀"
-            },
-            "fields": {
-                "userId": "유저",
-                "note": "메모",
-                "kind": "유형",
-                "entityId": "대상",
-                "group": "그룹",
-                "action": "작업",
-                "tags": "즐겨찾기 그룹",
-                "targetGroup": "이동할 그룹",
-                "text": "텍스트",
-                "afk": "AFK",
-                "config": "설정"
-            }
-        },
-        "scroll_to_latest": "맨 아래로 스크롤",
-        "connection": {
-            "checking": "연결 확인 중",
-            "ok": "연결됨",
-            "error": "연결 실패",
-            "unconfigured": "설정되지 않음"
-        },
-        "settings": {
-            "playbook_mode": "분석 모드",
-            "playbook_mode_description": "어시스턴트가 도구를 사용해 답하는 방식을 제어합니다. 기본값은 자동입니다. 가이드: 약한 로컬 모델을 가장 알맞은 도구로 이끌어 답변을 더 안정적으로 만듭니다. 개방: 강한 모델이 모든 도구를 사용해 더 깊이 분석할 수 있습니다.",
-            "playbook_mode_auto": "자동 (엔드포인트 기준)",
-            "playbook_mode_guided": "가이드 (로컬 / 약한 모델)",
-            "playbook_mode_open": "개방 (강한 모델)"
-        },
-        "runtime": {
-            "title": "런타임",
-            "model": "모델",
-            "model_unset": "사용할 수 있는 모델 없음",
-            "search_models": "모델 검색",
-            "playbook_mode": "분석 모드",
-            "manage_endpoints": "LLM 엔드포인트 관리",
-            "reasoning_effort": "추론 강도",
-            "reasoning_effort_provider_default": "제공업체 기본값",
-            "scope_session": "아래 설정은 이 대화에만 적용됩니다",
-            "scope_default": "아래 설정은 새 대화에 적용됩니다",
-            "more_settings": "AI 설정 더 보기",
-            "guided_badge": "가이드 모드",
-            "guided_hint": "가이드 모드는 사용할 수 있는 도구를 제한해 성능이 낮은 로컬 모델에 맞춰요. 클라우드 API를 쓴다면 자동이나 개방으로 바꾸면 더 충실한 답변을 받을 수 있어요."
-        },
-        "tools": {
-            "favorite_local": "로컬 즐겨찾기 업데이트",
-            "favorite_move": "VRChat 즐겨찾기 이동",
-            "favorite_vrchat": "VRChat 즐겨찾기 추가",
-            "find_user": "사용자 찾기",
-            "get_activity_streaks": "연속 활동 기록 확인",
-            "get_activity_timeline": "활동 타임라인 보기",
-            "get_best_time_to_play": "접속하기 좋은 시간 분석",
-            "get_chatbox": "Chatbox 확인",
-            "get_companions_of": "자주 함께 노는 사람 확인",
-            "get_copresence_summary": "함께한 시간 집계",
-            "get_fading_friends": "멀어진 친구 확인",
-            "get_favorites": "즐겨찾기 보기",
-            "get_friend_activity_pattern": "친구의 생활 패턴 분석",
-            "get_friend_changes": "친구 변경 사항 확인",
-            "get_friend_circles": "친구 그룹 보기",
-            "get_friend_log": "친구 기록 보기",
-            "get_friend_note": "친구 메모 보기",
-            "get_friend_profile": "친구 프로필 보기",
-            "get_invite_history": "초대 기록 보기",
-            "get_my_activity": "내 활동 보기",
-            "get_online_friends": "온라인 친구 확인",
-            "get_social_graph": "소셜 관계도 보기",
-            "get_visit_timeline": "방문 기록 되짚기",
-            "get_world_profile": "월드 정보 보기",
-            "recall_encounter": "만난 사람 떠올리기",
-            "refresh_mutual_graph": "공통 친구 새로고침",
-            "search_friend_feed": "친구 피드 검색",
-            "search_screenshots": "스크린샷 찾기",
-            "search_worlds_visited": "방문한 월드 검색",
-            "send_chatbox_message": "Chatbox로 보내기",
-            "set_chatbox_afk": "Chatbox AFK 전환",
-            "set_friend_note": "친구 메모 수정",
-            "summarize_screenshots": "스크린샷 집계",
-            "summarize_social_period": "소셜 활동 요약",
-            "update_chatbox": "Chatbox 설정 변경"
-        },
-        "chart": {
-            "my_playtime": "내 플레이 시간",
-            "best_times": "친구가 가장 많이 접속하는 시간대",
-            "friend_pattern": "{name} 님의 접속 시간대",
-            "top_companions": "함께한 시간 순위",
-            "top_worlds": "자주 간 월드",
-            "show_more": "{count}개 더 보기",
-            "shared_worlds": "{name} 님과 가장 많이 간 월드"
-        },
-        "brief": {
-            "prompt": "나와 {mention} 님의 요즘",
-            "world": "{mention} 월드는 어때?"
-        },
-        "follow_up": {
-            "title": "더 알고 싶은 게 있나요?",
-            "companions": "{mention} 님이 요즘 자주 어울리는 사람",
-            "mutuals": "나와 {mention} 님의 공통 친구",
-            "fading": "나와 {mention} 님이 예전보다 멀어졌을까?",
-            "last_visit": "{mention} 님과 마지막으로 같은 인스턴스에 있었을 때 누가 있었지?",
-            "world_visits": "최근 {mention}에 갔을 때 누구와 함께였어?",
-            "world_people": "{mention}에서 자주 마주치는 사람",
-            "world_popularity": "{mention} 인기 있어? 즐겨찾기 수는?"
-        },
-        "screenshots": {
-            "top_people": "누구와 사진을 가장 많이 찍었어?",
-            "top_worlds": "올해 사진을 가장 많이 찍은 월드는?",
-            "latest_together": "최근 단체 사진 보여 줘",
-            "monthly": "달마다 몇 장 찍었어?",
-            "person_latest": "{mention} 님과 찍은 최근 사진",
-            "person_first": "{mention} 님과 처음 함께 찍은 사진은 언제야?",
-            "person_worlds": "{mention} 님과 어느 월드에서 함께 찍었어?",
-            "world_people": "{mention}에서 누구와 함께 찍었어?",
-            "world_count": "{mention}에서 몇 장 찍었어?",
-            "view_all": "스크린샷 화면에서 {count}장 모두 보기"
-        }
-    },
     "user_hover_card": {
         "note_local": "로컬 메모",
         "note_synced": "VRChat 메모",
@@ -553,144 +364,6 @@
             "db_open_failed": "복원한 데이터베이스를 열지 못했습니다.",
             "unknown": "백업 복원 중 예기치 않은 오류가 발생했습니다."
         }
-    },
-    "offline_record": {
-        "header": "자체 호스팅 기록기 (실험적)",
-        "tools_description": "VRCX-0을 닫아 둔 동안에도 피드를 기록",
-        "dialog_description": "내 서버에서 기록기를 실행해 VRCX-0이 꺼져 있는 동안 피드를 기록하고, 다시 열 때 채웁니다.",
-        "guide": "사용 방법",
-        "scope_note": "온라인·오프라인, 위치, 상태, 아바타 변경을 채웁니다. '친구 자기소개 자동 업데이트'를 켜면 자기소개도 채웁니다.",
-        "shutdown_note": "충돌, 강제 종료, 절전, 연결 끊김 시 약 30초의 기록이 빠집니다.",
-        "setup": {
-            "progress": "{total}단계 중 {current}단계",
-            "backup_title": "자동 백업 켜기",
-            "backup_description": "채운 기록은 로컬 데이터베이스에 쓰이므로 먼저 자동 백업을 켜세요.",
-            "address_title": "기록기 주소",
-            "address_description": "예: http://192.168.1.10:8787",
-            "password_title": "기록기 비밀번호",
-            "password_description": "설치 스크립트가 보여 준 비밀번호(password 파일에도 저장됨) 또는 직접 설정한 VRCX0_LOGGER_PASSWORD.",
-            "login_title": "기록기를 VRChat에 로그인",
-            "login_description": "기록기는 VRChat에 따로 로그인해야 합니다."
-        },
-        "open_backup": "백업 설정",
-        "backup_off_confirm_title": "자동 백업을 끌까요?",
-        "backup_off_confirm_description": "자체 호스팅 기록기는 자동 백업이 필요합니다. 백업을 끄면 기록기도 함께 꺼집니다. 기록기가 이미 기록한 활동을 먼저 채워 넣은 뒤, 기록기를 VRChat에서 로그아웃하고 연결을 해제합니다. 다시 사용하려면 처음부터 설정해야 합니다.",
-        "backup_off_confirm": "백업과 기록기 끄기",
-        "address": "기록기 주소",
-        "password": "기록기 비밀번호",
-        "connect": "연결",
-        "next": "다음",
-        "back": "이전",
-        "disconnect": "연결 해제",
-        "disconnect_confirm_title": "기록기 연결을 해제할까요?",
-        "disconnect_confirm_description": "먼저 기록기가 이미 기록한 활동을 채운 뒤, 기록기를 VRChat에서 로그아웃시키고 VRCX-0에 저장된 주소와 비밀번호를 지웁니다. 다시 사용하려면 새로 설정해야 합니다.",
-        "sync_failed_title": "기록기에서 채우지 못했습니다",
-        "sync_failed_description": "계속하면 기록기에 아직 채우지 않은 활동은 더 이상 채울 수 없습니다.",
-        "sign_out_failed_title": "기록기를 로그아웃하지 못했습니다",
-        "sign_out_failed_description": "기록기가 계속 VRChat 계정으로 기록할 수 있습니다. 멈추려면 기록기를 끄거나 데이터 폴더를 삭제하세요.",
-        "continue_anyway": "그래도 계속",
-        "vrchat_login": "VRChat 로그인",
-        "risk_title": "위험",
-        "risk_description": "기록기는 사용자 계정으로 다른 IP에서 VRChat에 로그인합니다. 연결이 끊기거나 추가 인증이 필요할 수 있고, 최악의 경우 계정 제한이나 정지가 될 수 있습니다. 실험적인 기능이므로 책임은 사용자에게 있습니다. 로그인 정보는 사용자의 기록기로만 전송됩니다.",
-        "risk_ack": "위험을 이해했으며 책임을 집니다",
-        "save_password": "기록기에 비밀번호 저장",
-        "save_password_description": "세션이 만료되면 기록기가 스스로 다시 로그인합니다.",
-        "push_saved_credentials": "저장된 VRChat 계정으로 로그인",
-        "vrchat_username": "VRChat 사용자 이름 또는 이메일",
-        "vrchat_password": "VRChat 비밀번호",
-        "push_credentials": "로그인",
-        "two_factor_description": "기록기의 VRChat 로그인에 2단계 인증 코드가 필요합니다.",
-        "two_factor_code": "코드",
-        "verify": "인증",
-        "login_failed_reason": "로그인 실패: {reason}",
-        "relogin": "다시 로그인",
-        "sign_out": "로그아웃",
-        "sign_out_confirm_title": "기록기를 로그아웃할까요?",
-        "sign_out_confirm_description": "먼저 기록기가 이미 기록한 활동을 채웁니다. 그 뒤 기록기는 기록을 멈추고, 다시 로그인할 때까지 VRChat 로그인 정보를 지웁니다.",
-        "records": "기록",
-        "unsynced_frames": "채울 기록",
-        "unsynced_range": "기간",
-        "database_size": "기록기 저장 용량",
-        "last_pull": "마지막으로 채운 시각",
-        "uptime": "기록기 실행 시간",
-        "backfill_total": "누적 채운 기록",
-        "backfill_record": "{count}건 채움",
-        "available_space": "기록기 남은 공간",
-        "dropped_unsynced": "채우기 전에 용량 한도로 삭제됨",
-        "dropped_after_password_change": "비밀번호 변경으로 폐기됨",
-        "storage_error": "기록기가 기록을 저장하지 못합니다: {reason}",
-        "last_error": "최근 오류: {reason}",
-        "sync_now": "지금 채우기",
-        "webhook": "Webhook 알림",
-        "webhook_description": "기록기가 로그인하지 못하거나 확인이 필요할 때 알려 줍니다.",
-        "webhook_last_sent": "마지막 전송: {date} ({result})",
-        "webhook_result_ok": "성공",
-        "webhook_result_failed": "실패",
-        "webhook_events": {
-            "title": "기록기는 다음과 같은 경우에 알림을 보냅니다:",
-            "login_stopped": "VRChat 로그인이 중지되어 VRCX-0에서 다시 로그인해야 할 때",
-            "two_factor": "다시 로그인하는 데 2단계 인증 코드가 필요할 때",
-            "storage_failed": "디스크가 가득 차는 등의 이유로 기록을 저장할 수 없을 때",
-            "recovered": "문제가 해결되어 다시 기록할 때",
-            "records_dropped": "저장 용량 한도 때문에 아직 채우지 않은 기록을 삭제했을 때"
-        },
-        "webhook_format_text": "일반 텍스트",
-        "webhook_url": "Webhook URL",
-        "webhook_remove": "삭제",
-        "webhook_change": "변경",
-        "webhook_test": "테스트 전송",
-        "webhook_test_sent": "테스트 메시지를 보냈습니다",
-        "action_failed": "기록기 작업에 실패했습니다.",
-        "error": {
-            "not_configured": "기록기가 설정되지 않았습니다",
-            "not_signed_in": "먼저 VRCX-0에서 VRChat에 로그인하세요",
-            "sync_in_progress": "이미 채우는 중입니다. 잠시 기다려 주세요",
-            "not_present": "VRCX-0이 지금 기록기와 연결되어 있지 않아 아직 채울 수 없습니다. VRChat과 기록기가 모두 연결되어 있는지 확인하세요.",
-            "no_saved_credentials": "VRCX-0에 이 계정의 VRChat 비밀번호가 저장되어 있지 않습니다",
-            "invalid_address": "기록기 주소 형식이 올바르지 않습니다. 예: http://192.168.1.10:8787",
-            "invalid_password": "이 기록기 비밀번호는 사용할 수 없습니다",
-            "rejected": "기록기가 요청을 거부했습니다: {message}",
-            "storage": "VRCX-0이 기록기 설정이나 기록을 저장하지 못했습니다",
-            "backup_required": "자동 백업을 끄기 전에 자체 호스팅 기록기 연결을 해제하세요",
-            "account_mismatch": "기록기가 VRCX-0과 다른 VRChat 계정으로 로그인해서 로그아웃시켰습니다"
-        },
-        "status_unsynced": "기록 중 · 채울 기록 {count}",
-        "two_factor_method": {
-            "totp": "인증 앱",
-            "otp": "복구 코드",
-            "emailOtp": "이메일 코드"
-        },
-        "health": {
-            "unreachable": "기록기에 연결할 수 없음",
-            "unauthorized": "기록기 비밀번호가 올바르지 않음",
-            "client_too_old": "이 기록기를 쓰려면 VRCX-0을 업데이트해야 함",
-            "logger_too_old": "기록기를 업데이트해야 함",
-            "account_mismatch": "기록기가 다른 계정으로 로그인됨",
-            "recording": "기록 중",
-            "logging_in": "로그인 중…",
-            "reconnecting": "다시 연결 중…",
-            "two_factor": "2단계 인증 코드 필요",
-            "no_credentials": "VRChat 로그인 필요",
-            "login_failed": "로그인 실패",
-            "bad_response": "기록기 응답이 올바르지 않습니다",
-            "beta_recorder": "정식 버전 VRCX-0은 정식 버전 기록기에만 연결할 수 있습니다. 기록기를 latest 이미지로 바꾸세요"
-        },
-        "status_bar": {
-            "pulling": "기록기에서 가져오는 중 {count}",
-            "writing": "피드 채우는 중 {count}"
-        },
-        "toast": {
-            "backfilled": "기록기에서 피드 {count}개를 채웠습니다",
-            "backfill_failed": "기록기에서 채우지 못했습니다",
-            "skipped": "시작점이 될 친구 목록이 없어 기록 {count}개를 채우지 못했습니다"
-        },
-        "qr_description": "QR 코드는 기록기가 만듭니다. 기록기는 자체 세션을 받으므로 비밀번호가 네트워크를 거치지 않습니다.",
-        "qr_no_auto_relogin": "QR 코드로 로그인하면 기록기는 자동으로 다시 로그인하지 않습니다. 연결이 끊기면 기록을 멈추고 Webhook 알림을 보내므로, 여기로 돌아와 QR 코드를 다시 스캔하세요. 자동으로 다시 로그인하려면 비밀번호로 로그인하고 \"기록기에 비밀번호 저장\"을 켜세요.",
-        "qr_cancel": "QR 로그인 취소",
-        "qr_start": "QR 코드 표시",
-        "login_method_password": "비밀번호",
-        "login_method_qr": "QR 코드",
-        "qr_requires_update": "기록기를 업데이트하면 QR 코드로 로그인할 수 있습니다."
     },
     "common": {
         "no_data": "데이터 없음",
@@ -967,7 +640,6 @@
                 "title": "도움말",
                 "changelog": "변경 내역",
                 "keyboardShortcuts": "키보드 단축키",
-                "sendFeedback": "피드백 보내기",
                 "reportIssue": "GitHub에서 문제 보고",
                 "openDevtools": "DevTools 열기",
                 "supportVrcx": "VRCX-0 후원"
@@ -1137,7 +809,6 @@
             "unseen": "읽지 않음 {count}개",
             "open_notification_center": "알림 센터 열기",
             "open_notification_history": "알림 기록 보기",
-            "open_assistant": "AI 어시스턴트 열기",
             "always_on_top": "VRCX-0 창을 항상 다른 창 위에 표시합니다.",
             "sidebar_mode": "창을 친구 목록만 있는 좁은 막대로 줄입니다. 잠수 중 화면 한쪽에 두기 좋습니다.",
             "sidebar_mode_blocked": "진행 중인 작업이 있습니다. 끝나면 전환할 수 있습니다."
@@ -1146,7 +817,6 @@
         "zoom_out": "축소",
         "reset_zoom": "줌 재설정",
         "open_devtools": "DevTools 열기",
-        "send_feedback": "피드백 보내기",
         "report_issue": "GitHub에서 문제 보고",
         "community": "커뮤니티",
         "open_source_licenses": "제3자 고지 사항",
@@ -2482,7 +2152,7 @@
                 "registry_backup": "VRChat 레지스트리 백업",
                 "registry_backup_description": "VRChat 레지스트리 백업 생성 또는 복원",
                 "llm_endpoints": "AI 연결",
-                "llm_endpoints_description": "소셜 AI 및 번역용 AI 연결"
+                "llm_endpoints_description": "번역용 AI 연결"
             },
             "vrchat_log": {
                 "title": "VRChat 로그 뷰어",
@@ -2832,11 +2502,11 @@
             },
             "llm_endpoints": {
                 "title": "LLM 엔드포인트",
-                "description": "소셜 AI 및 번역에서 공유하는 OpenAI 호환 연결입니다.",
+                "description": "번역에 사용하는 OpenAI 호환 연결입니다.",
                 "follow_custom_proxy": "VRCX-0 사용자 지정 프록시 사용",
                 "follow_custom_proxy_description": "설정되어 있으면 LLM 요청에 사용하고, 그렇지 않으면 시스템 프록시 설정을 따릅니다.",
                 "add": "엔드포인트 추가",
-                "empty_description": "소셜 AI 및 번역에 사용할 OpenAI 호환 엔드포인트를 추가하세요.",
+                "empty_description": "번역에 사용할 OpenAI 호환 엔드포인트를 추가하세요.",
                 "preset": "프리셋",
                 "preset_custom": "맞춤",
                 "presets": {
@@ -2847,7 +2517,7 @@
                 "base_url": "기본 URL",
                 "base_url_invalid": "http:// 또는 https:// 로 시작하는 전체 주소를 입력하세요.",
                 "models": "모델",
-                "models_description": "사용 가능한 모델을 감지한 뒤 소셜 AI와 번역에 사용할 모델을 선택하세요.",
+                "models_description": "사용 가능한 모델을 감지한 뒤 번역에 사용할 모델을 선택하세요.",
                 "models_search": "모델 검색",
                 "models_selected": "모델 {count}개 선택됨",
                 "models_select_visible": "표시된 항목 모두 선택",
@@ -3074,31 +2744,14 @@
                 "ai": "AI",
                 "vr": "VR",
                 "media": "미디어",
-                "integrations": "연동",
-                "feedback": "피드백"
-            },
-            "feedback": {
-                "title": "피드백 보내기",
-                "description": "기본적으로 익명 전송됩니다. 버그 제보와 기능 제안 모두 환영합니다.",
-                "privacy_note": "계정 정보는 포함되지 않습니다.",
-                "placeholder": "무슨 일이 있었는지, 예상한 동작, 재현 방법을 알려 주세요",
-                "submit": "보내기",
-                "submitting": "전송 중",
-                "thanks": "피드백 감사합니다!",
-                "cooldown": "{seconds}초 후에 다시 보낼 수 있습니다",
-                "more_help": "아래 채널로 문의하거나 로그를 첨부하실 수도 있습니다:",
-                "error_generic": "피드백을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.",
-                "reply_note": "답변이 필요하시면 피드백에 이메일 주소를 적어 주세요."
+                "integrations": "연동"
             },
             "ai": {
-                "header": "소셜 AI",
-                "description": "새 대화에 적용되는 기본값입니다. 대화별 설정은 소셜 AI 패널에서 바꿀 수 있습니다.",
                 "default_model": "기본 모델",
-                "default_model_description": "새 대화는 이 모델로 시작합니다. 콘텐츠 번역도 모델을 따로 지정하지 않으면 이 모델을 사용합니다.",
+                "default_model_description": "콘텐츠 번역은 모델을 따로 지정하지 않으면 이 모델을 사용합니다.",
                 "default_model_unset": "사용할 수 있는 모델 없음",
-                "setup_hint": "소셜 AI를 쓰려면 먼저 OpenAI 호환 연결이 필요합니다.",
-                "playbook_mode_description": "분석할 때 모델에 얼마나 재량을 줄지 정합니다.",
-                "endpoints_description": "소셜 AI와 번역이 함께 사용합니다."
+                "setup_hint": "언어 모델로 번역하려면 OpenAI 호환 연결이 필요합니다.",
+                "manage_endpoints": "LLM 엔드포인트 관리"
             },
             "social": {
                 "interaction": {
@@ -5695,7 +5348,6 @@
                     "joined_at_asc": "가입일 (오래된 순)",
                     "joined_at_desc": "가입일 (최근 순)"
                 },
-                "filters": {},
                 "unsubscribed_announcements": "공지사항 구독 취소됨",
                 "representing": "이름표에 표시 중",
                 "search": "검색",
@@ -7611,8 +7263,7 @@
             "game_isolation_description": "이 PC의 게임에 다른 계정으로 로그인했을 때 사용합니다. 로컬 게임과 연동되는 로그, 상태, 자동화를 멈춥니다.",
             "game_isolation_click": "설명 보고 켜기",
             "game_isolation_right_click": "설명 보기",
-            "proxy_click": "프록시 설정 변경",
-            "offline_record_click": "기록기 설정 열기"
+            "proxy_click": "프록시 설정 변경"
         },
         "do_not_disturb_failed": "방해 금지를 변경하지 못했습니다",
         "world_collection_importing": "월드 컬렉션 가져오는 중 ({progress}/{total})",
@@ -7663,7 +7314,8 @@
         "desktop_widget_off": "데스크톱 오버레이가 꺼져 있습니다",
         "desktop_widget_on": "데스크톱 오버레이가 켜져 있습니다",
         "desktop_widget_click_through": "데스크톱 오버레이가 켜져 있습니다(마우스 클릭 통과)",
-        "desktop_widget_failed": "데스크톱 오버레이를 변경하지 못했습니다"
+        "desktop_widget_failed": "데스크톱 오버레이를 변경하지 못했습니다",
+        "failed": "실패"
     },
     "component": {
         "favorite_action_menu": {
@@ -7961,7 +7613,8 @@
         "source_to_target": "{source} → {target}",
         "error_generic": "번역 실패",
         "error_network": "네트워크 오류, 다시 시도해 주세요",
-        "error_unsupported": "번역이 설정되지 않았습니다"
+        "error_unsupported": "번역이 설정되지 않았습니다",
+        "translating": "답변 생성 중"
     },
     "saved_group_favorites": {
         "title": "즐겨찾기 그룹",

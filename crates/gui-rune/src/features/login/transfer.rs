@@ -18,7 +18,6 @@ fn stop_services(host: &Arc<Host>, tasks: &tokio::runtime::Handle) {
     host.stop_for_application_exit("application-exit", || {
         tasks.block_on(async move {
             flushing.shutdown_telemetry_flush().await;
-            flushing.leave_feed_logger().await;
         });
     });
 }

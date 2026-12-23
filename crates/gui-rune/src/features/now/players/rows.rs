@@ -26,7 +26,7 @@ fn current_user(s: &State) -> Option<&Value> {
 
 fn friend_record(s: &State, id: &str) -> Option<Map<String, Value>> {
     let friend = s.store.roster.friends.get(id)?;
-    let mut record = friend.extra.clone();
+    let mut record = (*friend.extra).clone();
     for (key, value) in [
         ("status", &friend.status),
         ("statusDescription", &friend.status_text),

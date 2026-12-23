@@ -59,6 +59,20 @@ pub fn bar(k: &Kit, width: f32, fraction: f64) -> El {
         .child(el().size(fill, 4.0).radius(2.0).fill(k.c.icon_accent))
 }
 
+/// The same over all the room there is.
+pub fn long_bar(k: &Kit, fraction: f64) -> El {
+    let fraction = (fraction as f32).clamp(0.0, 1.0);
+    let part = |share: f32| el().h(4.0).w(0.0).grow(share).radius(2.0);
+    row()
+        .grow(1.0)
+        .w(0.0)
+        .h(4.0)
+        .radius(2.0)
+        .fill(k.c.surface_raised)
+        .child(part(fraction).fill(k.c.icon_accent))
+        .child(part(1.0 - fraction))
+}
+
 /// A picture, or a quiet placeholder while there is none.
 pub fn picture(
     s: &State,
@@ -69,13 +83,31 @@ pub fn picture(
     radius: f32,
     fallback: &'static Icon,
 ) -> El {
-    let frame = el().size(width, height).radius(radius).clip_rounded(radius);
-    match s.ui.images.get(&s.backend, url, width.max(height)) {
-        Some(pixels) => frame.child(el().size(width, height).pixels_fit(&pixels, SurfaceFit::Fill)),
+    let size = move || el().size(width, height);
+    framed(s, k, url, width.max(height), size, radius, fallback)
+}
+
+/// The same, as wide as the card it is in.
+pub fn banner(s: &State, k: &Kit, url: &str, height: f32, fallback: &'static Icon) -> El {
+    framed(s, k, url, 480.0, move || el().w_full().h(height), 8.0, fallback)
+}
+
+fn framed(
+    s: &State,
+    k: &Kit,
+    url: &str,
+    wanted: f32,
+    size: impl Fn() -> El,
+    radius: f32,
+    fallback: &'static Icon,
+) -> El {
+    let frame = size().radius(radius).clip_rounded(radius);
+    match s.ui.images.get(&s.backend, url, wanted) {
+        Some(pixels) => frame.child(size().pixels_fit(&pixels, SurfaceFit::Fill)),
         None => frame
             .fill(k.c.surface_raised)
             .center()
-            .child(icon(fallback, (height / 2.0).min(18.0)).color(k.c.icon_faint)),
+            .child(icon(fallback, (wanted / 2.0).min(18.0)).color(k.c.icon_faint)),
     }
 }
 

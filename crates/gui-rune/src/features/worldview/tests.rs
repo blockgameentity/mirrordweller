@@ -150,7 +150,7 @@ fn friends_with_odd_or_missing_rooms_do_not_break_the_list() {
     for (at, to) in destinations.into_iter().enumerate() {
         let mut friend = Friend { id: format!("usr_{at}"), presence: travelling.clone(), ..Friend::default() };
         if let Some(to) = to {
-            friend.extra.insert("travelingToLocation".into(), to);
+            std::sync::Arc::make_mut(&mut friend.extra).insert("travelingToLocation".into(), to);
         }
         s.store.roster.friends.insert(friend.id.clone(), friend);
     }

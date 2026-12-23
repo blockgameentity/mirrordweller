@@ -173,13 +173,6 @@ fn more(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     menu = menu
         .item(key("common.actions.refresh", refresh))
         .item(key("dialog.user.actions.edit_note_memo", |s, _| dialogs::open_memo(s)));
-    if !me {
-        menu = menu.item(item(i18n::t("ui.profile.ask_assistant", "Ask the assistant"), |s, tx| {
-            let (id, name) = (s.features.profile.id.clone(), head::name(s));
-            let kind = crate::entitydialog::Kind::User;
-            crate::features::assistant::ask_about(s, kind, &id, &name, tx);
-        }));
-    }
     if friend {
         menu = menu.item(item(i18n::t("ui.profile.favorite", "Add to favorites…"), |s, tx| {
             let (id, name) = (s.features.profile.id.clone(), head::name(s));

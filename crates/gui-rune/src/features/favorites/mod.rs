@@ -65,6 +65,12 @@ pub struct Slice {
 mod demo;
 pub use demo::demo;
 
+/// The small pictures of every favorite world read so far.
+pub fn pictures(s: &State) -> Vec<&str> {
+    let worlds = s.features.favorites.details.by_id.values();
+    worlds.filter_map(|world| world["thumbnailImageUrl"].as_str()).collect()
+}
+
 pub static FEATURE: Feature = Feature {
     page: |s, k, layer, route| match route {
         Route::FavoriteGroups => Some(saved_view::view(s, k, layer)),
@@ -175,6 +181,13 @@ fn synced(s: &mut State, _tx: &mut Tx) {
         if s.features.favorites.local[kind as usize].load == Load::Idle {
             data::load_local(s, kind);
         }
+    }
+}
+
+/// Reads the names and pictures of the favorite worlds before their page opens.
+pub fn ahead(s: &mut State) {
+    if s.store.favorites.load == Load::Ready && s.features.favorites.owner == s.store.me() {
+        details::want(s, Kind::World, true);
     }
 }
 

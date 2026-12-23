@@ -24,8 +24,15 @@ pub enum Line {
     MorePending(usize),
 }
 
-/// Invitations shown before the rest are asked for, so your groups stay in sight.
+/// Invitations shown before the rest are asked for, so your groups stay in
+/// sight: one line of them, or three where a line holds fewer.
 const FIRST_PENDING: usize = 3;
+
+const COLUMN: f32 = 460.0;
+
+fn first_pending(s: &State) -> usize {
+    ui::flow::across(crate::shell::page_width(s) - 16.0, COLUMN).max(FIRST_PENDING)
+}
 
 impl Line {
     fn key(&self) -> String {
@@ -69,10 +76,10 @@ pub fn lines(s: &State) -> Vec<Line> {
         .collect();
     let total = pending.len();
     add(&mut lines, Section::Pending, pending);
-    if total > FIRST_PENDING && mine.is_open(Section::Pending) {
+    if total > first_pending(s) && mine.is_open(Section::Pending) {
         // The section is all there is so far: its heading, then its rows.
         if !mine.all_pending {
-            lines.truncate(1 + FIRST_PENDING);
+            lines.truncate(1 + first_pending(s));
         }
         lines.push(Line::MorePending(total));
     }
@@ -264,10 +271,15 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let kit = k.clone();
     let keys = lines.clone();
     let list_lines = lines.clone();
-    let list = ui::rows(
+    let heads = lines.clone();
+    let list = ui::flow(
+        s,
         "my-groups-list",
+        // Moving a group up or down only makes sense in one column.
+        if mine.editing { f32::MAX } else { COLUMN },
         list_lines.len(),
         rows::ROW,
+        move |at| !matches!(heads.get(at), Some(Line::Group(..) | Line::Pending(..))),
         move |_, at| Cow::Owned(keys.get(at).map_or_else(String::new, Line::key)),
         move |s, at| {
             match list_lines.get(at) {

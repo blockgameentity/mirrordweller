@@ -84,27 +84,32 @@ fn escape_closes_the_dock_panel_but_a_popover_first() {
     window.update(|s: &mut State, tx| crate::shell::inspect(s, Kind::User, "usr_x", "Someone", tx));
     window.frame(2.0);
     window.frame(3.0);
-    press(&mut window, "status-zoom");
-    assert!(window.state.ui.is_open("shell-zoom"));
-    assert_eq!(focused(&mut window).as_deref(), Some("zoom-out"));
+    press(&mut window, "status-servers");
+    assert!(window.state.ui.is_open("shell-servers"));
+    assert_eq!(focused(&mut window).as_deref(), Some("status-page"));
     key(&mut window, Key::Escape, Mods::default());
-    assert!(!window.state.ui.is_open("shell-zoom"));
+    assert!(!window.state.ui.is_open("shell-servers"));
     assert!(window.state.dialog.is_open(), "one thing at a time");
     key(&mut window, Key::Escape, Mods::default());
     assert!(!window.state.dialog.is_open());
 }
 
 #[test]
-fn escape_closes_the_assistant_and_tab_stays_inside_it() {
+fn ctrl_plus_minus_and_0_scale_the_whole_window() {
     let mut window = window();
-    window.update(|s: &mut State, _| s.assistant.open = true);
-    window.frame(2.0);
-    window.frame(3.0);
-    for _ in 0..12 {
-        key(&mut window, Key::Tab, Mods::default());
-        let at = focused(&mut window).unwrap_or_default();
-        assert!(!at.starts_with("section-") && !at.starts_with("tab-"), "Tab left for {at}");
+    let wide = crate::shell::page_width(&window.state);
+    for _ in 0..4 {
+        ctrl(&mut window, '+');
     }
-    key(&mut window, Key::Escape, Mods::default());
-    assert!(!window.state.assistant.open);
+    ctrl(&mut window, '=');
+    assert_eq!(window.state.ui.toasts.visible().count(), 1, "one notice, kept up to date");
+    assert_eq!((window.state.zoom_level, window.zoom()), (125, 1.25));
+    // Bigger things leave less room, so the pages lay out for a smaller window.
+    assert!(crate::shell::page_width(&window.state) < wide);
+    ctrl(&mut window, '-');
+    assert_eq!(window.state.zoom_level, 120);
+    ctrl(&mut window, '0');
+    assert_eq!((window.state.zoom_level, window.zoom()), (100, 1.0));
+    press(&mut window, "zoom-in");
+    assert_eq!(window.state.zoom_level, 105);
 }

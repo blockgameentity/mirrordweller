@@ -192,7 +192,6 @@
                 "title": "Aide",
                 "changelog": "Journal des modifications",
                 "keyboardShortcuts": "Raccourcis clavier",
-                "sendFeedback": "Envoyer un retour",
                 "reportIssue": "Signaler un problème sur GitHub",
                 "openDevtools": "Ouvrir les DevTools",
                 "supportVrcx": "Soutenir VRCX-0"

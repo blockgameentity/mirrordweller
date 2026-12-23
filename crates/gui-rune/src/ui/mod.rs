@@ -4,6 +4,7 @@
 //! `DESIGN.md` beside this crate says when to use which.
 
 pub mod blocks;
+pub mod flow;
 mod clear;
 pub mod contrast;
 pub mod date_range;
@@ -15,17 +16,20 @@ pub mod open;
 pub mod overlay;
 mod toast;
 pub mod people;
+mod prose;
 pub mod region;
 pub mod rune_words;
 pub mod table_layout;
 
-pub use blocks::{chip, empty, filter_bar, loading, page, rows, section, stat, wide_rows, LINE_WIDTH};
+pub use blocks::{AHEAD, DIALOG_BODY, REFILL, TAB_PAD, chip, empty, filter_bar, filter_bars, loading, page, rows, section, stat, tab};
+pub use flow::flow;
 pub use clear::ClearWhen;
 pub use icon_table::by_name as icon_by_name;
 pub use image::Images;
 pub use kit::{kit, status_color};
 pub use overlay::{Confirm, Toasts};
 pub use people::{avatar, person_chip, person_row};
+pub use prose::{one_line, text_actions, text_button, tidy};
 pub use region::region_badge;
 
 /// Window furniture that belongs to no feature.

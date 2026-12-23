@@ -59,7 +59,7 @@ pub fn list(s: &State, k: &Kit, only: Option<&[String]>) -> El {
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key("friends-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(
+        .child(col().key("friends-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
             count,
             44.0,
             move |_: &State, i| keys.rows.get(i).map_or_else(String::new, Row::key).into(),

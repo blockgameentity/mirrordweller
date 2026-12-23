@@ -30,7 +30,7 @@ fn validate_config_mutation(key: &str, value: Option<&str>) -> Result<()> {
             "savedCredentials must be changed through the dedicated auth service.".into(),
         )),
         "config:vrcx_feedlogger" => Err(Error::Custom(
-            "feedLogger must be changed through the feed logger settings.".into(),
+            "feedLogger is left over from an older version and holds a password.".into(),
         )),
         "config:vrcx_avatarautocleanup" => validate_avatar_auto_cleanup(value),
         "config:vrcx_usergeneratedcontentpath" => validate_ugc_path(value.unwrap_or_default()),

@@ -1,6 +1,6 @@
 use super::*;
 
-pub static TOOLS: [Tool; 30] = [
+pub static TOOLS: [Tool; 29] = [
     Tool {
         key: "screenshot-metadata",
         category: "image",
@@ -117,19 +117,6 @@ pub static TOOLS: [Tool; 30] = [
         required_capabilities: &[],
         required_capability_mode: None,
         action: Action::Dialog("profile-backup"),
-    },
-    Tool {
-        key: "offline-record",
-        category: "data",
-        icon_key: "server",
-        nav_icon: "lucide:Server",
-        title_key: "offline_record.header",
-        description_key: "offline_record.tools_description",
-        nav_eligible: true,
-        required_capability: None,
-        required_capabilities: &[],
-        required_capability_mode: None,
-        action: Action::Dialog("offline-record"),
     },
     Tool {
         key: "llm-endpoints",

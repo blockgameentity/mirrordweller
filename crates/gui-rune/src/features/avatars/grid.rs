@@ -38,7 +38,7 @@ pub fn view(s: &State, k: &Kit) -> El {
             .w_full()
             .px(SIDE)
             .growth(GrowthSpec::default())
-            .focus_group().virtual_rows(
+            .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
                 count,
                 height + gap,
                 move |s: &State, i| {

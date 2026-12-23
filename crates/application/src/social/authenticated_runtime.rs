@@ -136,7 +136,9 @@ impl AuthenticatedRuntimeOrchestrator {
         )
     }
 
-    fn phase_snapshot(&self) -> AuthenticatedRuntimePhaseSnapshot {
+    /// How far each step is, without the friends and favourites [`Self::snapshot`]
+    /// copies along: cheap enough to ask for every second.
+    pub fn phase_snapshot(&self) -> AuthenticatedRuntimePhaseSnapshot {
         self.lock_state().phase.clone()
     }
 

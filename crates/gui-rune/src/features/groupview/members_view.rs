@@ -12,11 +12,10 @@ use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
-use crate::ui::icons;
+use crate::ui::{flow, icons};
 
 const CHIPS: usize = 2;
 /// A bucket larger than this starts closed.
-const AUTO_COLLAPSE: usize = 100;
 const BASE: &str = "members";
 
 #[derive(Debug)]
@@ -58,7 +57,8 @@ pub fn buckets<'a>(s: &'a State, pool: &[&'a Value], total: usize) -> Vec<Bucket
     all.into_iter()
         .map(|(key, title, rows, count)| {
             let scoped = format!("{}:{key}", data.friends_only);
-            let open = data.toggled.contains(&scoped) == (count > AUTO_COLLAPSE);
+            // A crowd is open too: folding by its size would shut it while it is read.
+            let open = !data.toggled.contains(&scoped);
             Bucket { key, title, rows, count, open }
         })
         .collect()
@@ -234,11 +234,15 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if data.has_more || data.rows.is_empty() {
         list = list.item(menu::item(&all, |s, tx| members::export(s, tx, true)));
     }
-    col()
+    let controls = row()
         .w_full()
         .gap(6.0)
-        .child(search)
-        .child(row().w_full().gap(6.0).items_center().child(mode).child(rune::spacer()).child(refresh).child(list.build(k, layer)))
+        .items_center()
+        .child(mode)
+        .child(rune::spacer())
+        .child(refresh)
+        .child(list.build(k, layer));
+    flow::search_line(s, search, controls)
 }
 
 fn state_of(k: &Kit, data: &Members) -> Option<El> {
@@ -271,7 +275,16 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
         return body.child(state);
     }
     let lines = std::rc::Rc::new(lines(s));
-    let count = lines.len();
+    let columns = match crate::shell::detail_width(s) {
+        width if width > 0.0 => flow::across(width - 2.0 * pad, 300.0),
+        _ => 1,
+    };
+    let whole = |at: usize| !matches!(lines.get(at), Some(Line::Member(..)));
+    // With every heading folded the end is always in sight, and all would be read.
+    let reading = lines.iter().any(|line| matches!(line, Line::Member(..)));
+    let dealt = std::rc::Rc::new(flow::lines(lines.len(), columns, whole));
+    let count = dealt.len();
+    let places = std::rc::Rc::clone(&dealt);
     let keys = lines.clone();
     let friends_only = data.friends_only;
     let kit = k.clone();
@@ -279,21 +292,26 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
     let list = col()
         .key("member-rows-list")
         .w_full()
-        .focus_group().virtual_rows(
+        .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
             count,
             44.0,
-            move |_, at| std::borrow::Cow::Owned(keys.get(at).map_or_else(String::new, Line::key)),
-            move |s, at| match lines.get(at) {
-                Some(Line::Head { key, title, count, open }) => head_line(&kit, key, title, *count, *open, friends_only),
-                Some(Line::Member(row, omit)) => member(s, &kit, row, omit),
-                Some(Line::Footer) => footer(s, &kit),
-                None => col(),
+            move |_, at| std::borrow::Cow::Owned(places.get(at).and_then(|line| keys.get(line.from)).map_or_else(String::new, Line::key)),
+            move |s, at| {
+                let cell = |at: usize| match lines.get(at) {
+                    Some(Line::Head { key, title, count, open }) => {
+                        head_line(&kit, key, title, *count, *open, friends_only)
+                    }
+                    Some(Line::Member(row, omit)) => member(s, &kit, row, omit),
+                    Some(Line::Footer) => footer(s, &kit),
+                    None => col(),
+                };
+                dealt.get(at).map_or_else(col, |line| flow::line(*line, columns, cell))
             },
         )
         .on_visible_rows(move |s: &mut State, range| {
             let data = &s.features.groupview.members;
             // A failed page waits for the button rather than retrying forever.
-            let more = range.end + 8 >= count && data.error.is_empty() && data.search.text.trim().is_empty();
+            let more = reading && range.end + 8 >= count && data.error.is_empty() && data.search.text.trim().is_empty();
             if more {
                 members::load_more(s);
             }

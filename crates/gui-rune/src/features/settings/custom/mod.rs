@@ -3,8 +3,8 @@
 pub mod advanced;
 pub mod ai;
 pub mod api;
+pub mod app;
 pub mod deeplink;
-pub mod feedback;
 pub mod import;
 pub mod maintenance;
 pub mod filters;
@@ -20,7 +20,6 @@ pub mod system;
 pub mod tables;
 pub mod translation;
 mod translation_view;
-mod translation_port;
 pub mod trust;
 pub mod webhook;
 
@@ -68,7 +67,6 @@ pub struct Data {
     pub api: api::Data,
     pub mcp: mcp::Data,
     pub advanced: advanced::Data,
-    pub feedback: feedback::Data,
 }
 
 pub fn sync(s: &mut State) {
@@ -162,7 +160,6 @@ pub fn card_extra(s: &State, k: &Kit, layer: &mut Vec<El>, card: &str) -> Vec<El
 pub fn tab_extra(s: &State, k: &Kit, _layer: &mut Vec<El>, tab: &str) -> Option<El> {
     match tab {
         "media" => Some(media::folder_card(s, k)),
-        "feedback" => Some(feedback::view(s, k)),
         _ => None,
     }
 }
@@ -179,7 +176,9 @@ pub fn dialog(k: &Kit, layer: &mut Vec<El>, key: &str, title: String, width: f32
                 .px(16.0)
                 .pb(16.0)
                 .w_full()
-                .max_h(520.0)
+                .shrink()
+                .min_h(0.0)
+                .max_h(crate::ui::DIALOG_BODY)
                 .gap(10.0)
                 .scroll(rune::ScrollSpec::default())
                 .children(body),

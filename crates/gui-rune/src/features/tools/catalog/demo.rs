@@ -1,7 +1,5 @@
 //! Made-up rows for looking at the page offline.
 
-use serde_json::json;
-
 use super::status::{Backup, Item, Launcher, Status};
 use crate::state::State;
 
@@ -28,7 +26,6 @@ pub fn demo(s: &mut State) {
         }),
         backup: Some(Backup { on: true, has_target: true, last: Some("2026-12-21T19:05:00Z".into()) }),
         connections: 2,
-        recorder: json!({"state": "unreachable"}),
         bundles: 3,
     };
 }

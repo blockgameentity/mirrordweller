@@ -32,7 +32,8 @@ pub fn view(s: &State, k: &Kit) -> El {
     if visits.is_empty() {
         return body.child(note(k, &i18n::display("dialog.previous_instances.empty.no_instance_records")));
     }
-    body = body.children(visits.iter().take(SHOWN).enumerate().map(|(at, visit)| entry(k, at, visit)));
+    let cells = visits.iter().take(SHOWN).enumerate().map(|(at, visit)| entry(k, at, visit));
+    body = body.child(crate::ui::flow::spread(s, 300.0, cells.collect()));
     if visits.len() > SHOWN {
         let rest = i18n::t("ui.worldview.more_visits", "{n} older visits are in the full history")
             .replace("{n}", &(visits.len() - SHOWN).to_string());

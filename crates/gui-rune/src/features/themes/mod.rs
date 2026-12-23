@@ -129,6 +129,8 @@ pub fn backdrop(s: &State) -> Option<Backdrop> {
     }
 }
 
+pub use view::mode;
+
 pub static FEATURE: Feature = Feature {
     page: view::page,
     overlays: view::overlays,
@@ -138,32 +140,11 @@ pub static FEATURE: Feature = Feature {
 };
 
 /// A background picture, a community theme or a tried-out folder sets light or
-/// dark by itself, so the top bar offers no switch for it.
+/// dark by itself, so Settings offers no choice of it.
 #[must_use]
 pub fn sets_appearance(s: &State) -> bool {
     let slice = &s.features.themes;
     derive::background_active(slice) || slice.preview.is_some() || derive::community_enabled(slice)
-}
-
-/// Whether the background picture is one of several of the user's own, which
-/// [`next_background`] steps through.
-#[must_use]
-pub fn background_rotates(s: &State) -> bool {
-    let background = s.features.themes.background.as_ref();
-    background.is_some_and(|b| {
-        b.enabled
-            && b.mode == "custom"
-            && b.custom_source.as_ref().is_some_and(|source| {
-                match b.snapshot.as_ref().and_then(|it| it.image_count) {
-                    Some(count) => count > 1,
-                    None => source.kind == "folder" || source.paths.len() > 1,
-                }
-            })
-    })
-}
-
-pub fn next_background(s: &mut State) {
-    background::refresh(s);
 }
 
 /// Whether light or dark is the system's to choose: the mode is System and
@@ -173,8 +154,7 @@ pub fn follows_system(s: &State) -> bool {
     s.features.themes.mode == "system" && !sets_appearance(s)
 }
 
-/// Records a mode picked outside the themes page, so that it stops following
-/// the system.
+/// Records the mode picked: light and dark stop following the system.
 pub fn chose_mode(s: &mut State, mode: &str) {
     mode.clone_into(&mut s.features.themes.mode);
 }

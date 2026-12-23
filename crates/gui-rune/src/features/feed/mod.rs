@@ -93,6 +93,8 @@ pub fn forget_live(s: &mut State) {
     }
 }
 
+pub use view::latest;
+
 fn opened(s: &mut State, route: Route, tx: &mut Tx) {
     if route == Route::Feed {
         control::open(s, tx);

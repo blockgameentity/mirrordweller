@@ -84,6 +84,9 @@ pub struct Slice {
     pub tip: Option<String>,
     /// The world hover card, wherever it was asked for.
     pub hover: hover::Cards,
+    /// When this was asked for, and the worlds shown before, by entity.
+    pub read: Option<std::time::Instant>,
+    pub kept: crate::store::Shelf<Slice>,
 }
 
 
@@ -98,7 +101,8 @@ impl Slice {
 pub use create_model::Preset;
 pub use demo::{demo, demo_open};
 
-pub use hover::hover_card;
+pub use hover::{dismiss as dismiss_hover, hover_card};
+pub use load::ahead;
 
 
 
@@ -187,7 +191,7 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
     };
     let tabs = menu::tabs(s).into_iter().map(|(tab, label)| {
         let key = format!("world-tab-{tab:?}");
-        crate::ui::chip(k, &key, &label, wv.tab == tab, move |s, _| {
+        crate::ui::tab(k, &key, &label, wv.tab == tab, move |s, _| {
             s.features.worldview.tab = tab;
             enter(s);
         })
@@ -200,7 +204,7 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         .px(pad)
         .pb(16.0)
         .child(head::view(s, k, layer, world, wide))
-        .child(row().key("world-tabs").w_full().flex_wrap().gap(4.0).children(tabs))
+        .child(row().key("world-tabs").w_full().flex_wrap().gap(2.0).children(tabs))
         .child(content.w_full());
     Some(body.scroll(ScrollSpec::default()).child(page))
 }

@@ -68,11 +68,11 @@ fn collect_path_leaves(rest: &mut &str, prefix: &str, leaves: &mut Vec<String>) 
 
 #[test]
 fn persistence_leaves_expand_nested_use_groups() {
-    let source = "use vrcx_0_persistence::{\n    assistant,\n    config::ConfigRepository,\n    activity::{self, activity_self_caches_invalidate},\n    DatabaseService,\n};";
+    let source = "use vrcx_0_persistence::{\n    favorites,\n    config::ConfigRepository,\n    activity::{self, activity_self_caches_invalidate},\n    DatabaseService,\n};";
     assert_eq!(
         persistence_leaves(source),
         [
-            "assistant",
+            "favorites",
             "config::ConfigRepository",
             "activity",
             "activity::activity_self_caches_invalidate",

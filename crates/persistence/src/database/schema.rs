@@ -34,6 +34,7 @@ pub(crate) fn ensure_global_store_tables(db: &DatabaseService) -> Result<(), Err
     })
 }
 
+/// The app no longer has a chat. The rows an older version left stay the user's.
 pub(crate) fn ensure_assistant_tables(db: &DatabaseService) -> Result<(), Error> {
     db.ensure_schema_once("assistant", || {
         ensure_owner_table(db)?;
@@ -417,17 +418,6 @@ mod schema_version_tests {
 
         assert!(read_finishes_while_writer_is_busy(&db, || {
             crate::local_moderation::local_moderation_list(&db, owner).map(|_| ())
-        }));
-    }
-
-    #[test]
-    fn assistant_reads_do_not_wait_for_the_writer_once_tables_exist() {
-        let db = test_db("schema-assistant-read-while-writing");
-        let owner = crate::ownership::OwnerId::new("usr_self".to_string());
-        crate::assistant::assistant_sessions_load(&db, &owner).unwrap();
-
-        assert!(read_finishes_while_writer_is_busy(&db, || {
-            crate::assistant::assistant_sessions_load(&db, &owner).map(|_| ())
         }));
     }
 

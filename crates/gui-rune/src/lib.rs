@@ -55,7 +55,6 @@ pub mod trust;
 pub mod vrchatlog;
 pub mod accesstype;
 pub mod activity;
-pub mod assistant;
 pub mod avatarperformance;
 pub mod avatars;
 pub mod bytes;

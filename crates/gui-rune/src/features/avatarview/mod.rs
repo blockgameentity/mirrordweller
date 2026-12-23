@@ -55,6 +55,9 @@ pub struct Slice {
     pub gallery: gallery::Gallery,
     /// A picture shown large.
     pub preview: Option<String>,
+    /// When this was asked for, and the avatars shown before.
+    pub read: Option<std::time::Instant>,
+    pub kept: crate::store::Shelf<Slice>,
 }
 
 impl Slice {
@@ -158,7 +161,7 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
     };
     let chips = tabs.into_iter().map(|(next, label)| {
         let key = format!("avatar-tab-{next:?}");
-        crate::ui::chip(k, &key, &label, tab == next, move |s, _| {
+        crate::ui::tab(k, &key, &label, tab == next, move |s, _| {
             s.features.avatarview.tab = next;
             if next == Tab::Gallery {
                 gallery::ensure(s);
@@ -173,7 +176,7 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         .px(pad)
         .pb(16.0)
         .child(head::view(s, k, layer, avatar, wide))
-        .child(line().key("avatar-tabs").w_full().flex_wrap().gap(4.0).children(chips))
+        .child(line().key("avatar-tabs").w_full().flex_wrap().gap(2.0).children(chips))
         .child(content.w_full());
     Some(body.scroll(ScrollSpec::default()).child(page))
 }

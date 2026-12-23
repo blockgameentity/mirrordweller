@@ -116,12 +116,12 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .key("world-edit-cancel"),
     );
     footer = footer.children(action.map(|button| button.build(k).key("world-edit-save")));
-    let scroll = col().key("world-edit-scroll").w_full().max_h(340.0).scroll(ScrollSpec::default()).child(body);
+    let scroll = col().key("world-edit-scroll").w_full().shrink().min_h(0.0).max_h(crate::ui::DIALOG_BODY).scroll(ScrollSpec::default()).child(body);
     Dialog::new("world-edit", title)
         .open(true)
         .width(440.0)
         .fit()
-        .child(col().w_full().gap(12.0).px(16.0).pb(16.0).child(scroll).child(footer))
+        .child(col().w_full().shrink().min_h(0.0).gap(12.0).px(16.0).pb(16.0).child(scroll).child(footer))
         .on_close(close)
         .build(k, layer);
 }

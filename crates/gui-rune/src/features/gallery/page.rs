@@ -71,6 +71,9 @@ fn stock_tabs(s: &State, k: &Kit, place: Place) -> Vec<El> {
     out
 }
 
+/// The width from which the tabs and the buttons share a line.
+const ONE_LINE: f32 = 1200.0;
+
 fn upload_buttons(s: &State, k: &Kit, target: UploadTarget) -> Vec<El> {
     let blocked = !crate::gallery::can_upload_target(target, super::state::is_vrc_plus(s))
         || s.features.gallery.uploading.is_some();
@@ -91,7 +94,7 @@ fn upload_buttons(s: &State, k: &Kit, target: UploadTarget) -> Vec<El> {
     ]
 }
 
-fn toolbar(s: &State, k: &Kit, place: Place) -> Option<El> {
+fn toolbar(s: &State, k: &Kit, place: Place) -> Vec<El> {
     let mut children = Vec::new();
     if let Place::Files(Tab::Prints) = place {
         let choices = [
@@ -128,7 +131,7 @@ fn toolbar(s: &State, k: &Kit, place: Place) -> Option<El> {
     if let Some(target) = intake::target(place) {
         children.extend(upload_buttons(s, k, target));
     }
-    (children.len() > 1).then(|| ui::filter_bar(children).flex_wrap().key("gallery-sub-tabs"))
+    children
 }
 
 fn notice(s: &State, k: &Kit, place: Place) -> Option<El> {
@@ -191,8 +194,13 @@ pub fn page(s: &State, k: &Kit, place: Place) -> El {
         Place::Files(_) => vec![gallery_tabs(s, k)],
         Place::Stock(..) => stock_tabs(s, k, place),
     };
-    let mut head = col().w_full().child(ui::filter_bar(top).flex_wrap());
-    head = head.children(toolbar(s, k, place));
+    let tools = toolbar(s, k, place);
+    let tabs = if tools.len() > 1 {
+        ui::filter_bars(crate::shell::page_width(s) >= ONE_LINE, top, tools)
+    } else {
+        ui::filter_bar(top).flex_wrap()
+    };
+    let mut head = col().w_full().child(tabs);
     head = head.children(super::selection::bar(s, k, place));
     head = head.children(notice(s, k, place));
     let mut content = el()

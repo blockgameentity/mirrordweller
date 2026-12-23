@@ -3,7 +3,7 @@ use vrcx_0_application_core::RuntimeOperationStatus;
 use crate::ancillary_snapshot::{ancillary_runtime_snapshot, AncillaryRuntimeSnapshot};
 use vrcx_0_application_core::{GuiRuntimeMode, RuntimeEventSink};
 use vrcx_0_application_realtime::RealtimeTransportStartResult;
-use vrcx_0_composition::{BackendRuntimeCombinedSnapshot, Result};
+use vrcx_0_composition::{BackendRuntimeCombinedSnapshot, BackendRuntimeStatusSnapshot, Result};
 
 use super::{DesktopRuntimeHostState, RuntimeJobRecordInput};
 
@@ -18,6 +18,10 @@ impl DesktopRuntimeHostState {
 
     pub fn start_desktop_services(&self) {
         self.extension.start_desktop_services(&self.runtime);
+    }
+
+    pub fn backend_runtime_status_snapshot(&self) -> BackendRuntimeStatusSnapshot {
+        self.runtime.backend_runtime_status_snapshot()
     }
 
     pub fn backend_runtime_combined_snapshot(&self) -> BackendRuntimeCombinedSnapshot {

@@ -1,13 +1,12 @@
-//! The top bar: the app menu, the one search for everything, and the window's
-//! own switches.
+//! The top bar: the one search for everything, and the window's own switches.
 
 mod seen;
 mod shortcuts;
 
 use rune::{El, PointerPress, el, icon, row, spacer, text};
-use rune_kit::{IconButton, IconButtonVariant, Kit, Menu, MenuItem};
+use rune_kit::{IconButton, IconButtonVariant, Kit, MenuItem};
 
-use super::{config, panel, slice};
+use super::{panel, slice};
 use crate::i18n;
 use crate::state::{Route, State};
 use crate::ui::icons;
@@ -15,22 +14,17 @@ use crate::ui::icons;
 pub(super) use seen::mark_all_read;
 pub(super) use shortcuts::overlay as shortcuts_overlay;
 
-const APP_MENU: &str = "shell-app-menu";
-const ISSUES: &str = "https://github.com/Map1en/VRCX-0/issues";
-const SOURCE: &str = "https://github.com/Map1en/VRCX-0";
-const DISCORD: &str = "https://discord.gg/fehKP3SVPN";
-
-pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+pub(super) fn build(s: &State, k: &Kit) -> El {
     let bar = row()
         .key("titlebar")
         .w_full()
         .h(44.0)
-        .px(8.0)
+        .pl(14.0)
+        .pr(8.0)
         .gap(6.0)
         .items_center()
         .fill(k.c.bg_deep)
-        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
-        .child(app_menu(s, k, layer));
+        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted);
     if s.window_sidebar_mode {
         return bar.child(spacer()).child(sidebar_switch(s, k));
     }
@@ -117,13 +111,6 @@ fn actions(s: &State, k: &Kit) -> El {
         .items_center()
         .gap(2.0)
         .child(inbox_button(k, &inbox, unseen))
-        .child(
-            glyph_button(&icons::SPARKLES, &i18n::display("assistant.title"))
-                .on_press(|s: &mut State| s.assistant.open = !s.assistant.open)
-                .build(k)
-                .key("open-assistant"),
-        )
-        .children(theme_button(s, k))
         .children(always_on_top(s, k))
         .child(sidebar_switch(s, k))
         .child(
@@ -168,31 +155,6 @@ fn inbox_button(k: &Kit, label: &str, unseen: usize) -> El {
         }))
 }
 
-/// Light and dark; while the look decides that itself, a way to the next of the
-/// user's own pictures instead.
-fn theme_button(s: &State, k: &Kit) -> Option<El> {
-    use crate::features::themes;
-    if themes::background_rotates(s) {
-        let label = i18n::display("view.background_image.action.change_image");
-        let next = glyph_button(&icons::SHUFFLE, &label).on_press(themes::next_background);
-        return Some(next.build(k).key("next-background"));
-    }
-    (!themes::sets_appearance(s)).then(|| {
-        let glyph = if s.dark { &icons::SUN } else { &icons::MOON };
-        glyph_button(glyph, &i18n::display("nav_tooltip.toggle_theme"))
-            .on_press(toggle_theme)
-            .build(k)
-            .key("toggle-theme")
-    })
-}
-
-fn toggle_theme(s: &mut State) {
-    s.dark = !s.dark;
-    let mode = if s.dark { "dark" } else { "light" };
-    crate::features::themes::chose_mode(s, mode);
-    config::set(s, "ThemeMode", mode);
-}
-
 fn sidebar_switch(s: &State, k: &Kit) -> El {
     let on = s.window_sidebar_mode;
     let label = i18n::display(if on {
@@ -226,101 +188,6 @@ fn always_on_top(s: &State, k: &Kit) -> Option<El> {
         .expanded(on)
         .key("always-on-top");
     Some(if on { button.fill(k.c.surface_raised) } else { button })
-}
-
-fn open_named(name: &'static str) -> impl Fn(&mut State) + Clone + 'static {
-    move |s: &mut State| s.ui.open = Some(name.into())
-}
-
-fn link(label: &str, glyph: &'static rune::Icon, url: &'static str) -> MenuItem {
-    MenuItem::new(label).icon(glyph).on_select_tx(move |s: &mut State, tx| {
-        if let Err(error) = tx.open_url(url) {
-            s.ui.toasts.error(error.to_string());
-        }
-    })
-}
-
-fn page(label: &str, glyph: &'static rune::Icon, route: Route) -> MenuItem {
-    MenuItem::new(label)
-        .icon(glyph)
-        .on_select_tx(move |s: &mut State, tx| super::go(s, route, tx))
-}
-
-/// Everything the old app and help menus did, in one place.
-fn app_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let t = |key: &str| i18n::display(key);
-    let trigger = glyph_button(&icons::MENU, &i18n::t("ui.shell.menu", "Menu"))
-        .on_press(|s: &mut State| s.ui.toggle(APP_MENU))
-        .build(k)
-        .key("app-menu-button");
-    Menu::new(APP_MENU)
-        .trigger(trigger)
-        .open(s.ui.is_open(APP_MENU))
-        .item(page(&t("app_menu.settings"), &icons::SETTINGS, Route::Settings))
-        .item(page(&t("app.routes.themes"), &icons::PALETTE, Route::Themes))
-        .item(
-            MenuItem::new(t("app_menu.check_updates"))
-                .icon(&icons::DOWNLOAD)
-                .on_select(open_named("maintenance:updater")),
-        )
-        .item(
-            MenuItem::new(t("nav_menu.changelog"))
-                .icon(&icons::HISTORY)
-                .on_select(open_named("maintenance:changelog")),
-        )
-        .separator()
-        .item(
-            MenuItem::new(t("app_menu.keyboard_shortcuts"))
-                .icon(&icons::SQUARE_TERMINAL)
-                .on_select(|s: &mut State| s.shortcuts_open = true),
-        )
-        .item(
-            MenuItem::new(t("app_menu.send_feedback"))
-                .icon(&icons::SEND)
-                .on_select_tx(|s: &mut State, tx| {
-                    super::go(s, Route::Settings, tx);
-                    crate::features::settings::open_tab(s, "feedback", tx);
-                }),
-        )
-        .item(link(&t("app_menu.report_issue"), &icons::FLAG, ISSUES))
-        .item(link("GitHub", &icons::EXTERNAL_LINK, SOURCE))
-        .item(link("Discord", &icons::MESSAGE_CIRCLE, DISCORD))
-        .item(
-            MenuItem::new(t("app_menu.about"))
-                .icon(&icons::INFO)
-                .on_select(open_named("maintenance:notices")),
-        )
-        .separator()
-        .item(
-            MenuItem::new(t("app_menu.start_background_mode"))
-                .icon(&icons::MINIMIZE2)
-                .on_select(|s: &mut State| crate::features::desktop::start_background(s)),
-        )
-        .item(
-            MenuItem::new(t("app_menu.restart"))
-                .icon(&icons::REFRESH_CW)
-                .on_select_tx(crate::features::login::restart),
-        )
-        .item(
-            MenuItem::new(t("app_menu.logout"))
-                .icon(&icons::LOG_OUT)
-                .on_select(crate::features::login::request_sign_out),
-        )
-        .item(
-            MenuItem::new(t("app_menu.quit"))
-                .icon(&icons::POWER)
-                .on_select_tx(|s: &mut State, tx| {
-                    if crate::features::maintenance::may_exit(s) {
-                        tx.quit();
-                    }
-                }),
-        )
-        .on_close(|s: &mut State| {
-            if s.ui.is_open(APP_MENU) {
-                s.ui.open = None;
-            }
-        })
-        .build(k, layer)
 }
 
 /// The inbox button's right-click menu.

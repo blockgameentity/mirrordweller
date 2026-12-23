@@ -1,8 +1,5 @@
 mod ancillary_snapshot;
 mod app_launcher;
-mod assistant_adapters;
-#[cfg(test)]
-mod assistant_llm_harness;
 pub mod auth_failure;
 mod autostart;
 mod avatar;
@@ -15,7 +12,6 @@ mod database_upgrade;
 pub mod deep_link;
 pub mod desktop_widget;
 mod external_api;
-pub mod feed_logger;
 mod game_client;
 mod game_isolation;
 mod game_log;
@@ -30,6 +26,7 @@ mod host_file_access;
 mod instance_launch;
 mod integration_api;
 pub mod legacy_migration;
+mod llm_adapters;
 pub mod local_data;
 mod log_watcher;
 mod mcp_adapters;
@@ -81,7 +78,7 @@ pub use privacy_lock::{
 };
 pub use process_monitor::HostGameProcessMonitorActions;
 pub use profile_backup::{
-    DesktopProfileBackupRuntime, DesktopProfileRestoreRequest, ProfileBackupSettingsError,
+    DesktopProfileBackupRuntime, DesktopProfileRestoreRequest,
 };
 pub use proxy_connectivity::test_proxy_connectivity;
 pub use registry_backup::HostRegistryBackupActions;

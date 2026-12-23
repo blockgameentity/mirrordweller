@@ -92,6 +92,9 @@ pub struct Slice {
     /// The dialog this feature has open, and what is typed into it.
     pub dialog: Option<editor::Open>,
     pub forms: editor::Forms,
+    /// When this was asked for, and the groups shown before.
+    pub read: Option<std::time::Instant>,
+    pub kept: crate::store::Shelf<Slice>,
 }
 
 impl Slice {
@@ -115,11 +118,11 @@ fn shown(s: &State) -> Option<&str> {
     s.dialog.active.as_ref().filter(|it| it.kind == Kind::Group).map(|it| it.entity_id.as_str())
 }
 
-fn inspected(s: &mut State, _: &mut Tx) {
+fn inspected(s: &mut State, tx: &mut Tx) {
     let Some(id) = shown(s).map(str::to_owned) else {
         return;
     };
-    load::open(s, &id);
+    load::open(s, &id, tx);
 }
 
 fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {

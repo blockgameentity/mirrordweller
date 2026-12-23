@@ -328,8 +328,10 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .gap(10.0)
         .children(request_banner(s, k));
     let card = contrast::shield(s, k, words);
-    if !s.ui.detail_wide {
-        return head.children(banner_block(s, k, 100.0)).child(card);
+    if !crate::shell::full_page(s) {
+        // A flat colour says as much in a strip.
+        let flat = field(&p.user, "bannerType") == "color";
+        return head.children(banner_block(s, k, if flat { 40.0 } else { 100.0 })).child(card);
     }
     // On a full page the card and the banner stand side by side: stretched
     // over the page, the banner would show as a strip of its middle.

@@ -106,10 +106,10 @@ pub fn fill(s: &mut State) {
         let Some(id) = friend_id(s, name) else { continue };
         if let Some(friend) = s.store.roster.friends.get_mut(&id) {
             if frame {
-                friend.extra.insert("iconFrame".into(), json!("demo-frame"));
+                std::sync::Arc::make_mut(&mut friend.extra).insert("iconFrame".into(), json!("demo-frame"));
             }
             if plate {
-                friend.extra.insert("nameplateEffect".into(), json!("demo-plate"));
+                std::sync::Arc::make_mut(&mut friend.extra).insert("nameplateEffect".into(), json!("demo-plate"));
             }
         }
     }

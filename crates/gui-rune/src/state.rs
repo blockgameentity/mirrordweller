@@ -111,9 +111,6 @@ pub struct State {
     // --- login page ------------------------------------------------------
     /// The locale the language picker selected.
     pub login_language: String,
-    // --- assistant -------------------------------------------------------
-    /// The assistant dialog's sessions, transcript and composer.
-    pub assistant: crate::assistant::Chat,
     // --- privacy lock ----------------------------------------------------
     /// The lock's phase, its dialog and its form.
     pub privacy_lock: crate::privacylock::LockState,

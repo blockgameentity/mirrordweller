@@ -173,14 +173,6 @@ pub struct DialogTabUsagePayload {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AssistantHealthPayload {
-    #[serde(flatten)]
-    pub context: TelemetryContext,
-    pub details: Vec<TelemetryErrorDetail>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
 pub struct ClientErrorPayload {
     #[serde(flatten)]
     pub context: TelemetryContext,

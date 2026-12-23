@@ -121,195 +121,6 @@
         "clear_failed": "No se pudo borrar el historial de visualización.",
         "remove_failed": "No se pudo quitar el elemento del historial."
     },
-    "assistant": {
-        "title": "IA social",
-        "new_chat": "Nuevo chat",
-        "session_group": {
-            "pinned": "Fijados",
-            "today": "Hoy",
-            "yesterday": "Ayer",
-            "week": "Últimos 7 días",
-            "older": "Anteriores"
-        },
-        "session_menu": {
-            "more": "Más",
-            "pin": "Fijar",
-            "unpin": "Desfijar",
-            "rename": "Cambiar nombre"
-        },
-        "session_deleted": "Chat eliminado",
-        "undo": "Deshacer",
-        "sessions_empty": "Aún no hay conversaciones",
-        "composer_placeholder": "Pregunta algo o escribe @ para mencionar a un amigo",
-        "mention": {
-            "add": "Mencionar a un amigo",
-            "list": "Amigos"
-        },
-        "disclaimer": "Las respuestas se basan en los registros locales de VRCX-0 y pueden estar incompletas o ser incorrectas.",
-        "send": "Enviar",
-        "stop": "Detener",
-        "empty_title": "¿Qué quieres saber?",
-        "empty_description": "El asistente revisa los registros de juego, la actividad de tus amigos y el historial que guarda VRCX-0 para ayudarte a repasar y entender tu vida social. Escribe una pregunta para empezar.",
-        "example_1": "¿Con quién he jugado más esta semana?",
-        "example_2": "¿De quién me estoy distanciando?",
-        "example_3": "¿Cuál es el mejor momento para encontrar a mis amigos en línea?",
-        "not_configured": "Selecciona un endpoint LLM y un modelo para empezar.",
-        "setup_title": "Conecta un modelo para empezar",
-        "open_settings": "Abrir ajustes de IA",
-        "entities_title": "Mencionados",
-        "entities_empty": "Las personas y mundos mencionados en las respuestas aparecen aquí.",
-        "untitled": "Nueva conversación",
-        "close": "Cerrar",
-        "thinking": "Generando respuesta",
-        "pending": "Pensando",
-        "trace": {
-            "working": "Revisando tus datos",
-            "done": "Datos revisados"
-        },
-        "choice": {
-            "title": "¿A quién te refieres con «{query}»?",
-            "description": "Varias personas de tu historial tienen este nombre. Elige una para que el asistente busque a la persona correcta.",
-            "friend": "Amigo",
-            "encounters_one": "{count} encuentro",
-            "encounters_other": "{count} encuentros",
-            "last_seen": "Visto por última vez el {date}",
-            "required": "Elige a una persona u omite la pregunta.",
-            "skip": "Omitir",
-            "confirm": "Confirmar",
-            "picked": "Elegido: {name}",
-            "skipped": "No se eligió a nadie para «{query}»"
-        },
-        "approval": {
-            "title": "¿Permitir «{action}»?",
-            "description": "El asistente quiere hacer este cambio. No se hará nada sin tu aprobación.",
-            "approve": "Aprobar",
-            "deny": "Rechazar",
-            "declined": "Rechazado: {action}",
-            "backup_hint": "Al moverlo, primero se quita de su grupo actual y luego se añade al nuevo. Te recomendamos encarecidamente guardar antes una copia de tu lista de IDs de favoritos.",
-            "backup_open": "Hacer copia primero",
-            "approve_all": "Aprobar todo",
-            "favorite_move": {
-                "summary": "Favoritos que se moverán a «{target}»: {count}",
-                "source": "desde {group}",
-                "already_in_target": "Ya está en este grupo",
-                "not_favorited": "No está en tus favoritos de VRChat; se omite"
-            },
-            "fields": {
-                "userId": "Usuario",
-                "note": "Nota",
-                "kind": "Tipo",
-                "entityId": "Elemento",
-                "group": "Grupo",
-                "action": "Acción",
-                "tags": "Grupo de favoritos",
-                "targetGroup": "Mover a",
-                "text": "Texto",
-                "afk": "AFK",
-                "config": "Ajustes"
-            }
-        },
-        "scroll_to_latest": "Desplazarse hasta el final",
-        "connection": {
-            "checking": "Comprobando conexión",
-            "ok": "Conectado",
-            "error": "Error de conexión",
-            "unconfigured": "Sin configurar"
-        },
-        "settings": {
-            "playbook_mode": "Modo de análisis",
-            "playbook_mode_description": "Controla cómo usa las herramientas el asistente para responder. Auto por defecto. Guiado: dirige a un modelo local más débil hacia la herramienta más relevante para una respuesta más fiable. Abierto: abre todas las herramientas para que un modelo más potente analice con libertad y en mayor profundidad.",
-            "playbook_mode_auto": "Auto (según el endpoint)",
-            "playbook_mode_guided": "Guiado (modelos locales / débiles)",
-            "playbook_mode_open": "Abierto (modelos potentes)"
-        },
-        "runtime": {
-            "title": "Entorno de ejecución",
-            "model": "Modelo",
-            "model_unset": "No hay modelos disponibles",
-            "search_models": "Buscar modelos",
-            "playbook_mode": "Modo de análisis",
-            "manage_endpoints": "Gestionar endpoints LLM",
-            "reasoning_effort": "Esfuerzo de razonamiento",
-            "reasoning_effort_provider_default": "Predeterminado del proveedor",
-            "scope_session": "Estos ajustes solo se aplican a esta conversación",
-            "scope_default": "Estos ajustes se aplican a las conversaciones nuevas",
-            "more_settings": "Más ajustes de IA",
-            "guided_badge": "Modo guiado",
-            "guided_hint": "El modo guiado limita las herramientas para modelos locales más débiles. Con una API en la nube, cambia a Auto o Abierto para obtener respuestas más completas."
-        },
-        "tools": {
-            "favorite_local": "Actualizar favoritos locales",
-            "favorite_move": "Mover un favorito de VRChat",
-            "favorite_vrchat": "Añadir favorito de VRChat",
-            "find_user": "Buscar usuario",
-            "get_activity_streaks": "Ver rachas de actividad",
-            "get_activity_timeline": "Ver cronología de actividad",
-            "get_best_time_to_play": "Buscar buenos horarios para jugar",
-            "get_chatbox": "Ver el Chatbox",
-            "get_companions_of": "Ver con quién juega",
-            "get_copresence_summary": "Sumar tiempo juntos",
-            "get_fading_friends": "Ver amigos que se alejan",
-            "get_favorites": "Ver favoritos",
-            "get_friend_activity_pattern": "Analizar la rutina del amigo",
-            "get_friend_changes": "Ver cambios de amigos",
-            "get_friend_circles": "Ver círculos de amigos",
-            "get_friend_log": "Ver registro de amigos",
-            "get_friend_note": "Leer nota del amigo",
-            "get_friend_profile": "Ver perfil del amigo",
-            "get_invite_history": "Ver historial de invitaciones",
-            "get_my_activity": "Ver mi actividad",
-            "get_online_friends": "Ver amigos en línea",
-            "get_social_graph": "Ver mapa social",
-            "get_visit_timeline": "Repasar una visita",
-            "get_world_profile": "Ver perfil del mundo",
-            "recall_encounter": "Recordar gente que conociste",
-            "refresh_mutual_graph": "Actualizar amigos en común",
-            "search_friend_feed": "Buscar en el feed de amigos",
-            "search_screenshots": "Buscar capturas",
-            "search_worlds_visited": "Buscar mundos visitados",
-            "send_chatbox_message": "Enviar al Chatbox",
-            "set_chatbox_afk": "Cambiar AFK del Chatbox",
-            "set_friend_note": "Editar nota del amigo",
-            "summarize_screenshots": "Resumir capturas",
-            "summarize_social_period": "Resumir actividad social",
-            "update_chatbox": "Cambiar la configuración del Chatbox"
-        },
-        "chart": {
-            "my_playtime": "Mi tiempo de juego",
-            "best_times": "Cuándo se conectan más amigos",
-            "friend_pattern": "Cuándo se conecta {name}",
-            "top_companions": "Más tiempo juntos",
-            "top_worlds": "Mundos más visitados",
-            "show_more": "Mostrar {count} más",
-            "shared_worlds": "Mundos más visitados con {name}"
-        },
-        "brief": {
-            "prompt": "¿Cómo vamos {mention} y yo últimamente?",
-            "world": "¿Cómo es {mention}?"
-        },
-        "follow_up": {
-            "title": "¿Qué más quieres saber?",
-            "companions": "¿Con quién pasa el tiempo {mention} últimamente?",
-            "mutuals": "¿Qué amigos tenemos en común {mention} y yo?",
-            "fading": "¿Nos estamos alejando {mention} y yo?",
-            "last_visit": "¿Quién estaba la última vez que {mention} y yo coincidimos en una instancia?",
-            "world_visits": "¿Con quién estuve las últimas veces que fui a {mention}?",
-            "world_people": "¿Con quién coincido más en {mention}?",
-            "world_popularity": "¿{mention} es popular? ¿Cuántos lo tienen en favoritos?"
-        },
-        "screenshots": {
-            "top_people": "¿Con quién me hago más fotos?",
-            "top_worlds": "¿En qué mundos he hecho más capturas este año?",
-            "latest_together": "Muéstrame mis fotos de grupo más recientes",
-            "monthly": "¿Cuántas capturas hice cada mes?",
-            "person_latest": "Mis fotos más recientes con {mention}",
-            "person_first": "¿Cuándo fue mi primera foto con {mention}?",
-            "person_worlds": "¿Dónde nos hemos hecho fotos {mention} y yo?",
-            "world_people": "¿Con quién me he hecho fotos en {mention}?",
-            "world_count": "¿Cuántas capturas he hecho en {mention}?",
-            "view_all": "Ver las {count} en la página de capturas"
-        }
-    },
     "user_hover_card": {
         "note_local": "Nota local",
         "note_synced": "Nota de VRChat",
@@ -553,144 +364,6 @@
             "db_open_failed": "No se pudo abrir la base de datos restaurada.",
             "unknown": "Se produjo un error inesperado al restaurar la copia."
         }
-    },
-    "offline_record": {
-        "header": "Grabador autoalojado (experimental)",
-        "tools_description": "Sigue registrando tu Feed mientras VRCX-0 está cerrado",
-        "dialog_description": "Graba tu feed en tu propio servidor mientras VRCX-0 está cerrado y lo completa cuando vuelves.",
-        "guide": "Guía",
-        "scope_note": "Completa conexiones, desconexiones, ubicación, estado y avatar, y también biografías con «Mantener actualizadas las biografías de amigos» activado.",
-        "shutdown_note": "Un cierre forzado, fallo, suspensión o pérdida de conexión pierde unos 30 segundos.",
-        "setup": {
-            "progress": "Paso {current} de {total}",
-            "backup_title": "Activa las copias de seguridad automáticas",
-            "backup_description": "Las entradas recuperadas se escriben en tu base de datos local, así que activa primero las copias de seguridad.",
-            "address_title": "Dirección del grabador",
-            "address_description": "Por ejemplo, http://192.168.1.10:8787.",
-            "password_title": "Contraseña del grabador",
-            "password_description": "La contraseña que mostró el script de instalación (también en el archivo password) o tu VRCX0_LOGGER_PASSWORD.",
-            "login_title": "Inicia sesión en VRChat desde el grabador",
-            "login_description": "El grabador necesita su propio inicio de sesión de VRChat."
-        },
-        "open_backup": "Configurar copias",
-        "backup_off_confirm_title": "¿Desactivar las copias de seguridad automáticas?",
-        "backup_off_confirm_description": "El grabador autoalojado necesita las copias automáticas. Si las desactivas, también se desactiva el grabador: primero se completa la actividad ya registrada, luego el grabador cierra la sesión de VRChat y se desconecta. Para volver a usarlo, tendrás que configurarlo de nuevo.",
-        "backup_off_confirm": "Desactivar copias y grabador",
-        "address": "Dirección del grabador",
-        "password": "Contraseña del grabador",
-        "connect": "Conectar",
-        "next": "Siguiente",
-        "back": "Atrás",
-        "disconnect": "Desconectar",
-        "disconnect_confirm_title": "¿Desconectar el grabador?",
-        "disconnect_confirm_description": "Primero se recupera la actividad que el grabador ya registró. Después, el grabador cierra sesión en VRChat y VRCX-0 olvida su dirección y contraseña. Para volver a usarlo, tendrás que configurarlo de nuevo.",
-        "sync_failed_title": "No se pudo recuperar desde el grabador",
-        "sync_failed_description": "Si continúas, la actividad del grabador que aún no se ha recuperado ya no podrá recuperarse.",
-        "sign_out_failed_title": "No se pudo cerrar la sesión del grabador",
-        "sign_out_failed_description": "El grabador podría seguir grabando con tu cuenta de VRChat. Para detenerlo, apaga el grabador o borra su carpeta de datos.",
-        "continue_anyway": "Continuar de todos modos",
-        "vrchat_login": "Inicio de sesión de VRChat",
-        "risk_title": "Riesgos",
-        "risk_description": "El grabador inicia sesión en VRChat con tu cuenta desde otra IP. Puede causar desconexiones o verificaciones adicionales y, en el peor caso, restricciones o un bloqueo. Experimental, úsalo bajo tu propio riesgo. Tus datos de acceso solo se envían a tu propio grabador.",
-        "risk_ack": "Entiendo y acepto los riesgos",
-        "save_password": "Guardar la contraseña en el grabador",
-        "save_password_description": "Permite que el grabador vuelva a iniciar sesión cuando caduque la sesión.",
-        "push_saved_credentials": "Iniciar sesión con tu cuenta de VRChat guardada",
-        "vrchat_username": "Usuario o correo de VRChat",
-        "vrchat_password": "Contraseña de VRChat",
-        "push_credentials": "Iniciar sesión",
-        "two_factor_description": "VRChat pide un código de autenticación en dos pasos para el grabador.",
-        "two_factor_code": "Código",
-        "verify": "Verificar",
-        "login_failed_reason": "Error al iniciar sesión: {reason}",
-        "relogin": "Volver a iniciar sesión",
-        "sign_out": "Cerrar sesión",
-        "sign_out_confirm_title": "¿Cerrar la sesión del grabador?",
-        "sign_out_confirm_description": "Primero se recupera la actividad que el grabador ya registró. Después, el grabador deja de grabar y olvida tu inicio de sesión de VRChat hasta que vuelvas a iniciar sesión.",
-        "records": "Registros",
-        "unsynced_frames": "Pendientes de completar",
-        "unsynced_range": "Intervalo",
-        "database_size": "Espacio del grabador",
-        "last_pull": "Última recuperación",
-        "uptime": "Grabador activo desde hace",
-        "backfill_total": "Recuperadas en total",
-        "backfill_record": "+{count}",
-        "available_space": "Espacio libre del grabador",
-        "dropped_unsynced": "Borrados por el límite de espacio antes de recuperarlos",
-        "dropped_after_password_change": "Descartados tras cambiar la contraseña",
-        "storage_error": "El grabador no puede guardar registros: {reason}",
-        "last_error": "Último error: {reason}",
-        "sync_now": "Completar ahora",
-        "webhook": "Avisos por webhook",
-        "webhook_description": "Te avisa cuando el grabador no puede iniciar sesión o necesita atención.",
-        "webhook_last_sent": "Último envío: {date} ({result})",
-        "webhook_result_ok": "entregado",
-        "webhook_result_failed": "fallido",
-        "webhook_events": {
-            "title": "El grabador envía un mensaje cuando:",
-            "login_stopped": "Su inicio de sesión en VRChat se detuvo y debes volver a iniciarla desde VRCX-0",
-            "two_factor": "Volver a iniciar sesión requiere un código de dos pasos",
-            "storage_failed": "No puede guardar registros, por ejemplo porque el disco está lleno",
-            "recovered": "Vuelve a registrar tras un problema",
-            "records_dropped": "Se borraron registros aún no completados para respetar el límite de almacenamiento"
-        },
-        "webhook_format_text": "Texto plano",
-        "webhook_url": "URL del webhook",
-        "webhook_remove": "Quitar",
-        "webhook_change": "Cambiar",
-        "webhook_test": "Enviar prueba",
-        "webhook_test_sent": "Mensaje de prueba enviado",
-        "action_failed": "Falló la acción del grabador.",
-        "error": {
-            "not_configured": "El grabador no está configurado",
-            "not_signed_in": "Primero inicia sesión en VRChat en VRCX-0",
-            "sync_in_progress": "Ya se está recuperando, espera un momento",
-            "not_present": "VRCX-0 no está enlazado con el grabador ahora mismo, así que aún no puede recuperar. Comprueba que VRChat y el grabador estén conectados.",
-            "no_saved_credentials": "VRCX-0 no tiene guardada la contraseña de VRChat de esta cuenta",
-            "invalid_address": "La dirección del grabador no es válida. Ejemplo: http://192.168.1.10:8787",
-            "invalid_password": "No se puede usar esta contraseña del grabador",
-            "rejected": "El grabador rechazó la solicitud: {message}",
-            "storage": "VRCX-0 no pudo guardar la configuración o los registros del grabador",
-            "backup_required": "Desconecta el grabador autoalojado antes de desactivar las copias de seguridad automáticas",
-            "account_mismatch": "El grabador inició sesión con una cuenta de VRChat distinta de la de VRCX-0, así que se cerró su sesión"
-        },
-        "status_unsynced": "Registrando · {count} pendientes",
-        "two_factor_method": {
-            "totp": "App de autenticación",
-            "otp": "Código de recuperación",
-            "emailOtp": "Código por correo"
-        },
-        "health": {
-            "unreachable": "No se puede conectar con el grabador",
-            "unauthorized": "La contraseña del grabador es incorrecta",
-            "client_too_old": "Actualiza VRCX-0 para usar este grabador",
-            "logger_too_old": "Hay que actualizar el grabador",
-            "account_mismatch": "El grabador tiene otra cuenta iniciada",
-            "recording": "Registrando",
-            "logging_in": "Iniciando sesión…",
-            "reconnecting": "Reconectando…",
-            "two_factor": "Se necesita el código de dos pasos",
-            "no_credentials": "Se necesita iniciar sesión en VRChat",
-            "login_failed": "Error al iniciar sesión",
-            "bad_response": "Respuesta inesperada del grabador",
-            "beta_recorder": "Un VRCX-0 estable solo funciona con un grabador estable. Cambia el grabador a la imagen latest"
-        },
-        "status_bar": {
-            "pulling": "Obteniendo del grabador {count}",
-            "writing": "Completando el Feed {count}"
-        },
-        "toast": {
-            "backfilled": "Se completaron {count} entradas del Feed desde el grabador",
-            "backfill_failed": "No se pudieron completar las entradas del grabador",
-            "skipped": "No se pudieron completar {count} registros porque el grabador no tenía una lista de amigos de partida"
-        },
-        "qr_description": "El código QR lo genera el grabador. El grabador obtiene su propia sesión y tu contraseña no viaja por la red.",
-        "qr_no_auto_relogin": "Al iniciar sesión con código QR, el grabador no vuelve a iniciar sesión automáticamente. Si su sesión se cae, deja de grabar y envía un aviso por webhook; vuelve aquí para escanear un código nuevo. Para que vuelva a iniciar sesión automáticamente, usa la contraseña y activa «Guardar la contraseña en el grabador».",
-        "qr_cancel": "Cancelar el inicio con QR",
-        "qr_start": "Mostrar código QR",
-        "login_method_password": "Contraseña",
-        "login_method_qr": "Código QR",
-        "qr_requires_update": "Actualiza el grabador para iniciar sesión con código QR."
     },
     "common": {
         "no_data": "Sin datos",
@@ -967,7 +640,6 @@
                 "title": "Ayuda",
                 "changelog": "Registro de cambios",
                 "keyboardShortcuts": "Atajos de teclado",
-                "sendFeedback": "Enviar comentarios",
                 "reportIssue": "Reportar problema en GitHub",
                 "openDevtools": "Abrir DevTools",
                 "supportVrcx": "Apoyar a VRCX-0"
@@ -1137,7 +809,6 @@
             "unseen": "{count} sin leer",
             "open_notification_center": "Abrir centro de notificaciones",
             "open_notification_history": "Ver historial de notificaciones",
-            "open_assistant": "Abrir el asistente de IA",
             "always_on_top": "Mantiene la ventana de VRCX-0 por encima de las demás.",
             "sidebar_mode": "Reduce la ventana a una franja estrecha con solo la lista de amigos, ideal para dejarla en un lado de la pantalla mientras estás AFK.",
             "sidebar_mode_blocked": "Hay una tarea en curso. Podrás cambiar cuando termine."
@@ -1147,7 +818,6 @@
         "zoom_out": "Alejar",
         "reset_zoom": "Restablecer zoom",
         "open_devtools": "Abrir DevTools",
-        "send_feedback": "Enviar comentarios",
         "report_issue": "Reportar problema en GitHub",
         "community": "Comunidad",
         "open_source_licenses": "Avisos de terceros",
@@ -2547,7 +2217,7 @@
                 "registry_backup": "Copia de seguridad del registro de VRChat",
                 "registry_backup_description": "Crea o restaura una copia de seguridad del registro de VRChat",
                 "llm_endpoints": "Conexiones de IA",
-                "llm_endpoints_description": "Conexiones de IA para la IA social y la traducción"
+                "llm_endpoints_description": "Conexiones de IA para la traducción"
             },
             "vrchat_log": {
                 "title": "Visor de registros de VRChat",
@@ -2897,11 +2567,11 @@
             },
             "llm_endpoints": {
                 "title": "Endpoints LLM",
-                "description": "Conexiones compartidas compatibles con OpenAI para la IA social y la traducción.",
+                "description": "Conexiones compatibles con OpenAI para la traducción.",
                 "follow_custom_proxy": "Usar el proxy personalizado de VRCX-0",
                 "follow_custom_proxy_description": "Las solicitudes al LLM lo usan cuando está configurado; de lo contrario, se usa el proxy del sistema.",
                 "add": "Añadir endpoint",
-                "empty_description": "Añade un endpoint compatible con OpenAI para usarlo con la IA social y la traducción.",
+                "empty_description": "Añade un endpoint compatible con OpenAI para traducir con él.",
                 "preset": "Preajuste",
                 "preset_custom": "Personalizado",
                 "presets": {
@@ -2912,7 +2582,7 @@
                 "base_url": "URL base",
                 "base_url_invalid": "Introduce una dirección http:// o https:// completa.",
                 "models": "Modelos",
-                "models_description": "Detecta los modelos disponibles y selecciona los que quieras usar en la IA social y la traducción.",
+                "models_description": "Detecta los modelos disponibles y selecciona los que quieras usar para traducir.",
                 "models_search": "Buscar modelos",
                 "models_selected": "{count} modelos seleccionados",
                 "models_select_visible": "Seleccionar los mostrados",
@@ -3139,31 +2809,14 @@
                 "ai": "IA",
                 "vr": "VR",
                 "media": "Multimedia",
-                "integrations": "Integraciones",
-                "feedback": "Comentarios"
-            },
-            "feedback": {
-                "title": "Enviar comentarios",
-                "description": "Anónimo por defecto. Informes de errores y sugerencias son bienvenidos.",
-                "privacy_note": "No se adjuntan datos de la cuenta.",
-                "placeholder": "Describe qué ocurrió, qué esperabas y cómo reproducirlo",
-                "submit": "Enviar",
-                "submitting": "Enviando",
-                "thanks": "¡Gracias por tu opinión!",
-                "cooldown": "Podrás enviar otro en {seconds} s",
-                "reply_note": "Si necesitas una respuesta, incluye tu correo electrónico en el comentario.",
-                "more_help": "También puedes contactarnos o adjuntar registros aquí:",
-                "error_generic": "No se pudieron enviar los comentarios. Inténtalo de nuevo más tarde."
+                "integrations": "Integraciones"
             },
             "ai": {
-                "header": "IA social",
-                "description": "Valores predeterminados para las conversaciones nuevas. Cada conversación puede cambiarlos desde el panel de IA social.",
                 "default_model": "Modelo predeterminado",
-                "default_model_description": "Las conversaciones nuevas empiezan con este modelo. La traducción de contenido también lo usa si no tiene un modelo propio.",
+                "default_model_description": "La traducción de contenido usa este modelo si no tiene uno propio.",
                 "default_model_unset": "No hay modelos disponibles",
-                "setup_hint": "La IA social necesita una conexión compatible con OpenAI antes de poder responder.",
-                "playbook_mode_description": "Cuánta libertad tiene el modelo al analizar tus datos.",
-                "endpoints_description": "Compartidas por la IA social y la traducción."
+                "setup_hint": "Para traducir con un modelo de lenguaje hace falta una conexión compatible con OpenAI.",
+                "manage_endpoints": "Gestionar endpoints LLM"
             },
             "social": {
                 "interaction": {
@@ -7660,8 +7313,7 @@
             "game_isolation_description": "Para cuando el juego de este PC usa otra cuenta. Pausa el registro, el estado y las automatizaciones del juego local.",
             "game_isolation_click": "Ver detalles y activar",
             "game_isolation_right_click": "Ver detalles",
-            "proxy_click": "Editar el proxy",
-            "offline_record_click": "Abrir ajustes del grabador"
+            "proxy_click": "Editar el proxy"
         },
         "do_not_disturb_failed": "No se pudo cambiar No molestar",
         "world_collection_importing": "Importando colección de mundos ({progress}/{total})",
@@ -7712,7 +7364,8 @@
         "desktop_widget_off": "El overlay de escritorio está desactivado",
         "desktop_widget_on": "El overlay de escritorio está activado",
         "desktop_widget_click_through": "El overlay de escritorio está activado (deja pasar los clics)",
-        "desktop_widget_failed": "No se pudo actualizar el overlay de escritorio"
+        "desktop_widget_failed": "No se pudo actualizar el overlay de escritorio",
+        "failed": "fallido"
     },
     "component": {
         "favorite_action_menu": {
@@ -8010,7 +7663,8 @@
         "source_to_target": "{source} → {target}",
         "error_generic": "La traducción falló",
         "error_network": "Error de red, inténtalo de nuevo",
-        "error_unsupported": "La traducción no está configurada"
+        "error_unsupported": "La traducción no está configurada",
+        "translating": "Generando respuesta"
     },
     "saved_group_favorites": {
         "title": "Grupos guardados",

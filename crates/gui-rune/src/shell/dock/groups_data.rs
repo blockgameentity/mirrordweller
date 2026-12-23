@@ -1,9 +1,13 @@
 //! Loading what the Groups tab shows.
 
+use std::rc::Rc;
+
 use serde_json::{Value, json};
 
+use super::open_instance::OpenInstance;
 use crate::shell::slice;
 use crate::state::State;
+use crate::ui;
 
 /// A collection of saved groups.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -90,10 +94,27 @@ pub fn refresh(s: &mut State) {
     );
 }
 
+fn read(list: &Value) -> Vec<Rc<OpenInstance>> {
+    let list = list.as_array().into_iter().flatten();
+    list.filter_map(OpenInstance::read).map(Rc::new).collect()
+}
+
+/// The runtime looked again by itself: its list is newer than the one asked for.
+pub fn pushed(s: &mut State, payload: &Value) {
+    if payload["userId"].as_str() != Some(s.store.me()) || !payload["instances"].is_array() {
+        return;
+    }
+    slice::edit(s, |sh| {
+        sh.group_instances = read(&payload["instances"]);
+        sh.groups_loaded = true;
+        sh.groups_error.clear();
+    });
+}
+
 fn land(sh: &mut slice::Shell, answer: &Value) {
     let body = &answer["instances"];
     let list = body.get("instances").unwrap_or(body);
-    sh.group_instances = list.as_array().cloned().unwrap_or_default();
+    sh.group_instances = read(list);
     for group in answer.pointer("/overview/groups").and_then(Value::as_array).into_iter().flatten()
     {
         let text = |keys: &[&str]| {
@@ -115,7 +136,7 @@ fn land(sh: &mut slice::Shell, answer: &Value) {
 
 /// The saved group collections and the names of the groups in them.
 pub fn load_saved(s: &mut State) {
-    s.backend.blocking(
+    s.backend.blocking_if(
         "app__saved_group_favorites_get",
         |host| {
             let saved = host.local_data().saved_group_favorites_snapshot().map_err(|e| e.to_string())?;
@@ -140,12 +161,16 @@ pub fn load_saved(s: &mut State) {
                     .collect();
                 // Read often; only a change is worth asking VRChat about.
                 if slice::read(s, |sh| sh.saved_groups == collections) {
-                    return;
+                    return false;
                 }
                 slice::edit(s, |sh| sh.saved_groups = collections.clone());
                 name_groups(s, collections.into_iter().flat_map(|it| it.group_ids).collect());
+                true
             }
-            Err(error) => s.ui.toasts.error(error),
+            Err(error) => {
+                s.ui.toasts.error(error);
+                true
+            }
         },
     );
 }
@@ -181,25 +206,44 @@ pub fn name_groups(s: &mut State, ids: Vec<String>) {
 /// sidebar's cards.
 #[must_use]
 pub fn cards(s: &State, sh: &slice::Shell, limit: usize) -> Vec<(String, String, String, String)> {
-    let shown = super::groups::visible(
-        &sh.group_instances,
-        sh.prefs.show_age_gated,
-        sh.prefs.hide_empty_instances,
-    );
-    shown
-        .into_iter()
+    super::groups::visible(sh)
         .take(limit)
-        .filter_map(|instance| {
-            let id = super::groups::group_id(instance)?.to_owned();
-            let name = sh
-                .group_names
-                .get(&id)
-                .map(String::as_str)
-                .or_else(|| super::groups::group_name(instance))
-                .unwrap_or(&id)
-                .to_owned();
-            let world = super::text::world_name(s, &location_of(instance));
-            Some((id, name, world, super::groups::icon_url(instance).to_owned()))
+        .map(|it| {
+            let name = super::groups::name_of(sh, &it.group, Some(it));
+            (it.group.clone(), name, world_name(s, it), it.icon.clone())
         })
         .collect()
+}
+
+/// What the instance's world is called.
+#[must_use]
+pub fn world_name(s: &State, it: &OpenInstance) -> String {
+    if it.world_name.is_empty() {
+        super::text::world_name(s, &it.location)
+    } else {
+        ui::one_line(&it.world_name)
+    }
+}
+
+/// Groups with open instances, one of them with far too many to list.
+pub(in crate::shell) fn demo(s: &mut State) {
+    let row = |at: usize, group: &str, name: &str, world: &str, access: &str, users: usize, capacity: usize| {
+        json!({
+            "location": format!("wrld_{at}:{at}~group(grp_{group})~groupAccessType({access})~region(eu)"),
+            "group": { "id": format!("grp_{group}"), "name": name },
+            "world": { "name": world, "capacity": capacity }, "userCount": users,
+        })
+    };
+    let mut list = vec![
+        row(1, "a", "After Dark", "Just B Club 4.0", "public", 28, 80),
+        row(2, "b", "Femboy Tech Support", "Coffee Corner", "public", 1, 32),
+        row(3, "c", "Just Two", "寝間～For Two～", "members", 2, 2),
+        row(4, "c", "Just Two", "A world whose name goes on     and on     [idle]", "members", 7, 50),
+    ];
+    let worlds = ["Cozy Opti-Box", "Furry Hideout", "Popcorn Palace", "Midnight Rooftop"];
+    list.extend((0..64).map(|at| row(10 + at, "d", "RBN", worlds[at % 4], "plus", at, 63)));
+    slice::edit(s, |sh| {
+        sh.group_instances = read(&Value::Array(list));
+        sh.groups_loaded = true;
+    });
 }

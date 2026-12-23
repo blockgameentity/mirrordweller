@@ -22,11 +22,19 @@ fn parsed_body(response: &str) -> Option<Value> {
 /// Asks for what the rows on screen are still missing.
 pub fn request(s: &mut State) {
     let locations = wanted(s);
-    worlds(s, &locations);
-    population(s, &locations);
+    let unnamed: Vec<String> = slice::read(s, |sh| {
+        let nameless = sh.group_instances.iter().filter(|it| it.world_name.is_empty());
+        nameless.map(|it| it.location.clone()).collect()
+    });
+    let mut all = worlds(s, &locations) && worlds(s, &unnamed);
+    all &= population(s, &locations);
+    if !all {
+        slice::read(s, |sh| sh.more.store(true, std::sync::atomic::Ordering::Relaxed));
+    }
 }
 
-/// Every instance the shell draws: friends', the user's and the group rows'.
+/// Every instance the shell draws and knows too little of: friends' and the user's.
+/// The rows of the Groups tab came with their world and head count.
 fn wanted(s: &State) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -48,9 +56,6 @@ fn wanted(s: &State) -> Vec<String> {
         for tag in sh.rooms.iter().flat_map(|(id, world)| super::rooms::uncounted(id, world)) {
             add(&tag);
         }
-        for instance in &sh.group_instances {
-            add(&super::groups_data::location_of(instance));
-        }
     });
     // Busy rooms first: they head the list.
     out.sort_by_cached_key(|tag| {
@@ -62,23 +67,27 @@ fn wanted(s: &State) -> Vec<String> {
 }
 
 /// The names come from the cache the Now page keeps, a few new worlds at a time.
-fn worlds(s: &mut State, locations: &[String]) {
+/// Whether that was all of them.
+fn worlds(s: &mut State, locations: &[String]) -> bool {
     let mut seen = HashSet::new();
-    let missing: Vec<&str> = locations
+    let mut missing: Vec<&str> = locations
         .iter()
         .filter(|tag| {
             let id = parse_location(tag).world_id;
             !id.is_empty() && !s.features.now.info.worlds.contains_key(&id) && seen.insert(id)
         })
         .map(String::as_str)
-        .take(PER_TICK)
         .collect();
+    let all = missing.len() <= PER_TICK;
+    missing.truncate(PER_TICK);
     info::want_worlds(s, missing);
+    all
 }
 
-fn population(s: &mut State, locations: &[String]) {
+/// Whether every head count that is due was asked for.
+fn population(s: &mut State, locations: &[String]) -> bool {
     let now = Instant::now();
-    let missing: Vec<String> = slice::read(s, |sh| {
+    let mut missing: Vec<String> = slice::read(s, |sh| {
         locations
             .iter()
             .filter(|tag| {
@@ -86,24 +95,25 @@ fn population(s: &mut State, locations: &[String]) {
                     .get(*tag)
                     .is_none_or(|at| now.duration_since(*at) > POPULATION_TTL)
             })
-            .take(PER_TICK / 2)
             .cloned()
             .collect()
     });
+    let all = missing.len() <= PER_TICK / 2;
+    missing.truncate(PER_TICK / 2);
     for tag in missing {
         slice::edit(s, |sh| sh.asked_population.insert(tag.clone(), now));
         let parsed = parse_location(&tag);
-        s.backend.call(
+        s.backend.call_if(
             "app__vrchat_instance_get",
             move |host| async move {
                 host.vrchat_remote().instance_get(parsed.world_id, parsed.instance_id).await
             },
             move |s, result, _tx| {
-                let Ok(response) = result else { return };
+                let Ok(response) = result else { return false };
                 if response.status >= 400 {
-                    return;
+                    return false;
                 }
-                let Some(instance) = parsed_body(&response.data) else { return };
+                let Some(instance) = parsed_body(&response.data) else { return false };
                 s.store.closed.learn(&instance);
                 let number = |key: &str| instance.get(key).and_then(Value::as_u64);
                 let population = Population {
@@ -111,10 +121,14 @@ fn population(s: &mut State, locations: &[String]) {
                     capacity: number("capacity").unwrap_or_default(),
                     closed: instance.get("closedAt").is_some_and(|v| !v.is_null()),
                 };
-                slice::edit(s, |sh| sh.population.insert(tag, population));
+                slice::edit(s, |sh| {
+                    let before = sh.population.insert(tag, population.clone());
+                    before.as_ref() != Some(&population)
+                })
             },
         );
     }
+    all
 }
 
 /// When each friend was last seen in game, for the "Last seen" order.

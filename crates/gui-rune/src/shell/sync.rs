@@ -1,8 +1,13 @@
 //! Keeping the shell's picture of the host current.
 //!
 //! The shell hears no events (see [`super::on_event`]), so once a second it
-//! reads the host's snapshots, which carry nearly everything its chrome shows.
+//! compares what its chrome shows of the host's snapshots, and lands it when that
+//! changed.
 
+use std::collections::hash_map::DefaultHasher;
+use std::hash::Hasher;
+use std::sync::Arc;
+use std::sync::atomic::Ordering::Relaxed;
 use std::time::Duration;
 
 use serde_json::{Value, json};
@@ -10,6 +15,9 @@ use serde_json::{Value, json};
 use super::slice;
 use super::{config, dock, notices};
 use crate::state::{Route, State};
+
+/// Seconds between two landings when nothing changed: ages on screen move on.
+const QUIET: u32 = 15;
 
 pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
@@ -27,51 +35,131 @@ pub fn start(s: &mut State) {
     });
     if first {
         config::load(s);
-        tick(s);
+        tick(s, true);
     }
 }
 
-fn tick(s: &mut State) {
-    s.backend.call(
+/// What the chrome reads of the host's ancillary snapshot.
+const ANCILLARY: [&str; 9] = [
+    "appUpdateStatus",
+    "dataDirMigrationCurrentStatus",
+    "desktopWidgetState",
+    "gameIsolationState",
+    "gameProcessSnapshot",
+    "mutualGraphFetchStatus",
+    "notificationDoNotDisturbState",
+    "nowPlaying",
+    "profileBackupCurrentStatus",
+];
+
+/// Only the parts the chrome shows: the rest counts seconds and events, and would
+/// be news every time.
+fn shown_of(mut value: Value) -> Value {
+    if let Some(all) = value["ancillary"].as_object_mut() {
+        all.retain(|key, _| ANCILLARY.contains(&key.as_str()));
+    }
+    if let Some(chatbox) = value["chatboxStatus"].as_object_mut() {
+        chatbox.remove("pageElapsedSeconds");
+    }
+    value
+}
+
+/// Feeds what is written to a hasher.
+struct Digest(DefaultHasher);
+
+impl std::io::Write for Digest {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.write(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Tells two snapshots apart without keeping the older one.
+fn digest(value: &Value) -> Result<u64, String> {
+    let mut digest = Digest(DefaultHasher::new());
+    serde_json::to_writer(&mut digest, value).map_err(|error| error.to_string())?;
+    Ok(digest.0.finish())
+}
+
+/// `drew` says whether the last landing drew the window.
+fn tick(s: &mut State, drew: bool) {
+    let (last, touched, more) =
+        slice::read(s, |sh| (sh.snapshot, Arc::clone(&sh.touched), Arc::clone(&sh.more)));
+    s.backend.call_if(
         "shell_tick",
-        |host| async move {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            Ok::<_, String>(json!({
-                "combined": host.backend_runtime_combined_snapshot(),
-                "ancillary": host.ancillary_runtime_snapshot().await,
-                "vrcStatus": host.vrc_status_snapshot(),
-                "chatboxStatus": host.chatbox().status(),
-                "chatboxConfig": host.chatbox().editor_state().config,
-                "proxy": host.proxy_url(),
-                "gameLocation": host.current_log_location_snapshot(),
-                "collectionImport": host.shared_collection_import_status(),
-            }))
+        move |host| async move {
+            for waited in 1.. {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                let value = shown_of(json!({
+                    "runtime": host.backend_runtime_status_snapshot(),
+                    "ancillary": host.ancillary_runtime_snapshot().await,
+                    "vrcStatus": host.vrc_status_snapshot(),
+                    "chatboxStatus": host.chatbox().status(),
+                    "chatboxConfig": host.chatbox().editor_state().config,
+                    "proxy": host.proxy_url(),
+                    "gameLocation": host.current_log_location_snapshot(),
+                    "collectionImport": host.shared_collection_import_status(),
+                }));
+                let digest = digest(&value)?;
+                // Ages on screen move on without news.
+                let draw = digest != last || waited >= QUIET;
+                if draw || touched.load(Relaxed) > u32::from(drew) || more.swap(false, Relaxed) {
+                    return Ok::<_, String>(Some((value, digest, draw)));
+                }
+            }
+            Ok(None)
         },
         |s, result, _tx| {
-            if let Ok(value) = result {
-                land(s, value);
+            let mut draw = false;
+            if let Ok(Some((value, digest, news))) = result {
+                draw = news;
+                slice::edit(s, |sh| sh.snapshot = digest);
+                draw |= land(s, value);
             }
-            tick(s);
+            slice::read(s, |sh| sh.touched.store(0, Relaxed));
+            s.ui.images.tidy(false);
+            s.features.profile.kept.sweep();
+            s.features.worldview.kept.sweep();
+            s.features.groupview.kept.sweep();
+            s.features.avatarview.kept.sweep();
+            tick(s, draw);
+            draw
         },
     );
 }
 
-fn land(s: &mut State, mut value: Value) {
+/// Whether `every` seconds have passed since `what` was last due.
+fn due(s: &mut State, what: &'static str, every: i64) -> bool {
+    let now = now_ms();
+    slice::edit(s, |sh| {
+        let ready = sh.due.get(what).is_none_or(|at| now - at >= every * 1000 - 500);
+        if ready {
+            sh.due.insert(what, now);
+        }
+        ready
+    })
+}
+
+/// Whether anything but the snapshots changed on screen.
+fn land(s: &mut State, mut value: Value) -> bool {
     let mut take = |key: &str| value.get_mut(key).map(Value::take).unwrap_or_default();
-    let (combined, ancillary) = (take("combined"), take("ancillary"));
+    let (mut runtime, ancillary) = (take("runtime"), take("ancillary"));
     let (vrc_status, chatbox_status, chatbox_config) =
         (take("vrcStatus"), take("chatboxStatus"), take("chatboxConfig"));
     let (proxy, game_location) = (take("proxy"), take("gameLocation"));
     let collection_import = take("collectionImport");
     s.uptime_ms = now_ms() - slice::read(s, |sh| sh.started_ms);
-    let ticks = slice::edit(s, |sh| {
-        sh.ticks += 1;
-        sh.dwell = dwell_of(&combined);
-        let phase = &combined["authenticatedRuntimePhase"];
+    slice::edit(s, |sh| {
+        sh.dwell = dwell_of(&runtime["friendLocationTimes"].take());
+        let phase = &runtime["authenticatedRuntimePhase"];
         if phase["realtime"]["status"] == "ready" {
             sh.connected_at = phase["updatedAt"].as_str().unwrap_or_default().to_owned();
         }
-        sh.live.combined = combined;
+        sh.live.runtime = runtime;
         sh.live.ancillary = ancillary;
         sh.live.vrc_status = vrc_status;
         sh.live.chatbox_status = chatbox_status;
@@ -80,23 +168,29 @@ fn land(s: &mut State, mut value: Value) {
         sh.live.proxy_enabled = !proxy.is_null();
         sh.live.game_location = game_location;
         sh.live.collection_import = collection_import;
-        sh.ticks
     });
     let account = s.store.me().to_owned();
-    if account != slice::read(s, |sh| sh.account.clone()) {
+    let switched = account != slice::read(s, |sh| sh.account.clone());
+    if switched {
         slice::edit(s, |sh| sh.account = account.clone());
+        // What another account saw is not this one's.
+        s.features.profile.kept = Default::default();
+        s.features.worldview.kept = Default::default();
+        s.features.groupview.kept = Default::default();
+        s.features.avatarview.kept = Default::default();
         if !account.is_empty() {
             account_changed(s);
+            super::ahead::pages(s);
         }
     }
     config::persist_window(s);
     notices::isolation_account(s);
     // Other pages write config rows too; pick them up without a restart.
-    if ticks % 30 == 0 {
+    if due(s, "config", 30) {
         config::load(s);
     }
     if !account.is_empty() {
-        if ticks % 5 == 1 {
+        if due(s, "players", 5) {
             players(s);
         }
         dock::places::request(s);
@@ -117,13 +211,14 @@ fn land(s: &mut State, mut value: Value) {
         for world in worlds {
             dock::rooms::refresh(s, &world, false);
         }
-        if ticks % 3 == 0 {
+        if due(s, "saved groups", 10) {
             dock::groups_data::load_saved(s);
         }
-        if ticks % 300 == 0 {
+        if due(s, "groups", 300) {
             dock::groups_data::refresh(s);
         }
     }
+    switched
 }
 
 /// The header links the group of the user's own instance by name.
@@ -145,7 +240,6 @@ fn account_changed(s: &mut State) {
         sh.saved_groups.clear();
         sh.rooms.clear();
         sh.profiles.clear();
-        sh.recorder = Default::default();
         sh.connected_at.clear();
         sh.groups_loaded = false;
     });
@@ -153,25 +247,26 @@ fn account_changed(s: &mut State) {
     dock::groups_data::refresh(s);
     dock::groups_data::load_saved(s);
     dock::places::load_last_seen(s);
-    crate::shell::status::record::ask(s);
 }
 
 fn players(s: &mut State) {
-    s.backend.blocking(
+    s.backend.blocking_if(
         "app__player_list_current_snapshot",
         |host| Ok::<_, String>(json!(host.current_player_list_snapshot(""))),
         |s, result, _tx| {
-            if let Ok(value) = result {
-                slice::edit(s, |sh| sh.live.players = value);
-            }
+            let Ok(value) = result else { return false };
+            slice::edit(s, |sh| {
+                let changed = sh.live.players != value;
+                sh.live.players = value;
+                changed
+            })
         },
     );
 }
 
-fn dwell_of(combined: &Value) -> std::collections::HashMap<String, (String, Option<i64>, bool)> {
-    combined
-        .get("friendLocationTimes")
-        .and_then(Value::as_array)
+fn dwell_of(times: &Value) -> std::collections::HashMap<String, (String, Option<i64>, bool)> {
+    times
+        .as_array()
         .into_iter()
         .flatten()
         .filter_map(|entry| {
@@ -191,11 +286,7 @@ pub fn on_event(s: &mut State, event: &crate::backend::events::Event, _tx: &mut 
         "realtimeCurrentUserProjection" => notices::current_user(s, &event.payload["patch"]),
         "gameClientEvent" => notices::game_client(s, &event.payload),
         "realtimeFriendProjection" => friend_log_dot(s, &event.payload),
-        "feedLoggerHealth" => {
-            let probe = event.payload.clone();
-            slice::edit(s, |sh| sh.recorder.probe = probe);
-        }
-        "feedLoggerSync" => slice::edit(s, |sh| sh.recorder.synced(&event.payload)),
+        "runtimeGroupInstancesProjection" => dock::groups_data::pushed(s, &event.payload),
         _ => {}
     }
 }

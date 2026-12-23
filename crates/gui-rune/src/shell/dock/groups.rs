@@ -1,26 +1,33 @@
 //! The Groups tab: saved collections first, then every other group with an
 //! open instance.
 
-use std::collections::{BTreeSet, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::rc::Rc;
 
 use rune::{El, ScrollSpec, col, el, icon, row, spacer, text};
-use rune_kit::Kit;
-use serde_json::Value;
+use rune_kit::{IconButton, IconButtonVariant, Kit};
 
-use super::groups_data::location_of;
+use super::open_instance::OpenInstance;
 use crate::entitydialog::Kind as Entity;
 use crate::i18n;
 use crate::shell::slice::{self, Context, Shell, Target};
 use crate::state::State;
 use crate::ui::{self, icons};
 
+/// Instances of one group shown before the rest is folded away.
+const FIRST: usize = 5;
+/// How large a row draws its world.
+const PICTURE: (f32, f32) = (44.0, 32.0);
+
 #[derive(Debug, Clone)]
 enum Row {
     Section { key: &'static str, title: String },
     Collection { id: String, name: String, count: usize },
     Header { key: String, group: String, name: String, count: usize, open: bool },
-    Instance { key: String, instance: Rc<Value> },
+    Instance { key: String, instance: Rc<OpenInstance> },
+    /// Shows or folds the rest of a group with many instances.
+    More { key: String, group: String, total: usize, open: bool },
     Message(String),
 }
 
@@ -29,90 +36,47 @@ impl Row {
         match self {
             Self::Section { key, .. } => format!("section-{key}"),
             Self::Collection { id, .. } => format!("collection-{id}"),
-            Self::Header { key, .. } | Self::Instance { key, .. } => key.clone(),
+            Self::Header { key, .. } | Self::Instance { key, .. } | Self::More { key, .. } => key.clone(),
             Self::Message(_) => "message".to_owned(),
         }
     }
 }
 
-fn str_at<'a>(value: &'a Value, pointers: &[&str]) -> Option<&'a str> {
-    pointers
+/// The open instances the user's settings let through.
+pub(super) fn visible(sh: &Shell) -> impl Iterator<Item = &Rc<OpenInstance>> {
+    let (gated, hide_empty) = (sh.prefs.show_age_gated, sh.prefs.hide_empty_instances);
+    sh.group_instances
         .iter()
-        .filter_map(|p| value.pointer(p).and_then(Value::as_str))
-        .find(|found| !found.trim().is_empty())
+        .filter(|it| !it.closed)
+        .filter(move |it| gated || !it.age_gated)
+        .filter(move |it| !hide_empty || it.users.is_some_and(|n| n > 0))
 }
 
-fn number_at(value: &Value, pointers: &[&str]) -> Option<u64> {
-    pointers.iter().find_map(|p| value.pointer(p).and_then(Value::as_u64))
+/// What the group is called: as the user's own list has it, or as the instance says.
+pub(super) fn name_of(sh: &Shell, group: &str, instance: Option<&Rc<OpenInstance>>) -> String {
+    let known = sh.group_names.get(group).map(String::as_str);
+    known
+        .or_else(|| instance.map(|it| it.group_name.as_str()).filter(|name| !name.is_empty()))
+        .unwrap_or(group)
+        .to_owned()
 }
 
-pub(super) fn group_id(instance: &Value) -> Option<&str> {
-    str_at(instance, &["/group/id", "/group/groupId", "/instance/group/id", "/groupId", "/ownerId"])
-        .filter(|id| id.starts_with("grp_"))
-}
+type Group<'a> = (String, Vec<&'a Rc<OpenInstance>>);
 
-pub(super) fn group_name(instance: &Value) -> Option<&str> {
-    str_at(instance, &["/group/name", "/instance/group/name", "/groupName", "/name"])
-}
-
-pub(super) fn icon_url(instance: &Value) -> &str {
-    str_at(
-        instance,
-        &[
-            "/group/iconUrl",
-            "/group/icon",
-            "/group/thumbnailUrl",
-            "/group/imageUrl",
-            "/group/bannerUrl",
-            "/instance/group/iconUrl",
-            "/groupIconUrl",
-            "/iconUrl",
-            "/thumbnailUrl",
-        ],
-    )
-    .unwrap_or_default()
-}
-
-fn closed(instance: &Value) -> bool {
-    ["/active", "/instance/active"]
-        .iter()
-        .any(|p| instance.pointer(p).and_then(Value::as_bool) == Some(false))
-        || str_at(instance, &["/closedAt", "/instance/closedAt"]).is_some()
-}
-
-fn age_gated(instance: &Value) -> bool {
-    ["/ageGate", "/instance/ageGate"]
-        .iter()
-        .any(|p| instance.pointer(p).is_some_and(|v| v.as_bool() == Some(true)))
-        || location_of(instance).contains("~ageGate")
-}
-
-fn users(instance: &Value) -> Option<u64> {
-    number_at(instance, &["/userCount", "/n_users", "/instance/userCount", "/instance/n_users"])
-}
-
-pub(super) fn visible(instances: &[Value], show_age_gated: bool, hide_empty: bool) -> Vec<&Value> {
-    instances
-        .iter()
-        .filter(|it| !closed(it))
-        .filter(|it| show_age_gated || !age_gated(it))
-        .filter(|it| !hide_empty || users(it).is_some_and(|n| n > 0))
-        .collect()
-}
-
-/// Groups in the user's own order, then the rest by name.
-fn by_group<'a>(instances: &[&'a Value], order: &[String]) -> Vec<(String, Vec<&'a Value>)> {
-    let mut groups: Vec<(String, Vec<&Value>)> = Vec::new();
-    for instance in instances {
-        let Some(id) = group_id(instance) else { continue };
-        match groups.iter_mut().find(|(found, _)| found == id) {
-            Some((_, rows)) => rows.push(instance),
-            None => groups.push((id.to_owned(), vec![instance])),
-        }
+/// Groups in the user's own order, then the rest by name; in each, the liveliest
+/// instance that still has room first.
+fn by_group(sh: &Shell) -> Vec<Group<'_>> {
+    let mut found: BTreeMap<&str, Vec<&Rc<OpenInstance>>> = BTreeMap::new();
+    for instance in visible(sh) {
+        found.entry(&instance.group).or_default().push(instance);
+    }
+    let mut groups: Vec<Group<'_>> = found.into_iter().map(|(id, rows)| (id.to_owned(), rows)).collect();
+    for (_, rows) in &mut groups {
+        rows.sort_by_key(|it| (it.full(), Reverse(it.users)));
     }
     groups.sort_by_cached_key(|(id, rows)| {
-        let place = order.iter().position(|it| it == id).unwrap_or(usize::MAX);
-        let name = rows.first().and_then(|it| group_name(it)).unwrap_or(id).to_lowercase();
+        let place = sh.group_order.iter().position(|it| it == id).unwrap_or(usize::MAX);
+        let name = rows.first().map_or(id, |it| &it.group_name).to_lowercase();
         (place, name, id.clone())
     });
     groups
@@ -129,17 +93,18 @@ impl Source<'_> {
         self.query.is_empty() || name.to_lowercase().contains(self.query)
     }
 
-    fn name_of(&self, id: &str, rows: &[&Value]) -> String {
-        self.sh
-            .group_names
-            .get(id)
-            .map(String::as_str)
-            .or_else(|| rows.first().and_then(|it| group_name(it)))
-            .unwrap_or(id)
-            .to_owned()
+    fn name_of(&self, id: &str, rows: &[&Rc<OpenInstance>]) -> String {
+        name_of(self.sh, id, rows.first().copied())
     }
 
-    fn push_group(&self, out: &mut Vec<Row>, key: String, id: &str, name: String, rows: &[&Value]) {
+    fn push_group(
+        &self,
+        out: &mut Vec<Row>,
+        key: String,
+        id: &str,
+        name: String,
+        rows: &[&Rc<OpenInstance>],
+    ) {
         let open = !self.collapsed.contains(id);
         out.push(Row::Header {
             key: key.clone(),
@@ -148,19 +113,30 @@ impl Source<'_> {
             count: rows.len(),
             open,
         });
-        if open {
-            out.extend(rows.iter().enumerate().map(|(i, instance)| Row::Instance {
-                key: format!("{key}-{}-{i}", location_of(instance)),
-                instance: Rc::new((*instance).clone()),
-            }));
+        if !open {
+            return;
+        }
+        let unfolded = self.sh.groups_unfolded.contains(id);
+        // Folding one row away saves nothing.
+        let many = rows.len() > FIRST + 1;
+        let shown = if many && !unfolded { FIRST } else { rows.len() };
+        out.extend(rows.iter().take(shown).enumerate().map(|(i, instance)| Row::Instance {
+            key: format!("{key}-{}-{i}", instance.location),
+            instance: Rc::clone(instance),
+        }));
+        if many {
+            out.push(Row::More {
+                key: format!("{key}-more"),
+                group: id.to_owned(),
+                total: rows.len(),
+                open: unfolded,
+            });
         }
     }
 
     fn rows(&self) -> Vec<Row> {
         let sh = self.sh;
-        let shown =
-            visible(&sh.group_instances, sh.prefs.show_age_gated, sh.prefs.hide_empty_instances);
-        let groups = by_group(&shown, &sh.group_order);
+        let groups = by_group(sh);
         let found = |id: &str| {
             groups.iter().find(|(g, _)| g == id).map_or(&[][..], |(_, rows)| rows.as_slice())
         };
@@ -239,55 +215,82 @@ fn toggle_group(s: &mut State, id: &str) {
 }
 
 fn header(k: &Kit, key: String, group: &str, name: &str, count: usize, open: bool) -> El {
+    let label = i18n::t("ui.dock.view_group", "View group");
+    let (id, title) = (group.to_owned(), name.to_owned());
+    let view = IconButton::new(&icons::USERS_ROUND)
+        .variant(IconButtonVariant::GhostMuted)
+        .label(format!("{label}: {name}"))
+        .help(label)
+        .on_press_tx(move |s: &mut State, tx| {
+            crate::shell::inspect(s, Entity::Group, &id, &title, tx);
+        })
+        .build(k)
+        .key(format!("{key}-view"));
     // A group with nothing open has nothing to fold, so a press shows the group.
     let base = super::rows::header(k, key, name, Some(count), open && count > 0);
     let (id, title) = (group.to_owned(), name.to_owned());
-    if count == 0 {
+    let base = if count == 0 {
         base.on_press_tx(move |s: &mut State, tx| {
             crate::shell::inspect(s, Entity::Group, &id, &title, tx);
         })
     } else {
         base.on_press(move |s: &mut State| toggle_group(s, &id))
-    }
+    };
+    row().w_full().items_center().child(base.grow(1.0).w(0.0)).child(view)
 }
 
-fn instance_row(s: &State, k: &Kit, key: String, instance: &Value) -> El {
-    let location = location_of(instance);
-    let id = group_id(instance).unwrap_or_default().to_owned();
-    let (name, mut line) = slice::read(s, |sh| {
-        let name = sh
-            .group_names
-            .get(&id)
-            .map(String::as_str)
-            .or_else(|| group_name(instance))
-            .unwrap_or(&id)
-            .to_owned();
-        (name, super::text::place(s, sh, &location))
-    });
-    if line.is_empty() {
-        line = id.clone();
-    }
-    let capacity = number_at(instance, &["/capacity", "/instance/capacity"]);
-    let title = match (users(instance), capacity) {
-        (None, None) => name.clone(),
-        (users, capacity) => {
-            let text = |n: Option<u64>| n.map_or_else(|| "?".to_owned(), |n| n.to_string());
-            format!("{name} ({}/{})", text(users), text(capacity))
-        }
+fn more(k: &Kit, key: String, group: &str, total: usize, open: bool) -> El {
+    let label = if open {
+        i18n::t("ui.groups.show_fewer", "Show fewer")
+    } else {
+        i18n::t("ui.groups.show_all", "Show all ({count})").replace("{count}", &total.to_string())
     };
-    let face = match s.ui.images.get(&s.backend, icon_url(instance), 30.0) {
-        Some(pixels) => el().size(30.0, 30.0).radius(8.0).pixels_fit(&pixels, rune::SurfaceFit::Fill),
-        None => el()
-            .size(30.0, 30.0)
-            .radius(8.0)
-            .fill(k.c.surface_raised)
-            .center()
-            .child(icon(&icons::USERS_ROUND, 14.0).color(k.c.icon_muted)),
-    };
+    let id = group.to_owned();
     row()
         .key(key)
         .role("button")
-        .label(format!("{title}, {line}"))
+        .label(label.clone())
+        .expanded(open)
+        .w_full()
+        .h(30.0)
+        // Under the names above it.
+        .pl(8.0 + PICTURE.0 + 8.0)
+        .items_center()
+        .radius(8.0)
+        .hover_fill(k.c.hover)
+        .on_press(move |s: &mut State| {
+            slice::edit(s, |sh| {
+                if !sh.groups_unfolded.remove(&id) {
+                    sh.groups_unfolded.insert(id.clone());
+                }
+            });
+        })
+        .child(text(label).font(k.ty.small_medium).color(k.c.text_muted))
+}
+
+fn picture(s: &State, k: &Kit, url: &str) -> El {
+    let base = el().size(PICTURE.0, PICTURE.1).clip_rounded(6.0).fill(k.c.surface_raised);
+    match s.ui.images.get(&s.backend, url, PICTURE.0) {
+        Some(pixels) => base.pixels_fit(&pixels, rune::SurfaceFit::Fill),
+        None => base.center().child(icon(&icons::GLOBE, 14.0).color(k.c.icon_muted)),
+    }
+}
+
+/// The heading names the group, so a row is about the place: the world, who may
+/// enter and how full it is.
+fn instance_row(s: &State, k: &Kit, key: String, instance: &OpenInstance) -> El {
+    let world = super::groups_data::world_name(s, instance);
+    let mut line = slice::read(s, |sh| super::text::entry(sh, &instance.location));
+    if instance.age_gated {
+        line.push("18+".to_owned());
+    }
+    let (line, count) = (line.join(" · "), instance.head_count());
+    let (id, title) = (instance.world_id.clone(), world.clone());
+    let location = instance.location.clone();
+    row()
+        .key(key)
+        .role("button")
+        .label(format!("{world}, {line}, {count}"))
         .w_full()
         .h(44.0)
         .px(8.0)
@@ -296,20 +299,21 @@ fn instance_row(s: &State, k: &Kit, key: String, instance: &Value) -> El {
         .radius(8.0)
         .hover_fill(k.c.hover)
         .on_press_tx(move |s: &mut State, tx| {
-            crate::shell::inspect(s, Entity::Group, &id, &name, tx);
+            crate::shell::inspect(s, Entity::World, &id, &title, tx);
         })
         .on_secondary_press(move |s: &mut State, at, _tx| {
             let target = Target::Instance(location.clone());
             slice::edit(s, |sh| sh.context = Some(Context { target, at }));
         })
-        .child(face)
+        .child(picture(s, k, &instance.picture))
         .child(
             col()
                 .grow(1.0)
                 .w(0.0)
-                .child(text(title).font(k.ty.ui_medium).color(k.c.text_base).truncate())
+                .child(text(world).font(k.ty.ui_medium).color(k.c.text_base).truncate())
                 .child(text(line).font(k.ty.small).color(k.c.text_muted).truncate()),
         )
+        .child(text(count).font(k.ty.small).color(if instance.full() { k.c.text_faint } else { k.c.text_muted }))
 }
 
 fn draw(s: &State, k: &Kit, item: &Row) -> El {
@@ -334,6 +338,7 @@ fn draw(s: &State, k: &Kit, item: &Row) -> El {
             header(k, key.clone(), group, name, *count, *open)
         }
         Row::Instance { key, instance } => instance_row(s, k, key.clone(), instance),
+        Row::More { key, group, total, open } => more(k, key.clone(), group, *total, *open),
         Row::Message(message) => row()
             .key("message")
             .w_full()
@@ -358,7 +363,7 @@ pub fn list(s: &State, k: &Kit) -> El {
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key("groups-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(
+        .child(col().key("groups-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
             rows.len(),
             40.0,
             move |_: &State, i| keys.get(i).map_or_else(String::new, Row::key).into(),
@@ -367,25 +372,5 @@ pub fn list(s: &State, k: &Kit) -> El {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn closed_gated_and_empty_instances_are_left_out_and_order_wins_over_name() {
-        let list = [
-            json!({"groupId": "grp_b", "name": "Beta", "userCount": 3}),
-            json!({"groupId": "grp_a", "name": "Alpha", "userCount": 1}),
-            json!({"groupId": "grp_a", "name": "Alpha", "userCount": 0}),
-            json!({"groupId": "grp_c", "userCount": 2, "closedAt": "2026-01-01"}),
-            json!({"groupId": "grp_d", "userCount": 2, "location": "wrld_x:1~ageGate"}),
-        ];
-        let shown = visible(&list, false, true);
-        assert_eq!(shown.len(), 2);
-        let ids = |order: &[String]| {
-            by_group(&shown, order).into_iter().map(|(id, _)| id).collect::<Vec<_>>()
-        };
-        assert_eq!(ids(&[]), ["grp_a", "grp_b"]);
-        assert_eq!(ids(&["grp_b".to_owned()]), ["grp_b", "grp_a"]);
-    }
-}
+#[path = "groups_tests.rs"]
+mod tests;

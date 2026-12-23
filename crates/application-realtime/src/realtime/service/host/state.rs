@@ -25,7 +25,6 @@ use crate::realtime::{
 use crate::world_enrich::PendingEntryCorrection;
 use crate::{InstanceDwellRegistry, RealtimeNotificationProjectionObserver};
 
-pub type ReconnectBackfillCheck = Arc<dyn Fn() -> bool + Send + Sync>;
 use vrcx_0_core::OwnerId;
 
 pub(super) struct FriendOwnerGuard<'a> {
@@ -252,7 +251,6 @@ pub struct RealtimeHostRuntime {
     pub(super) world_cache: Arc<WorldCache>,
     pub(super) friend_owner_lock: Mutex<()>,
     pub(super) feed: FeedLiveProjector,
-    pub(super) reconnect_backfill_check: Mutex<Option<ReconnectBackfillCheck>>,
     pub(super) notification_apply: super::notification_apply::NotificationApplyLane,
     pub(super) friend_profile_bulk: super::friend_profile_bulk_load::FriendProfileBulkLoader,
     pub(super) current_user_refresh_inflight:

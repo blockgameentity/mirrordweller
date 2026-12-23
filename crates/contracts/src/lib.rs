@@ -65,8 +65,8 @@ pub use legacy_migration::{
     LegacyVrcxSource,
 };
 pub use llm::{
-    AssistantTurn, ChatMessage, FunctionCall, LlmEndpointDetectModelsResult, LlmModelReasoning,
-    LlmRequestOptions, ToolCall, ToolDefinition,
+    ChatMessage, LlmEndpointDetectModelsResult, LlmModelReasoning,
+    LlmRequestOptions,
 };
 pub use media::UgcCategory;
 pub use persistence::{ApplicationErrorPayload, ApplicationErrorSource, SqliteErrorCategory};

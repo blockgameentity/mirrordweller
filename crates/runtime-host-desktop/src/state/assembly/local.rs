@@ -72,7 +72,6 @@ pub(crate) fn build_local_runtimes(
         runtime.profile_backup().clone(),
         desktop.host_file_access.clone(),
         runtime.paths().clone(),
-        Arc::clone(&desktop.feed_logger),
     );
     let screenshots = DesktopScreenshotRuntime::new(
         game.screenshot_cache.clone(),

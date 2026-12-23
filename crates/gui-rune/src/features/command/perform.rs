@@ -105,10 +105,9 @@ fn act(s: &mut State, command: Command, tx: &mut Tx) {
         Command::Changelog => dialog(s, "maintenance:changelog"),
         Command::About => dialog(s, "maintenance:notices"),
         Command::RefreshFriends => refresh_friends(s),
-        Command::Theme => toggle_theme(s),
         Command::Lock => lock::request(s, tx),
-        Command::Assistant => s.assistant.open = true,
         Command::Shortcuts => s.shortcuts_open = true,
+        Command::Background => crate::features::desktop::start_background(s),
         Command::Restart => crate::features::login::restart(s, tx),
         Command::SignOut => login::request_sign_out(s),
         Command::Quit => {
@@ -131,14 +130,4 @@ fn refresh_friends(s: &mut State) {
             Err(error) => s.ui.toasts.error(error),
         },
     );
-}
-
-fn toggle_theme(s: &mut State) {
-    s.dark = !s.dark;
-    let value = if s.dark { "dark" } else { "light" }.to_owned();
-    crate::features::themes::chose_mode(s, &value);
-    s.backend.send("config_set_values", move |host| async move {
-        let key = vrcx_0_contracts::resolve_config_key("ThemeMode");
-        host.config_set_values(vec![vrcx_0_contracts::ConfigWriteEntry { key, value }])
-    });
 }

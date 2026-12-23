@@ -54,9 +54,9 @@ pub fn kit(s: &State) -> Kit {
 
 fn build(dark: bool, color: &str, theme: Option<Palette>) -> Kit {
     let (mut bg, mut fg) = if dark {
-        (rgb(0x0f_12_14), rgb(0xe8_ec_ee))
+        (rgb(0x11_11_13), rgb(0xed_ed_ef))
     } else {
-        (rgb(0xf7_f9_f9), rgb(0x17_1c_1f))
+        (rgb(0xfa_fa_fa), rgb(0x18_18_1b))
     };
     let mut main = accent(color, dark);
     if let Some(theme) = theme {
@@ -70,6 +70,10 @@ fn build(dark: bool, color: &str, theme: Option<Palette>) -> Kit {
     if let Some(theme) = theme {
         paint(&mut kit, &theme, bg, fg, main);
     }
+    // A knob in the text colour is lost on an accent that is nearly as bright.
+    kit.c.knob_on = readable(kit.c.knob_on, main, 8.0);
+    // The knob's shading would turn a dark knob grey.
+    kit.metrics.switch_look = Some(rune_kit::SwitchLook::flat(&kit));
     if !kit.dark {
         // The palette paints knobs in the text colour, which is near black here.
         kit.c.knob = Color::WHITE;
@@ -185,7 +189,8 @@ pub fn accent(key: &str, dark: bool) -> Color {
         "green" => (0x63_cf_88, 0x1f_7d_42),
         _ => match u32::from_str_radix(key.trim_start_matches('#'), 16) {
             Ok(rgb) if key.starts_with('#') && key.len() == 7 => (rgb, rgb),
-            _ => (0x5c_c8_bd, 0x11_7a_70),
+            // Ink: the pictures and the status colours are the only colour.
+            _ => (0xed_ed_ef, 0x18_18_1b),
         },
     };
     rgb(if dark { on_dark } else { on_light })

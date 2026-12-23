@@ -54,7 +54,8 @@ pub struct Slice {
     /// A code is being resolved with VRChat.
     opening: bool,
     /// Open group instances, from the runtime.
-    instances: Vec<Value>,
+    /// Groups with an instance open now, one row each.
+    instances: Vec<model::Item>,
 }
 
 impl Slice {
@@ -107,7 +108,7 @@ fn begin(s: &mut State, _tx: &mut Tx) {
         return;
     }
     LIVE.clone_into(&mut s.quick_search.normalized);
-    let catalog = catalog::build(s)
+    let catalog = catalog::build()
         .into_iter()
         .map(|entry| {
             let (name, words) = (Folded::new(&entry.item.name), Folded::new(&entry.words));
@@ -185,7 +186,7 @@ fn group_instances(s: &mut State, payload: &Value) {
         }
     } else if user == s.store.me() {
         if let Some(list) = payload["instances"].as_array() {
-            s.features.command.instances.clone_from(list);
+            s.features.command.instances = instances::items(list, user);
         }
     }
 }

@@ -264,6 +264,14 @@ fn save(s: &mut State) {
     );
 }
 
+/// What a tag colour is called.
+fn colour_name(name: &str) -> String {
+    match name {
+        "default" => i18n::t("ui.avatars.tag_default", "Default"),
+        _ => i18n::display(&format!("view.settings.appearance.theme_color.{name}")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -277,13 +285,5 @@ mod tests {
         assert!(parse("#ff0000").is_some());
         assert!(parse("rebeccapurple").is_none());
         assert!((colour("vip", Some("oklch(0.5 0.1 20 / 0.4)")).a - 1.0).abs() < 1e-6);
-    }
-}
-
-/// What a tag colour is called.
-fn colour_name(name: &str) -> String {
-    match name {
-        "default" => i18n::t("ui.avatars.tag_default", "Default"),
-        _ => i18n::display(&format!("view.settings.appearance.theme_color.{name}")),
     }
 }

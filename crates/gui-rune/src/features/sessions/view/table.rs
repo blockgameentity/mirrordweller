@@ -38,7 +38,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let rows = col()
         .key("sessions-table-rows")
         .w_full()
-        .focus_group().virtual_rows(
+        .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
             count,
             height,
             move |s: &State, index| {

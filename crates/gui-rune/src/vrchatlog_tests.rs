@@ -284,3 +284,9 @@ fn entry_text_prefers_the_raw_line() {
     let plain = make_entry("a.log", 1, "Debug", None);
     assert_eq!(entry_message_text(&plain), "message 1");
 }
+
+#[test]
+fn markup_is_left_out_and_other_brackets_stay() {
+    assert_eq!(plain("[<color=#ff00aa>Video</color>] a < b <User> <B>ok</b>"), "[Video] a < b <User> ok");
+    assert_eq!(plain("<color=red"), "<color=red");
+}

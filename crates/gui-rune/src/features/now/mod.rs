@@ -45,7 +45,7 @@ fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El> {
     }
 }
 
-fn opened(s: &mut State, route: Route, _tx: &mut Tx) {
+fn opened(s: &mut State, route: Route, tx: &mut Tx) {
     if !matches!(route, Route::FriendLocations | Route::PlayerList) {
         return;
     }
@@ -60,6 +60,7 @@ fn opened(s: &mut State, route: Route, _tx: &mut Tx) {
     s.features.now.live.game_running = s.store.connection.game_running;
     s.features.now.places.menu = None;
     s.features.now.players.layout.header_menu = None;
+    crate::features::feed::latest::want(s, tx);
     prefs::load(s);
     info::load_visited(s);
     seed_location(s);

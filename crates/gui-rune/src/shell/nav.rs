@@ -190,10 +190,19 @@ fn open_menu(s: &mut State, key: &str, at: PointerPress) {
     });
 }
 
+fn is_slim(s: &State) -> bool {
+    let width = slice::read(s, |sh| sh.width);
+    s.nav_collapsed || (width > 0.0 && width < super::NARROW_WINDOW)
+}
+
+/// How wide the sections are drawn.
+pub(super) fn width(s: &State) -> f32 {
+    if is_slim(s) { 52.0 } else { 184.0 }
+}
+
 pub(super) fn build(s: &State, k: &Kit) -> El {
     let section_now = Section::of(s.route);
-    let width = slice::read(s, |sh| sh.width);
-    let slim = s.nav_collapsed || (width > 0.0 && width < super::NARROW_WINDOW);
+    let slim = is_slim(s);
     let hints = slice::read(s, |sh| sh.hints) && !slim;
     let pins = pinned(s, k, slim, hints);
     let no_pins = pins.is_empty();
@@ -248,7 +257,7 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
         },
     )
     .on_press_tx(|s: &mut State, tx| super::go(s, Route::Settings, tx));
-    let narrow = width > 0.0 && width < super::NARROW_WINDOW;
+    let narrow = slice::read(s, |sh| sh.width > 0.0 && sh.width < super::NARROW_WINDOW);
     let collapse = (!narrow).then(|| {
         let label = if slim {
             i18n::t("ui.shell.expand", "Expand")
@@ -274,7 +283,7 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
         .key("sidebar")
         .role("navigation")
         .h_full()
-        .w(if slim { 52.0 } else { 184.0 })
+        .w(width(s))
         .px(8.0)
         .py(8.0)
         .gap(2.0)

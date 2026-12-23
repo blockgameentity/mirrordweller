@@ -17,7 +17,7 @@ use crate::ui::table_layout::menu as columns_menu;
 use crate::ui::icons;
 use crate::{i18n, shell};
 
-const DEFAULT_PAGE: usize = 20;
+const DEFAULT_PAGE: usize = 50;
 
 fn default_width(column: Col) -> f32 {
     match column {

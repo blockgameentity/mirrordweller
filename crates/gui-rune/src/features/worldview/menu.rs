@@ -109,9 +109,6 @@ fn general(s: &State, menu: Menu, world: &World) -> Menu {
         })
         .checked(rating == -1),
     )
-    .item(item(i18n::t("ui.worldview.ask_assistant", "Ask the assistant"), move |s, tx| {
-        crate::features::assistant::ask_about(s, Kind::World, &id, &name, tx);
-    }))
     .separator()
     .item(item(i18n::display("dialog.world.actions.share"), actions::share))
     .item(item(i18n::display("dialog.world.info.copy_url"), move |s, tx| {

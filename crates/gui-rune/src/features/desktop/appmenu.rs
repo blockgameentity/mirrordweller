@@ -29,7 +29,6 @@ enum Action {
     Tools,
     Changelog,
     Shortcuts,
-    Feedback,
     ReportIssue,
     Github,
     Discord,
@@ -55,7 +54,6 @@ impl Action {
         matches!(
             self,
             Self::Settings
-                | Self::Feedback
                 | Self::CheckUpdates
                 | Self::Notifications
                 | Self::ToggleNav
@@ -114,7 +112,6 @@ fn layout(language: &str) -> Vec<(Option<String>, Vec<Row>)> {
         item(Action::Changelog, Key::NativeShellMenuHelpChangelog),
         item(Action::Shortcuts, Key::NativeShellMenuHelpKeyboardShortcuts),
         None,
-        item(Action::Feedback, Key::NativeShellMenuHelpSendFeedback),
         item(Action::ReportIssue, Key::NativeShellMenuHelpReportIssue),
         None,
         Some((Action::Github, "GitHub".to_owned())),
@@ -252,15 +249,10 @@ fn perform(s: &mut State, action: Action, tx: &mut Tx) {
         Action::ZoomIn => s.zoom_in(),
         Action::ZoomOut => s.zoom_out(),
         Action::ResetZoom => {
-            s.zoom_level = crate::themes::DEFAULT_ZOOM_LEVEL;
-            s.zoom = 1.0;
+            s.zoom_reset();
         }
         Action::Tools => crate::shell::go(s, Route::Tools, tx),
         Action::Shortcuts => s.shortcuts_open = true,
-        Action::Feedback => {
-            crate::shell::go(s, Route::Settings, tx);
-            crate::features::settings::open_tab(s, "feedback", tx);
-        }
         Action::Changelog | Action::ReportIssue | Action::Github | Action::Discord => {}
     }
 }
@@ -273,7 +265,7 @@ mod tests {
     fn every_item_has_a_label_and_an_id_of_its_own() {
         let layout = layout("ja");
         let rows: Vec<_> = layout.iter().flat_map(|(_, rows)| rows).flatten().collect();
-        assert_eq!(rows.len(), 23);
+        assert_eq!(rows.len(), 22);
         assert!(rows.iter().all(|(_, title)| !title.is_empty()));
         let ids: std::collections::HashSet<_> =
             rows.iter().map(|(action, _)| format!("{action:?}")).collect();

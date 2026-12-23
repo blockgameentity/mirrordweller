@@ -121,195 +121,6 @@
         "clear_failed": "閲覧履歴を削除できませんでした。",
         "remove_failed": "履歴から項目を削除できませんでした。"
     },
-    "assistant": {
-        "title": "ソーシャル AI",
-        "new_chat": "新しいチャット",
-        "session_group": {
-            "pinned": "ピン留め",
-            "today": "今日",
-            "yesterday": "昨日",
-            "week": "過去 7 日間",
-            "older": "それ以前"
-        },
-        "session_menu": {
-            "more": "その他",
-            "pin": "ピン留め",
-            "unpin": "ピン留めを外す",
-            "rename": "名前を変更"
-        },
-        "session_deleted": "会話を削除しました",
-        "undo": "元に戻す",
-        "sessions_empty": "まだ会話がありません",
-        "composer_placeholder": "質問を入力（@ でフレンドをメンション）",
-        "mention": {
-            "add": "フレンドをメンション",
-            "list": "フレンド"
-        },
-        "disclaimer": "回答は VRCX-0 のローカル記録にもとづくため、不完全だったり誤っていたりすることがあります。",
-        "send": "送信",
-        "stop": "停止",
-        "empty_title": "何を調べましょうか？",
-        "empty_description": "アシスタントは VRCX-0 が記録したゲームログやフレンドの動き、履歴をもとに、交友関係の振り返りや分析を手伝います。質問を入力して始めましょう。",
-        "example_1": "今週、誰と一番一緒に遊んだ？",
-        "example_2": "最近疎遠になっている人は？",
-        "example_3": "フレンドがオンラインになりやすい時間は？",
-        "not_configured": "LLM エンドポイントとモデルを選択して開始してください。",
-        "setup_title": "まずはモデルをつないでください",
-        "open_settings": "AI 設定を開く",
-        "entities_title": "言及",
-        "entities_empty": "回答で言及された人やワールドがここに表示されます。",
-        "untitled": "新しい会話",
-        "close": "閉じる",
-        "thinking": "回答を生成中",
-        "pending": "考え中",
-        "trace": {
-            "working": "データを確認中",
-            "done": "データを確認しました"
-        },
-        "choice": {
-            "title": "「{query}」はどの人ですか？",
-            "description": "履歴にこの名前の人が何人かいます。選ぶと、アシスタントがその人について調べます。",
-            "friend": "フレンド",
-            "encounters_one": "{count} 回遭遇",
-            "encounters_other": "{count} 回一緒になった",
-            "last_seen": "最後に会った日：{date}",
-            "required": "人を選ぶか、スキップしてください。",
-            "skip": "スキップ",
-            "confirm": "決定",
-            "picked": "{name} を選びました",
-            "skipped": "「{query}」の人は選ばれませんでした"
-        },
-        "approval": {
-            "title": "「{action}」を許可しますか？",
-            "description": "アシスタントがこの変更を行おうとしています。許可するまで実行されません。",
-            "approve": "許可",
-            "deny": "拒否",
-            "declined": "拒否しました：{action}",
-            "backup_hint": "移動では、いったん今のグループから削除してから新しいグループに追加します。先にお気に入りの ID リストをバックアップしておくことを強くおすすめします。",
-            "backup_open": "先にバックアップ",
-            "approve_all": "すべて許可",
-            "favorite_move": {
-                "summary": "「{target}」へ移動するお気に入り：{count} 件",
-                "source": "移動元：{group}",
-                "already_in_target": "すでにこのグループにあります",
-                "not_favorited": "VRChat のお気に入りにないためスキップします"
-            },
-            "fields": {
-                "userId": "ユーザー",
-                "note": "ノート",
-                "kind": "種類",
-                "entityId": "対象",
-                "group": "グループ",
-                "action": "操作",
-                "tags": "お気に入りグループ",
-                "targetGroup": "移動先",
-                "text": "テキスト",
-                "afk": "AFK",
-                "config": "設定"
-            }
-        },
-        "scroll_to_latest": "一番下までスクロール",
-        "connection": {
-            "checking": "接続を確認中",
-            "ok": "接続済み",
-            "error": "接続に失敗しました",
-            "unconfigured": "未設定"
-        },
-        "settings": {
-            "playbook_mode": "分析モード",
-            "playbook_mode_description": "アシスタントが回答時にツールをどう使うかを設定します。通常は「自動」のままで問題ありません。「ガイド」は性能の低いローカルモデルを最適なツールへ誘導して回答を安定させ、「オープン」はすべてのツールを開放して高性能なモデルに自由に深く分析させます。",
-            "playbook_mode_auto": "自動（エンドポイント基準）",
-            "playbook_mode_guided": "ガイド（ローカル / 非力なモデル）",
-            "playbook_mode_open": "オープン（強力なモデル）"
-        },
-        "runtime": {
-            "title": "ランタイム",
-            "model": "モデル",
-            "model_unset": "利用できるモデルがありません",
-            "search_models": "モデルを検索",
-            "playbook_mode": "分析モード",
-            "manage_endpoints": "LLM エンドポイントを管理",
-            "reasoning_effort": "推論の深さ",
-            "reasoning_effort_provider_default": "プロバイダーのデフォルト",
-            "scope_session": "この設定はこのチャットにだけ反映されます",
-            "scope_default": "この設定は新しいチャットに反映されます",
-            "more_settings": "その他の AI 設定",
-            "guided_badge": "ガイドモード",
-            "guided_hint": "ガイドモードは使えるツールを絞り、非力なローカルモデル向けです。クラウド API なら、自動かオープンに切り替えるとより踏み込んだ回答になります。"
-        },
-        "tools": {
-            "favorite_local": "ローカルのお気に入りを更新",
-            "favorite_move": "VRChat のお気に入りを移動",
-            "favorite_vrchat": "VRChat のお気に入りに追加",
-            "find_user": "ユーザーを検索",
-            "get_activity_streaks": "連続アクティブ記録を確認",
-            "get_activity_timeline": "アクティビティの流れを確認",
-            "get_best_time_to_play": "遊びやすい時間帯を分析",
-            "get_chatbox": "Chatbox を確認",
-            "get_companions_of": "よく一緒にいる人を確認",
-            "get_copresence_summary": "一緒にいた時間を集計",
-            "get_fading_friends": "疎遠になりつつあるフレンドを確認",
-            "get_favorites": "お気に入りを確認",
-            "get_friend_activity_pattern": "フレンドの生活リズムを分析",
-            "get_friend_changes": "フレンドの変化を確認",
-            "get_friend_circles": "フレンドのつながりを確認",
-            "get_friend_log": "フレンド履歴を確認",
-            "get_friend_note": "フレンドのノートを確認",
-            "get_friend_profile": "フレンドのプロフィールを確認",
-            "get_invite_history": "招待履歴を確認",
-            "get_my_activity": "自分のアクティビティを確認",
-            "get_online_friends": "オンラインのフレンドを確認",
-            "get_social_graph": "交友関係図を確認",
-            "get_visit_timeline": "インスタンスでの出来事を振り返る",
-            "get_world_profile": "ワールド情報を見る",
-            "recall_encounter": "会った人を思い出す",
-            "refresh_mutual_graph": "共通のフレンドを更新",
-            "search_friend_feed": "フレンドのフィードを検索",
-            "search_screenshots": "スクリーンショットを探す",
-            "search_worlds_visited": "訪れたワールドを検索",
-            "send_chatbox_message": "Chatbox に送信",
-            "set_chatbox_afk": "Chatbox の AFK を切り替え",
-            "set_friend_note": "フレンドのノートを編集",
-            "summarize_screenshots": "スクリーンショットを集計",
-            "summarize_social_period": "交流のまとめを作成",
-            "update_chatbox": "Chatbox の設定を変更"
-        },
-        "chart": {
-            "my_playtime": "自分のプレイ時間",
-            "best_times": "フレンドが多くオンラインになる時間帯",
-            "friend_pattern": "{name} さんがオンラインになる時間帯",
-            "top_companions": "一緒にいた時間ランキング",
-            "top_worlds": "よく行くワールド",
-            "show_more": "さらに {count} 件表示",
-            "shared_worlds": "{name} さんとよく行くワールド"
-        },
-        "brief": {
-            "prompt": "{mention} さんと自分の最近の様子",
-            "world": "{mention} はどんなワールド？"
-        },
-        "follow_up": {
-            "title": "ほかに知りたいことは？",
-            "companions": "{mention} さんが最近よく一緒にいる人",
-            "mutuals": "{mention} さんとの共通のフレンド",
-            "fading": "{mention} さんと前より疎遠になっている？",
-            "last_visit": "{mention} さんと最後に同じインスタンスにいたとき、誰がいた？",
-            "world_visits": "最近 {mention} に行ったとき、誰と一緒だった？",
-            "world_people": "{mention} でよく一緒になる人",
-            "world_popularity": "{mention} は人気？お気に入り数は？"
-        },
-        "screenshots": {
-            "top_people": "一番よく一緒に写っているのは誰？",
-            "top_worlds": "今年いちばん撮ったワールドは？",
-            "latest_together": "最近の集合写真を見せて",
-            "monthly": "月ごとの撮影枚数は？",
-            "person_latest": "{mention} さんとの最近の写真",
-            "person_first": "{mention} さんと初めて一緒に写ったのはいつ？",
-            "person_worlds": "{mention} さんと一緒に撮ったワールドは？",
-            "world_people": "{mention} で一緒に写った人は？",
-            "world_count": "{mention} で撮った枚数は？",
-            "view_all": "スクリーンショット画面で全 {count} 枚を見る"
-        }
-    },
     "user_hover_card": {
         "note_local": "ローカルノート",
         "note_synced": "VRChat ノート",
@@ -553,144 +364,6 @@
             "db_open_failed": "復元したデータベースを開けませんでした。",
             "unknown": "バックアップの復元中に予期しないエラーが発生しました。"
         }
-    },
-    "offline_record": {
-        "header": "セルフホストレコーダー（試験的）",
-        "tools_description": "VRCX-0 を閉じている間もフィードを記録",
-        "dialog_description": "自分のサーバーでレコーダーを動かし、VRCX-0 を閉じている間もフィードを記録して、次に開いたときに補完します。",
-        "guide": "使い方",
-        "scope_note": "オンライン・オフライン、現在地、ステータス、アバターの変更を補完します。「フレンドの自己紹介を自動で取得」がオンなら自己紹介も補完します。",
-        "shutdown_note": "クラッシュ・強制終了・スリープ・接続切れの際は、30 秒ほどの記録が失われます。",
-        "setup": {
-            "progress": "ステップ {current}/{total}",
-            "backup_title": "自動バックアップをオンにする",
-            "backup_description": "補完した記録はローカルのデータベースに書き込まれるため、先に自動バックアップをオンにしてください。",
-            "address_title": "レコーダーのアドレス",
-            "address_description": "例：http://192.168.1.10:8787",
-            "password_title": "レコーダーのパスワード",
-            "password_description": "インストールスクリプトが表示したパスワード（password ファイルにも保存）、または自分で設定した VRCX0_LOGGER_PASSWORD。",
-            "login_title": "レコーダーを VRChat にログインさせる",
-            "login_description": "レコーダーは自分で VRChat にログインする必要があります。"
-        },
-        "open_backup": "バックアップを設定",
-        "backup_off_confirm_title": "自動バックアップをオフにしますか？",
-        "backup_off_confirm_description": "セルフホストレコーダーには自動バックアップが必要です。バックアップをオフにするとレコーダーもオフになります。記録済みの分を先に補完してから、レコーダーを VRChat からログアウトさせ、接続を解除します。もう一度使うには、設定し直す必要があります。",
-        "backup_off_confirm": "バックアップとレコーダーをオフにする",
-        "address": "レコーダーのアドレス",
-        "password": "レコーダーのパスワード",
-        "connect": "接続",
-        "next": "次へ",
-        "back": "戻る",
-        "disconnect": "接続を解除",
-        "disconnect_confirm_title": "レコーダーとの接続を解除しますか？",
-        "disconnect_confirm_description": "まずレコーダーが記録済みのアクティビティを補完し、その後レコーダーを VRChat からログアウトさせ、VRCX-0 に保存したアドレスとパスワードを削除します。再び使うには設定し直す必要があります。",
-        "sync_failed_title": "レコーダーから補完できませんでした",
-        "sync_failed_description": "続行すると、レコーダー上でまだ補完していないアクティビティは補完できなくなります。",
-        "sign_out_failed_title": "レコーダーをログアウトできませんでした",
-        "sign_out_failed_description": "レコーダーがあなたの VRChat アカウントで記録を続ける可能性があります。止めるには、レコーダーを停止するかデータフォルダを削除してください。",
-        "continue_anyway": "このまま続行",
-        "vrchat_login": "VRChat へのログイン",
-        "risk_title": "リスク",
-        "risk_description": "レコーダーはあなたのアカウントで別の IP から VRChat にログインします。切断や再認証が起きることがあり、最悪の場合はアカウントの制限や BAN の可能性があります。試験的な機能のため自己責任でご利用ください。ログイン情報はご自身のレコーダーにのみ送信されます。",
-        "risk_ack": "リスクを理解し、自己責任で利用します",
-        "save_password": "レコーダーにパスワードを保存",
-        "save_password_description": "セッションが切れたときにレコーダーが自動で再ログインできます。",
-        "push_saved_credentials": "保存済みの VRChat アカウントでログイン",
-        "vrchat_username": "VRChat のユーザー名またはメールアドレス",
-        "vrchat_password": "VRChat のパスワード",
-        "push_credentials": "ログイン",
-        "two_factor_description": "レコーダーの VRChat ログインに二要素認証のコードが必要です。",
-        "two_factor_code": "コード",
-        "verify": "認証",
-        "login_failed_reason": "ログインに失敗しました: {reason}",
-        "relogin": "ログインし直す",
-        "sign_out": "ログアウト",
-        "sign_out_confirm_title": "レコーダーをログアウトしますか？",
-        "sign_out_confirm_description": "まずレコーダーが記録済みのアクティビティを補完します。その後、レコーダーは記録を停止し、再びログインするまで VRChat のログイン情報を削除します。",
-        "records": "記録",
-        "unsynced_frames": "未補完",
-        "unsynced_range": "期間",
-        "database_size": "レコーダーの使用容量",
-        "last_pull": "最終補完",
-        "uptime": "レコーダーの稼働時間",
-        "backfill_total": "補完した件数（累計）",
-        "backfill_record": "{count} 件を補完",
-        "available_space": "レコーダーの空き容量",
-        "dropped_unsynced": "補完前に容量上限で削除",
-        "dropped_after_password_change": "パスワード変更で破棄",
-        "storage_error": "レコーダーが記録を保存できません：{reason}",
-        "last_error": "直近のエラー：{reason}",
-        "sync_now": "今すぐ補完",
-        "webhook": "Webhook 通知",
-        "webhook_description": "レコーダーがログインできないなど、対応が必要なときに通知します。",
-        "webhook_last_sent": "最終送信：{date}（{result}）",
-        "webhook_result_ok": "成功",
-        "webhook_result_failed": "失敗",
-        "webhook_events": {
-            "title": "レコーダーは次のようなときに通知します：",
-            "login_stopped": "VRChat へのログインが止まり、VRCX-0 からログインし直す必要があるとき",
-            "two_factor": "再ログインに二要素認証のコードが必要なとき",
-            "storage_failed": "ディスクがいっぱいになるなどして、記録を保存できないとき",
-            "recovered": "問題が解決して記録を再開したとき",
-            "records_dropped": "保存容量の上限により、まだ補完していない記録を削除したとき"
-        },
-        "webhook_format_text": "テキスト",
-        "webhook_url": "Webhook の URL",
-        "webhook_remove": "削除",
-        "webhook_change": "変更",
-        "webhook_test": "テスト送信",
-        "webhook_test_sent": "テストメッセージを送信しました",
-        "action_failed": "レコーダーの操作に失敗しました。",
-        "error": {
-            "not_configured": "レコーダーが設定されていません",
-            "not_signed_in": "先に VRCX-0 で VRChat にログインしてください",
-            "sync_in_progress": "補完中です。しばらくお待ちください",
-            "not_present": "VRCX-0 は今レコーダーとつながっていないため、まだ補完できません。VRChat とレコーダーの両方に接続できているか確認してください。",
-            "no_saved_credentials": "VRCX-0 にこのアカウントの VRChat パスワードが保存されていません",
-            "invalid_address": "レコーダーのアドレスが正しくありません。例：http://192.168.1.10:8787",
-            "invalid_password": "このレコーダーのパスワードは使用できません",
-            "rejected": "レコーダーが要求を拒否しました：{message}",
-            "storage": "VRCX-0 がレコーダーの設定または記録を保存できませんでした",
-            "backup_required": "自動バックアップをオフにする前に、セルフホストレコーダーとの接続を解除してください",
-            "account_mismatch": "レコーダーが VRCX-0 とは別の VRChat アカウントでログインしたため、ログアウトさせました"
-        },
-        "status_unsynced": "記録中 · 未補完 {count}",
-        "two_factor_method": {
-            "totp": "認証アプリ",
-            "otp": "リカバリーコード",
-            "emailOtp": "メールのコード"
-        },
-        "health": {
-            "unreachable": "レコーダーに接続できません",
-            "unauthorized": "レコーダーのパスワードが違います",
-            "client_too_old": "このレコーダーを使うには VRCX-0 のアップデートが必要です",
-            "logger_too_old": "レコーダーのアップデートが必要です",
-            "account_mismatch": "レコーダーが別のアカウントでログインしています",
-            "recording": "記録中",
-            "logging_in": "ログイン中…",
-            "reconnecting": "再接続中…",
-            "two_factor": "二要素認証のコードが必要です",
-            "no_credentials": "VRChat へのログインが必要です",
-            "login_failed": "ログインに失敗しました",
-            "bad_response": "レコーダーの応答が異常です",
-            "beta_recorder": "正式版の VRCX-0 は正式版のレコーダーにしか接続できません。レコーダーを latest イメージに切り替えてください"
-        },
-        "status_bar": {
-            "pulling": "レコーダーから取得中 {count}",
-            "writing": "フィードを補完中 {count}"
-        },
-        "toast": {
-            "backfilled": "レコーダーからフィードを {count} 件補完しました",
-            "backfill_failed": "レコーダーからの補完に失敗しました",
-            "skipped": "起点となるフレンドリストがなかったため、{count} 件の記録を補完できませんでした"
-        },
-        "qr_description": "QR コードはレコーダーが発行します。レコーダーは専用のセッションを取得するため、パスワードがネットワークを通ることはありません。",
-        "qr_no_auto_relogin": "QR コードでログインした場合、レコーダーは自動では再ログインしません。接続が切れると記録を停止して Webhook で通知するので、ここで QR コードを読み取り直してください。自動で再ログインしたい場合は、パスワードでログインして「レコーダーにパスワードを保存」をオンにしてください。",
-        "qr_cancel": "QR ログインをキャンセル",
-        "qr_start": "QR コードを表示",
-        "login_method_password": "パスワード",
-        "login_method_qr": "QR コード",
-        "qr_requires_update": "レコーダーを更新すると QR コードでログインできます。"
     },
     "common": {
         "no_data": "データがありません",
@@ -967,7 +640,6 @@
                 "title": "ヘルプ",
                 "changelog": "更新履歴",
                 "keyboardShortcuts": "キーボードショートカット",
-                "sendFeedback": "フィードバックを送信",
                 "reportIssue": "GitHub で問題を報告",
                 "openDevtools": "DevTools を開く",
                 "supportVrcx": "VRCX-0 をサポート"
@@ -1137,7 +809,6 @@
             "unseen": "未読 {count} 件",
             "open_notification_center": "通知センターを開く",
             "open_notification_history": "通知履歴を見る",
-            "open_assistant": "AI アシスタントを開く",
             "always_on_top": "VRCX-0 のウィンドウを常にほかのウィンドウより手前に表示します。",
             "sidebar_mode": "ウィンドウをフレンド一覧だけの細い帯に縮めます。放置中に画面の端に置いておくのに便利です。",
             "sidebar_mode_blocked": "処理中のタスクがあります。完了すると切り替えられます。"
@@ -1147,7 +818,6 @@
         "zoom_out": "縮小",
         "reset_zoom": "ズームをリセット",
         "open_devtools": "DevTools を開く",
-        "send_feedback": "フィードバックを送信",
         "report_issue": "GitHub で問題を報告",
         "community": "コミュニティ",
         "open_source_licenses": "オープンソースライセンス",
@@ -2545,7 +2215,7 @@
                 "registry_backup": "VRChat レジストリバックアップ",
                 "registry_backup_description": "VRChat のレジストリバックアップを作成または復元",
                 "llm_endpoints": "AI 接続",
-                "llm_endpoints_description": "ソーシャル AI と翻訳用の AI 接続"
+                "llm_endpoints_description": "翻訳用の AI 接続"
             },
             "vrchat_log": {
                 "title": "VRChat ログビューアー",
@@ -2895,11 +2565,11 @@
             },
             "llm_endpoints": {
                 "title": "LLM エンドポイント",
-                "description": "ソーシャル AI と翻訳で共有する OpenAI 互換の接続です。",
+                "description": "翻訳で使う OpenAI 互換の接続です。",
                 "follow_custom_proxy": "VRCX-0 のカスタムプロキシを使用",
                 "follow_custom_proxy_description": "設定されている場合は LLM リクエストに使用し、それ以外はシステムのプロキシ設定に従います。",
                 "add": "エンドポイントを追加",
-                "empty_description": "ソーシャル AI と翻訳で使う OpenAI 互換エンドポイントを追加します。",
+                "empty_description": "翻訳で使う OpenAI 互換エンドポイントを追加します。",
                 "preset": "プリセット",
                 "preset_custom": "カスタム",
                 "presets": {
@@ -2910,7 +2580,7 @@
                 "base_url": "ベース URL",
                 "base_url_invalid": "http:// または https:// から始まる完全なアドレスを入力してください。",
                 "models": "モデル",
-                "models_description": "利用できるモデルを検出し、ソーシャル AI と翻訳で使うものを選んでください。",
+                "models_description": "利用できるモデルを検出し、翻訳で使うものを選んでください。",
                 "models_search": "モデルを検索",
                 "models_selected": "{count} 件のモデルを選択中",
                 "models_select_visible": "表示中をすべて選択",
@@ -3137,31 +2807,14 @@
                 "ai": "AI",
                 "vr": "VR",
                 "media": "メディア",
-                "integrations": "連携",
-                "feedback": "フィードバック"
-            },
-            "feedback": {
-                "title": "フィードバックを送信",
-                "description": "初期設定では匿名で送信されます。バグ報告・ご要望どちらも歓迎です。",
-                "privacy_note": "アカウント情報は含まれません。",
-                "placeholder": "何が起きたか、期待していた動作、再現手順を教えてください",
-                "submit": "送信",
-                "submitting": "送信中",
-                "thanks": "フィードバックありがとうございます！",
-                "cooldown": "{seconds} 秒後にもう一度送信できます",
-                "reply_note": "返信をご希望の場合は、フィードバックにメールアドレスをご記入ください。",
-                "more_help": "お問い合わせやログの添付には、以下もご利用いただけます：",
-                "error_generic": "フィードバックを送信できませんでした。あとでもう一度お試しください。"
+                "integrations": "連携"
             },
             "ai": {
-                "header": "ソーシャル AI",
-                "description": "新しいチャットの初期設定です。チャットごとの変更はソーシャル AI パネルから行えます。",
                 "default_model": "既定のモデル",
-                "default_model_description": "新しいチャットはこのモデルで始まります。コンテンツ翻訳でも、モデルを個別に指定しない限りこれを使います。",
+                "default_model_description": "コンテンツ翻訳でモデルを個別に指定しない限り、このモデルを使います。",
                 "default_model_unset": "利用できるモデルがありません",
-                "setup_hint": "ソーシャル AI を使うには、OpenAI 互換の接続先が必要です。",
-                "playbook_mode_description": "分析するときにモデルへどこまで任せるかを決めます。",
-                "endpoints_description": "ソーシャル AI と翻訳で共通です。"
+                "setup_hint": "言語モデルで翻訳するには、OpenAI 互換の接続先が必要です。",
+                "manage_endpoints": "LLM エンドポイントを管理"
             },
             "social": {
                 "interaction": {
@@ -7673,8 +7326,7 @@
             "game_isolation_description": "このPCのゲームに別のアカウントでログインしているときに使います。ローカルのゲームに関するログ・ステータス・自動化との連携を止めます。",
             "game_isolation_click": "説明を見てオンにする",
             "game_isolation_right_click": "説明を表示",
-            "proxy_click": "プロキシ設定を変更",
-            "offline_record_click": "レコーダーの設定を開く"
+            "proxy_click": "プロキシ設定を変更"
         },
         "do_not_disturb_failed": "通知の一時停止を変更できませんでした",
         "world_collection_importing": "ワールドコレクションをインポート中（{progress}/{total}）",
@@ -7725,7 +7377,8 @@
         "desktop_widget_off": "デスクトップのオーバーレイはオフです",
         "desktop_widget_on": "デスクトップのオーバーレイはオンです",
         "desktop_widget_click_through": "デスクトップのオーバーレイはオンです（クリックを透過中）",
-        "desktop_widget_failed": "デスクトップのオーバーレイを変更できませんでした"
+        "desktop_widget_failed": "デスクトップのオーバーレイを変更できませんでした",
+        "failed": "失敗"
     },
     "component": {
         "favorite_action_menu": {
@@ -8023,7 +7676,8 @@
         "source_to_target": "{source} → {target}",
         "error_generic": "翻訳に失敗しました",
         "error_network": "ネットワークエラーです。もう一度お試しください",
-        "error_unsupported": "翻訳が設定されていません"
+        "error_unsupported": "翻訳が設定されていません",
+        "translating": "回答を生成中"
     },
     "saved_group_favorites": {
         "title": "保存したグループ",

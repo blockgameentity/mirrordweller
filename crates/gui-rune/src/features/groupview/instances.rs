@@ -12,6 +12,10 @@ use crate::backend::events::Event;
 use crate::i18n;
 use crate::state::State;
 
+/// Cards drawn before the rest is asked for: a large group has a hundred.
+const SHOWN: usize = 20;
+const ALL: &str = "rooms-all";
+
 #[derive(Debug, Clone, Default)]
 pub struct Instances {
     /// Every group's instances, as last pushed.
@@ -52,6 +56,23 @@ pub fn apply(s: &mut State, payload: &Value) {
     data.error = str_of(payload, "error").to_owned();
     if payload["instances"].is_array() {
         data.rows = list(payload["instances"].clone(), "instances");
+        data.rows.iter_mut().for_each(slim);
+    }
+}
+
+/// What a room shows of its world and its group. The rest of both, descriptions and
+/// packages, comes with every instance and is most of its size.
+pub fn slim(row: &mut Value) {
+    fn keep(row: &mut Value) {
+        for part in ["world", "group"] {
+            if let Some(whole) = row.get_mut(part).and_then(Value::as_object_mut) {
+                whole.retain(|key, _| matches!(key.as_str(), "id" | "groupId" | "name" | "capacity"));
+            }
+        }
+    }
+    keep(row);
+    if let Some(instance) = row.get_mut("instance") {
+        keep(instance);
     }
 }
 
@@ -92,8 +113,15 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
             .child(note(k, &i18n::display("dialog.group.overview.no_active_instances")))
             .child(note(k, &i18n::display("dialog.group.overview.no_active_instances_description")));
     }
-    for (at, room) in rooms.iter().enumerate() {
+    let shown = if s.features.groupview.expanded.contains(ALL) { rooms.len() } else { SHOWN };
+    for (at, room) in rooms.iter().take(shown).enumerate() {
         body = body.child(rooms_view::card(s, k, layer, at, room, at == 0));
+    }
+    if rooms.len() > shown {
+        let label = rooms_view::show_all(rooms.len());
+        body = body.child(crate::ui::text_actions([crate::ui::text_button(k, "rooms-all", &label, |s, _| {
+            super::widgets::toggle(s, ALL);
+        })]));
     }
     scroller("group-rooms", pad, body)
 }

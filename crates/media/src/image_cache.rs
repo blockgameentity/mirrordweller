@@ -90,13 +90,13 @@ impl ImageCache {
             })
             .collect();
 
-        if dirs.len() <= 1100 {
+        if dirs.len() <= 4400 {
             return;
         }
 
         dirs.sort_by_key(|entry| std::cmp::Reverse(entry.1));
 
-        for (path, _) in dirs.iter().skip(1000) {
+        for (path, _) in dirs.iter().skip(4000) {
             let _ = std::fs::remove_dir_all(path);
         }
     }

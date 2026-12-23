@@ -12,7 +12,7 @@ use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
-use crate::ui::icons;
+use crate::ui::{flow, icons};
 
 /// One row: a picture, a name, one line about it. A press opens it.
 pub(super) fn entry(
@@ -102,7 +102,7 @@ pub(super) fn framed(
             }
         }
     };
-    col().w_full().gap(8.0).child(search(s, k, tab, placeholder)).child(toolbar).child(body)
+    col().w_full().gap(8.0).child(flow::search_line(s, search(s, k, tab, placeholder), toolbar)).child(body)
 }
 
 fn owns(group: &Value, user: &str) -> bool {
@@ -166,7 +166,7 @@ pub(super) fn groups(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let searching = !s.features.profile.lists.query(Tab::Groups).is_empty();
     framed(s, k, Tab::Groups, &placeholder, controls, |rows| {
         if searching {
-            return col().w_full().children(rows.iter().map(|g| group_entry(s, k, g, me)));
+            return grid(s, rows.iter().map(|g| group_entry(s, k, g, me)).collect());
         }
         let user = s.features.profile.id.as_str();
         let own: Vec<&Value> = rows.iter().filter(|g| owns(g, user)).collect();
@@ -187,7 +187,7 @@ pub(super) fn groups(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 crate::ui::section(
                     k,
                     &title,
-                    rows.into_iter().map(|g| group_entry(s, k, g, me)),
+                    [grid(s, rows.into_iter().map(|g| group_entry(s, k, g, me)).collect())],
                 )
                 .pb(8.0)
             },
@@ -212,16 +212,12 @@ fn world_entry(s: &State, k: &Kit, world: &Value, index: usize) -> El {
     entry(s, k, key, (picture, false), (lists::name_of(world), &detail), marks, open)
 }
 
-/// Two columns on a full page, one in the dock.
-fn grid(wide: bool, items: Vec<El>) -> El {
-    if wide {
-        row().w_full().flex_wrap().gap(2.0).children(items.into_iter().map(|item| item.w(320.0)))
-    } else {
-        col().w_full().children(items)
-    }
+/// As many columns as a full page holds, one in the dock.
+pub(super) fn grid(s: &State, items: Vec<El>) -> El {
+    flow::spread(s, 300.0, items)
 }
 
-pub(super) fn worlds(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El {
+pub(super) fn worlds(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let sort = select(
         s,
         k,
@@ -249,11 +245,11 @@ pub(super) fn worlds(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El 
     });
     let placeholder = i18n::display("dialog.user.action.search_worlds");
     framed(s, k, Tab::Worlds, &placeholder, vec![sort, order], |rows| {
-        grid(wide, rows.iter().enumerate().map(|(i, w)| world_entry(s, k, w, i)).collect())
+        grid(s, rows.iter().enumerate().map(|(i, w)| world_entry(s, k, w, i)).collect())
     })
 }
 
-pub(super) fn favorite_worlds(s: &State, k: &Kit, wide: bool) -> El {
+pub(super) fn favorite_worlds(s: &State, k: &Kit) -> El {
     let state = &s.features.profile.lists;
     let searching = !state.query(Tab::FavoriteWorlds).is_empty();
     let loaded = state.get(Tab::FavoriteWorlds).filter(|data| data.load == Load::Ready);
@@ -279,11 +275,11 @@ pub(super) fn favorite_worlds(s: &State, k: &Kit, wide: bool) -> El {
     }
     let placeholder = i18n::display("dialog.user.action.search_favorite_worlds");
     framed(s, k, Tab::FavoriteWorlds, &placeholder, controls, |rows| {
-        grid(wide, rows.iter().enumerate().map(|(i, w)| world_entry(s, k, w, i)).collect())
+        grid(s, rows.iter().enumerate().map(|(i, w)| world_entry(s, k, w, i)).collect())
     })
 }
 
-pub(super) fn avatars(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El {
+pub(super) fn avatars(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let me = is_me(s);
     let mut controls = Vec::new();
     if me {
@@ -328,6 +324,6 @@ pub(super) fn avatars(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El
             let key = format!("avatar-{index}-{id}");
             entry(s, k, key, (picture, false), (lists::name_of(avatar), detail), marks, open)
         });
-        grid(wide, items.collect())
+        grid(s, items.collect())
     })
 }

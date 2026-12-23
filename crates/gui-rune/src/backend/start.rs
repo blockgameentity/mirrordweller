@@ -3,12 +3,11 @@
 use std::sync::Arc;
 
 use rune::AppHandle;
-use tokio::sync::OnceCell;
 use vrcx_0_application_core::{
     RuntimeOperationStatus, recommended_tokio_max_blocking_threads,
     recommended_tokio_worker_threads,
 };
-use vrcx_0_mcp::{McpCaller, McpServerController};
+use vrcx_0_mcp::McpServerController;
 use vrcx_0_platform::app_paths::AppDataDirResolution;
 use vrcx_0_runtime_host_desktop::{DesktopRuntimeHostOptions, DesktopRuntimeHostState};
 
@@ -70,8 +69,9 @@ pub fn start(app: AppHandle<State>) -> Result<Started, StartError> {
         StartError::Host(error)
     })?;
 
-    let mcp = McpServerController::new(host.mcp_runtime(McpCaller::ExternalServer));
-    let host = Arc::new(Host { runtime: host, mcp, assistant: OnceCell::new(), app: app.clone() });
+    let mcp = McpServerController::new(host.mcp_runtime());
+    let llm = host.llm_endpoints();
+    let host = Arc::new(Host { runtime: host, mcp, llm, app: app.clone() });
     host.set_runtime_event_sink(Sink(app.clone()));
     host.set_runtime_host_actions(WindowActions(app));
     drop(entered);

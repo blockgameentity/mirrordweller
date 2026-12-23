@@ -46,6 +46,15 @@ pub fn open(s: &mut State, _tx: &mut Tx) {
     );
 }
 
+pub fn restart_main(s: &mut State) {
+    let query = main_query(s);
+    let waits = waits_for_favorites(s, None);
+    let generation = s.features.feed.main.restart(query.clone());
+    if !waits && !s.store.me().is_empty() {
+        fetch(s, None, query, generation);
+    }
+}
+
 /// Ticks once a minute while the feed is on screen.
 fn start_clock(s: &mut State) {
     if s.features.feed.ticking {
@@ -184,12 +193,7 @@ pub fn reload(s: &mut State) {
             }
         }
     } else {
-        let query = main_query(s);
-        let waits = waits_for_favorites(s, None);
-        let generation = s.features.feed.main.restart(query.clone());
-        if !waits && !s.store.me().is_empty() {
-            fetch(s, None, query, generation);
-        }
+        restart_main(s);
     }
 }
 

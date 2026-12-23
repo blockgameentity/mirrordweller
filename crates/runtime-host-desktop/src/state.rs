@@ -163,7 +163,6 @@ pub struct DesktopRuntimeBundle {
     pub desktop_widget: Arc<crate::desktop_widget::DesktopWidget>,
     pub app_update: AppUpdateRuntime,
     pub telemetry: TelemetryRuntime,
-    pub feed_logger: Arc<crate::feed_logger::DesktopFeedLoggerRuntime>,
     pub background_image: BackgroundImageService,
     pub community_theme: CommunityThemeService,
     pub integration_api: Arc<DesktopIntegrationApiRuntime>,
@@ -350,14 +349,6 @@ impl DesktopRuntimeHostState {
         self.desktop.services.tts()
     }
 
-    pub async fn leave_feed_logger(&self) {
-        self.desktop.feed_logger.leave().await;
-    }
-
-    pub fn feed_logger(&self) -> &Arc<crate::feed_logger::DesktopFeedLoggerRuntime> {
-        &self.desktop.feed_logger
-    }
-
     pub fn integration_api(&self) -> &DesktopIntegrationApiRuntime {
         &self.desktop.integration_api
     }
@@ -410,12 +401,19 @@ impl DesktopRuntimeHostState {
         &self.legacy_migration
     }
 
-    pub fn mcp_runtime(&self, caller: vrcx_0_mcp::McpCaller) -> vrcx_0_mcp::McpRuntime {
-        mcp_runtime_for(&self.runtime, self.mcp_chatbox(), caller)
+    pub fn mcp_runtime(&self) -> vrcx_0_mcp::McpRuntime {
+        mcp_runtime_for(&self.runtime, self.mcp_chatbox())
     }
 
-    pub fn assistant_controller_deps(&self) -> vrcx_0_assistant::AssistantControllerDeps {
-        assistant_controller_deps_for(&self.runtime, self.mcp_chatbox())
+    /// The language models set up for translating.
+    pub fn llm_endpoints(&self) -> vrcx_0_llm::LlmEndpoints {
+        vrcx_0_llm::LlmEndpoints::new(
+            Arc::new(crate::llm_adapters::DesktopLlmConfigAdapter::new(
+                self.runtime.desktop_assembly().config_store(),
+            )),
+            Arc::new(crate::llm_adapters::DesktopLlmClientFactory),
+            self.runtime.web_client().proxy_url().map(str::to_string),
+        )
     }
 
     fn mcp_chatbox(&self) -> vrcx_0_mcp::McpChatbox {
@@ -478,16 +476,6 @@ impl RuntimeHostProfileExtension for DesktopRuntimeProfileExtension {
     fn start_profile_maintenance(&self, state: &RuntimeHostState) {
         self.start_registry_backup_loop(state);
         self.start_desktop_maintenance_loops(state);
-        let feed_logger = &self.desktop.feed_logger;
-        let check = Arc::clone(feed_logger);
-        state
-            .realtime_runtime()
-            .set_reconnect_backfill_check(Arc::new(move || check.recorder_may_be_recording()));
-        feed_logger.start_presence_loop(
-            state.backend_runtime().clone(),
-            state.desktop_assembly().auth_scope().clone(),
-            state.desktop_assembly().tasks().clone(),
-        );
     }
 }
 
@@ -1214,7 +1202,6 @@ fn emit_profile_background_output(
 pub(crate) fn mcp_runtime_for(
     runtime: &RuntimeHostState,
     chatbox: vrcx_0_mcp::McpChatbox,
-    caller: vrcx_0_mcp::McpCaller,
 ) -> vrcx_0_mcp::McpRuntime {
     let db = runtime.database();
     let assembly = runtime.desktop_assembly();
@@ -1257,31 +1244,7 @@ pub(crate) fn mcp_runtime_for(
             favorite_mutations: assembly.favorite_mutations().clone(),
             tasks: assembly.tasks().clone(),
         },
-        caller,
     )
-}
-
-pub(crate) fn assistant_controller_deps_for(
-    runtime: &RuntimeHostState,
-    chatbox: vrcx_0_mcp::McpChatbox,
-) -> vrcx_0_assistant::AssistantControllerDeps {
-    let assembly = runtime.desktop_assembly();
-    vrcx_0_assistant::AssistantControllerDeps {
-        config: Arc::new(
-            crate::assistant_adapters::DesktopAssistantConfigAdapter::new(assembly.config_store()),
-        ),
-        llm_factory: Arc::new(crate::assistant_adapters::DesktopAssistantLlmClientFactory),
-        proxy_url: runtime.web_client().proxy_url().map(str::to_string),
-        bus: assembly.event_bus().clone(),
-        tasks: assembly.tasks().clone(),
-        mcp_runtime: mcp_runtime_for(runtime, chatbox, vrcx_0_mcp::McpCaller::Assistant),
-        session_persistence: Arc::new(
-            crate::assistant_adapters::DesktopAssistantSessionPersistenceAdapter::new(Arc::clone(
-                runtime.database(),
-            )),
-        ),
-        auth_scope: assembly.auth_scope().clone(),
-    }
 }
 
 #[cfg(test)]

@@ -39,7 +39,19 @@ pub fn hover_card(trigger: El, key: &str, world_id: &str) -> El {
     trigger.on_hover_change(move |s: &mut State, over, _| change(s, &key, &world, over))
 }
 
+/// What the card was about has been opened: the card would only cover it.
+pub fn dismiss(s: &mut State) {
+    let cards = &mut s.features.worldview.hover;
+    cards.seq += 1;
+    cards.open = false;
+    cards.anchor = None;
+}
+
 fn change(s: &mut State, key: &str, world: &str, over: bool) {
+    crate::shell::hovered(s, Kind::World, world, over);
+    if over && s.dialog.active.as_ref().is_some_and(|it| it.entity_id == world) {
+        return;
+    }
     let cards = &mut s.features.worldview.hover;
     let same = cards.anchor.as_ref().is_some_and(|(it, _)| it == key);
     if !over && !same {

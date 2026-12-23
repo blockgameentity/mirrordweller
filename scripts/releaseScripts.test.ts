@@ -45,11 +45,11 @@ afterEach(() => {
     }
 });
 
-describe('recorder third-party notices', () => {
-    it('lists each crate the recorder builds once, whatever cargo tree marks it with', () => {
+describe('third-party notices', () => {
+    it('lists each crate the app builds once, whatever cargo tree marks it with', () => {
         const packages = parseCargoTreePackages(
             [
-                'vrcx-0-logger v2.32.0 (D:\\Code\\VRCX-0\\crates\\logger)',
+                'vrcx-0-headless v2.32.0 (D:\\Code\\VRCX-0\\crates\\headless)',
                 'rustls v0.23.1',
                 'ring v0.17.8',
                 'rustls v0.23.1 (*)',
@@ -62,7 +62,7 @@ describe('recorder third-party notices', () => {
             'ring 0.17.8',
             'rustls 0.23.1',
             'specta-macros 2.0.0-rc.18',
-            'vrcx-0-logger 2.32.0'
+            'vrcx-0-headless 2.32.0'
         ]);
     });
 
@@ -80,7 +80,7 @@ describe('recorder third-party notices', () => {
     });
 });
 
-describe('recorder release version', () => {
+describe('release version', () => {
     function releaseCheckout() {
         const root = createTemporaryDirectory();
         const manifest = (name: string) =>
@@ -96,20 +96,14 @@ describe('recorder release version', () => {
         for (const name of ['gui-rune', 'headless']) {
             write(manifest(`vrcx-0-${name}`), 'crates', name, 'Cargo.toml');
         }
-        write(manifest('vrcx-0-logger'), 'crates', 'logger', 'Cargo.toml');
         write(
-            manifest('vrcx-0-logger-protocol'),
+            manifest('vrcx-0-headless-tools'),
             'crates',
-            'logger-protocol',
+            'headless-tools',
             'Cargo.toml'
         );
         write(
-            [
-                'vrcx-0-logger-protocol',
-                'vrcx-0-logger',
-                'vrcx-0-gui-rune',
-                'vrcx-0-headless'
-            ]
+            ['vrcx-0-headless-tools', 'vrcx-0-gui-rune', 'vrcx-0-headless']
                 .map(lockEntry)
                 .join('\n'),
             'Cargo.lock'
@@ -119,7 +113,7 @@ describe('recorder release version', () => {
         return { root, read, manifest, lockEntry };
     }
 
-    it('moves the recorder to the same version as the desktop release', () => {
+    it('moves the app and the headless program to the same version', () => {
         const { root, read } = releaseCheckout();
 
         syncVersionToManifests('2.32.0-beta.1', root);
@@ -132,26 +126,19 @@ describe('recorder release version', () => {
                 `name = "vrcx-0-${name}"\nversion = "2.32.0-beta.1"`
             );
         }
-        expect(read('crates', 'logger', 'Cargo.toml')).toContain(
-            'version = "2.32.0-beta.1"'
-        );
-        expect(read('Cargo.lock')).toContain(
-            'name = "vrcx-0-logger"\nversion = "2.32.0-beta.1"'
-        );
     });
 
-    it('leaves similarly named crates such as the recorder protocol on their own version', () => {
+    it('leaves similarly named crates on their own version', () => {
         const { root, read, manifest, lockEntry } = releaseCheckout();
 
         syncVersionToManifests('2.32.0-beta.1', root);
 
-        expect(read('crates', 'logger-protocol', 'Cargo.toml')).toBe(
-            manifest('vrcx-0-logger-protocol')
+        expect(read('crates', 'headless-tools', 'Cargo.toml')).toBe(
+            manifest('vrcx-0-headless-tools')
         );
         expect(read('Cargo.lock')).toBe(
             [
-                lockEntry('vrcx-0-logger-protocol'),
-                lockEntry('vrcx-0-logger').replace('0.1.0', '2.32.0-beta.1'),
+                lockEntry('vrcx-0-headless-tools'),
                 lockEntry('vrcx-0-gui-rune').replace('0.1.0', '2.32.0-beta.1'),
                 lockEntry('vrcx-0-headless').replace('0.1.0', '2.32.0-beta.1')
             ].join('\n')

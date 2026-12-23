@@ -115,7 +115,7 @@ pub fn here(s: &mut State) {
                     Some((id.to_owned(), player["displayName"].as_str().unwrap_or_default().to_owned()))
                 })
                 .collect();
-            let runtime = serde_json::to_value(host.backend_runtime_combined_snapshot()).unwrap_or_default();
+            let runtime = serde_json::to_value(host.backend_runtime_status_snapshot()).unwrap_or_default();
             Ok::<_, String>((location, present, times(&runtime["friendLocationTimes"])))
 
         },

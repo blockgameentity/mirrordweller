@@ -1,6 +1,7 @@
 //! Friends, and where each of them is.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
@@ -43,8 +44,8 @@ pub struct Friend {
     /// Signed out moments ago and not yet counted as gone (`pendingOffline`): still
     /// where they were, drawn blinking and in nobody's company.
     pub leaving: bool,
-    /// The rest of VRChat's user object.
-    pub extra: Map<String, Value>,
+    /// The rest of VRChat's user object, shared: rows copy friends as they are drawn.
+    pub extra: Arc<Map<String, Value>>,
 }
 
 impl Friend {
@@ -75,7 +76,7 @@ impl Friend {
                 .and_then(Value::as_u64)
                 .unwrap_or_default(),
             leaving: view.and_then(|view| view.get("kind")).and_then(Value::as_str) == Some("pendingOffline"),
-            extra: record.as_object().cloned().unwrap_or_default(),
+            extra: Arc::new(rest_of(record)),
         }
     }
 
@@ -93,6 +94,14 @@ impl Friend {
     pub fn online(&self) -> bool {
         self.presence != Presence::Offline
     }
+}
+
+/// Everything but the lists of friends in the signed-in user's own object, which
+/// are longer than the rest together.
+fn rest_of(record: &Value) -> Map<String, Value> {
+    let kept = |key: &str| !super::reduce::BUCKETS.contains(&key);
+    let fields = record.as_object().into_iter().flatten();
+    fields.filter(|(key, _)| kept(key)).map(|(key, value)| (key.clone(), value.clone())).collect()
 }
 
 /// Decodes a `PresenceView`. A friend who is leaving keeps their place.

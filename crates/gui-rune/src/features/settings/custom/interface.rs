@@ -59,7 +59,7 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
     let control = if let Some(toggles) = decorations(entry.id) {
         let id = entry.id;
         // Ticks, not chips: which of these are on has to be readable at a glance.
-        rune::row().gap(14.0).flex_wrap().justify_end().max_w(520.0).children(toggles.iter().map(|(key, shown)| {
+        rune::row().gap(14.0).flex_wrap().justify_end().max_w(400.0).children(toggles.iter().map(|(key, shown)| {
             let key = *key;
             let on = s.features.settings.prefs.bool(key);
             Checkbox::new(on)
@@ -186,13 +186,22 @@ pub fn themes(s: &State, k: &Kit) -> El {
         i18n::display("view.themes.settings.current_source"),
         theme_source(s)
     );
-    crate::ui::section(
-        k,
-        &i18n::display("view.themes.settings.header"),
-        vec![
-            rows::note(k, &i18n::display("view.themes.settings.description")).px(12.0),
-            text(current).font(k.ty.ui).color(k.c.text_base).px(12.0),
-            rune::row().w_full().px(12.0).py(6.0).child(open),
-        ],
-    )
+    // A picture or a community theme decides between light and dark itself.
+    let mode = (!crate::features::themes::sets_appearance(s)).then(|| {
+        rune::row().w_full().px(12.0).py(4.0).child(crate::features::themes::mode(s, k))
+    });
+    let mut children = vec![rows::note(k, &i18n::display("view.themes.settings.description")).px(12.0)];
+    children.extend(mode);
+    children.push(
+        rune::row()
+            .w_full()
+            .px(12.0)
+            .py(6.0)
+            .gap(12.0)
+            .items_center()
+            .flex_wrap()
+            .child(open)
+            .child(text(current).font(k.ty.ui).color(k.c.text_muted)),
+    );
+    crate::ui::section(k, &i18n::display("view.themes.settings.header"), children)
 }

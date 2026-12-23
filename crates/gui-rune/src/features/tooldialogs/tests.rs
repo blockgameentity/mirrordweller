@@ -126,7 +126,7 @@ fn a_friends_own_memo_stands_in_for_a_missing_local_one() {
     let mut s = crate::state::State::default();
     crate::demo::fill(&mut s);
     let friend = s.store.roster.friends.values_mut().next().expect("a demo friend");
-    friend.extra.insert("memo".into(), "from the friend list".into());
+    std::sync::Arc::make_mut(&mut friend.extra).insert("memo".into(), "from the friend list".into());
     let id = friend.id.clone();
     let rows = super::notes::differences(&s, &std::collections::HashMap::new());
     let row = rows.iter().find(|row| row.id == id).expect("listed");

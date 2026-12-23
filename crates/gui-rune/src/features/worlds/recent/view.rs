@@ -167,10 +167,14 @@ fn list(s: &State) -> El {
     let more = recent.cursor.is_some();
     let count = lines.len() + usize::from(more);
     let keys = std::rc::Rc::clone(&lines);
-    ui::rows(
+    let heads = std::rc::Rc::clone(&lines);
+    ui::flow(
+        s,
         "recent-list",
+        420.0,
         count,
         HEIGHT,
+        move |at| !matches!(heads.get(at), Some(Line::Item(_))),
         move |s, at| {
             Cow::Owned(match keys.get(at) {
                 Some(Line::Day(day)) => format!("recent-day-{day:?}-{at}"),

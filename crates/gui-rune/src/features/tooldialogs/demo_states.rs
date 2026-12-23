@@ -1,9 +1,7 @@
 //! The states of each dialog that made-up rows alone do not reach: loading,
 //! failed, empty, asking to confirm and with a dropdown open.
 
-use serde_json::json;
-
-use super::{launcher, llm, presence_model as rules, record_actions};
+use super::{launcher, llm, presence_model as rules};
 use crate::state::State;
 use crate::store::Load;
 
@@ -14,7 +12,6 @@ fn set_load(s: &mut State, tool: &str, load: Load) {
     match tool {
         "app-launcher" => data.launcher.load = load,
         "llm-endpoints" => data.llm.load = load,
-        "offline-record" => data.record.load = load,
         "presence-schedule" | "presence-room-rules" => data.presence.load = load,
         "presence-invite-requests" => data.reply.load = load,
         "export-notes" => data.notes.load = load,
@@ -63,27 +60,6 @@ pub(super) fn apply(s: &mut State, tool: &str, mode: &str) {
             s.features.tooldialogs.llm.draft = first;
             if mode == "menu" {
                 open_menu(s, "llm-preset");
-            }
-        }
-        ("offline-record", "confirm") => record_actions::confirm_disconnect(s),
-        ("offline-record", "events") => s.features.tooldialogs.record.events_open = true,
-        ("offline-record", "relogin") => s.features.tooldialogs.record.relogin = true,
-        ("offline-record", "toast") => {
-            let text = super::frame::with("offline_record.toast.skipped", &[("count", "3")]);
-            s.ui.toasts.warning(text);
-        }
-        ("offline-record", "qr") => {
-            let record = &mut s.features.tooldialogs.record;
-            record.relogin = true;
-            record.qr = true;
-            record.acknowledged = true;
-            if let Some(status) = record.probe.status.as_mut() {
-                status.device_login = serde_json::from_value(json!({
-                    "state": "waiting",
-                    "verificationUrl": "https://example.invalid/verify?code=demo",
-                    "expiresAt": chrono::Utc::now().timestamp_millis() + 125_000,
-                }))
-                .ok();
             }
         }
         ("presence-schedule", "menu") => open_menu(s, "presence-status"),

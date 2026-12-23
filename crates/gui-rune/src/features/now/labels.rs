@@ -47,8 +47,8 @@ pub fn count_text(users: Option<i64>, capacity: Option<i64>) -> String {
     match (users, capacity) {
         (Some(users), Some(capacity)) => format!("{users}/{capacity}"),
         (Some(users), None) => users.to_string(),
-        (None, Some(capacity)) => format!("\u{2014}/{capacity}"),
-        (None, None) => String::new(),
+        // A capacity alone says nothing about who is there.
+        (None, _) => String::new(),
     }
 }
 
@@ -83,7 +83,7 @@ mod tests {
     #[test]
     fn counts_and_durations_read_as_people_say_them() {
         assert_eq!(count_text(Some(3), Some(32)), "3/32");
-        assert_eq!(count_text(None, None), "");
+        assert_eq!(count_text(None, Some(32)), "");
         assert_eq!(duration(65 * 60_000), "1h 5m");
         assert_eq!(duration(30_000), "30s");
     }

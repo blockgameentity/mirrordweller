@@ -92,7 +92,7 @@ pub fn worlds(s: &State, k: &Kit, view: &ActivityPageView) -> Option<El> {
     let lead_row = col()
         .w_full()
         .gap(6.0)
-        .child(parts::picture(s, k, image(&lead.world_id), 326.0, 140.0, 8.0, &icons::IMAGE))
+        .child(parts::banner(s, k, image(&lead.world_id), 160.0, &icons::IMAGE))
         .child(
             row()
                 .w_full()
@@ -177,8 +177,7 @@ pub fn access(k: &Kit, view: &ActivityPageView) -> Option<El> {
             .gap(8.0)
             .items_center()
             .child(text(label(&slice.access)).font(k.ty.small).color(k.c.text_base).w(84.0).truncate())
-            .child(parts::bar(k, 130.0, share as f64 / 100.0))
-            .child(rune::spacer())
+            .child(parts::long_bar(k, share as f64 / 100.0))
             .child(text(format!("{share}%")).font(k.ty.small).color(k.c.text_base))
             .child(text(hours_unit(slice.minutes)).font(k.ty.small).color(k.c.text_muted).w(52.0))
     });

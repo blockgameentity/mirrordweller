@@ -11,6 +11,10 @@ use crate::settingsmanifest::{self, Context, Entry, TABS};
 use crate::state::State;
 use crate::ui;
 
+const CATEGORIES: f32 = 182.0;
+/// The narrowest a column of settings gets.
+const CARD: f32 = 520.0;
+
 /// What this machine and build can show.
 #[must_use]
 pub fn context(s: &State) -> Context {
@@ -44,7 +48,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let content = if query.is_empty() {
         tab_body(s, k, layer)
     } else {
-        super::search::results(s, k, &query)
+        col().w_full().max_w(760.0).child(super::search::results(s, k, &query))
     };
     let search = TextInput::new(&s.features.settings.search)
         .label(i18n::display("view.settings.search.placeholder"))
@@ -66,7 +70,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 .min_w(0.0)
                 .h_full()
                 .scroll(ScrollSpec::default())
-                .child(col().w_full().max_w(760.0).px(8.0).pb(24.0).child(content)),
+                .child(col().w_full().px(8.0).pb(24.0).child(content)),
         );
     ui::page("settings", Some(ui::filter_bar([search])), body)
 }
@@ -75,7 +79,7 @@ fn categories(s: &State, k: &Kit) -> El {
     let active = s.features.settings.tab();
     col()
         .key("settings-categories")
-        .w(182.0)
+        .w(CATEGORIES)
         .h_full()
         // The list starts on the same edge as the title and the search box.
         .pl(20.0)
@@ -123,12 +127,16 @@ fn tab_body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let tab = s.features.settings.tab();
     let context = context(s);
     let mut body = col().w_full().gap(4.0);
+    let mut cards = Vec::new();
     if s.features.settings.restart_pending {
         body = body.child(custom::restart_banner(k));
     }
     // First, or nobody finds it: this category is several screens long.
     if tab == "interface" {
-        body = body.child(custom::interface::themes(s, k));
+        cards.push((2.0, custom::interface::themes(s, k)));
+    }
+    if tab == "system" {
+        cards.push((3.0, custom::app::card(k)));
     }
     for card in settingsmanifest::cards_of(tab) {
         let mut children = Vec::new();
@@ -144,11 +152,13 @@ fn tab_body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         }
         children.extend(custom::card_extra(s, k, layer, card.id));
         if !children.is_empty() {
-            body = body.child(ui::section(k, &i18n::display(card.title_key), children));
+            let tall = children.len() as f32 + 1.0;
+            cards.push((tall, ui::section(k, &i18n::display(card.title_key), children)));
         }
     }
     if let Some(extra) = custom::tab_extra(s, k, layer, tab) {
-        body = body.child(extra);
+        cards.push((4.0, extra));
     }
-    body
+    let width = crate::shell::page_width(s) - CATEGORIES - 24.0;
+    body.child(ui::flow::columns(width, CARD, cards))
 }

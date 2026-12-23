@@ -128,7 +128,7 @@ pub fn read(host: &Host) -> Prefs {
     let mut table = TableLayout::parse(host.storage_get(TABLE_KEY).as_deref());
     let sizes = page_sizes(&text("tablePageSizes", "[]"));
     if table.page_size == 0 {
-        table.page_size = number("tablePageSize", 20);
+        table.page_size = number("tablePageSize", 50);
     }
     table.page_size = nearest(&sizes, table.page_size);
     let density = text("tableDensity", "");

@@ -4,6 +4,7 @@
 //! beside it, so looking someone up never covers what you were doing.
 
 pub(crate) mod config;
+mod ahead;
 mod backdrop;
 mod dock;
 mod keys;
@@ -27,6 +28,10 @@ use crate::ui;
 
 /// Below this width the dock and the sections give the page room.
 const NARROW_WINDOW: f32 = 1000.0;
+/// From this width whatever is open stands beside the friends list, not in its place.
+const WIDE_WINDOW: f32 = 1800.0;
+/// Below this, as a small window zoomed in is, whatever is open takes the whole page.
+const TINY_WINDOW: f32 = 700.0;
 
 /// Events the shell shows itself; the features have their own.
 pub use sync::on_event;
@@ -56,9 +61,56 @@ pub fn person_hover(el: El, key: impl Into<String>, user_id: &str) -> El {
     })
 }
 
+/// The pointer entered or left something that opens a person, world, group or
+/// avatar: its page is read before the press.
+pub fn hovered(s: &mut State, kind: Kind, id: &str, over: bool) {
+    ahead::hovered(s, kind, id, over);
+}
+
 /// The window's width in points, for dialogs that any page may open.
 pub(crate) fn window_width(s: &State) -> f32 {
     slice::read(s, |shell| shell.width)
+}
+
+/// The window was shown or hidden: nothing is drawn while it is hidden.
+pub fn shown(s: &mut State, shown: bool) {
+    s.ui.images.tidy(!shown);
+    if !shown {
+        ahead::give_back(s);
+    }
+}
+
+/// The window's height in points, zero before it is drawn.
+pub(crate) fn window_height(s: &State) -> f32 {
+    slice::read(s, |shell| shell.height)
+}
+
+/// The width an opened profile has: the whole page once expanded.
+pub(crate) fn detail_width(s: &State) -> f32 {
+    if full_page(s) { page_width(s) } else { 0.0 }
+}
+
+/// The width the page itself has, beside the sections and the side columns.
+pub(crate) fn page_width(s: &State) -> f32 {
+    let window = window_width(s);
+    // Not drawn yet: the size a new window opens with.
+    let window = if window > 0.0 { window } else { crate::SIZE.0 };
+    let sides = if panel::visible(s) && !full_page(s) { dock::width(s) } else { 0.0 };
+    (window - nav::width(s) - sides).max(0.0)
+}
+
+fn is_tiny(s: &State) -> bool {
+    let width = window_width(s);
+    width > 0.0 && width < TINY_WINDOW
+}
+
+fn is_wide(s: &State) -> bool {
+    window_width(s) >= WIDE_WINDOW
+}
+
+/// Whether the open entity takes the place of the page.
+pub(crate) fn full_page(s: &State) -> bool {
+    (s.ui.detail_wide || is_tiny(s)) && s.dialog.is_open() && panel::visible(s)
 }
 
 /// Shows or hides the friends panel, remembered for the pages that remember it.
@@ -81,11 +133,20 @@ pub fn demo_backdrop(s: &mut State) {
     dock::demo_hover(s, "Juno");
 }
 
+/// The Groups tab with one very busy group, for the offline scenes.
+pub fn demo_groups(s: &mut State) {
+    dock::groups_data::demo(s);
+    dock::tabs::select(s, "groups");
+}
+
 /// Builds the whole window.
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     // Every pressable control is a Tab stop, takes focus when clicked and is
     // pressed by Enter and Space, as in the web app.
     cx.web_focus();
+    cx.zoom(s.zoom);
+    s.ui.images.begin_view(cx.env().scale * s.zoom);
+    slice::read(s, |sh| sh.touched.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     let k = ui::kit(s);
     let mut layer = Vec::new();
     let covered = s.privacy_lock.phase.covering();
@@ -119,7 +180,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .tab_index(-1)
         .no_focus_ring()
         .on_layout_tx(|s: &mut State, rect, tx: &mut Tx| {
-            slice::edit(s, |sh| sh.width = rect[2]);
+            slice::edit(s, |sh| (sh.width, sh.height) = (rect[2], rect[3]));
             sync::start(s);
             // Global shortcuts need the focus somewhere inside the tree.
             if !s.focused_once {
@@ -150,13 +211,13 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
 }
 
 fn signed_in(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let frame = col().w_full().h_full().child(topbar::build(s, k, layer));
+    let frame = col().w_full().h_full().child(topbar::build(s, k));
     if s.window_sidebar_mode {
         return frame
             .child(dock::full(s, k, layer).w_full().grow(1.0).min_h(0.0))
             .child(status::build(s, k, layer));
     }
-    let wide = s.ui.detail_wide && s.dialog.is_open() && panel::visible(s);
+    let wide = full_page(s);
     let main = if wide {
         dock::detail(s, k, layer, true)
     } else {
@@ -184,13 +245,21 @@ fn main_pane(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> El {
     for feature in FEATURES {
         actions.extend((feature.actions)(s, k, layer, route));
     }
+    // With room for it, the tabs stand beside the title instead of under it.
+    let together = page_width(s) >= ONE_LINE_HEAD;
+    // Now's columns reach up to the line under the tabs; its bar brings the space.
+    let under = if route == Route::FriendLocations { 0.0 } else { 10.0 };
+    let (beside, below) = match section.map(|section| tabs(k, section, route)) {
+        Some(tabs) if together => (Some(tabs.shrink()), None),
+        other => (None, other.map(|tabs| underlined(k, tabs.w_full().px(12.0)).mb(under))),
+    };
     let head = row()
         .key("page-head")
         .w_full()
-        .min_h(48.0)
+        .min_h(if beside.is_some() { 44.0 } else { 48.0 })
         .px(20.0)
-        .py(4.0)
-        .gap(8.0)
+        .py(if beside.is_some() { 0.0 } else { 4.0 })
+        .gap(if beside.is_some() { 16.0 } else { 8.0 })
         .items_center()
         .child(
             text(title.to_owned())
@@ -198,6 +267,7 @@ fn main_pane(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> El {
                 .font(rune::TextStyle::new(18.0, 650.0))
                 .color(k.c.text_base),
         )
+        .children(beside)
         // Buttons that a narrow window or a longer language cannot fit beside
         // each other take a second line.
         .child(
@@ -210,13 +280,22 @@ fn main_pane(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> El {
                 .flex_wrap()
                 .children(actions),
         );
+    let head = if below.is_none() && section.is_some() { underlined(k, head).mb(under) } else { head };
     col()
         .key("content")
         .h_full()
         .min_h(0.0)
         .child(head)
-        .children(section.map(|section| tabs(k, section, route)))
+        .children(below)
         .child(page_of(s, k, layer, route).w_full().grow(1.0).min_h(0.0))
+}
+
+const TAB: f32 = 38.0;
+/// The narrowest page whose title, tabs and buttons share a line.
+const ONE_LINE_HEAD: f32 = 900.0;
+
+fn underlined(k: &Kit, line: El) -> El {
+    line.border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
 }
 
 fn tabs(k: &Kit, section: Section, route: Route) -> El {
@@ -224,10 +303,7 @@ fn tabs(k: &Kit, section: Section, route: Route) -> El {
         .key("tabs")
         .role("tablist")
         .focus_group()
-        .w_full()
-        .px(12.0)
         .gap(2.0)
-        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
         .children(section.tabs().iter().map(|tab| {
             let (on, target) = (tab.route == route, tab.route);
             col()
@@ -235,7 +311,7 @@ fn tabs(k: &Kit, section: Section, route: Route) -> El {
                 .role("tab")
                 .label(tab.label())
                 .focus_selected(on)
-                .h(34.0)
+                .h(TAB)
                 .px(8.0)
                 .justify_center()
                 .border_sides(
@@ -249,7 +325,6 @@ fn tabs(k: &Kit, section: Section, route: Route) -> El {
                         .color(if on { k.c.text_base } else { k.c.text_muted }),
                 )
         }))
-        .mb(12.0)
 }
 
 /// The feature that owns `route`.
@@ -286,6 +361,8 @@ pub fn go(s: &mut State, route: Route, tx: &mut Tx) {
 /// Shows a person, world, group or avatar in the dock.
 pub fn inspect(s: &mut State, kind: Kind, id: &str, title: &str, tx: &mut Tx) {
     panel::show_entity(s);
+    dock::hover::dismiss(s);
+    crate::features::worldview::dismiss_hover(s);
     let shown = s.dialog.active.as_ref().is_some_and(|it| it.kind == kind && it.entity_id == id);
     if !shown {
         s.dialog.open(kind, id, title);

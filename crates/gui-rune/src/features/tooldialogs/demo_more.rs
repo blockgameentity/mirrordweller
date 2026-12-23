@@ -1,8 +1,8 @@
-//! Made-up data for the offline record, automation and purchase dialogs.
+//! Made-up data for the automation and purchase dialogs.
 
 use serde_json::json;
 
-use super::{presence, presence_model as rules, purchases, purchases_model, record_model, reply};
+use super::{presence, presence_model as rules, purchases, purchases_model, reply};
 use crate::state::State;
 use crate::store::Load;
 
@@ -10,25 +10,6 @@ pub(super) fn fill(s: &mut State, tool: &str, mode: &str) {
     let friends: Vec<String> =
         s.store.roster.by_name().iter().take(3).map(|friend| friend.id.clone()).collect();
     let data = &mut s.features.tooldialogs;
-
-    data.record.load = Load::Ready;
-    data.record.backup_ready = true;
-    if ["connected", "confirm", "events", "relogin", "toast", "qr"].contains(&mode) {
-        data.record.settings.address = Some("https://logger.example.net".to_owned());
-        data.record.settings.saved_credentials_available = true;
-        data.record.probe = serde_json::from_value::<record_model::Probe>(json!({
-            "state": "connected",
-            "status": {
-                "loggerVersion": "0.4.2", "protocolVersion": 2,
-                "startedAt": 1_790_000_000_i64, "serverTime": 1_790_900_000_i64,
-                "session": { "state": "active", "methods": [], "reason": "" },
-                "accountId": s.store.me(), "unsyncedFrames": 128,
-                "databaseBytes": 48_000_000, "availableBytes": 9_000_000_000_i64
-            }
-        }))
-        .unwrap_or_default();
-        data.record.history.total = 5120;
-    }
 
     let time = tool != "presence-room-rules";
     let mut first = if time {

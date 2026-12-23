@@ -10,7 +10,9 @@ use super::dialogs::Modal;
 use super::lists::{Lists, Tab};
 use super::prefs::Prefs;
 use super::tab_history::History;
-use crate::store::Load;
+use std::time::Instant;
+
+use crate::store::{Load, Shelf};
 
 #[derive(Debug, Clone, Default)]
 pub struct Slice {
@@ -62,6 +64,9 @@ pub struct Slice {
     pub(super) json_page: usize,
     /// Your VRC credit balance, on your own profile.
     pub(super) credits: Option<i64>,
+    /// When this was asked for, and the people shown before.
+    pub(super) read: Option<Instant>,
+    pub kept: Shelf<Slice>,
 }
 
 /// What this machine remembers about the person.

@@ -47,12 +47,6 @@ impl ProfileBioObservation {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RecordedProfileBio {
-    pub observation: ProfileBioObservation,
-    pub observed_at: String,
-}
-
 #[derive(Debug, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ProfileBioOutput {

@@ -9,12 +9,6 @@ use crate::ports::{
     McpMutualGraph, McpScreenshotQueries, McpSocialHistoryQueries, McpWorldLookup,
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum McpCaller {
-    Assistant,
-    ExternalServer,
-}
-
 #[derive(Clone)]
 pub struct McpRuntime {
     pub(crate) realtime_runtime: Arc<RealtimeHostRuntime>,
@@ -30,8 +24,8 @@ pub struct McpRuntime {
     pub(crate) screenshots: McpScreenshotQueries,
     pub(crate) chatbox: McpChatbox,
     pub(crate) favorite_mutations: FavoriteMutationCoordinator,
+    #[cfg(test)]
     pub(crate) tasks: TaskSupervisor,
-    pub(crate) caller: McpCaller,
 }
 
 pub struct McpRuntimeDeps {
@@ -52,7 +46,7 @@ pub struct McpRuntimeDeps {
 }
 
 impl McpRuntime {
-    pub fn new(deps: McpRuntimeDeps, caller: McpCaller) -> Self {
+    pub fn new(deps: McpRuntimeDeps) -> Self {
         Self {
             realtime_runtime: deps.realtime_runtime,
             auth_scope: deps.auth_scope,
@@ -67,19 +61,15 @@ impl McpRuntime {
             screenshots: deps.screenshots,
             chatbox: deps.chatbox,
             favorite_mutations: deps.favorite_mutations,
+            #[cfg(test)]
             tasks: deps.tasks,
-            caller,
         }
     }
 
     pub(crate) fn vrchat_writes_allowed(&self) -> bool {
-        match self.caller {
-            McpCaller::Assistant => true,
-            McpCaller::ExternalServer => self
-                .config
-                .get_bool(crate::config::MCP_ALLOW_VRCHAT_WRITES_CONFIG_KEY, false)
-                .unwrap_or(false),
-        }
+        self.config
+            .get_bool(crate::config::MCP_ALLOW_VRCHAT_WRITES_CONFIG_KEY, false)
+            .unwrap_or(false)
     }
 
     pub(crate) fn current_user_id(&self) -> Option<String> {
@@ -106,7 +96,7 @@ fn current_user_id_from_sources(auth_scope_user_id: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{current_user_id_from_sources, McpCaller};
+    use super::current_user_id_from_sources;
 
     #[test]
     fn current_user_owner_is_the_trimmed_auth_scope_user_or_none_when_blank() {
@@ -119,21 +109,14 @@ mod tests {
     }
 
     #[test]
-    fn caller_policy_keeps_external_and_assistant_write_authority_separate() {
-        let (_dir, mut runtime) =
+    fn writes_need_the_users_permission() {
+        let (_dir, runtime) =
             crate::test_support::test_runtime("mcp-caller", "usr_test").expect("test runtime");
 
         assert!(!runtime.vrchat_writes_allowed());
         runtime
             .config
             .set_bool(crate::config::MCP_ALLOW_VRCHAT_WRITES_CONFIG_KEY, true)
-            .unwrap();
-        assert!(runtime.vrchat_writes_allowed());
-
-        runtime.caller = McpCaller::Assistant;
-        runtime
-            .config
-            .set_bool(crate::config::MCP_ALLOW_VRCHAT_WRITES_CONFIG_KEY, false)
             .unwrap();
         assert!(runtime.vrchat_writes_allowed());
     }

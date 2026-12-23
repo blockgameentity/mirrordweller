@@ -6,7 +6,7 @@ use std::rc::Rc;
 use rune::{El, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
-use super::rows::{self, Entry, Item};
+use super::rows::{self, Entry, Item, Place};
 use super::people::{chip, person};
 use super::{Target, menu, toolbar};
 use crate::entitydialog::Kind;
@@ -21,22 +21,47 @@ use crate::location::parse_location;
 use crate::state::{Route, State};
 use crate::ui::{self, icons};
 
-/// The height every row of the list has.
-fn row_height(density: Density) -> f32 {
-    match density {
-        Density::Standard => 68.0,
-        Density::Compact => 56.0,
-        Density::Dense => 42.0,
+/// How tall a place's picture and a person without one are, smallest first. A card
+/// grows with the friends in it.
+const SIZES: [(f32, f32); 4] = [(32.0, 28.0), (60.0, 42.0), (88.0, 50.0), (120.0, 60.0)];
+/// The title bar, the tabs, the page's bar and the status bar.
+const CHROME: f32 = 190.0;
+
+/// The chosen size, or the largest above it at which everybody still fits on the
+/// page. Dense stays dense.
+fn sizes(density: Density, items: &[Item], window: f32) -> (f32, f32) {
+    let least = match density {
+        Density::Dense => return SIZES[0],
+        Density::Compact => 1,
+        Density::Standard => 2,
+    };
+    let tall = |(picture, person): (f32, f32)| -> f32 {
+        items
+            .iter()
+            .map(|item| match item {
+                Item::Heading { .. } => 30.0,
+                Item::World { .. } => 48.0,
+                Item::Places { .. } => picture + 28.0,
+                Item::People { .. } => person,
+            })
+            .sum()
+    };
+    let fits = SIZES[least..].iter().rev().copied().find(|size| tall(*size) <= window - CHROME);
+    fits.unwrap_or(SIZES[least])
+}
+
+/// How wide the column of latest activity is, on a page with room for one.
+fn latest_width(s: &State) -> f32 {
+    match crate::shell::page_width(s) {
+        page if page < 1080.0 => 0.0,
+        page if page < 1700.0 => 320.0,
+        _ => 400.0,
     }
 }
 
-/// People with no place to show take one short line each.
-fn person_height(density: Density) -> f32 {
-    match density {
-        Density::Standard => 36.0,
-        Density::Compact => 32.0,
-        Density::Dense => 28.0,
-    }
+/// The width the places have.
+pub fn width(s: &State) -> f32 {
+    crate::shell::page_width(s) - latest_width(s)
 }
 
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -50,8 +75,26 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         Some(waiting) => waiting,
         None => list(s, k),
     };
-    let bar = col().w_full().child(toolbar::view_bar(s, k, layer)).children(toolbar::chips(s, k));
-    ui::page("now-places", Some(bar), col().child(content.grow(1.0).min_h(0.0)).children(menu))
+    let bar = toolbar::bar(s, k, layer, width(s)).pt(10.0);
+    let places = ui::page("now-places", Some(bar), col().child(content.grow(1.0).min_h(0.0)).children(menu));
+    let beside = latest_width(s);
+    if beside <= 0.0 {
+        return places;
+    }
+    row()
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .items_stretch()
+        .child(places.grow(1.0).w(0.0).min_w(0.0))
+        .child(
+            col()
+                .w(beside)
+                .min_h(0.0)
+                .pt(8.0)
+                .border_sides([0.0, 0.0, 0.0, 1.0], k.c.border_muted)
+                .child(crate::features::feed::latest::build(s, k)),
+        )
 }
 
 fn list(s: &State, k: &Kit) -> El {
@@ -71,7 +114,7 @@ fn list(s: &State, k: &Kit) -> El {
             None,
         );
     }
-    let height = row_height(s.features.now.prefs.density);
+    let (height, person) = sizes(s.features.now.prefs.density, &items, crate::shell::window_height(s));
     let (keys, drawn) = (Rc::clone(&items), Rc::clone(&items));
     ui::rows(
         "now-places-list",
@@ -79,41 +122,48 @@ fn list(s: &State, k: &Kit) -> El {
         height,
         move |_: &State, at| Cow::Owned(keys.get(at).map(Item::key).unwrap_or_default().to_owned()),
         move |s: &State, at| match drawn.get(at) {
-            Some(item) => draw(s, &ui::kit(s), item, height),
+            Some(item) => draw(s, &ui::kit(s), item, height, person),
             None => el(),
         },
     )
 }
 
-/// A wrapped line of friends needs no more than their chips.
-const MORE_HEIGHT: f32 = 30.0;
-/// With this few friends on a line, their status fits beside their names.
+/// With this few friends in a place, their status fits beside their names.
 const ROOMY: usize = 2;
 
 fn line(height: f32) -> El {
     row().w_full().h(height).px(12.0).gap(10.0).items_center()
 }
 
-fn draw(s: &State, k: &Kit, item: &Item, height: f32) -> El {
+fn draw(s: &State, k: &Kit, item: &Item, height: f32, person_height: f32) -> El {
     match item {
         Item::Heading { key, title, count, collapse } => {
             heading(k, key, title, *count, *collapse)
         }
-        Item::World { world_id, instances } => world_heading(s, k, world_id, *instances, height),
-        Item::Instance { key, location, friends, here, in_world } => {
-            instance(s, k, key, location, friends, *here, *in_world, height)
+        Item::World { world_id, instances } => world_heading(s, k, world_id, *instances, 48.0),
+        Item::Places { places, across, .. } => {
+            let cells = places.iter().map(|place| instance(s, k, place, height, *across)).collect();
+            side_by_side(cells, *across, true)
         }
-        Item::More { location, friends, .. } => line(MORE_HEIGHT)
-            .pl(if s.features.now.prefs.worlds_view { 12.0 } else { picture_width(height) + 22.0 })
-            .clip_rounded(0.0)
-            .children(friends.iter().map(|friend| chip(s, k, location, friend, friends.len() <= ROOMY))),
-        Item::People { friends, .. } => {
-            let height = person_height(s.features.now.prefs.density);
-            let cells = friends.iter().map(|friend| person(s, k, friend, height));
-            let spare = (friends.len() < 2).then(|| el().grow(1.0).w(0.0));
-            row().w_full().h(height).gap(8.0).children(cells).children(spare)
+        Item::People { friends, across, .. } => {
+            let cells = friends.iter().map(|friend| person(s, k, friend, person_height)).collect();
+            side_by_side(cells, *across, false)
         }
     }
+}
+
+/// Cells of one line in equal columns; a short line leaves its last ones empty.
+fn side_by_side(cells: Vec<El>, across: usize, cards: bool) -> El {
+    let blank = across.saturating_sub(cells.len());
+    row()
+        .w_full()
+        .gap(8.0)
+        .pb(if cards { 8.0 } else { 0.0 })
+        .items_stretch()
+        // Wrapped, or a cell's own padding would push it out of line with the row above.
+        .children(cells.into_iter().map(|cell| col().grow(1.0).w(0.0).min_w(0.0)
+            .child(if cards { cell.w_full().grow(1.0) } else { cell.w_full() })))
+        .children((0..blank).map(|_| el().grow(1.0).w(0.0)))
 }
 
 fn heading(k: &Kit, key: &str, title: &str, count: usize, collapse: Option<bool>) -> El {
@@ -176,24 +226,24 @@ fn faint(k: &Kit, value: String) -> Option<El> {
     (!value.is_empty()).then(|| text(value).font(k.ty.small).color(k.c.text_faint))
 }
 
-#[allow(clippy::too_many_arguments)]
-fn instance(
-    s: &State,
-    k: &Kit,
-    key: &str,
-    location: &str,
-    friends: &[Entry],
-    here: bool,
-    in_world: bool,
-    height: f32,
-) -> El {
+/// What the space around the words takes of a card, and the buttons of a flat one.
+const CARD_REST: f32 = 44.0;
+const BUTTONS: f32 = 140.0;
+
+fn instance(s: &State, k: &Kit, place: &Place, height: f32, across: usize) -> El {
+    let Place { key, location, friends, here, in_world } = place;
+    let (here, in_world) = (*here, *in_world);
     let parsed = parse_location(location);
     let record = friends
         .first()
         .and_then(|friend| s.store.roster.friends.get(&friend.id))
-        .map(|friend| &friend.extra);
+        .map(|friend| &*friend.extra);
     let name = world_name(s, location, record);
-    let dense = s.features.now.prefs.density == Density::Dense;
+    let dense = height < 40.0;
+    // A chip never leaves its card, however much its friend has to say.
+    let taken = CARD_REST + if dense { BUTTONS } else { 0.0 };
+    let room = (width(s) / across.max(1) as f32 - height * 1.5 - taken).max(120.0);
+    let small = height < 80.0;
     let (users, capacity) = labels::population(s, location);
     let full = matches!((users, capacity), (Some(users), Some(capacity)) if users >= capacity);
     let (world, title) = (location.to_owned(), name.clone());
@@ -205,7 +255,7 @@ fn instance(
         .role("button")
         .label(name.clone())
         .on_press_tx(move |s: &mut State, tx| inspect(s, Kind::World, &world, &title, tx))
-        .child(text(name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate().shrink().min_w(0.0));
+        .child(text(name.clone()).font(if small { k.ty.ui_medium } else { k.ty.body_medium }).color(k.c.text_base).truncate().shrink().min_w(0.0));
     let group = labels::group(s, location).zip(parsed.group_id.clone()).map(|(name, id)| {
         let title = name.clone();
         row()
@@ -217,60 +267,82 @@ fn instance(
             .on_press_tx(move |s: &mut State, tx| inspect(s, Kind::Group, &id, &title, tx))
             .child(text(name).font(k.ty.small).color(k.c.text_muted).truncate().shrink().min_w(0.0))
     });
+    let count = users.is_some().then(|| {
+        let color = if full { k.c.warning.fg } else { k.c.text_muted };
+        text(labels::count_text(users, capacity)).font(k.ty.small).color(color)
+    });
+    let title = row()
+        .w_full()
+        .min_w(0.0)
+        .gap(8.0)
+        .items_center()
+        .children((!in_world).then(|| hover_card(world_link, &format!("{key}-world"), &parsed.world_id)))
+        // The button to my instance says it already, where there is little room.
+        .children((here && in_world).then(|| {
+            text(i18n::display("side_panel.you_are_here"))
+                .font(k.ty.small_medium)
+                .color(k.c.text_accent)
+        }));
     let meta = row()
         .min_w(0.0)
         .gap(8.0)
         .items_center()
         .clip_rounded(0.0)
-        .children((!in_world).then(|| hover_card(world_link, &format!("{key}-world"), &parsed.world_id)))
-        .children(here.then(|| {
-            text(i18n::display("side_panel.you_are_here"))
-                .font(k.ty.small_medium)
-                .color(k.c.text_accent)
-        }))
+        .children(count)
         .children(faint(k, labels::access(location)))
         .children(region_badge(k, labels::region(location)))
-        .children((users.is_some() || capacity.is_some()).then(|| {
-            let color = if full { k.c.warning.fg } else { k.c.text_muted };
-            text(labels::count_text(users, capacity)).font(k.ty.small).color(color)
-        }))
         .children(labels::age_gated(location).then(|| {
             text("18+").font(k.ty.small_medium).color(k.c.warning.fg)
         }))
         .children(labels::visited(s, location, now_ms()).and_then(|ago| faint(k, ago)))
         .children(group);
     let people = row()
+        .w_full()
         .gap(2.0)
         .items_center()
-        .clip_rounded(0.0)
-        .children(friends.iter().map(|friend| chip(s, k, location, friend, friends.len() <= ROOMY)));
+        .flex_wrap()
+        .children(friends.iter().map(|friend| chip(s, k, location, friend, friends.len() <= ROOMY && room > 260.0).max_w(room)));
+    let menu_at = location.to_owned();
+    let more = icon_button(
+        k,
+        &format!("{key}-more"),
+        &icons::ELLIPSIS,
+        &i18n::display("accessibility.more"),
+        move |s, tx| {
+            let at = press_at(tx);
+            s.features.now.places.menu = Some((Target::Instance(menu_at.clone()), at));
+        },
+    );
+    let buttons = row().gap(4.0).items_center().children(action(s, k, key, location, friends, here)).child(more);
+    // The buttons stand beside the title only, so the friends have the lines below.
     let body = if dense {
-        row().gap(10.0).items_center().child(meta.shrink()).child(people)
+        let words = row().w_full().gap(8.0).items_center().child(title.shrink().w(180.0)).child(meta.shrink()).child(people.grow(1.0).w(0.0));
+        row().gap(8.0).items_start().child(words.grow(1.0).w(0.0)).child(buttons)
     } else {
-        col().gap(2.0).child(meta).child(people)
+        let gap = if small { 1.0 } else { 3.0 };
+        let words = col().grow(1.0).w(0.0).gap(gap).child(title).child(meta);
+        col().gap(gap).child(row().w_full().gap(8.0).items_start().child(words).child(buttons)).child(people)
     };
     let url = s.features.now.info.world(&parsed.world_id).map_or("", |w| w.thumbnail.as_str());
-    let menu_at = location.to_owned();
     let secondary = location.to_owned();
-    line(height)
-        .radius(8.0)
+    let (opened, opened_name) = (location.to_owned(), name);
+    row()
+        .key(format!("{key}-card"))
+        .w_full()
+        .px(if dense { 6.0 } else { 8.0 })
+        .py(if dense { 3.0 } else { 8.0 })
+        .gap(12.0)
+        .items_start()
+        .radius(10.0)
+        .border(1.0, k.c.border_muted)
         .hover_fill(k.c.hover)
+        // All of the card opens the world, not only its name.
+        .on_press_tx(move |s: &mut State, tx| inspect(s, Kind::World, &opened, &opened_name, tx))
         .on_secondary_press(move |s: &mut State, at, _| {
             s.features.now.places.menu = Some((Target::Instance(secondary.clone()), at));
         })
-        .children((!in_world).then(|| picture(s, k, url, picture_width(height), height - 8.0)))
+        .children((!in_world).then(|| picture(s, k, url, (height * 1.5).round(), height)))
         .child(body.grow(1.0).w(0.0).clip_rounded(0.0))
-        .children(action(s, k, key, location, friends, here))
-        .child(icon_button(
-            k,
-            &format!("{key}-more"),
-            &icons::ELLIPSIS,
-            &i18n::display("accessibility.more"),
-            move |s, tx| {
-                let at = press_at(tx);
-                s.features.now.places.menu = Some((Target::Instance(menu_at.clone()), at));
-            },
-        ))
 }
 
 /// The one thing people come for: get in, or ask to be let in.
@@ -299,4 +371,19 @@ fn action(
     let ask = button(labels::request_invite("dialog.user.actions.request_invite"))
         .on_press(move |s: &mut State| join::request_invite(s, &id, &name));
     Some(ask.build(k).key(format!("{key}-ask")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_few_friends_are_drawn_larger_and_many_at_the_chosen_size() {
+        let line = |at: usize| Item::People { key: at.to_string(), friends: Vec::new(), across: 1 };
+        let (few, many): (Vec<_>, Vec<_>) = ((0..3).map(line).collect(), (0..90).map(line).collect());
+        assert_eq!(sizes(Density::Compact, &few, 1000.0), SIZES[3]);
+        assert_eq!(sizes(Density::Compact, &many, 1000.0), SIZES[1]);
+        assert_eq!(sizes(Density::Standard, &many, 1000.0), SIZES[2]);
+        assert_eq!(sizes(Density::Dense, &few, 1000.0), SIZES[0]);
+    }
 }

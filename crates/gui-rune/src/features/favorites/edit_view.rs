@@ -36,7 +36,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .open(true)
         .width(420.0)
         .fit()
-        .child(col().max_h(460.0).scroll(ScrollSpec::default()).child(body))
+        .child(col().shrink().min_h(0.0).max_h(crate::ui::DIALOG_BODY).scroll(ScrollSpec::default()).child(body))
         .on_close(close)
         .build(k, layer);
 }

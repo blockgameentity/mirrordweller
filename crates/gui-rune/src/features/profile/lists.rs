@@ -151,6 +151,11 @@ impl Lists {
         self.favorite_groups.clear();
     }
 
+    /// Drops what was on its way: its answer will not be taken.
+    pub(super) fn settle(&mut self) {
+        self.data.retain(|_, rows| rows.load == Load::Ready);
+    }
+
     /// Replaces the rows of `tab`, as a load does.
     pub(super) fn set(&mut self, tab: Tab, load: Load, rows: Vec<Value>) {
         self.data.insert(tab, Rows { load, rows });

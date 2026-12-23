@@ -1,5 +1,5 @@
 //! The line each tool shows about itself: rules that are on, apps, backups,
-//! connections, the offline recorder and unopened inventory bundles.
+//! connections and unopened inventory bundles.
 
 use serde_json::Value;
 use crate::i18n;
@@ -14,8 +14,6 @@ pub struct Status {
     pub launcher: Option<Launcher>,
     pub backup: Option<Backup>,
     pub connections: usize,
-    /// The offline recorder's last probe, as the runtime sends it.
-    pub recorder: Value,
     pub bundles: usize,
 }
 
@@ -45,7 +43,6 @@ pub struct Backup {
 pub enum Tone {
     Active,
     Neutral,
-    Warning,
 }
 
 /// What a row shows beside its tool.
@@ -59,7 +56,7 @@ pub struct Line<'a> {
 }
 
 impl Status {
-    pub fn line(&self, key: &str, me: &str) -> Option<Line<'_>> {
+    pub fn line(&self, key: &str) -> Option<Line<'_>> {
         let plain = |text: String, tone| Line { text, tone, on: None, items: &[] };
         match key {
             "presence-schedule" => rules_line(&self.time_rules),
@@ -94,7 +91,6 @@ impl Status {
                 counted("view.tools.status.connections_configured", self.connections),
                 Tone::Neutral,
             )),
-            "offline-record" => recorder_line(&self.recorder, me).map(|(text, tone)| plain(text, tone)),
             "inventory" if self.bundles > 0 => Some(plain(
                 counted("view.tools.status.unopened_bundles", self.bundles),
                 Tone::Active,
@@ -133,50 +129,6 @@ fn rules_line(rules: &[Item]) -> Option<Line<'_>> {
         (text, Tone::Active)
     };
     Some(Line { text, tone, on: None, items: rules })
-}
-
-/// `resolveOfflineRecordHealth`, as words.
-pub fn recorder_line(probe: &Value, me: &str) -> Option<(String, Tone)> {
-    let state = probe["state"].as_str()?;
-    let health = |name: &str| i18n::display(&format!("offline_record.health.{name}"));
-    let failure = |name: &str| Some((health(name), Tone::Warning));
-    match state {
-        "notConfigured" => return None,
-        "unreachable" => return failure("unreachable"),
-        "unauthorized" => return failure("unauthorized"),
-        "clientTooOld" => return failure("client_too_old"),
-        "loggerTooOld" => return failure("logger_too_old"),
-        "badResponse" => return failure("bad_response"),
-        "betaRecorder" => return failure("beta_recorder"),
-        "connected" => {}
-        _ => return None,
-    }
-    let status = &probe["status"];
-    let session = status["session"]["state"].as_str()?;
-    let account = status["accountId"].as_str().unwrap_or_default();
-    if session != "noCredentials" && !account.is_empty() && !me.is_empty() && account != me {
-        return failure("account_mismatch");
-    }
-    match session {
-        "recording" => {
-            let unsynced = status["unsyncedFrames"].as_u64().unwrap_or(0);
-            let text = if unsynced > 0 {
-                i18n::display_with(
-                    "offline_record.status_unsynced",
-                    &[("count", &unsynced.to_string())],
-                )
-            } else {
-                health("recording")
-            };
-            Some((text, Tone::Active))
-        }
-        "loggingIn" => failure("logging_in"),
-        "reconnecting" => failure("reconnecting"),
-        "awaitingTwoFactor" => failure("two_factor"),
-        "noCredentials" => failure("no_credentials"),
-        "loginFailed" => failure("login_failed"),
-        _ => None,
-    }
 }
 
 fn day_name(day: i64) -> Option<&'static str> {

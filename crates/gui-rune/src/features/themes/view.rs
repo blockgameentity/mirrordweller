@@ -22,27 +22,33 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
         Source::BuiltIn => s.features.themes.picked.unwrap_or(Source::BuiltIn),
         other => other,
     };
-    let mut blocks = Vec::new();
+    let mut blocks: Vec<(f32, El)> = Vec::new();
+    let mut add = |tall: f32, block: El| blocks.push((tall, block.pb(20.0)));
     if s.theme_safe_mode {
-        blocks.push(warning(k, &display("shortcuts.theme_safe_mode_on")));
+        add(1.0, warning(k, &display("shortcuts.theme_safe_mode_on")));
     }
-    blocks.push(source(k, shown));
+    add(2.0, source(k, shown));
     match shown {
-        Source::BuiltIn => blocks.push(built_in(s, k)),
-        Source::Background => blocks.push(view_background::block(s, k, layer)),
-        Source::Community => blocks.push(view_community::block(s, k)),
+        Source::BuiltIn => add(2.0, built_in(s, k)),
+        Source::Background => add(8.0, view_background::block(s, k, layer)),
+        Source::Community => add(12.0, view_community::block(s, k)),
     }
-    blocks.push(accent(s, k));
-    blocks.push(custom_css(s, k));
+    add(2.0, accent(s, k));
+    add(2.0, custom_css(s, k));
     if local::available() {
-        blocks.push(developer(s, k));
+        add(2.0, developer(s, k));
     }
     let body = col()
         .key("themes-scroll")
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key("themes-blocks").w_full().max_w(880.0).px(20.0).pb(20.0).gap(20.0).children(blocks));
+        .child(
+            ui::flow::columns(crate::shell::page_width(s) - 40.0, 720.0, blocks)
+                .key("themes-blocks")
+                .px(20.0)
+                .pb(20.0),
+        );
     Some(ui::page("themes", None, body))
 }
 
@@ -138,7 +144,7 @@ fn built_in(s: &State, k: &Kit) -> El {
 }
 
 /// System, light and dark; only while nothing else decides the scheme.
-pub(super) fn mode(s: &State, k: &Kit) -> El {
+pub fn mode(s: &State, k: &Kit) -> El {
     let labels: Vec<String> = THEME_MODE_OPTIONS
         .iter()
         .map(|mode| display(&crate::themes::theme_mode_label_key(mode)))
@@ -147,7 +153,7 @@ pub(super) fn mode(s: &State, k: &Kit) -> El {
     let label = i18n::t("ui.themes.mode", "Light or dark");
     segmented(k, "mode", &label, &labels, selected, |s, at, tx| {
         let Some(mode) = THEME_MODE_OPTIONS.get(at) else { return };
-        s.features.themes.mode = (*mode).to_owned();
+        super::chose_mode(s, mode);
         load::appearance(s);
         tx.set_color_scheme(match *mode {
             "light" => rune::ColorScheme::Light,

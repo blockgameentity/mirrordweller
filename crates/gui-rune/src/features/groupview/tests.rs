@@ -101,7 +101,9 @@ fn members_go_under_their_highest_role_and_the_rest_under_everyone() {
     let summary: Vec<(&str, usize, bool)> =
         buckets.iter().map(|it| (it.key.as_str(), it.count, it.open)).collect();
     assert_eq!(summary, [("grol_mod", 1, true), ("members", 1, true)]);
-    // A crowd starts closed.
+    // A crowd is open as well, until it is folded.
+    assert!(super::members_view::buckets(&s, &rows, 500)[1].open);
+    s.features.groupview.members.toggled.insert("false:members".to_owned());
     assert!(!super::members_view::buckets(&s, &rows, 500)[1].open);
 }
 
@@ -196,6 +198,15 @@ fn instances_pushed_for_another_account_are_ignored() {
     let payload = json!({ "status": "ready", "userId": "usr_other", "instances": [{ "location": "wrld_a:1" }] });
     let s = run(State::default(), move |s, _| instances::apply(s, &payload));
     assert!(s.features.groupview.instances.rows.is_empty());
+}
+
+#[test]
+fn a_pushed_instance_keeps_only_what_a_room_shows_of_its_world() {
+    let world = json!({ "id": "wrld_a", "name": "A", "capacity": 9, "description": "long", "unityPackages": [1] });
+    let mut row = json!({ "location": "wrld_a:1", "world": world, "instance": { "world": world, "userCount": 2 } });
+    instances::slim(&mut row);
+    let kept = json!({ "id": "wrld_a", "name": "A", "capacity": 9 });
+    assert_eq!(row, json!({ "location": "wrld_a:1", "world": kept, "instance": { "world": kept, "userCount": 2 } }));
 }
 
 #[test]

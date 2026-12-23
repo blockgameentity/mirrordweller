@@ -217,7 +217,6 @@ fn tick(s: &mut State, _tx: &mut Tx) -> bool {
         || s.privacy_lock.open
         || s.shortcuts_open
         || s.quick_search_open
-        || s.assistant.open
         || s.features.desktop.recording.is_some()
         || crate::ui::open::layer_open();
     let reduced = native::reduced_motion()

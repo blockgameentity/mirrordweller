@@ -1,6 +1,6 @@
 //! The Discover page: what to search, how, and what came back.
 
-use rune::{El, Key, TextEdit, col, row, spacer, text};
+use rune::{El, Key, TextEdit, col, el, row, spacer, text};
 use rune_kit::{
     Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Switch, TextInput,
 };
@@ -12,6 +12,9 @@ use crate::searchsizes::{PAGE_SIZE_OPTIONS, Tab};
 use crate::state::State;
 use crate::store::Load;
 use crate::ui::{self, icons};
+
+/// The width from which what to search and how share a line.
+const ONE_LINE: f32 = 1300.0;
 
 const TABS: [Option<Tab>; 5] =
     [None, Some(Tab::User), Some(Tab::World), Some(Tab::Avatar), Some(Tab::Group)];
@@ -350,9 +353,11 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             host::page_to(s, forward, tx);
             true
         });
-    let bar = col()
-        .w_full()
-        .child(ui::filter_bar(tabs(s, k)).key("discover-tabs"))
-        .child(ui::filter_bar(items).key("discover-search-bar").flex_wrap());
+    let wide = crate::shell::page_width(s) >= ONE_LINE;
+    let mut first = tabs(s, k);
+    if wide {
+        first.push(el().w(1.0).h(18.0).mx(6.0).fill(k.c.border_muted));
+    }
+    let bar = ui::filter_bars(wide, first, items);
     ui::page("discover", Some(bar), frame)
 }

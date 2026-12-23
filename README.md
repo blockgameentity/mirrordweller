@@ -40,9 +40,6 @@ VRCX-0 is a ground-up rewrite of [VRCX](https://github.com/vrcx-team/VRCX) by on
 
 ### Only in VRCX-0
 
-- **Social AI** — insights into your VRChat social life: who you play with
-  most, who you're drifting away from, when friends are most likely online;
-  just connect the AI service you already use
 - **Activity** — look back on each visit on a timeline, with the world, who was
   there, and your screenshots; see the non-friends you keep running into
 - **Sidebar Mode** — keep an eye on friends from a narrow sidebar; docks to the
@@ -67,9 +64,6 @@ VRCX-0 is a ground-up rewrite of [VRCX](https://github.com/vrcx-team/VRCX) by on
 - **MCP server** — let external AI tools use your local social data directly
 - **Integration API** — real-time in-game data for third-party apps; see
   [guides/integration-api.md](guides/integration-api.md)
-- **Self-hosted Recorder (experimental)** — runs on your own server and keeps
-  your Feed recording while VRCX-0 is closed; the gap fills in the next time
-  you open it; see [guides/recorder.md](guides/recorder.md)
 - **Headless mode** — run without a UI; see
   [guides/headless.md](guides/headless.md)
 
@@ -111,7 +105,7 @@ These downloads still hold the earlier app. The new interface, drawn with
 Nix, or [build it from source](#building-from-source).
 
 ```bash
-nix run github:blockgameentity/VRCX-0
+nix run github:blockgameentity/vrcx-rune
 ```
 
 ## Privacy
@@ -133,7 +127,7 @@ you.
 ## How it's built
 
 - A Rust workspace of about 30 crates owns all business logic, the VRChat protocol, storage and background work; the interface, drawn with Rune, only renders
-- One runtime powers the desktop app, headless mode, the MCP server and the AI assistant
+- One runtime powers the desktop app, headless mode and the MCP server
 - No web view: the interface is Rust too and calls the runtime directly
 - Layer boundaries are enforced by architecture tests in CI
 - The VR overlay renders natively and supports both OpenVR and OpenXR
@@ -149,8 +143,8 @@ On Windows, also install **Visual Studio Build Tools** with the **Desktop develo
 On Linux, also install (Debian and Ubuntu names): `clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`.
 
 ```bash
-git clone https://github.com/blockgameentity/VRCX-0
-cd VRCX-0
+git clone https://github.com/blockgameentity/vrcx-rune
+cd vrcx-rune
 
 cargo run --release -p vrcx-0-gui-rune
 ```

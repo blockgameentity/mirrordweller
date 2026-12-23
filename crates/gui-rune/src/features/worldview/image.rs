@@ -20,7 +20,7 @@ pub fn pick(s: &mut State, tx: &mut Tx) {
         title: i18n::display("dialog.world.action.change_world_image"),
         ..FileDialogOptions::default()
     }
-    .filter(&crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
+    .filter(crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
     tx.pick_file(options, move |s: &mut State, result, _| match result {
         Ok(Some(file)) => {
             if let Some(path) = file.path().filter(|_| s.features.worldview.is(generation)) {

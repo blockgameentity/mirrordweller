@@ -9,7 +9,7 @@ use crate::features::settings::rows;
 use crate::i18n;
 use crate::state::State;
 
-/// The model picker: following the assistant's model, or one of any endpoint.
+/// The model picker: following the default model, or one of any endpoint.
 fn model_items(data: &Data) -> Vec<(String, String)> {
     let follow = match &data.default {
         Some(Some((_, model))) => i18n::display_with(
@@ -143,7 +143,7 @@ fn footer(k: &Kit, data: &Data) -> El {
         buttons = buttons.child(rows::button(
             k,
             "translation-endpoints",
-            &i18n::display("assistant.runtime.manage_endpoints"),
+            &i18n::display("view.settings.ai.manage_endpoints"),
             |s, _tx| {
                 s.features.settings.custom.open = Open::None;
                 s.ui.open = Some("tool:llm-endpoints".into());

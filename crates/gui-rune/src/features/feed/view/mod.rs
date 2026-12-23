@@ -6,6 +6,7 @@ mod dates;
 mod detail;
 mod diff;
 mod head;
+pub mod latest;
 mod list;
 mod manager;
 mod marks;

@@ -294,7 +294,7 @@ pub fn on_event(s: &mut State, event: &Event) {
                 invalidate(s, |q| matches!(q, Query::Feed { .. }));
             }
         }
-        "realtimeEntryCorrection" | "feedLoggerSync" => {
+        "realtimeEntryCorrection" => {
             invalidate(s, |q| matches!(q, Query::Feed { .. } | Query::Log { .. }));
         }
         _ => {}

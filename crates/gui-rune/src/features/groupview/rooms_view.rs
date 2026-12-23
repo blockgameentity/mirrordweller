@@ -1,7 +1,7 @@
 //! One open instance: where it is, who is in it, and the way in.
 
-use rune::{El, col, row, spacer, text};
-use rune_kit::{Badge, ButtonVariant, Kit, Menu};
+use rune::{El, col, row, text};
+use rune_kit::{Badge, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu};
 
 use super::editor::{self, Open};
 use super::instances_model::{self, Room};
@@ -11,6 +11,7 @@ use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
 use crate::store::Friend;
+use crate::ui::icons;
 
 /// How many names one instance shows before it says "+N".
 const NAMES: usize = 12;
@@ -35,6 +36,10 @@ pub fn ordered(s: &State) -> Vec<Room> {
         (room.location != here, std::cmp::Reverse(friends(s, &room.location).len()), room.full())
     });
     rooms
+}
+
+pub fn show_all(count: usize) -> String {
+    i18n::t("ui.groups.show_all", "Show all ({count})").replace("{count}", &count.to_string())
 }
 
 /// Named people who are not friends: from the instance's own answer, and from
@@ -113,9 +118,14 @@ fn facts(room: &Room) -> String {
 fn actions(s: &State, k: &Kit, layer: &mut Vec<El>, at: usize, room: &Room) -> El {
     let id = format!("room-menu-{at}");
     let toggled = id.clone();
-    let trigger = button(k, &id, &i18n::display("accessibility.more"), ButtonVariant::Ghost, move |s, _| {
-        s.ui.toggle(&toggled);
-    });
+    let label = i18n::display("accessibility.more");
+    let trigger = IconButton::new(&icons::ELLIPSIS)
+        .variant(IconButtonVariant::GhostMuted)
+        .label(label.clone())
+        .help(label)
+        .on_press(move |s: &mut State| s.ui.toggle(&toggled))
+        .build(k)
+        .key(id.clone());
     let mut list = Menu::new(format!("{id}-list"))
         .trigger(trigger)
         .open(s.ui.is_open(&id))
@@ -128,7 +138,7 @@ fn actions(s: &State, k: &Kit, layer: &mut Vec<El>, at: usize, room: &Room) -> E
 
 /// `primary` marks the one instance whose Join stands out.
 pub fn card(s: &State, k: &Kit, layer: &mut Vec<El>, at: usize, room: &Room, primary: bool) -> El {
-    let world = if room.world_name.is_empty() { room.world_id.clone() } else { room.world_name.clone() };
+    let world = if room.world_name.is_empty() { room.world_id.clone() } else { crate::ui::one_line(&room.world_name) };
     let here = crate::features::invites::current_location(s);
     let location = room.location.clone();
     let variant = if primary { ButtonVariant::Contrast } else { ButtonVariant::Neutral };
@@ -151,26 +161,22 @@ pub fn card(s: &State, k: &Kit, layer: &mut Vec<El>, at: usize, room: &Room, pri
         ButtonVariant::Ghost,
         move |s, _| editor::open(s, Open::Visits { location: location.clone() }),
     );
-    let mut card = col()
+    let card = col()
         .key(format!("room-{at}"))
         .w_full()
         .padding(10.0)
         .gap(6.0)
         .radius(10.0)
         .border(1.0, k.c.border_muted)
-        .child(title)
-        .child(note(k, &facts(room)))
-        .children(people(s, k, at, room))
-        .child(
-            row()
-                .w_full()
-                .gap(4.0)
-                .items_center()
-                .child(join)
-                .child(history)
-                .child(spacer())
-                .child(actions(s, k, layer, at, room)),
-        );
+        .child(title);
+    let buttons = row()
+        .w_full()
+        .gap(4.0)
+        .items_center()
+        .child(join)
+        .child(history)
+        .child(actions(s, k, layer, at, room));
+    let mut about = row().w_full().gap(12.0).items_center().flex_wrap().child(note(k, &facts(room)));
     // A group-owned instance names no person.
     if room.owner_id.starts_with("usr_") {
         let id = room.owner_id.clone();
@@ -188,7 +194,7 @@ pub fn card(s: &State, k: &Kit, layer: &mut Vec<El>, at: usize, room: &Room, pri
             .on_press_tx(move |s: &mut State, tx| {
                 crate::shell::inspect(s, Kind::User, &id, &target, tx);
             });
-        card = card.child(row().child(line));
+        about = about.child(line);
     }
-    card
+    card.child(about).children(people(s, k, at, room)).child(buttons)
 }

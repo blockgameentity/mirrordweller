@@ -36,7 +36,6 @@ VRCX-0 是 [VRCX](https://github.com/vrcx-team/VRCX) 的完全重寫版本，由
 
 ### VRCX-0 獨有
 
-- **AI 助手** — 洞察你的 VRChat 社交：常和誰一起玩、和誰漸行漸遠、何時最容易遇到好友；接入你常用的 AI 服務即可使用
 - **活動** — 依時間軸回顧每次去過的世界、同房的人與當時的截圖；還能看到常遇見的路人
 - **側欄模式** — 以窄側欄隨時留意好友動態；Windows、macOS 支援貼邊自動隱藏
 - **桌面疊加介面** — 為桌面模式玩家準備的通知小視窗，取代系統通知；僅限 Windows
@@ -51,7 +50,6 @@ VRCX-0 是 [VRCX](https://github.com/vrcx-team/VRCX) 的完全重寫版本，由
 
 - **MCP 伺服器** — 讓外部 AI 工具直接使用你的本機社交資料
 - **整合 API** — 為第三方應用程式提供遊戲內即時資料，詳見 [進階文件](guides/integration-api.md)（英文）
-- **自架記錄端（實驗性）** — 部署在你自己的伺服器上，VRCX-0 關閉期間持續記錄好友動態，下次開啟時自動補上，詳見 [部署說明](guides/recorder.zh-Hant.md)
 - **無介面模式（Headless）** — 無介面執行，詳見 [進階文件](guides/headless.md)（英文）
 
 ### 與 VRCX 的差異
@@ -89,7 +87,7 @@ macOS 首次啟動若被系統阻擋，請前往 **系統設定 → 隱私權與
 以上下載仍是舊版介面。使用 [Rune](https://github.com/anomalyco/rune) 繪製的新介面尚無安裝檔，請透過 Nix 執行，或[從原始碼建置](#從原始碼建置)。
 
 ```bash
-nix run github:blockgameentity/VRCX-0
+nix run github:blockgameentity/vrcx-rune
 ```
 
 ## 隱私
@@ -121,8 +119,8 @@ Windows 使用者還需安裝 **Visual Studio Build Tools**，並勾選 **“使
 Linux 使用者還需安裝以下系統套件（Debian / Ubuntu 套件名稱）：`clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`。
 
 ```bash
-git clone https://github.com/blockgameentity/VRCX-0
-cd VRCX-0
+git clone https://github.com/blockgameentity/vrcx-rune
+cd vrcx-rune
 
 cargo run --release -p vrcx-0-gui-rune
 ```

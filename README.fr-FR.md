@@ -59,7 +59,7 @@ d'installateur : lancez-la avec Nix, ou compilez-la (voir
 [Contribuer](#contribuer)).
 
 ```bash
-nix run github:blockgameentity/VRCX-0
+nix run github:blockgameentity/vrcx-rune
 ```
 
 ## L'important
@@ -77,13 +77,8 @@ nix run github:blockgameentity/VRCX-0
 
 De plus :
 
-- **IA Sociale** — Un assistant qui vous conseille sur vos relations VRChat :
-  Demandez avec qui vous jouez le plus, de qui vous éloignez-vous ou bien
-  l'heure idéalle pour jouer avec vos amis. Connectez votre propre IA pour
-  commencer.
-- **Serveur MCP** — Laissez un outil IA accéder à vos données sociales, bien
-  plus flexible que l'assistant fourni ; recommandé pour les utilisateurs
-  expérimentés
+- **Serveur MCP** — Laissez un outil IA accéder à vos données sociales ;
+  recommandé pour les utilisateurs expérimentés
 - **Historique local par compte** — les journaux de jeu et l'historique propre
   à chaque compte sont stockés séparément ; ainsi, lorsque vous utilisez
   plusieurs comptes, vos activités ne sont plus regroupées dans un seul fil
@@ -127,8 +122,8 @@ Sur Windows, installez **Visual Studio** avec la charge de travail
 Sur Linux, installez aussi (noms Debian et Ubuntu) : `clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`.
 
 ```bash
-git clone https://github.com/blockgameentity/VRCX-0
-cd VRCX-0
+git clone https://github.com/blockgameentity/vrcx-rune
+cd vrcx-rune
 
 cargo run --release -p vrcx-0-gui-rune
 ```

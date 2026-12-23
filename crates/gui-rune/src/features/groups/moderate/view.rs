@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{Tab, load, logs_view, table};
 use crate::features::groups::host::str_of;
-use crate::features::groups::widgets::{button, choices, note, picture, words};
+use crate::features::groups::widgets::{button, choices, icon_button, note, picture, words};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -20,14 +20,16 @@ fn member_count(count: i64) -> String {
 }
 
 /// Reads the groups, and the chosen group, again.
+fn reload_all(s: &mut State) {
+    load::groups(s);
+    if !s.features.groups.moderate.group_id.is_empty() {
+        load::profile(s);
+    }
+}
+
 fn reload(k: &Kit) -> El {
     let label = i18n::display("common.actions.refresh");
-    button(k, "moderation-groups-refresh", &label, ButtonVariant::Ghost, |s, _| {
-        load::groups(s);
-        if !s.features.groups.moderate.group_id.is_empty() {
-            load::profile(s);
-        }
-    })
+    button(k, "moderation-groups-refresh", &label, ButtonVariant::Ghost, |s, _| reload_all(s))
 }
 
 fn degraded(k: &Kit) -> El {
@@ -74,7 +76,20 @@ fn rail(s: &State, k: &Kit) -> El {
         .h_full()
         .px(8.0)
         .gap(6.0)
-        .child(text(title).font(k.ty.small_medium).color(k.c.text_faint).px(8.0));
+        .child(
+            row()
+                .w_full()
+                .pl(8.0)
+                .items_center()
+                .child(text(title).font(k.ty.small_medium).color(k.c.text_faint).truncate().grow(1.0).w(0.0))
+                .child(icon_button(
+                    k,
+                    "moderation-groups-refresh",
+                    &icons::REFRESH_CW,
+                    &i18n::display("common.actions.refresh"),
+                    |s, _| reload_all(s),
+                )),
+        );
     if moderate.degraded {
         out = out.child(degraded(k).px(8.0));
     }
@@ -189,7 +204,7 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     } else {
         row()
             .items_start()
-            .child(rail(s, k).child(reload(k)))
+            .child(rail(s, k))
             .child(col().grow(1.0).w(0.0).h_full().child(desk(s, k, layer)))
     };
     page.w_full().h_full().min_h(0.0).on_layout(|s: &mut State, rect: [f32; 4]| {

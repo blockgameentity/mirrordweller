@@ -1,6 +1,7 @@
 //! Fetching the world and what this computer knows about it.
 
 use std::collections::BTreeMap;
+use std::time::Instant;
 
 use rune::{TextEdit, Tx};
 use vrcx_0_runtime_host_desktop::local_data::WorldGetInput;
@@ -8,7 +9,7 @@ use vrcx_0_runtime_host_desktop::local_data::WorldGetInput;
 use super::model::{World, answer};
 use crate::i18n;
 use crate::state::State;
-use crate::store::Load;
+use crate::store::{Load, Shelf, SETTLED};
 
 /// One earlier visit of mine.
 #[derive(Debug, Clone, Default)]
@@ -58,6 +59,21 @@ pub fn open(s: &mut State, entity: &str) {
     let hover = std::mem::take(&mut wv.hover);
 
     let generation = wv.generation + 1;
+    let mut kept = put_away(std::mem::take(wv));
+    if let Some((slice, at, fresh)) = kept.take(entity) {
+        *wv = super::Slice { generation, tab, hover, kept, read: Some(at), ..slice };
+        wv.rooms.times = times;
+        super::shots::supported(s);
+        if fresh {
+            super::loaded(s, true);
+        } else {
+            s.features.worldview.read = Some(Instant::now());
+            s.features.worldview.rooms.asked.clear();
+            world(s, false);
+            personal(s);
+        }
+        return;
+    }
     *wv = super::Slice {
         entity: entity.to_owned(),
         id,
@@ -66,13 +82,50 @@ pub fn open(s: &mut State, entity: &str) {
         load: Load::Loading,
         tab,
         hover,
-        rooms:
- super::instance_data::Rooms { times, ..Default::default() },
+        kept,
+        read: Some(Instant::now()),
+        rooms: super::instance_data::Rooms { times, ..Default::default() },
         ..Default::default()
     };
     world(s, false);
     super::shots::supported(s);
     personal(s);
+}
+
+/// Keeps what was read of the world for coming back to it.
+fn put_away(old: super::Slice) -> Shelf<super::Slice> {
+    let super::Slice { entity, id, location, load, world, personal, rooms, read, mut kept, .. } = old;
+    if load == Load::Ready && world.is_some() {
+        let at = read.unwrap_or_else(Instant::now);
+        let slice = super::Slice { entity: entity.clone(), id, location, load, world, personal, rooms, ..Default::default() };
+        kept.put(&entity, at, at.elapsed() > SETTLED, slice);
+    }
+    kept
+}
+
+/// Reads the head of `id` before it is opened.
+pub fn ahead(s: &mut State, id: &str) {
+    let wv = &s.features.worldview;
+    if wv.entity == id || wv.kept.has(id) {
+        return;
+    }
+    let id = id.to_owned();
+    let input = WorldGetInput { world_id: id.split(':').next().unwrap_or_default().to_owned(), force: false, full: true };
+    s.backend.call(
+        "world_get",
+        move |host| async move { host.local_data().world_get(input).await },
+        move |s, result, _| {
+            let world = result.and_then(|response| answer(response.status, &response.data)).ok().and_then(World::parse);
+            let Some(world) = world else { return };
+            s.ui.images.fetch_ahead(&s.backend, &world.image_url);
+            if s.features.worldview.entity == id {
+                return;
+            }
+            let location = if id.contains(':') { id.clone() } else { String::new() };
+            let slice = super::Slice { entity: id.clone(), id: world.id.clone(), location, load: Load::Ready, world: Some(world), ..Default::default() };
+            s.features.worldview.kept.put(&id, Instant::now(), false, slice);
+        },
+    );
 }
 
 pub fn reload(s: &mut State, _: &mut Tx) {

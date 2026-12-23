@@ -41,7 +41,7 @@ pub fn demo(s: &mut State) {
             "last_login": seen,
         });
         if let Value::Object(fields) = record {
-            friend.extra.extend(fields);
+            std::sync::Arc::make_mut(&mut friend.extra).extend(fields);
         }
     }
     let list = &mut s.features.people.list;

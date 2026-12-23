@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use rune::{El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
+use rune::{Color, El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Spinner};
 
 use super::icons;
@@ -35,20 +35,38 @@ pub fn filter_bar(children: impl IntoIterator<Item = El>) -> El {
         .children(children)
 }
 
+/// The most a dialog's scrolling body takes. The dialog itself never outgrows the
+/// window, so on a small one the body gets less and scrolls sooner.
+pub const DIALOG_BODY: f32 = 860.0;
+
+/// Two rows of filters, or one where the page is `wide` enough for both.
+#[must_use]
+pub fn filter_bars(wide: bool, first: Vec<El>, second: Vec<El>) -> El {
+    if wide {
+        return filter_bar(first.into_iter().chain(second));
+    }
+    col()
+        .w_full()
+        .child(filter_bar(first).key("filter-bar-first").flex_wrap().pb(8.0))
+        .child(filter_bar(second).key("filter-bar-second").flex_wrap())
+}
+
 /// A scrolling column of blocks, for pages that are not one long list.
 #[must_use]
 pub fn section(k: &Kit, title: &str, children: impl IntoIterator<Item = El>) -> El {
     col()
         .w_full()
         .gap(4.0)
-        .pb(20.0)
+        .pb(16.0)
         .child(text(title.to_owned()).font(k.ty.small_medium).color(k.c.text_faint).px(12.0).pb(4.0))
         .children(children)
 }
 
-/// The widest a line of a list gets, so that on an ultrawide screen its buttons
-/// stay near the name they belong to.
-pub const LINE_WIDTH: f32 = 1200.0;
+/// How much of a long list is built above and below what shows, in screens. Rune's own two
+/// screens each way make every redraw, and what the list keeps, more than twice as large.
+pub const AHEAD: f32 = 0.5;
+/// How close to the end of what is built a scroll may come before more is.
+pub const REFILL: f32 = 0.25;
 
 /// A long list that only builds the rows on screen. Use it for anything that
 /// can pass a hundred rows.
@@ -60,35 +78,12 @@ pub fn rows(
     row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
     build: impl Fn(&State, usize) -> El + 'static,
 ) -> El {
-    scrolled(key, col().w_full().max_w(LINE_WIDTH), count, height, row_key, build)
-}
-
-/// [`rows`] across the whole width: lines of cards, and tables with a heading.
-#[must_use]
-pub fn wide_rows(
-    key: &str,
-    count: usize,
-    height: f32,
-    row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
-    build: impl Fn(&State, usize) -> El + 'static,
-) -> El {
-    scrolled(key, col().w_full(), count, height, row_key, build)
-}
-
-fn scrolled(
-    key: &str,
-    body: El,
-    count: usize,
-    height: f32,
-    row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
-    build: impl Fn(&State, usize) -> El + 'static,
-) -> El {
     col()
         .key(key.to_owned())
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(body.key(format!("{key}-rows")).px(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_rows(count, height, row_key, build))
+        .child(col().w_full().key(format!("{key}-rows")).px(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_overscan(AHEAD, REFILL).virtual_rows(count, height, row_key, build))
 }
 
 /// A filter that is on or off.
@@ -176,4 +171,28 @@ pub fn loading(
             ),
         )),
     }
+}
+
+/// The room at each side of a tab's name.
+pub const TAB_PAD: f32 = 7.0;
+
+/// A tab of a detail's strip: underlined while open, like the tabs of a page.
+#[must_use]
+pub fn tab(k: &Kit, key: &str, name: &str, on: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
+    let line = if on { k.c.text_accent } else { Color::TRANSPARENT };
+    col()
+        .key(key.to_owned())
+        .role("tab")
+        .focus_selected(on)
+        .label(name.to_owned())
+        .h(34.0)
+        .px(TAB_PAD)
+        .justify_center()
+        .border_sides([0.0, 0.0, 2.0, 0.0], line)
+        .on_press_tx(press)
+        .child(
+            text(name.to_owned())
+                .font(if on { k.ty.ui_medium } else { k.ty.ui })
+                .color(if on { k.c.text_base } else { k.c.text_muted }),
+        )
 }

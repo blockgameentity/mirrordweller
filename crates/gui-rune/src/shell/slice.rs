@@ -6,12 +6,14 @@
 
 use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::rc::Rc;
 use std::time::Instant;
 
 use rune::{PointerPress, TextEdit};
 use serde_json::Value;
 
 use super::dock::groups_data::SavedCollection;
+use super::dock::open_instance::OpenInstance;
 use super::dock::prefs::Prefs;
 use crate::sidepanel::TabItem;
 use crate::state::State;
@@ -32,7 +34,7 @@ impl Default for OpenSections {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Population {
     pub users: Option<u64>,
     pub capacity: u64,
@@ -83,7 +85,8 @@ pub struct HoverProfile {
 /// The snapshots the ticker reads, as the host serialises them.
 #[derive(Debug, Clone, Default)]
 pub struct Live {
-    pub combined: Value,
+    /// How the account's own runtime is doing.
+    pub runtime: Value,
     pub ancillary: Value,
     pub vrc_status: Value,
     pub players: Value,
@@ -101,7 +104,17 @@ pub struct Live {
 pub struct Shell {
     pub started: bool,
     pub started_ms: i64,
-    pub ticks: u64,
+    /// When each periodic job last ran.
+    pub due: HashMap<&'static str, i64>,
+    /// A digest of the host snapshots that landed last.
+    pub snapshot: u64,
+    /// Views drawn since then. A landing with news draws one itself; more mean
+    /// something changed here that may need storing.
+    pub touched: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    /// More is wanted than one tick may ask for: the next one comes at once.
+    pub more: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// Bumped whenever the pointer moves to something else that can be read ahead.
+    pub ahead_seq: u64,
     /// The account the per-account data below was loaded for.
     pub account: String,
     pub config_loaded: bool,
@@ -121,7 +134,9 @@ pub struct Shell {
     pub population: HashMap<String, Population>,
     pub asked_population: HashMap<String, Instant>,
 
-    pub group_instances: Vec<Value>,
+    pub group_instances: Vec<Rc<OpenInstance>>,
+    /// Groups whose whole list of instances is shown.
+    pub groups_unfolded: HashSet<String>,
     pub group_order: Vec<String>,
     pub group_names: HashMap<String, String>,
     pub groups_loading: bool,
@@ -156,7 +171,6 @@ pub struct Shell {
     pub self_base: Value,
     /// The group of the instance the user is in, once its name was asked for.
     pub self_group: String,
-    pub recorder: crate::shell::status::record::Recorder,
     /// When the realtime connection was last seen up.
     pub connected_at: String,
 
@@ -171,6 +185,8 @@ pub struct Shell {
     pub dashboard: String,
     /// The window's width, for narrow layouts.
     pub width: f32,
+    /// The window's height, once drawn.
+    pub height: f32,
     pub ctrl_held: bool,
     /// Ctrl is physically down, whether or not it still counts for the hints.
     pub ctrl_down: bool,
@@ -179,6 +195,8 @@ pub struct Shell {
     pub hints: bool,
     /// Ctrl+wheel travel not yet worth a zoom step.
     pub wheel: f32,
+    /// The notice that last told the zoom.
+    pub zoom_toast: u64,
     /// Something was opened while on Settings.
     pub settings_dock: bool,
 

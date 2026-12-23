@@ -18,8 +18,7 @@ use std::ops::Deref;
 use std::sync::{Arc, Mutex};
 
 use rune::{AppHandle, Tx};
-use tokio::sync::OnceCell;
-use vrcx_0_assistant::AssistantController;
+use vrcx_0_llm::LlmEndpoints;
 use vrcx_0_mcp::McpServerController;
 use vrcx_0_runtime_host_desktop::DesktopRuntimeHostState;
 
@@ -32,7 +31,7 @@ pub use start::{StartError, Started, start, start_services};
 pub struct Host {
     runtime: DesktopRuntimeHostState,
     mcp: McpServerController,
-    assistant: OnceCell<AssistantController>,
+    llm: LlmEndpoints,
     app: AppHandle<State>,
 }
 
@@ -51,12 +50,10 @@ impl Host {
         &self.mcp
     }
 
-    /// The assistant, built the first time something asks for it.
-    pub async fn assistant(&self) -> Result<&AssistantController, String> {
-        self.assistant
-            .get_or_try_init(|| AssistantController::new(self.runtime.assistant_controller_deps()))
-            .await
-            .map_err(|error| error.to_string())
+    /// The language models set up for translating.
+    #[must_use]
+    pub fn llm(&self) -> &LlmEndpoints {
+        &self.llm
     }
 
     /// The window and the state, from any thread.
@@ -135,6 +132,24 @@ impl Backend {
         E: fmt::Display,
         Fut: Future<Output = Result<T, E>> + Send + 'static,
     {
+        self.call_if(name, work, |s, result, tx| {
+            land(s, result, tx);
+            true
+        });
+    }
+
+    /// [`Backend::call`] for what repeats by itself: `land` says whether it changed
+    /// anything on screen, and the window is only drawn again when it did.
+    pub fn call_if<T, E, Fut>(
+        &self,
+        name: &'static str,
+        work: impl FnOnce(Arc<Host>) -> Fut + Send + 'static,
+        land: impl FnOnce(&mut State, Result<T, String>, &mut Tx) -> bool + Send + 'static,
+    ) where
+        T: Send + 'static,
+        E: fmt::Display,
+        Fut: Future<Output = Result<T, E>> + Send + 'static,
+    {
         let Some(online) = &self.online else {
             self.record(name);
             return;
@@ -146,11 +161,12 @@ impl Backend {
             if let Err(error) = &result {
                 tracing::warn!(call = name, %error, "backend call failed");
             }
-            app.update(move |s, tx| {
+            app.update_if(move |s, tx| {
+                let failed = result.is_err();
                 if let Err(error) = &result {
                     crate::features::maintenance::sqlite_failure(s, error);
                 }
-                land(s, result, tx);
+                land(s, result, tx) || failed
             });
         });
     }
@@ -165,7 +181,23 @@ impl Backend {
         T: Send + 'static,
         E: fmt::Display + Send + 'static,
     {
-        self.call(
+        self.blocking_if(name, work, |s, result, tx| {
+            land(s, result, tx);
+            true
+        });
+    }
+
+    /// [`Backend::blocking`] that draws the window again only when `land` says so.
+    pub fn blocking_if<T, E>(
+        &self,
+        name: &'static str,
+        work: impl FnOnce(&Host) -> Result<T, E> + Send + 'static,
+        land: impl FnOnce(&mut State, Result<T, String>, &mut Tx) -> bool + Send + 'static,
+    ) where
+        T: Send + 'static,
+        E: fmt::Display + Send + 'static,
+    {
+        self.call_if(
             name,
             move |host| async move {
                 tokio::task::spawn_blocking(move || work(&host).map_err(|error| error.to_string()))

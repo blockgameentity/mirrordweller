@@ -1,7 +1,7 @@
 //! LLM endpoints: the saved ones and the one being added or edited.
 
 use rune::{TextEdit, Tx};
-use vrcx_0_assistant::{LlmEndpointDetectModelsInput, LlmEndpointDto, LlmEndpointUpsertInput};
+use vrcx_0_llm::{LlmEndpointDetectModelsInput, LlmEndpointDto, LlmEndpointUpsertInput};
 use vrcx_0_contracts::llm::LlmModelReasoning;
 
 use super::frame::{with, words};
@@ -174,8 +174,7 @@ fn list(s: &mut State, generation: u64) {
     s.backend.call(
         "app__llm_endpoint_list",
         |host| async move {
-            let assistant = host.assistant().await?;
-            assistant.endpoint_list().map_err(|error| error.to_string())
+            host.llm().list().map_err(|error| error.to_string())
         },
         move |s, result, _tx| {
             let data = &mut s.features.tooldialogs.llm;
@@ -222,8 +221,7 @@ pub(super) fn detect(s: &mut State, _tx: &mut Tx) {
     s.backend.call(
         "app__llm_endpoint_detect_models",
         move |host| async move {
-            let assistant = host.assistant().await?;
-            assistant.endpoint_detect_models(input).await.map_err(|error| error.to_string())
+            host.llm().detect_models(input).await.map_err(|error| error.to_string())
         },
         move |s, result, _tx| {
             let data = &mut s.features.tooldialogs.llm;
@@ -270,8 +268,7 @@ pub(super) fn save(s: &mut State, _tx: &mut Tx) {
     s.backend.call(
         "app__llm_endpoint_upsert",
         move |host| async move {
-            let assistant = host.assistant().await?;
-            assistant.endpoint_upsert(input).map_err(|error| error.to_string())
+            host.llm().upsert(input).map_err(|error| error.to_string())
         },
         move |s, result, _tx| {
             s.features.tooldialogs.llm.saving = false;
@@ -312,8 +309,7 @@ fn delete(s: &mut State, id: String) {
     s.backend.call(
         "app__llm_endpoint_delete",
         move |host| async move {
-            let assistant = host.assistant().await?;
-            assistant.endpoint_delete(&id).map_err(|error| error.to_string())
+            host.llm().delete(&id).map_err(|error| error.to_string())
         },
         |s, result, _tx| match result {
             Ok(()) => {

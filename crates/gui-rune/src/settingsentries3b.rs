@@ -1,7 +1,7 @@
 use super::*;
 
 /// Manifest entries, part 3b.
-pub(crate) static PART: [Entry; 22] = [
+pub(crate) static PART: [Entry; 21] = [
 Entry {
         id: "vr.wrist.size",
         tab: "vr",
@@ -255,25 +255,11 @@ Entry {
     },
     
 Entry {
-        id: "ai.assistant.default-model",
+        id: "ai.endpoints.default-model",
         tab: "ai",
-        card_id: "ai.assistant",
+        card_id: "ai.endpoints",
         label_key: "view.settings.ai.default_model",
         description_key: Some("view.settings.ai.default_model_description"),
-        depends_on: None,
-        requires_restart: false,
-        pref_key: None,
-        platforms: &[],
-        requires: None,
-        platform_label_keys: &[],
-    },
-    
-Entry {
-        id: "ai.assistant.playbook-mode",
-        tab: "ai",
-        card_id: "ai.assistant",
-        label_key: "assistant.runtime.playbook_mode",
-        description_key: Some("view.settings.ai.playbook_mode_description"),
         depends_on: None,
         requires_restart: false,
         pref_key: None,

@@ -725,7 +725,6 @@ fn test_runtime_with_database_and_event_bus(
         )),
         favorite_mutations,
         tasks,
-        caller: crate::runtime::McpCaller::ExternalServer,
     };
     Ok((dir, runtime, db, event_bus))
 }

@@ -168,3 +168,15 @@ fn a_feature_dialog_holds_the_hidden_window_open_and_no_page_does_by_itself() {
 }
 
 mod keyboard;
+
+#[test]
+fn opening_a_person_puts_their_hover_card_away() {
+    let mut s = State::default();
+    crate::demo::fill(&mut s);
+    super::dock::demo_hover(&mut s, "Juno");
+    let hover = |s: &State| slice::read(s, |sh| sh.hover.is_some());
+    assert!(hover(&s));
+    let id = s.store.roster.friends.keys().next().cloned().unwrap_or_default();
+    super::inspect(&mut s, Kind::User, &id, "Juno", &mut rune::Tx::default());
+    assert!(!hover(&s));
+}

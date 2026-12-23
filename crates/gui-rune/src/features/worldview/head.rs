@@ -24,7 +24,12 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, world: &World, wide: bool) 
         // The full page has room for them beside the picture.
         let beside = col().grow(1.0).min_w(280.0).gap(8.0).children(facts);
         let top = row().w_full().flex_wrap().items_start().gap(16.0);
-        head.child(top.child(picture(s, k, world, wide)).child(beside))
+        let top = top.child(picture(s, k, world, wide)).child(beside);
+        // And a very wide one for the description beside those.
+        if crate::shell::detail_width(s) >= 1300.0 {
+            return head.child(top.child(col().grow(1.5).min_w(280.0).child(description(s, k, world))));
+        }
+        head.child(top)
     } else {
         head.child(picture(s, k, world, wide)).children(facts)
     };
@@ -187,16 +192,16 @@ fn description(s: &State, k: &Kit, world: &World) -> El {
         return block;
     }
     let key = format!("world-description-{}", world.id);
-    let translated = crate::features::assistant::translation(s, &key).map(str::to_owned);
+    let translated = crate::features::translate::translation(s, &key).map(str::to_owned);
     let open = s.features.worldview.description_open;
-    let shown = translated.clone().unwrap_or_else(|| world.description.clone());
+    let shown = crate::ui::tidy(translated.as_deref().unwrap_or(&world.description));
     let long = shown.chars().count() > 240 || shown.lines().count() > 6;
     let mut body = text(shown).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
     if long && !open {
         body = body.max_lines(6);
     }
     block = block.child(body);
-    block = block.children(crate::features::assistant::translation_status(s, k, &key));
+    block = block.children(crate::features::translate::translation_status(s, k, &key));
     let mut buttons = row().gap(4.0).flex_wrap();
     if long {
         let label = if open {
@@ -215,7 +220,7 @@ fn description(s: &State, k: &Kit, world: &World) -> El {
     });
     let source = world.description.clone();
     buttons = buttons.child(small(k, "world-translate", label, move |s, tx| {
-        crate::features::assistant::translate(s, key.clone(), source.clone(), tx);
+        crate::features::translate::translate(s, key.clone(), source.clone(), tx);
     }));
     block.child(buttons.ml(-10.0))
 }

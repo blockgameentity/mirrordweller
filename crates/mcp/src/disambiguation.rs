@@ -11,7 +11,7 @@ use vrcx_0_contracts::social_aggregates::ResolvedUserRow;
 pub(crate) const PICK_USER_INPUT_KEY: &str = "vrcx-0/pick-user";
 
 #[derive(Clone, Debug, Deserialize)]
-pub struct UserChoiceRequest {
+pub(crate) struct UserChoiceRequest {
     pub query: String,
     pub candidates: Vec<ResolvedUserRow>,
 }
@@ -92,7 +92,7 @@ fn candidate_title(candidate: &ResolvedUserRow) -> String {
     )
 }
 
-pub fn apply_user_choice(arguments: &mut Map<String, Value>, query: &str, user_id: &str) -> bool {
+fn apply_user_choice(arguments: &mut Map<String, Value>, query: &str, user_id: &str) -> bool {
     let query = query.trim();
     let mut applied = false;
     for value in arguments.values_mut() {

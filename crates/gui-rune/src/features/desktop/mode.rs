@@ -183,7 +183,6 @@ pub fn quit(s: &mut State, _tx: &mut Tx) {
         tasks.block_on(async {
             let flush = async {
                 host.shutdown_telemetry_flush().await;
-                host.leave_feed_logger().await;
             };
             if tokio::time::timeout(Duration::from_secs(5), flush).await.is_err() {
                 tracing::warn!("gave up flushing before exit");

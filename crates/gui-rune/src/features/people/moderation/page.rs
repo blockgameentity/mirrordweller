@@ -306,7 +306,7 @@ fn table(s: &State, k: &Kit) -> El {
                 let keys: Vec<String> = TYPES.iter().map(|kind| format!("view.moderation.filters.{kind}")).collect();
                 base.width(kit::width_for(128.0, keys.iter().map(String::as_str), 6.8, 40.0)).min(110.0)
             }
-            "sourceDisplayName" => base.width(90.0).flex(1.0).min(80.0),
+            "sourceDisplayName" => base.width(200.0).min(80.0),
             "targetDisplayName" => base.width(130.0).flex(2.0).min(120.0),
             _ => base.width(48.0).resizable(false).align(Align::End),
         };

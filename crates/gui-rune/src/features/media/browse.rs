@@ -1,8 +1,7 @@
 //! The page: search bar, folders on the left, pictures in the middle.
 
 use rune::{El, Key, Tx, col, el, row, text};
-use rune_kit::{
-    Button, ButtonVariant, Kit};
+use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::model::{self, FAVORITES, PEOPLE, TIMELINE, WORLDS};
 use super::state::{Mode, Row};
@@ -14,16 +13,9 @@ use crate::ui::{self, icons};
 
 const NARROW: f32 = 640.0;
 
-
 pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>) -> Vec<El> {
     let scanning = s.features.media.library.scanning;
     vec![
-        Button::new(display("assistant.title"))
-            .icon(&icons::SPARKLES)
-            .variant(ButtonVariant::Ghost)
-            .on_press_tx(ask)
-            .build(k)
-            .key("media-ask"),
         Button::new(display("common.actions.refresh"))
             .icon(&icons::REFRESH_CW)
             .variant(ButtonVariant::Ghost)
@@ -32,28 +24,6 @@ pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>) -> Vec<El> {
             .build(k)
             .key("media-refresh"),
     ]
-}
-
-/// Asks the assistant about the pictures, or about the one person or world searched.
-fn ask(s: &mut State, tx: &mut Tx) {
-    use crate::entitydialog::Kind;
-    let media = &s.features.media;
-    let scope = &media.search.scope;
-    let one = |ids: &[String], facets: &[vrcx_0_core::screenshots::ScreenshotFacet]| {
-        let id = ids.first()?;
-        let facet = facets.iter().find(|facet| facet.id == *id)?;
-        Some((facet.id.clone(), facet.name.clone()))
-    };
-    let about = match (scope.people.len(), scope.worlds.len()) {
-        (1, 0) => one(&scope.people, &media.library.people).map(|each| (Kind::User, each)),
-        (0, 1) => one(&scope.worlds, &media.library.worlds).map(|each| (Kind::World, each)),
-        _ => None,
-    };
-    crate::features::assistant::ask_about_screenshots(
-        s,
-        about.as_ref().map(|(kind, (id, name))| (*kind, id.as_str(), name.as_str())),
-        tx,
-    );
 }
 
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {

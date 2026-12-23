@@ -44,7 +44,6 @@ impl Default for State {
             search_page_tab: "user".to_owned(),
             search_query: rune::TextEdit::default(),
             login_language: "en".to_owned(),
-            assistant: crate::assistant::Chat::default(),
             privacy_lock: crate::privacylock::LockState::default(),
         }
     }
@@ -105,6 +104,12 @@ impl State {
     pub fn zoom_out(&mut self) {
         self.zoom_level = crate::themes::zoom_out(self.zoom_level);
         self.zoom = self.zoom_level as f32 / 100.0;
+    }
+
+    /// Back to 100%.
+    pub fn zoom_reset(&mut self) {
+        self.zoom_level = crate::themes::DEFAULT_ZOOM_LEVEL;
+        self.zoom = 1.0;
     }
 
     /// Rebuilds the sidebar from stored preferences.

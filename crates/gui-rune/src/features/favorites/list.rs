@@ -10,31 +10,35 @@ use super::items::Item;
 use crate::favorites::{Density, Kind};
 use crate::i18n;
 use crate::state::State;
+use crate::ui::flow;
 
 pub const GAP: f32 = 10.0;
 const PAD: f32 = 8.0;
+/// The narrowest a row gets before there are fewer beside each other.
+const ROW_MIN: f32 = 420.0;
 
 /// One virtual row.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Line {
     /// A heading over friends who are in the same state.
     Heading(u8, usize),
-    Entry(usize),
+    /// The rows from the first index up to the second, side by side.
+    Entries(usize, usize),
     /// The cards from the first index up to the second.
     Cards(usize, usize),
 }
 
 /// Cards across, and how wide each is, for a list `width` points wide.
 #[must_use]
-pub fn columns(width: f32) -> (usize, f32) {
+pub fn columns(width: f32, items: usize) -> (usize, f32) {
     let room = (width - PAD * 2.0).max(cards::CARD_MIN);
-    let count = (((room + GAP) / (cards::CARD_MIN + GAP)) as usize).max(1);
+    let count = (((room + GAP) / (cards::CARD_MIN + GAP)) as usize).min(items).max(1);
     let card = (room - GAP * (count - 1) as f32) / count as f32;
     (count, card.min(cards::CARD_MAX))
 }
 
 #[must_use]
-pub fn lines(items: &[Item], headed: bool, grid: Option<usize>) -> Vec<Line> {
+pub fn lines(items: &[Item], headed: bool, grid: Option<usize>, beside: usize) -> Vec<Line> {
     if let Some(across) = grid {
         return (0..items.len())
             .step_by(across.max(1))
@@ -43,11 +47,15 @@ pub fn lines(items: &[Item], headed: bool, grid: Option<usize>) -> Vec<Line> {
     }
     let mut lines = Vec::with_capacity(items.len() + 4);
     for (at, item) in items.iter().enumerate() {
-        if headed && (at == 0 || items[at - 1].rank != item.rank) {
+        let opens = headed && (at == 0 || items[at - 1].rank != item.rank);
+        if opens {
             let count = items.iter().filter(|other| other.rank == item.rank).count();
             lines.push(Line::Heading(item.rank, count));
         }
-        lines.push(Line::Entry(at));
+        match lines.last_mut() {
+            Some(Line::Entries(from, to)) if !opens && at - *from < beside => *to = at + 1,
+            _ => lines.push(Line::Entries(at, at + 1)),
+        }
     }
     lines
 }
@@ -84,8 +92,9 @@ pub fn view(
     let compact = s.features.favorites.prefs.density[kind as usize] == Density::Compact;
     // Friends are always rows; standard ones are taller.
     let dense = kind == Kind::Friend || compact;
-    let (across, card_width) = columns(width);
-    let lines = Rc::new(lines(&items, headed, (!dense).then_some(across)));
+    let (across, card_width) = columns(width, items.len());
+    let beside = flow::across(width - PAD * 2.0, ROW_MIN);
+    let lines = Rc::new(lines(&items, headed, (!dense).then_some(across), beside));
     let items = Rc::new(items);
     let noted = items.iter().any(|it| it.unavailable || !cards::notes(s, kind, it, searching).is_empty());
     let height = match (dense, kind) {
@@ -97,14 +106,17 @@ pub fn view(
     let key_of = keyed_by(move |at: usize| {
         match keys.get(at) {
             Some(Line::Heading(rank, _)) => format!("heading-{rank}"),
-            Some(Line::Entry(at)) => format!("line-{}", keyed[*at].key),
+            Some(Line::Entries(from, _)) => format!("line-{}", keyed[*from].key),
             Some(Line::Cards(from, _)) => format!("cards-{}", keyed[*from].key),
             None => format!("gone-{at}"),
         }
     });
     let build = move |s: &State, at: usize| match lines.get(at) {
         Some(Line::Heading(rank, count)) => heading(s, *rank, *count),
-        Some(Line::Entry(at)) => cards::line(s, kind, &items[*at], searching),
+        Some(Line::Entries(from, to)) => {
+            let line = flow::Line { from: *from, to: *to, whole: false };
+            flow::line(line, beside, |at| cards::line(s, kind, &items[at], searching))
+        },
         Some(Line::Cards(from, to)) => row()
             .w_full()
             .pb(GAP)
@@ -117,7 +129,6 @@ pub fn view(
             ),
         None => el(),
     };
-    let body = if dense { col().max_w(crate::ui::LINE_WIDTH) } else { col() };
     col()
         .key(format!("favorite-scroll-{}", kind.key()))
         .w_full()
@@ -125,12 +136,12 @@ pub fn view(
         .min_h(0.0)
         .scroll(ScrollSpec::default())
         .child(
-            body
+            col()
                 .key("favorite-items")
                 .w_full()
                 .px(PAD)
                 .pb(16.0)
                 .growth(GrowthSpec::default())
-                .focus_group().virtual_rows(count, height, key_of, build),
+                .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(count, height, key_of, build),
         )
 }

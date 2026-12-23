@@ -59,7 +59,7 @@ fn session(store: &mut Store, payload: &Value) {
 
 /// The friend buckets of the user object. A patch replaces them only as a set:
 /// a partial one would leave a friend in two of them.
-const BUCKETS: [&str; 4] = ["friends", "onlineFriends", "activeFriends", "offlineFriends"];
+pub(super) const BUCKETS: [&str; 4] = ["friends", "onlineFriends", "activeFriends", "offlineFriends"];
 
 /// What VRChat said changed about the signed-in user, laid over what is known.
 fn current_user(store: &mut Store, patch: &Value) {

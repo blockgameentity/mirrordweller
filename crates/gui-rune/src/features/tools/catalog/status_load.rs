@@ -99,7 +99,7 @@ pub fn load_local(s: &mut State) {
     s.backend.call(
         "app__llm_endpoint_list",
         |host| async move {
-            let list = host.assistant().await?.endpoint_list().map_err(|e| e.to_string())?;
+            let list = host.llm().list().map_err(|e| e.to_string())?;
             Ok::<_, String>(list.len())
         },
         // A tool that cannot be asked simply shows no line, as React's does.
@@ -109,24 +109,7 @@ pub fn load_local(s: &mut State) {
 
 pub fn load(s: &mut State) {
     load_local(s);
-    load_recorder(s);
     load_bundles(s);
-}
-
-/// The recorder is another machine, asked on its own.
-pub fn load_recorder(s: &mut State) {
-    s.backend.call(
-        "app__feed_logger_status",
-        |host| async move {
-            let probe = host.feed_logger().probe().await.map_err(|e| e.to_string())?;
-            serde_json::to_value(probe).map_err(|e| e.to_string())
-        },
-        |s, result, _tx| {
-            if let Ok(probe) = result {
-                status(s).recorder = probe;
-            }
-        },
-    );
 }
 
 fn load_bundles(s: &State) {
@@ -165,7 +148,6 @@ pub fn count_bundles(body: &Value) -> usize {
 
 pub fn on_event(s: &mut State, event: &Event) {
     match event.name.as_str() {
-        "feedLoggerHealth" => status(s).recorder = event.payload.clone(),
         "appLauncherSnapshot" => {
             let snapshot = &event.payload["snapshot"];
             if let (Some(on), Some(launcher)) =

@@ -6,11 +6,11 @@ use vrcx_0_application::discovery::{
     complete_translation, TranslationCompletionError, TranslationOverrides, TranslationProvider,
     TranslationTranslateInput,
 };
-use vrcx_0_assistant::LlmEndpointDto;
+use vrcx_0_llm::LlmEndpointDto;
 
-use super::translation_port::Port;
 use super::Open;
 use crate::features::settings::save;
+use crate::features::translate::Port;
 use crate::i18n;
 use crate::state::State;
 
@@ -31,7 +31,7 @@ pub struct Data {
     pub(super) prompt: TextEdit,
     pub(super) effort: String,
     pub(super) endpoints: Vec<LlmEndpointDto>,
-    /// The assistant's model: unknown until asked, then maybe unset.
+    /// The default model: unknown until asked, then maybe unset.
     pub(super) default: Option<Option<(String, String)>>,
     pub(super) busy: bool,
 }
@@ -110,12 +110,10 @@ pub fn open(s: &mut State, _tx: &mut Tx) {
     *data(s) = draft;
     s.features.settings.custom.open = Open::Translation;
     s.backend.call(
-        "app__assistant_endpoint_list",
+        "app__llm_endpoint_list",
         |host| async move {
-            let assistant = host.assistant().await?;
-            let endpoints = assistant.endpoint_list().map_err(|error| error.to_string())?;
-            let selection =
-                assistant.runtime_status().map_err(|error| error.to_string())?.last_selection;
+            let endpoints = host.llm().list().map_err(|error| error.to_string())?;
+            let selection = host.llm().default_model().map_err(|error| error.to_string())?;
             let default = selection
                 .endpoint_id
                 .zip(selection.model)

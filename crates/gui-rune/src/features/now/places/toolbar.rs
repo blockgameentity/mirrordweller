@@ -13,7 +13,20 @@ use crate::ui::{self, icons};
 
 const OPTIONS: &str = "now-options";
 
-pub fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+/// Below this the segments take a line of their own.
+const ONE_LINE: f32 = 960.0;
+
+/// What is shown and how, on as few lines as fit.
+pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, width: f32) -> El {
+    let chips = chips(s, k);
+    if width >= ONE_LINE {
+        return view_bar(s, k, layer, chips);
+    }
+    let below = chips.map(|chips| chips.px(20.0).pb(8.0).clip_rounded(0.0));
+    col().w_full().child(view_bar(s, k, layer, None)).children(below)
+}
+
+fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>, chips: Option<El>) -> El {
     let worlds = s.features.now.prefs.worlds_view;
     let views = [
         i18n::display("view.friends_locations.view_people"),
@@ -34,12 +47,11 @@ pub fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .on_edit(|s: &mut State| &mut s.features.now.places.search)
         .build(k)
         .key("now-search");
-    ui::filter_bar([
-        view,
-        spacer(),
-        search.w(240.0).shrink(),
-        options(s, k, layer),
-    ])
+    ui::filter_bar(
+        std::iter::once(view)
+            .chain(chips.map(|chips| chips.pl(8.0)))
+            .chain([spacer(), search.w(240.0).shrink(), options(s, k, layer)]),
+    )
 }
 
 fn item(label: String, on: bool, act: impl Fn(&mut State) + 'static) -> MenuItem {
@@ -94,7 +106,7 @@ fn segment_label(segment: Segment) -> String {
 }
 
 /// The segments with their counts; the worlds view has none.
-pub fn chips(s: &State, k: &Kit) -> Option<El> {
+fn chips(s: &State, k: &Kit) -> Option<El> {
     if s.features.now.prefs.worlds_view {
         return None;
     }
@@ -112,5 +124,5 @@ pub fn chips(s: &State, k: &Kit) -> Option<El> {
             .font(k.ty.small)
             .color(k.c.text_faint)
     });
-    Some(col().w_full().child(row().w_full().px(20.0).pb(8.0).gap(6.0).clip_rounded(0.0).children(chips).children(note)))
+    Some(row().key("now-segments").gap(6.0).items_center().children(chips).children(note))
 }

@@ -14,7 +14,6 @@ mod payloads;
 mod print_content_refresh;
 mod projection;
 mod projection_types;
-pub(crate) mod replay;
 mod runtime_types;
 pub(crate) mod service;
 pub(crate) mod user_facts;

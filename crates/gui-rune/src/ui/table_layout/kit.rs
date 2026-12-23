@@ -240,6 +240,7 @@ pub fn table<T: Persisted>(
         move |s: &State, i| row_id(s, i).into(),
     )
     .scroll_wide(true)
+    .virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL)
     .on_sort(move |s: &mut State, _, _, _| pressed(of, s))
     .on_header_secondary_press(move |s: &mut State, id, press, _| {
         of.kept_mut(s).header_menu = Some((id.to_owned(), press));

@@ -287,11 +287,10 @@ pub fn row(s: &State, k: &Kit, entry: &Entry) -> Option<El> {
         }
         "integrations.api.token" => {
             let token = status.and_then(|status| status["token"].as_str()).unwrap_or_default().to_owned();
-            let shown = text(token.clone()).font(k.ty.small).color(k.c.text_base).max_w(260.0);
-            let copied = token.clone();
+            // The token is a password: it is copied, never shown.
             let copy = rows::button(k, "api-copy", &i18n::display("common.actions.copy"), move |s, tx| {
-                if !copied.is_empty() {
-                    tx.copy(copied.clone());
+                if !token.is_empty() {
+                    tx.copy(token.clone());
                     s.ui.toasts.success(words("token_copied"));
                 }
             });
@@ -306,7 +305,7 @@ pub fn row(s: &State, k: &Kit, entry: &Entry) -> Option<El> {
                     );
                 }
             });
-            rows::controls([shown.wrap(), copy, rotate])
+            rows::controls([copy, rotate])
         }
         _ => return None,
     };

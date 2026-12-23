@@ -1,7 +1,7 @@
 //! The tab strip: underlined like the page tabs, on one line, with what does not
 //! fit under "More".
 
-use rune::{Color, El, Tx, col, row, text};
+use rune::{El, col, row, text};
 use rune_kit::{Kit, Menu, MenuItem};
 
 use super::lists::{self, Tab};
@@ -9,11 +9,11 @@ use super::load::is_me;
 use super::tabs::label;
 use crate::i18n;
 use crate::state::State;
+use crate::ui::{TAB_PAD, tab as underlined};
 
 const MORE: &str = "profile-tabs-more";
 /// The dock shows these; the rest are under "More" whatever its width.
 const DOCKED: [Tab; 4] = [Tab::Info, Tab::Mutual, Tab::Groups, Tab::Activity];
-const PAD: f32 = 7.0;
 const GAP: f32 = 2.0;
 
 /// An estimate, a little generous, so that a tab never gets cut off.
@@ -28,7 +28,7 @@ pub(super) fn width_of(name: &str) -> f32 {
             _ => 13.0,
         })
         .sum();
-    letters + PAD * 2.0
+    letters + TAB_PAD * 2.0
 }
 
 /// How many of `widths` go on a line of `room`, leaving space for "More" when
@@ -53,31 +53,6 @@ fn counted(s: &State, tab: Tab, name: String) -> String {
         Some(count) => format!("{name} {count}"),
         None => name,
     }
-}
-
-fn underlined(
-    k: &Kit,
-    key: &str,
-    name: String,
-    on: bool,
-    press: impl Fn(&mut State, &mut Tx) + 'static,
-) -> El {
-    let line = if on { k.c.text_accent } else { Color::TRANSPARENT };
-    col()
-        .key(key.to_owned())
-        .role("tab")
-        .focus_selected(on)
-        .label(name.clone())
-        .h(34.0)
-        .px(PAD)
-        .justify_center()
-        .border_sides([0.0, 0.0, 2.0, 0.0], line)
-        .on_press_tx(press)
-        .child(
-            text(name)
-                .font(if on { k.ty.ui_medium } else { k.ty.ui })
-                .color(if on { k.c.text_base } else { k.c.text_muted }),
-        )
 }
 
 /// The line's name for `tab`. The dock is short of room: it says "Mutual", and
@@ -119,14 +94,14 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El {
         .zip(names)
         .take(shown)
         .map(|(&tab, name)| {
-            underlined(k, &format!("tab-{}", tab.key()), name, tab == open, move |s, tx| {
+            underlined(k, &format!("tab-{}", tab.key()), &name, tab == open, move |s, tx| {
                 lists::choose(s, tab, tx);
             })
         })
         .collect();
     if !rest.is_empty() {
         let name = if hidden && wide { label(open) } else { more };
-        let trigger = underlined(k, "tab-more", name, hidden, |s, _| s.ui.toggle(MORE));
+        let trigger = underlined(k, "tab-more", &name, hidden, |s, _| s.ui.toggle(MORE));
         let mut menu = Menu::new(MORE)
             .trigger(trigger)
             .open(s.ui.is_open(MORE))

@@ -65,20 +65,29 @@ pub fn set_list(s: &mut State, key: &str, value: &[String]) {
 
 /// Reads every row once, then applies it to the window.
 pub fn load(s: &mut State) {
-    s.backend.blocking(
+    s.backend.blocking_if(
         "app__config_list_values",
         |host| host.local_data().config_list_values().map_err(|e| e.to_string()),
         |s, result, _tx| match result {
             Ok(rows) => {
                 let map: HashMap<String, String> =
                     rows.into_iter().map(|row| (row.key, row.value)).collect();
-                slice::edit(s, |sh| {
+                let changed = slice::edit(s, |sh| {
+                    let changed = !sh.config_loaded || sh.config != map;
                     sh.config = map;
                     sh.config_loaded = true;
+                    changed
                 });
-                apply(s);
+                // Read again twice a minute, and mostly nobody wrote there since.
+                if changed {
+                    apply(s);
+                }
+                changed
             }
-            Err(error) => s.ui.toasts.error(error),
+            Err(error) => {
+                s.ui.toasts.error(error);
+                true
+            }
         },
     );
 }

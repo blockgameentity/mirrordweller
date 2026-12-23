@@ -56,7 +56,10 @@ pub fn shift_held(s: &State) -> bool {
 
 fn toast_zoom(s: &mut State) {
     let value = format!("{}%", s.zoom_level);
-    s.ui.toasts.info(i18n::display_with("app_menu.messages.zoom_level", &[("value", &value)]));
+    let title = i18n::display_with("app_menu.messages.zoom_level", &[("value", &value)]);
+    let old = slice::read(s, |sh| sh.zoom_toast);
+    let shown = s.ui.toasts.info_instead(old, title);
+    slice::edit(s, |sh| sh.zoom_toast = shown);
 }
 
 /// Ctrl+wheel zooms when the setting is on.
@@ -161,8 +164,7 @@ pub(super) fn handle(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
             true
         }
         "zoom-reset" => {
-            s.zoom_level = crate::themes::DEFAULT_ZOOM_LEVEL;
-            s.zoom = 1.0;
+            s.zoom_reset();
             toast_zoom(s);
             true
         }

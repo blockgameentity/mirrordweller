@@ -13,8 +13,8 @@ use crate::state::State;
 use crate::toolscatalog::{self, Tool};
 use crate::ui::{self, icon_by_name, icons};
 
-/// The page is a reading column: rows stay readable on a wide window.
-const WIDTH: f32 = 760.0;
+/// The narrowest a column of tools gets.
+const COLUMN: f32 = 400.0;
 
 fn search(s: &State, k: &Kit) -> El {
     TextInput::new(&s.features.tools.catalog.query)
@@ -196,9 +196,9 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let catalog = &s.features.tools.catalog;
     let query = catalog.query.text.trim();
     let filtering = !query.is_empty();
-    let mut body = col().key("tools-column").w_full().max_w(WIDTH);
+    let mut blocks = Vec::new();
     if !filtering {
-        body = body.child(quick_section(s, k, layer));
+        blocks.push((catalog.quick.len() as f32 + 3.0, quick_section(s, k, layer)));
     }
     let mut shown = 0;
     for group in &groups::GROUPS {
@@ -222,7 +222,8 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         let rows: Vec<El> =
             tools.iter().map(|&tool| tool_row(s, k, layer, tool, Place::Group)).collect();
         let title = i18n::t(group.title.0, group.title.1);
-        body = body.child(ui::section(k, &title, rows).key(format!("tools-group-{}", group.key)));
+        let block = ui::section(k, &title, rows).key(format!("tools-group-{}", group.key));
+        blocks.push((tools.len() as f32 + 1.0, block));
     }
     let content = if filtering && shown == 0 {
         ui::empty(
@@ -240,7 +241,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .min_h(0.0)
             .px(8.0)
             .scroll(ScrollSpec::default())
-            .child(body)
+            .child(ui::flow::columns(crate::shell::page_width(s) - 16.0, COLUMN, blocks).key("tools-column"))
     };
     if s.ui.open.is_none() {
         layer.push(returned());

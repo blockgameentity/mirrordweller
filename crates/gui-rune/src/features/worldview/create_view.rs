@@ -50,8 +50,8 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     } else {
         body = normal(s, k, layer, draft, body);
     }
-    let scroll = col().key("world-create-scroll").w_full().max_h(340.0).scroll(ScrollSpec::default()).child(body);
-    let content = col().w_full().gap(10.0).px(16.0).pb(16.0).child(scroll).child(footer(s, k, draft));
+    let scroll = col().key("world-create-scroll").w_full().shrink().min_h(0.0).max_h(crate::ui::DIALOG_BODY).scroll(ScrollSpec::default()).child(body);
+    let content = col().w_full().shrink().min_h(0.0).gap(10.0).px(16.0).pb(16.0).child(scroll).child(footer(s, k, draft));
     Dialog::new("world-create", title)
         .open(true)
         .width(480.0)

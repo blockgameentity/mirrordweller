@@ -22,10 +22,6 @@ pub(super) fn warning(k: &Kit, words: impl Into<String>) -> El {
     text(words.into()).font(k.ty.small).color(k.c.danger.fg).wrap().w_full()
 }
 
-pub(super) fn heading(k: &Kit, words: impl Into<String>) -> El {
-    text(words.into()).font(k.ty.small_medium).color(k.c.text_faint).pt(8.0)
-}
-
 pub(super) fn button(
     k: &Kit,
     key: &str,
@@ -165,7 +161,7 @@ impl Frame {
             .w_full()
             .shrink()
             .min_h(0.0)
-            .max_h(560.0)
+            .max_h(crate::ui::DIALOG_BODY)
             .gap(10.0)
             .px(16.0)
             .pb(16.0)

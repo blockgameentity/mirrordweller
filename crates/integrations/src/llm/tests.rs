@@ -241,8 +241,6 @@ fn chat_request_body_omits_reasoning_when_effort_is_none() {
     let body = ChatRequestBody {
         model: "m",
         messages: &messages,
-        tools: Vec::new(),
-        tool_choice: None,
         stream: false,
         reasoning: None,
     };
@@ -256,8 +254,6 @@ fn chat_request_body_includes_reasoning_effort_verbatim() {
     let body = ChatRequestBody {
         model: "m",
         messages: &messages,
-        tools: Vec::new(),
-        tool_choice: None,
         stream: false,
         reasoning: Some(ReasoningRequest {
             effort: "medium".into(),
@@ -272,184 +268,15 @@ fn chat_request_body_omits_reasoning_when_effort_is_empty() {
     let messages: Vec<ChatMessage> = vec![ChatMessage::user("hi")];
     let options = LlmRequestOptions {
         reasoning_effort: Some(String::new()),
-        forbid_tool_calls: false,
     };
     let body = ChatRequestBody {
         model: "m",
         messages: &messages,
-        tools: Vec::new(),
-        tool_choice: None,
         stream: false,
         reasoning: reasoning_request(&options),
     };
     let json = serde_json::to_string(&body).unwrap();
     assert!(!json.contains("reasoning"));
-}
-
-#[test]
-fn streaming_chat_request_body_includes_reasoning_effort_verbatim() {
-    let messages = vec![ChatMessage::user("hi")];
-    let options = LlmRequestOptions {
-        reasoning_effort: Some("xhigh".into()),
-        forbid_tool_calls: false,
-    };
-    let body = ChatRequestBody {
-        model: "m",
-        messages: &messages,
-        tools: Vec::new(),
-        tool_choice: None,
-        stream: true,
-        reasoning: reasoning_request(&options),
-    };
-
-    let json = serde_json::to_value(body).unwrap();
-    assert_eq!(json["stream"], true);
-    assert_eq!(json["reasoning"]["effort"], "xhigh");
-}
-
-#[test]
-fn streaming_reasoning_details_are_accumulated_in_response_order() {
-    let mut state = ChatStreamState::default();
-    let mut on_text = |_: &str| {};
-
-    apply_chat_stream_line(
-        r#"data: {"choices":[{"delta":{"reasoning_details":[{"type":"reasoning.summary","summary":"Checking context","id":"summary-1","format":"anthropic-claude-v1","index":0}]}}]}"#,
-        &mut on_text,
-        &mut state,
-    );
-    apply_chat_stream_line(
-        r#"data: {"choices":[{"delta":{"reasoning_details":[{"type":"reasoning.encrypted","data":"opaque-data","id":"encrypted-1","format":"anthropic-claude-v1","index":1}]}}]}"#,
-        &mut on_text,
-        &mut state,
-    );
-
-    assert_eq!(
-        state.reasoning_details,
-        vec![
-            serde_json::json!({
-                "type": "reasoning.summary",
-                "summary": "Checking context",
-                "id": "summary-1",
-                "format": "anthropic-claude-v1",
-                "index": 0
-            }),
-            serde_json::json!({
-                "type": "reasoning.encrypted",
-                "data": "opaque-data",
-                "id": "encrypted-1",
-                "format": "anthropic-claude-v1",
-                "index": 1
-            }),
-        ]
-    );
-}
-
-#[test]
-fn streaming_tool_call_without_index_preserves_extra_content_and_stop_completion() {
-    let mut state = ChatStreamState::default();
-    let mut on_text = |_: &str| {};
-
-    apply_chat_stream_line(
-        r#"data: {"choices":[{"delta":{"tool_calls":[{"extra_content":{"google":{"thought_signature":"EvcCCvQ..."}},"function":{"arguments":"{}","name":"get_best_time"},"id":"call_116065","type":"function"}]},"index":0}]}"#,
-        &mut on_text,
-        &mut state,
-    );
-    apply_chat_stream_line(
-        r#"data: {"choices":[{"delta":{"role":"assistant"},"finish_reason":"stop","index":0}]}"#,
-        &mut on_text,
-        &mut state,
-    );
-
-    assert_eq!(state.finish_reason.as_deref(), Some("stop"));
-    assert_eq!(state.tool_acc.len(), 1);
-    assert_eq!(state.tool_acc[0].id, "call_116065");
-    assert_eq!(
-        state.tool_acc[0].extra_content,
-        Some(serde_json::json!({
-            "google": { "thought_signature": "EvcCCvQ..." }
-        }))
-    );
-}
-
-#[test]
-fn streaming_tool_calls_without_indexes_are_grouped_by_id() {
-    let mut state = ChatStreamState::default();
-    let mut on_text = |_: &str| {};
-
-    for (id, name) in [("call_1", "first"), ("call_2", "second")] {
-        apply_chat_stream_line(
-            &format!(
-                r#"data: {{"choices":[{{"delta":{{"tool_calls":[{{"function":{{"arguments":"{{}}","name":"{name}"}},"id":"{id}","type":"function"}}]}},"index":0}}]}}"#
-            ),
-            &mut on_text,
-            &mut state,
-        );
-    }
-
-    assert_eq!(state.tool_acc.len(), 2);
-    assert_eq!(state.tool_acc[0].id, "call_1");
-    assert_eq!(state.tool_acc[1].id, "call_2");
-    assert_eq!(state.tool_acc[0].name_fragments, ["first"]);
-    assert_eq!(state.tool_acc[1].name_fragments, ["second"]);
-}
-
-#[test]
-fn streaming_tool_call_fragments_without_index_or_id_continue_the_latest_call() {
-    let mut state = ChatStreamState::default();
-    let mut on_text = |_: &str| {};
-
-    for line in [
-        r#"data: {"choices":[{"delta":{"tool_calls":[{"id":"call_1","function":{"name":"first","arguments":"{}"}}]}}]}"#,
-        r#"data: {"choices":[{"delta":{"tool_calls":[{"id":"call_2","function":{"name":"second","arguments":"{\"limit\":"}}]}}]}"#,
-        r#"data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"5}"}}]}}]}"#,
-    ] {
-        apply_chat_stream_line(line, &mut on_text, &mut state);
-    }
-
-    assert_eq!(state.tool_acc.len(), 2);
-    assert_eq!(state.tool_acc[0].argument_fragments, ["{}"]);
-    assert_eq!(state.tool_acc[1].argument_fragments, ["{\"limit\":", "5}"]);
-}
-
-#[test]
-fn assistant_tool_call_message_resends_reasoning_details_unchanged() {
-    let reasoning_details = vec![serde_json::json!({
-        "type": "reasoning.text",
-        "text": "Need current social data",
-        "signature": "signed-value",
-        "id": "reasoning-1",
-        "format": "anthropic-claude-v1",
-        "index": 0
-    })];
-    let message = AssistantTurn {
-        content: String::new(),
-        tool_calls: vec![ToolCall {
-            id: "call-1".into(),
-            kind: "function".into(),
-            function: FunctionCall {
-                name: "get_summary".into(),
-                arguments: "{}".into(),
-            },
-            extra_content: Some(serde_json::json!({
-                "google": { "thought_signature": "EvcCCvQ..." }
-            })),
-        }],
-        reasoning_details: reasoning_details.clone(),
-        finish_reason: Some("tool_calls".into()),
-    }
-    .into_message();
-
-    let json = serde_json::to_value(message).unwrap();
-    assert_eq!(json["reasoning_details"], Value::Array(reasoning_details));
-    assert_eq!(json["tool_calls"][0]["id"], "call-1");
-    assert_eq!(
-        json["tool_calls"][0]["extra_content"]["google"]["thought_signature"],
-        "EvcCCvQ..."
-    );
-    assert!(serde_json::to_value(ChatMessage::user("hi"))
-        .unwrap()
-        .get("reasoning_details")
-        .is_none());
 }
 
 #[tokio::test]
@@ -516,142 +343,6 @@ fn chat_completion_response_rejects_missing_content() {
     ));
 }
 
-#[test]
-fn drain_complete_lines_reassembles_multibyte_split_across_chunks() {
-    let full = "data: 你好👋\n".as_bytes().to_vec();
-    let mut buffer = Vec::new();
-
-    // First chunk ends partway through the first multibyte character.
-    buffer.extend_from_slice(&full[..8]);
-    let mut lines = Vec::new();
-    drain_complete_lines(&mut buffer, |line| lines.push(line.to_string()));
-    assert!(lines.is_empty());
-
-    buffer.extend_from_slice(&full[8..]);
-    drain_complete_lines(&mut buffer, |line| lines.push(line.to_string()));
-    assert_eq!(lines, vec!["data: 你好👋\n".to_string()]);
-    assert!(!lines[0].contains('\u{FFFD}'));
-    assert!(buffer.is_empty());
-}
-
-#[test]
-fn drain_complete_lines_keeps_trailing_partial_line_buffered() {
-    let mut buffer = b"data: a\ndata: b".to_vec();
-    let mut lines = Vec::new();
-    drain_complete_lines(&mut buffer, |line| lines.push(line.to_string()));
-    assert_eq!(lines, vec!["data: a\n"]);
-    assert_eq!(buffer, b"data: b");
-}
-
-#[test]
-fn takes_final_stream_line_without_a_trailing_newline() {
-    let mut buffer = b"data: final".to_vec();
-
-    assert_eq!(
-        take_remaining_line(&mut buffer).as_deref(),
-        Some("data: final")
-    );
-    assert!(buffer.is_empty());
-}
-
-#[test]
-fn repeated_cumulative_tool_names_are_idempotent() {
-    assert_eq!(
-        assemble_tool_name(
-            &[
-                "get_best_time_to_play".into(),
-                "get_best_time_to_play".into()
-            ],
-            &["get_best_time_to_play"]
-        ),
-        "get_best_time_to_play"
-    );
-}
-
-#[test]
-fn fragmented_tool_names_still_append_deltas() {
-    assert_eq!(
-        assemble_tool_name(
-            &["get_best_".into(), "time_to_play".into()],
-            &["get_best_time_to_play"]
-        ),
-        "get_best_time_to_play"
-    );
-}
-
-#[test]
-fn valid_repeated_name_fragments_are_not_deduplicated() {
-    assert_eq!(
-        assemble_tool_name(&["foo".into(), "foo".into()], &["foofoo"]),
-        "foofoo"
-    );
-}
-
-#[test]
-fn tool_arguments_accept_delta_and_cumulative_streams() {
-    assert_eq!(
-        assemble_tool_arguments(&["{\"limit\":".into(), "10}".into()]),
-        r#"{"limit":10}"#
-    );
-    assert_eq!(
-        assemble_tool_arguments(&[r#"{"limit":10}"#.into(), r#"{"limit":10}"#.into()]),
-        r#"{"limit":10}"#
-    );
-    assert_eq!(
-        assemble_tool_arguments(&[r#"{"limit":"#.into(), r#"{"limit":10}"#.into()]),
-        r#"{"limit":10}"#
-    );
-    assert_eq!(
-        assemble_tool_arguments(&["{}".into(), r#"{"limit":"#.into(), "10}".into()]),
-        r#"{}{"limit":10}"#
-    );
-}
-
-#[tokio::test]
-async fn streamed_answers_outlasting_the_timeout_arrive_complete_while_chunks_keep_flowing() {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
-    let server = tokio::spawn(async move {
-        let (mut stream, _) = listener.accept().await.unwrap();
-        let mut request = Vec::new();
-        let mut chunk = [0_u8; 4096];
-        while !request.windows(4).any(|window| window == b"\r\n\r\n") {
-            let read = stream.read(&mut chunk).await.unwrap();
-            request.extend_from_slice(&chunk[..read]);
-        }
-        stream
-            .write_all(
-                b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n",
-            )
-            .await
-            .unwrap();
-        for piece in ["a", "b", "c", "d", "e", "f"] {
-            tokio::time::sleep(Duration::from_millis(150)).await;
-            let line =
-                format!("data: {{\"choices\":[{{\"delta\":{{\"content\":\"{piece}\"}}}}]}}\n\n");
-            if stream.write_all(line.as_bytes()).await.is_err() {
-                return;
-            }
-        }
-        let _ = stream.write_all(b"data: [DONE]\n\n").await;
-    });
-    let client =
-        LlmClient::with_timeout(base_url, "", "model", None, Duration::from_millis(500)).unwrap();
-
-    let turn = client
-        .stream_chat(
-            &[ChatMessage::user("hi")],
-            &[],
-            &LlmRequestOptions::default(),
-            |_| {},
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(turn.content, "abcdef");
-    server.await.unwrap();
-}
-
 #[tokio::test]
 async fn non_streaming_completions_still_stop_at_the_overall_timeout() {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -688,33 +379,7 @@ async fn non_streaming_completions_still_stop_at_the_overall_timeout() {
     assert!(started.elapsed() < Duration::from_secs(2));
 }
 
-#[test]
-fn stream_lines_record_finish_reason_done_and_in_band_errors() {
-    let mut state = ChatStreamState::default();
-    let mut on_text = |_: &str| {};
-
-    apply_chat_stream_line(
-        r#"data: {"choices":[{"delta":{"content":"partial"},"finish_reason":"length"}]}"#,
-        &mut on_text,
-        &mut state,
-    );
-    apply_chat_stream_line("data: [DONE]", &mut on_text, &mut state);
-    assert_eq!(state.finish_reason.as_deref(), Some("length"));
-    assert!(state.done);
-    assert!(state.error.is_none());
-
-    apply_chat_stream_line(
-        r#"data: {"error":{"message":"upstream overloaded","code":502}}"#,
-        &mut on_text,
-        &mut state,
-    );
-    assert!(matches!(
-        state.error,
-        Some(LlmError::Api { status: 502, ref message }) if message == "upstream overloaded"
-    ));
-}
-
-const SSE_STOP: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+const ANSWER: &str = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}";
 
 fn json_error_response(status_line: &str, extra_headers: &str, body: &str) -> String {
     format!(
@@ -751,15 +416,10 @@ async fn serve_scripted(responses: Vec<String>) -> (String, Arc<AtomicUsize>) {
     (base_url, hits)
 }
 
-async fn stream_once(base_url: String) -> Result<AssistantTurn, LlmError> {
-    let client = LlmClient::new(base_url, "", "model", None).unwrap();
-    client
-        .stream_chat(
-            &[ChatMessage::user("hi")],
-            &[],
-            &LlmRequestOptions::default(),
-            |_| {},
-        )
+async fn ask_once(base_url: String) -> Result<String, LlmError> {
+    LlmClient::new(base_url, "", "model", None)
+        .unwrap()
+        .complete_chat(&[ChatMessage::user("hi")], &LlmRequestOptions::default())
         .await
 }
 
@@ -772,93 +432,23 @@ async fn rate_limited_requests_retry_after_the_server_delay() {
             r#"{"error":{"message":"rate limited"}}"#,
         ),
         json_error_response("503 Service Unavailable", "retry-after-ms: 10\r\n", "{}"),
-        SSE_STOP.into(),
+        ANSWER.into(),
     ])
     .await;
 
-    let turn = stream_once(base_url).await.unwrap();
+    let answer = ask_once(base_url).await.unwrap();
 
-    assert_eq!(turn.content, "ok");
-    assert!(!turn.truncated());
+    assert_eq!(answer, "ok");
     assert_eq!(hits.load(Ordering::SeqCst), 3);
-}
-
-async fn stream_and_capture_body(tools: &[ToolDefinition], options: &LlmRequestOptions) -> Value {
-    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
-    let base_url = format!("http://{}/v1", listener.local_addr().unwrap());
-    let server = tokio::spawn(async move {
-        let (mut stream, _) = listener.accept().await.unwrap();
-        let mut request = Vec::new();
-        let mut chunk = [0_u8; 4096];
-        let body_start = loop {
-            let read = stream.read(&mut chunk).await.unwrap();
-            request.extend_from_slice(&chunk[..read]);
-            if let Some(end) = request.windows(4).position(|window| window == b"\r\n\r\n") {
-                break end + 4;
-            }
-        };
-        let headers = String::from_utf8_lossy(&request[..body_start]).to_ascii_lowercase();
-        let length: usize = headers
-            .lines()
-            .find_map(|line| line.strip_prefix("content-length:"))
-            .unwrap()
-            .trim()
-            .parse()
-            .unwrap();
-        while request.len() < body_start + length {
-            let read = stream.read(&mut chunk).await.unwrap();
-            request.extend_from_slice(&chunk[..read]);
-        }
-        stream.write_all(SSE_STOP.as_bytes()).await.unwrap();
-        let _ = stream.shutdown().await;
-        serde_json::from_slice::<Value>(&request[body_start..body_start + length]).unwrap()
-    });
-
-    LlmClient::new(base_url, "", "model", None)
-        .unwrap()
-        .stream_chat(&[ChatMessage::user("hi")], tools, options, |_| {})
-        .await
-        .unwrap();
-    server.await.unwrap()
-}
-
-#[tokio::test]
-async fn forbidding_tool_calls_keeps_tools_declared_with_tool_choice_none() {
-    let tools = [ToolDefinition {
-        name: "search".into(),
-        description: "search".into(),
-        parameters: serde_json::json!({ "type": "object" }),
-    }];
-
-    let allowed = stream_and_capture_body(&tools, &LlmRequestOptions::default()).await;
-    assert!(allowed.get("tool_choice").is_none());
-
-    let forbidden = stream_and_capture_body(
-        &tools,
-        &LlmRequestOptions {
-            forbid_tool_calls: true,
-            ..LlmRequestOptions::default()
-        },
-    )
-    .await;
-    assert_eq!(forbidden["tool_choice"], "none");
-    assert_eq!(forbidden["tools"][0]["function"]["name"], "search");
-}
-
-#[tokio::test]
-async fn streaming_without_tools_omits_tool_choice() {
-    let body = stream_and_capture_body(&[], &LlmRequestOptions::default()).await;
-    assert!(body.get("tool_choice").is_none());
-    assert!(body.get("tools").is_none());
 }
 
 #[tokio::test]
 async fn connections_dropped_before_the_response_are_retried() {
-    let (base_url, hits) = serve_scripted(vec![String::new(), SSE_STOP.into()]).await;
+    let (base_url, hits) = serve_scripted(vec![String::new(), ANSWER.into()]).await;
 
-    let turn = stream_once(base_url).await.unwrap();
+    let answer = ask_once(base_url).await.unwrap();
 
-    assert_eq!(turn.content, "ok");
+    assert_eq!(answer, "ok");
     assert_eq!(hits.load(Ordering::SeqCst), 2);
 }
 
@@ -875,7 +465,7 @@ async fn exhausted_quota_and_client_errors_are_not_retried() {
     ] {
         let (base_url, hits) = serve_scripted(vec![response]).await;
 
-        let result = stream_once(base_url).await;
+        let result = ask_once(base_url).await;
 
         assert!(matches!(result, Err(LlmError::Api { .. })));
         assert_eq!(hits.load(Ordering::SeqCst), 1);
@@ -891,52 +481,8 @@ async fn retries_stop_after_the_attempt_limit() {
     )])
     .await;
 
-    let result = stream_once(base_url).await;
+    let result = ask_once(base_url).await;
 
     assert!(matches!(result, Err(LlmError::Api { status: 502, .. })));
     assert_eq!(hits.load(Ordering::SeqCst), MAX_RETRIES as usize + 1);
-}
-
-#[tokio::test]
-async fn streams_that_end_without_finishing_are_errors() {
-    let (base_url, _) = serve_scripted(vec![
-        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {\"choices\":[{\"delta\":{\"content\":\"half\"}}]}\n\n".into(),
-    ])
-    .await;
-
-    let result = stream_once(base_url).await;
-
-    assert!(matches!(
-        result,
-        Err(LlmError::Api { status: 200, ref message }) if message.contains("ended before")
-    ));
-}
-
-#[tokio::test]
-async fn in_band_stream_errors_surface_instead_of_an_empty_answer() {
-    let (base_url, hits) = serve_scripted(vec![
-        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {\"error\":{\"message\":\"provider failed\",\"code\":502}}\n\ndata: [DONE]\n\n".into(),
-    ])
-    .await;
-
-    let result = stream_once(base_url).await;
-
-    assert!(matches!(
-        result,
-        Err(LlmError::Api { status: 502, ref message }) if message == "provider failed"
-    ));
-    assert_eq!(hits.load(Ordering::SeqCst), 1);
-}
-
-#[tokio::test]
-async fn length_finish_reason_marks_the_turn_truncated() {
-    let (base_url, _) = serve_scripted(vec![
-        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\ndata: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":{\"name\":\"get_summary\",\"arguments\":\"{\\\"limit\\\": 1\"}}]},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n".into(),
-    ])
-    .await;
-
-    let turn = stream_once(base_url).await.unwrap();
-
-    assert!(turn.truncated());
-    assert_eq!(turn.tool_calls.len(), 1);
 }

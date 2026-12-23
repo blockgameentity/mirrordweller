@@ -2,13 +2,10 @@
 //! the translation does not fit.
 
 use vrcx_0_application::discovery::{
-    complete_translation, DefaultTranslationModelFuture, OpenAiTranslationFuture,
-    OpenAiTranslationPort, OpenAiTranslationRequest, TranslationCompletionError,
-    TranslationModelRef, TranslationOverrides, TranslationProvider, TranslationTranslateInput,
+    complete_translation, TranslationCompletionError, TranslationOverrides, TranslationProvider, TranslationTranslateInput,
 };
-use vrcx_0_assistant::LlmTranslateInput;
 
-use crate::backend::Host;
+use crate::features::translate::Port;
 use crate::i18n;
 use crate::state::State as AppState;
 
@@ -51,47 +48,6 @@ pub(super) fn prepare(s: &mut AppState, generation: u64) {
             state.target = if known { stored.to_owned() } else { "en".to_owned() };
         },
     );
-}
-
-struct Port<'a>(&'a Host);
-
-impl OpenAiTranslationPort for Port<'_> {
-    type Error = String;
-
-    fn resolve_default_model(&self) -> DefaultTranslationModelFuture<'_, String> {
-        Box::pin(async {
-            let selection = self
-                .0
-                .assistant()
-                .await?
-                .runtime_status()
-                .map_err(|error| error.to_string())?
-                .last_selection;
-            Ok(selection
-                .endpoint_id
-                .zip(selection.model)
-                .filter(|(endpoint, model)| !endpoint.trim().is_empty() && !model.trim().is_empty())
-                .map(|(endpoint_id, model)| TranslationModelRef { endpoint_id, model }))
-        })
-    }
-
-    fn translate(&self, request: OpenAiTranslationRequest) -> OpenAiTranslationFuture<'_, String> {
-        Box::pin(async move {
-            self.0
-                .assistant()
-                .await?
-                .translate(LlmTranslateInput {
-                    endpoint_id: request.endpoint_id,
-                    model: request.model,
-                    prompt: request.prompt,
-                    target_lang: request.target_language,
-                    text: request.text,
-                    reasoning_effort: request.reasoning_effort,
-                })
-                .await
-                .map_err(|error| error.to_string())
-        })
-    }
 }
 
 pub(super) fn set_target(s: &mut AppState, generation: u64, target: &str) {

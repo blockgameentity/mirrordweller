@@ -117,7 +117,7 @@ fn entry(s: &State, k: &Kit, layer: &mut Vec<El>, series: &[&Value]) -> El {
         .child(note(k, &when));
     let description = str_of(event, "description");
     if !description.is_empty() {
-        words = words.child(super::widgets::expandable(s, k, &format!("event:{key}"), description, 2));
+        words = words.child(super::widgets::expandable(s, k, &format!("event:{key}"), description, 2, Vec::new()));
     }
     words = words.child(note(k, &details(event)));
     let mut body = col().key(format!("event-{key}")).w_full().py(8.0).gap(4.0).child(
@@ -194,33 +194,34 @@ pub fn summary(s: &State, k: &Kit) -> El {
     let mut body = col().w_full().gap(2.0);
     for event in upcoming.into_iter().chain(past).take(3) {
         let id = model::id(event).to_owned();
-        let line = format!("{} · {}", model::range(event, true), title_of(event));
+        let (when, title) = (model::range(event, true), title_of(event));
         let open = row()
             .key(format!("event-summary-{id}"))
             .role("button")
-            .label(line.clone())
-            .w_full()
-            .h(32.0)
+            .label(format!("{title}, {when}"))
+            .h(28.0)
+            // Its words line up with the heading; the room around them shows under the pointer.
             .px(8.0)
+            .mx(-8.0)
+            .gap(12.0)
             .items_center()
             .radius(8.0)
             .hover_fill(k.c.hover)
             .on_press_tx(|s: &mut State, tx| load::show(s, Tab::Events, tx))
-            .child(text(line).font(k.ty.small).color(k.c.text_base).grow(1.0).w(0.0).truncate());
+            .child(text(title).font(k.ty.small_medium).color(k.c.text_base).grow(1.0).w(0.0).truncate())
+            .child(text(when).font(k.ty.small).color(k.c.text_muted));
         body = body.child(open);
     }
     body
 }
 
 fn section(s: &State, k: &Kit, layer: &mut Vec<El>, title: &str, series: Vec<Vec<&Value>>, empty: &str) -> El {
-    let mut body = col().w_full().gap(4.0).child(caption(k, title));
+    let body = col().w_full().gap(4.0).child(caption(k, title));
     if series.is_empty() {
         return body.child(note(k, empty));
     }
-    for events in series {
-        body = body.child(entry(s, k, layer, &events));
-    }
-    body
+    let cells = series.iter().map(|events| entry(s, k, layer, events)).collect();
+    body.child(crate::ui::flow::spread(s, 420.0, cells))
 }
 
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {

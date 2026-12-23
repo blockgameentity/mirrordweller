@@ -21,7 +21,7 @@ use crate::social_baseline::service::{
 };
 
 use super::state::{
-    ActiveRealtimeContext, FriendOwnerGuard, QueuedFriendBaseline, ReconnectBackfillCheck,
+    ActiveRealtimeContext, FriendOwnerGuard, QueuedFriendBaseline,
     ScopedFriendLogMutation,
 };
 use super::RealtimeHostRuntime;
@@ -43,17 +43,13 @@ impl RealtimeHostRuntime {
     ) {
         let FriendBaselineEffects {
             result,
-            reconnected,
             delta,
             schedules,
-            mut presence_feed_entries,
+            presence_feed_entries,
             joining_feed_entries,
             profile_refetch_user_ids,
             location_time_snapshot,
         } = effects;
-        if reconnected && self.reconnect_left_to_backfill() {
-            presence_feed_entries.clear();
-        }
         if let Some(snapshot) = snapshot {
             add_roster_delta(&mut projection, snapshot, &delta);
         }
@@ -91,22 +87,6 @@ impl RealtimeHostRuntime {
         self.persisted_friend_numbers(user_id)
             .map(|numbers| self.friends.apply_friend_numbers(&numbers))
             .unwrap_or_default()
-    }
-
-    pub fn set_reconnect_backfill_check(&self, check: ReconnectBackfillCheck) {
-        *self
-            .reconnect_backfill_check
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(check);
-    }
-
-    fn reconnect_left_to_backfill(&self) -> bool {
-        let check = self
-            .reconnect_backfill_check
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .clone();
-        check.is_some_and(|check| check())
     }
 
     pub fn capture_friend_baseline_watermark(&self) -> Result<FriendBaselineCausalWatermark> {

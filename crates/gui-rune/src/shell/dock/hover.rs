@@ -18,6 +18,11 @@ const CLOSE_DELAY: Duration = Duration::from_millis(200);
 
 /// The pointer entered or left a friend's row.
 pub fn change(s: &mut State, id: &str, key: &str, over: bool) {
+    crate::shell::hovered(s, Entity::User, id, over);
+    // Their profile is open beside it, and says all of this already.
+    if over && s.dialog.active.as_ref().is_some_and(|it| it.entity_id == id) {
+        return;
+    }
     let (seq, open) = slice::edit(s, |sh| {
         sh.hover_seq += 1;
         let seq = sh.hover_seq;
@@ -32,6 +37,14 @@ pub fn change(s: &mut State, id: &str, key: &str, over: bool) {
     if !over || !open {
         later(s, seq, over);
     }
+}
+
+/// What the card was about has been opened: the card would only cover it.
+pub fn dismiss(s: &mut State) {
+    slice::edit(s, |sh| {
+        sh.hover_seq += 1;
+        sh.hover = None;
+    });
 }
 
 fn later(s: &mut State, seq: u64, open: bool) {
@@ -110,7 +123,7 @@ fn load(s: &mut State, id: &str) {
             };
             super::looks::want_worn(s, &card.profile);
             if let Some(friend) = s.store.roster.friends.get(&key) {
-                let worn = Value::Object(friend.extra.clone());
+                let worn = Value::Object((*friend.extra).clone());
                 super::looks::want_worn(s, &worn);
             }
             slice::edit(s, |sh| sh.profiles.insert(key, card));

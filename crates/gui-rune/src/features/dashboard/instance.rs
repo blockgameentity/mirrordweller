@@ -150,7 +150,7 @@ fn player(s: &State, k: &Kit, player: &Player, columns: &[String], key: &str, no
         out = out.child(platform(k, friend.map_or("", |f| f.platform.as_str())));
     }
     if has("language") {
-        let record = friend.map(|f| Value::Object(f.extra.clone()));
+        let record = friend.map(|f| Value::Object((*f.extra).clone()));
         let languages = crate::trust::profile_language_rows(record.as_ref());
         let shown = &languages[..languages.len().min(2)];
         out = out.child(crate::features::people::list::language::badges(k, shown).w(56.0));

@@ -40,8 +40,12 @@ pub(super) fn clear(s: &mut State) {
     set_types(s, Vec::new());
 }
 
+/// The width from which everything shares a line.
+const ONE_LINE: f32 = 1200.0;
+
 pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
     let inbox = &s.features.inbox;
+    let wide = crate::shell::page_width(s) >= ONE_LINE;
     let count = |quick| all.iter().filter(|n| quick_match(**n, quick, s.store.me(), now)).count();
     let labels = [
         i18n::display("view.notification.feed.all"),
@@ -76,7 +80,8 @@ pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
             .on_edit(|s: &mut State| &mut s.features.inbox.query)
             .build(k)
             .key("search")
-            .grow(1.0),
+            .grow(1.0)
+            .max_w(if wide { 360.0 } else { f32::INFINITY }),
     ];
     if filtered(s) {
         under.push(
@@ -89,7 +94,7 @@ pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
         );
     }
     let views = [i18n::display("dialog.user.mutual_friends.view.list"), i18n::display("view.feed.modes.table")];
-    under.push(
+    let view =
         SegmentedControl::new(&views, Some(usize::from(inbox.table)))
             .label(i18n::display("view.feed.toolbar.view_label"))
             .fit()
@@ -98,11 +103,10 @@ pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
                 save(s, "VRCX_notificationView", if i == 1 { "table" } else { "list" }.to_owned());
             })
             .build(k)
-            .key("view"),
-    );
-    top.push(rune::spacer());
+            .key("view");
+    let mut tools = Vec::new();
     let refresh = i18n::display("view.notification.refresh_tooltip");
-    top.push(
+    tools.push(
         IconButton::new(&icons::REFRESH_CW)
             .variant(IconButtonVariant::GhostMuted)
             .label(refresh.clone())
@@ -113,12 +117,12 @@ pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
     );
     match inbox.progress {
         Some((done, total)) => {
-            top.push(Spinner::new().build(k));
-            top.push(text(format!("{done} / {total}")).font(k.ty.small).color(k.c.text_muted));
+            tools.push(Spinner::new().build(k));
+            tools.push(text(format!("{done} / {total}")).font(k.ty.small).color(k.c.text_muted));
         }
         None => {
             let label = i18n::display("side_panel.notification_center.mark_all_read");
-            top.push(
+            tools.push(
                 IconButton::new(&icons::CHECK_CHECK)
                     .variant(IconButtonVariant::GhostMuted)
                     .label(label.clone())
@@ -130,8 +134,16 @@ pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
             );
         }
     }
-    let mut bar = col().w_full().child(ui::filter_bar(top).pb(6.0));
-    bar = bar.child(ui::filter_bar(under).key("filter-bar-under"));
+    if wide {
+        top.append(&mut under);
+        top.extend([rune::spacer(), view]);
+        top.append(&mut tools);
+    } else {
+        top.push(rune::spacer());
+        top.append(&mut tools);
+        under.push(view);
+    }
+    let mut bar = col().w_full().child(ui::filter_bars(wide, top, under));
     if let Some((done, total)) = inbox.progress {
         let part = |share: usize| el().h(2.0).w(0.0).grow(share as f32);
         bar = bar.child(

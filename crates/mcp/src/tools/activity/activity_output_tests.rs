@@ -271,7 +271,6 @@ fn test_server_with_game_context(
         )),
         favorite_mutations,
         tasks,
-        caller: crate::runtime::McpCaller::ExternalServer,
     };
     Ok((dir, VrcxMcpServer::new(runtime), db))
 }

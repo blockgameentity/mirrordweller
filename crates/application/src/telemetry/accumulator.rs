@@ -32,14 +32,12 @@ pub struct TelemetryAccumulator {
     dialog_tabs: HashMap<(String, String), DialogTabUsage>,
     long_frames: HashMap<(String, Option<String>), SlowDurationUsage>,
     slow_commands: HashMap<String, SlowDurationUsage>,
-    assistant: AssistantHealthAccumulator,
     client_errors: DetailAccumulator,
     revision: u64,
     routes_sent_revision: u64,
     tools_sent_revision: u64,
     dialog_tabs_sent_revision: u64,
     performance_sent_revision: u64,
-    assistant_sent_revision: u64,
     client_errors_revision: u64,
     client_errors_sent_revision: u64,
 }
@@ -75,12 +73,6 @@ struct SlowDurationUsage {
 }
 
 #[derive(Default)]
-struct AssistantHealthAccumulator {
-    details: DetailAccumulator,
-    revision: u64,
-}
-
-#[derive(Default)]
 struct DetailAccumulator {
     details: HashMap<String, TelemetryErrorDetail>,
 }
@@ -103,11 +95,6 @@ pub(super) struct DialogTabSnapshot {
 pub(super) struct PerformanceSnapshot {
     pub frames: Vec<LongFrameEntry>,
     pub commands: Vec<SlowCommandEntry>,
-    pub revision: u64,
-}
-
-pub(super) struct AssistantHealthSnapshot {
-    pub details: Vec<TelemetryErrorDetail>,
     pub revision: u64,
 }
 
@@ -142,42 +129,6 @@ impl TelemetryAccumulator {
                 name,
                 summary,
             } => self.record_route_error(error_class, name, summary),
-            TelemetryClientEvent::AssistantToolError { source, summary } => {
-                if !should_record_assistant_tool_detail(summary.as_deref()) {
-                    return;
-                }
-                self.assistant.details.record(build_error_detail(
-                    "tool_error",
-                    source.as_deref(),
-                    None,
-                    None,
-                    summary.as_deref(),
-                    None,
-                ));
-                let revision = self.advance_revision();
-                self.assistant.revision = revision;
-            }
-            TelemetryClientEvent::AssistantTurnError { code, summary } => {
-                if code == "cancelled" {
-                    return;
-                }
-                if !should_record_assistant_turn_detail(&code, summary.as_deref()) {
-                    return;
-                }
-                let summary = summary
-                    .as_deref()
-                    .map(|summary| llm_transport_error_category(&code, summary).unwrap_or(summary));
-                self.assistant.details.record(build_error_detail(
-                    "turn_error",
-                    None,
-                    Some(code.as_str()),
-                    None,
-                    summary,
-                    None,
-                ));
-                let revision = self.advance_revision();
-                self.assistant.revision = revision;
-            }
         }
     }
 
@@ -242,10 +193,6 @@ impl TelemetryAccumulator {
             .collect::<Vec<_>>();
         entries.sort_by(|left, right| left.tool.cmp(&right.tool));
         entries
-    }
-
-    pub fn assistant_error_details(&self) -> Option<Vec<TelemetryErrorDetail>> {
-        self.assistant.details.serialize()
     }
 
     pub fn client_error_entries(&self) -> Vec<TelemetryErrorDetail> {
@@ -353,21 +300,6 @@ impl TelemetryAccumulator {
 
     pub(super) fn mark_performance_sent(&mut self, revision: u64) {
         self.performance_sent_revision = self.performance_sent_revision.max(revision);
-    }
-
-    pub(super) fn assistant_health_snapshot(&self) -> Option<AssistantHealthSnapshot> {
-        if self.assistant.revision <= self.assistant_sent_revision {
-            return None;
-        }
-        self.assistant_error_details()
-            .map(|details| AssistantHealthSnapshot {
-                details,
-                revision: self.assistant.revision,
-            })
-    }
-
-    pub(super) fn mark_assistant_health_sent(&mut self, revision: u64) {
-        self.assistant_sent_revision = self.assistant_sent_revision.max(revision);
     }
 
     pub(super) fn client_error_snapshot(&self) -> Option<ClientErrorSnapshot> {
@@ -712,48 +644,6 @@ fn increment(value: u32) -> u32 {
     value.saturating_add(1).min(MAX_COUNT)
 }
 
-fn should_record_assistant_tool_detail(summary: Option<&str>) -> bool {
-    !matches!(
-        assistant_result_category(summary),
-        Some("not_found" | "precondition" | "<id>")
-    )
-}
-
-fn assistant_result_category(summary: Option<&str>) -> Option<&str> {
-    summary?
-        .split("; ")
-        .find_map(|part| part.strip_prefix("result="))
-}
-
-fn should_record_assistant_turn_detail(code: &str, summary: Option<&str>) -> bool {
-    code != "llm" || !is_llm_http_error_summary(summary)
-}
-
-fn llm_transport_error_category<'a>(code: &str, summary: &'a str) -> Option<&'a str> {
-    const PREFIX: &str = "LLM transport error";
-    if code != "llm" || !summary.starts_with(PREFIX) {
-        return None;
-    }
-    let kind_len = summary[PREFIX.len()..]
-        .strip_prefix(": ")
-        .and_then(|detail| detail.split_once(": "))
-        .map(|(kind, _)| kind)
-        .filter(|kind| !kind.is_empty() && kind.chars().all(|ch| ch.is_ascii_lowercase()))
-        .map_or(0, |kind| ": ".len() + kind.len());
-    Some(&summary[..PREFIX.len() + kind_len])
-}
-
-fn is_llm_http_error_summary(summary: Option<&str>) -> bool {
-    let Some(status) = summary
-        .and_then(|value| value.strip_prefix("LLM API error ("))
-        .and_then(|value| value.strip_suffix(')'))
-        .and_then(|value| value.parse::<u16>().ok())
-    else {
-        return false;
-    };
-    (400..=599).contains(&status)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1009,50 +899,22 @@ mod tests {
     }
 
     #[test]
-    fn llm_transport_turn_errors_keep_only_the_error_kind() {
-        let mut acc = TelemetryAccumulator::default();
-        for summary in [
-            "LLM transport error: connect: error sending request for url (https://llm.corp.internal/v1/chat): client error (Connect): invalid peer certificate: certificate not valid for name \"llm.corp.internal\"; certificate is only valid for DnsName(\"proxy.corp.internal\")",
-            "LLM transport error: error decoding response body from 10.0.0.5",
-        ] {
-            acc.record(TelemetryClientEvent::AssistantTurnError {
-                code: "llm".into(),
-                summary: Some(summary.into()),
-            });
-        }
-
-        let snapshot = acc
-            .assistant_health_snapshot()
-            .expect("assistant health should be dirty");
-        let summaries = snapshot
-            .details
-            .into_iter()
-            .filter_map(|detail| detail.summary)
-            .collect::<Vec<_>>();
-        assert_eq!(
-            summaries,
-            vec!["LLM transport error", "LLM transport error: connect"]
-        );
-    }
-
-    #[test]
     fn collector_snapshot_remains_dirty_until_acknowledged() {
         let mut acc = TelemetryAccumulator::default();
-        acc.record(TelemetryClientEvent::AssistantTurnError {
-            code: "provider_error".into(),
-            summary: Some("request failed".into()),
+        acc.record(TelemetryClientEvent::ToolOpen {
+            tool: "gallery".into(),
         });
 
         let first = acc
-            .assistant_health_snapshot()
-            .expect("assistant health should be dirty");
+            .tool_snapshot()
+            .expect("tool usage should be dirty");
         let retry = acc
-            .assistant_health_snapshot()
+            .tool_snapshot()
             .expect("failed send must remain dirty");
         assert_eq!(retry.revision, first.revision);
-        assert_eq!(retry.details.len(), first.details.len());
+        assert_eq!(retry.entries.len(), first.entries.len());
 
-        acc.mark_assistant_health_sent(first.revision);
-        assert!(acc.assistant_health_snapshot().is_none());
+        acc.mark_tools_sent(first.revision);
+        assert!(acc.tool_snapshot().is_none());
     }
 }

@@ -1,6 +1,6 @@
 //! Search, the date range and the type chips.
 
-use rune::{El, TextEdit, col, spacer};
+use rune::{El, TextEdit, spacer};
 use rune_kit::{Kit, TextInput};
 
 use super::super::control;
@@ -10,6 +10,9 @@ use crate::ui::ClearWhen as _;
 use crate::state::State;
 use crate::ui::icons;
 use crate::{i18n, ui};
+
+/// The width from which the search and the types share a line.
+const ONE_LINE: f32 = 1300.0;
 
 pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let slice = &s.features.sessions;
@@ -32,7 +35,10 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if slice.prefs.view == View::Sessions {
         first.push(dates::button(s, k, layer));
     }
-    first.push(spacer());
+    let wide = crate::shell::page_width(s) >= ONE_LINE;
+    if !wide {
+        first.push(spacer());
+    }
 
     let filter = slice.prefs.filter();
     let favorites = i18n::display("view.game_log.label.favorites_only");
@@ -52,9 +58,5 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             control::toggle_kind(s, kind);
         }));
     }
-    col()
-        .key("sessions-toolbar")
-        .w_full()
-        .child(ui::filter_bar(first).key("sessions-search-bar").pb(8.0))
-        .child(ui::filter_bar(chips).key("sessions-chips").flex_wrap().pb(8.0))
+    ui::filter_bars(wide, first, chips).key("sessions-toolbar")
 }

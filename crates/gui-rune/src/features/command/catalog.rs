@@ -8,7 +8,7 @@ use super::model::{Command, Item, Section as Group, Target};
 use crate::i18n;
 use crate::section::Section;
 use crate::settingsmanifest::{self, Context};
-use crate::state::{Route, State};
+use crate::state::Route;
 use crate::toolscatalog;
 
 /// One entry and the words, besides its name, that find it.
@@ -131,13 +131,8 @@ fn settings() -> Vec<Entry> {
         .collect()
 }
 
-fn actions(s: &State) -> Vec<Entry> {
-    let theme = if s.dark {
-        i18n::t("ui.command.light", "Switch to light theme")
-    } else {
-        i18n::t("ui.command.dark", "Switch to dark theme")
-    };
-    let rows: [(Command, String, &str); 13] = [
+fn actions() -> Vec<Entry> {
+    let rows: [(Command, String, &str); 12] = [
         (
             Command::Status,
             i18n::t("ui.command.status", "Change status"),
@@ -153,13 +148,12 @@ fn actions(s: &State) -> Vec<Entry> {
             i18n::display("side_panel.refresh_tooltip"),
             "reload sync update",
         ),
-        (Command::Theme, theme, "theme dark light toggle appearance"),
         (Command::Lock, i18n::t("ui.command.lock", "Lock VRCX-0"), "privacy lock password"),
-        (Command::Assistant, i18n::display("assistant.title"), "ai chat ask"),
         (Command::Shortcuts, i18n::display("app_menu.keyboard_shortcuts"), "keys hotkeys help"),
         (Command::Updates, i18n::display("app_menu.check_updates"), "update version upgrade"),
         (Command::Changelog, i18n::display("nav_menu.changelog"), "release notes what's new"),
         (Command::About, i18n::display("app_menu.about"), "version licenses notices"),
+        (Command::Background, i18n::display("app_menu.start_background_mode"), "tray minimize hide"),
         (Command::Restart, i18n::display("app_menu.restart"), "reload relaunch"),
         (Command::SignOut, i18n::display("app_menu.logout"), "log out logout switch account"),
         (Command::Quit, i18n::display("app_menu.quit"), "exit close"),
@@ -171,12 +165,12 @@ fn actions(s: &State) -> Vec<Entry> {
         .collect()
 }
 
-/// Built when the panel opens: labels follow the language and the theme.
+/// Built when the panel opens: labels follow the language.
 #[must_use]
-pub fn build(s: &State) -> Vec<Entry> {
+pub fn build() -> Vec<Entry> {
     let mut all = pages();
     all.extend(tools());
     all.extend(settings());
-    all.extend(actions(s));
+    all.extend(actions());
     all
 }

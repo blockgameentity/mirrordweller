@@ -198,12 +198,13 @@ pub(super) fn feed(s: &State, k: &Kit) -> El {
         let empty = i18n::display("view.feed.empty.no_feed_rows_match_the_current_filters");
         return block.child(note(k, &empty));
     }
-    block.children(feed.rows.iter().enumerate().map(|(index, value)| {
+    let cells = feed.rows.iter().enumerate().map(|(index, value)| {
         let kind = field(value, "type");
         let label = i18n::t(&format!("view.feed.filters.{kind}"), kind);
         let title = format!("{label} · {}", date_time(field(value, "created_at")));
         entry(k, format!("feed-{index}"), title, feed_detail(s, value), field(value, "location"))
-    }))
+    });
+    block.child(crate::ui::flow::spread(s, 360.0, cells.collect()))
 }
 
 pub(super) fn instances(s: &State, k: &Kit) -> El {
@@ -252,7 +253,7 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
     if found.is_empty() {
         return block.child(note(k, &i18n::display("common.no_data")));
     }
-    block.children(found.into_iter().enumerate().map(|(index, value)| {
+    let cells = found.into_iter().enumerate().map(|(index, value)| {
         let location = field(value, "location").to_owned();
         let mut title = date_time(field(value, "createdAt"));
         let spent = number(value, "time");
@@ -281,7 +282,8 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
                     .build(k)
                     .key(format!("instance-launch-{index}")),
             )
-    }))
+    });
+    block.child(crate::ui::flow::spread(s, 360.0, cells.collect()))
 }
 
 /// The lines of the record that hold the search, one page of them.

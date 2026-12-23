@@ -116,6 +116,9 @@ fn mutual_notes(s: &State, k: &Kit) -> Vec<El> {
     out
 }
 
+/// The width from which who is listed and the search share a line.
+const ONE_LINE: f32 = 1100.0;
+
 fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[super::model::Row]) -> El {
     let players = &s.features.now.players;
     let counts = rows::counts(all);
@@ -145,17 +148,25 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[super::model::Row]) -
         .on_edit(|s: &mut State| &mut s.features.now.players.query)
         .build(k)
         .key("players-search");
-    let first = ui::filter_bar([scopes, el().grow(1.0), layout::columns_button(s, k, layer)]);
+    let wide = crate::shell::page_width(s) >= ONE_LINE;
+    let columns = layout::columns_button(s, k, layer);
     let mut second = vec![search.w(180.0)];
     second.extend(mutual_controls(s, k));
     second.push(el().grow(1.0));
     second.extend(groups::controls(s, k, layer));
+    let mut first = vec![scopes];
+    if wide {
+        first.append(&mut second);
+        first.push(columns);
+    } else {
+        first.extend([el().grow(1.0), columns]);
+    }
     let line = || row().w_full().px(20.0).pb(8.0).gap(6.0).items_center();
     let notes = mutual_notes(s, k);
     col()
         .w_full()
-        .child(first)
-        .child(line().children(second))
+        .child(ui::filter_bar(first))
+        .children((!second.is_empty()).then(|| line().children(second)))
         .children((!notes.is_empty()).then(|| line().flex_wrap().children(notes)))
 }
 

@@ -21,6 +21,7 @@ mod head;
 mod host;
 mod demo_pictures;
 mod links;
+mod keep;
 mod lists;
 mod load;
 mod menu;
@@ -52,6 +53,11 @@ use crate::state::State;
 pub use cleanup::{plain_symbols, printable};
 pub use demo::demo;
 pub use model::Slice;
+
+/// Reads the head of `id`'s profile before it is opened.
+pub fn ahead(s: &mut State, id: &str) {
+    keep::ahead(s, id);
+}
 
 pub static FEATURE: Feature = Feature {
     detail,
@@ -98,7 +104,7 @@ fn on_event(s: &mut State, event: &Event, _tx: &mut Tx) {
     }
     match event.name.as_str() {
         "realtimeFriendProjection" => load::roster_changed(s),
-        "realtimeFeedProjection" | "realtimeEntryCorrection" | "feedLoggerSync" => {
+        "realtimeFeedProjection" | "realtimeEntryCorrection" => {
             load::history_moved(s, &event.payload);
         }
         _ => {}

@@ -30,10 +30,17 @@ impl Event {
     }
 }
 
+/// Events no feature listens to.
+const UNHEARD: [&str; 2] = ["realtimeEconomyBalance", "realtimeUserProjection"];
+
 pub(super) struct Sink(pub AppHandle<State>);
 
 impl RuntimeEventSink for Sink {
     fn emit(&self, event: &str, payload: Value) {
+        // Every landing draws the window again.
+        if UNHEARD.contains(&event) {
+            return;
+        }
         let event = Event { name: event.to_owned(), payload };
         self.0.update(move |s, tx| apply(s, &event, tx));
     }

@@ -134,7 +134,7 @@ fn excluded_list(s: &State, k: &Kit) -> El {
                 .key("mutual-exclude-rows")
                 .w_full()
                 .growth(rune::GrowthSpec::default())
-                .focus_group().virtual_rows(
+                .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
                     count,
                     28.0,
                     move |_: &State, i| Cow::Owned(keys[i].0.clone()),

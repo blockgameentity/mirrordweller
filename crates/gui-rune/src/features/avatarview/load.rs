@@ -1,5 +1,7 @@
 //! Fetching the avatar and what this computer knows about it.
 
+use std::time::Instant;
+
 use rune::{TextEdit, Tx};
 use serde_json::Value;
 use vrcx_0_application::favorites::{FavoriteCacheKind, FavoriteCacheSnapshotInput};
@@ -9,7 +11,7 @@ use vrcx_0_runtime_host_desktop::local_data::AvatarGetInput;
 use super::model::{Avatar, field};
 use crate::features::avatars::{Tag, local_tags};
 use crate::state::State;
-use crate::store::Load;
+use crate::store::{Load, Shelf, SETTLED};
 
 /// What this computer and this account know about the avatar.
 #[derive(Debug, Clone, Default)]
@@ -35,7 +37,23 @@ pub fn open(s: &mut State, id: &str) {
         return;
     }
     let (tab, generation) = (view.tab, view.generation + 1);
+    let mut kept = put_away(std::mem::take(view));
+    if let Some((slice, at, fresh)) = kept.take(id) {
+        *view = super::Slice { generation, tab, kept, read: Some(at), ..slice };
+        if !fresh {
+            view.read = Some(Instant::now());
+            fetch(s, false, false);
+            moderations(s);
+            personal(s);
+            sdk(s);
+        } else if tab == super::Tab::Gallery {
+            super::gallery::ensure(s);
+        }
+        return;
+    }
     *view = super::Slice {
+        kept,
+        read: Some(Instant::now()),
         id: id.to_owned(),
         generation,
         load: Load::Loading,
@@ -46,6 +64,20 @@ pub fn open(s: &mut State, id: &str) {
     moderations(s);
     personal(s);
     sdk(s);
+}
+
+/// Keeps what was read of the avatar for coming back to it.
+fn put_away(old: super::Slice) -> Shelf<super::Slice> {
+    let super::Slice { id, load, avatar, local, performance, mut gallery, read, mut kept, .. } = old;
+    if load == Load::Ready && avatar.is_some() {
+        if gallery.load != Load::Ready || gallery.busy {
+            gallery = Default::default();
+        }
+        let at = read.unwrap_or_else(Instant::now);
+        let slice = super::Slice { id: id.clone(), load, avatar, local, performance, gallery, ..Default::default() };
+        kept.put(&id, at, at.elapsed() > SETTLED, slice);
+    }
+    kept
 }
 
 pub fn reload(s: &mut State) {

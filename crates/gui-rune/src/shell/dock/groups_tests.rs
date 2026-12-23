@@ -1,0 +1,60 @@
+use serde_json::{Value, json};
+
+use super::*;
+
+fn shell(list: &[Value]) -> Shell {
+    let group_instances = list.iter().filter_map(OpenInstance::read).map(Rc::new).collect();
+    Shell { group_instances, groups_loaded: true, ..Shell::default() }
+}
+
+fn rows(sh: &Shell) -> Vec<Row> {
+    Source { sh, collapsed: &sh.collapsed, query: "" }.rows()
+}
+
+#[test]
+fn closed_gated_and_empty_instances_are_left_out_and_order_wins_over_name() {
+    let mut sh = shell(&[
+        json!({"groupId": "grp_b", "name": "Beta", "userCount": 3}),
+        json!({"groupId": "grp_a", "name": "Alpha", "userCount": 1}),
+        json!({"groupId": "grp_a", "name": "Alpha", "userCount": 0}),
+        json!({"groupId": "grp_c", "userCount": 2, "closedAt": "2026-01-01"}),
+        json!({"groupId": "grp_d", "userCount": 2, "location": "wrld_x:1~ageGate"}),
+    ]);
+    sh.prefs.show_age_gated = false;
+    sh.prefs.hide_empty_instances = true;
+    assert_eq!(visible(&sh).count(), 2);
+    let ids = |sh: &Shell| by_group(sh).into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    assert_eq!(ids(&sh), ["grp_a", "grp_b"]);
+    sh.group_order = vec!["grp_b".to_owned()];
+    assert_eq!(ids(&sh), ["grp_b", "grp_a"]);
+}
+
+#[test]
+fn a_busy_group_shows_its_liveliest_instances_and_folds_the_rest() {
+    let list: Vec<Value> = (0..9)
+        .map(|users| {
+            json!({
+                "groupId": "grp_a", "userCount": users, "capacity": 8,
+                "location": format!("wrld_x:{users}~group(grp_a)"),
+            })
+        })
+        .collect();
+    let mut sh = shell(&list);
+    sh.prefs.hide_empty_instances = false;
+    let users = |rows: &[Row]| {
+        rows.iter()
+            .filter_map(|row| match row {
+                Row::Instance { instance, .. } => instance.users,
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let folded = rows(&sh);
+    assert_eq!(users(&folded), [7, 6, 5, 4, 3], "the full one comes last");
+    assert!(matches!(folded.last(), Some(Row::More { total: 9, open: false, .. })));
+
+    sh.groups_unfolded.insert("grp_a".to_owned());
+    let all = rows(&sh);
+    assert_eq!(users(&all).len(), 9);
+    assert!(matches!(all.last(), Some(Row::More { open: true, .. })));
+}

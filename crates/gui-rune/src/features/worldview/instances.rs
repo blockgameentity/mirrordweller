@@ -34,10 +34,8 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, world: &World) -> El {
     if shown.is_empty() {
         return body.child(note(k, &i18n::display("dialog.world.instances.filter_no_match")));
     }
-    for room in shown {
-        body = body.child(block(s, k, layer, world, room));
-    }
-    body
+    let cells = shown.into_iter().map(|room| block(s, k, layer, world, room)).collect();
+    body.child(crate::ui::flow::tiles(crate::shell::detail_width(s), 420.0, cells))
 }
 
 /// Keeps this world's rooms as a tab of the side panel, or stops.

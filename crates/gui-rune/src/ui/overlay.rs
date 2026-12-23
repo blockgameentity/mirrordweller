@@ -56,6 +56,13 @@ impl Toasts {
         self.push(Tone::Info, title.into());
     }
 
+    /// News that takes the place of the toast `old`, so that quick steps don't pile up.
+    pub fn info_instead(&mut self, old: u64, title: impl Into<String>) -> u64 {
+        self.dismiss(old);
+        self.push(Tone::Info, title.into());
+        self.next
+    }
+
     pub fn success(&mut self, title: impl Into<String>) {
         self.push(Tone::Success, title.into());
     }
@@ -228,10 +235,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .on_close(|s: &mut State| s.ui.confirm = None)
             .build(k, layer);
     }
-    // The assistant holds them while it is open.
-    if !(s.assistant.open && s.signed_in) {
-        layer.extend(toasts(s, k));
-    }
+    layer.extend(toasts(s, k));
 }
 
 #[cfg(test)]

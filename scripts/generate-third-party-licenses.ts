@@ -35,7 +35,6 @@ type CargoMetadata = {
 
 const rootDir = path.join(import.meta.dirname, '..');
 const crateLicenseFilePattern = /^(licen[cs]e|copying|notice|unlicense)/i;
-const defaultLoggerTarget = 'x86_64-unknown-linux-musl';
 const vendoredLicenseDir = path.join(
     rootDir,
     'scripts',
@@ -306,24 +305,6 @@ function readShippedPackages(
     return parseCargoTreePackages(output);
 }
 
-function writeLoggerNotices(outputPath: string, target: string): void {
-    const entries = rustEntries(
-        readCargoMetadata(target),
-        readShippedPackages('vrcx-0-logger', target)
-    ).sort((left, right) => left.name.localeCompare(right.name));
-    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    fs.writeFileSync(
-        outputPath,
-        createThirdPartyNoticeText(
-            entries,
-            'VRCX-0 Self-hosted Recorder Third-Party Notices'
-        )
-    );
-    console.log(
-        `Generated recorder third-party notices with ${entries.length} entries.`
-    );
-}
-
 // The fonts and icons the Rune app carries inside the program.
 function bundledAssetEntries(): ThirdPartyLicenseEntry[] {
     return [
@@ -399,25 +380,7 @@ function main(): void {
         return;
     }
 
-    const loggerFlag = process.argv.indexOf('--logger');
-    if (loggerFlag >= 0) {
-        const outputPath = process.argv[loggerFlag + 1];
-        if (!outputPath) {
-            throw new Error('--logger requires an output path');
-        }
-        const targetFlag = process.argv.indexOf('--target');
-        const target =
-            targetFlag >= 0
-                ? process.argv[targetFlag + 1]
-                : defaultLoggerTarget;
-        if (!target) {
-            throw new Error('--target requires a Rust target triple');
-        }
-        writeLoggerNotices(path.resolve(outputPath), target);
-        return;
-    }
-
-    throw new Error('Pass --app <directory> or --logger <file>');
+    throw new Error('Pass --app <directory>');
 }
 
 if (

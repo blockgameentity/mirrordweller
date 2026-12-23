@@ -82,7 +82,8 @@ pub fn fact(k: &Kit, label: &str, value: &str) -> El {
     row()
         .w_full()
         .gap(8.0)
-        .child(text(label.to_owned()).font(k.ty.small).color(k.c.text_muted).w(116.0).wrap())
+        // The label is the smaller of the two, so their first lines meet here.
+        .child(text(label.to_owned()).pt(2.0).font(k.ty.small).color(k.c.text_muted).w(116.0).wrap())
         .child(text(value.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).min_w(0.0))
 }
 

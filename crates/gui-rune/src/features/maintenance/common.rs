@@ -142,7 +142,7 @@ impl Frame<'_> {
             .w_full()
             .shrink()
             .min_h(0.0)
-            .max_h(440.0)
+            .max_h(crate::ui::DIALOG_BODY)
             .gap(10.0)
             .px(16.0)
             .pb(16.0)

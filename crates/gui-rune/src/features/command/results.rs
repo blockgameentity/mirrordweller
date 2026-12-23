@@ -66,7 +66,7 @@ pub fn build(s: &State) -> Vec<Group> {
     let detail = needle.len() >= DETAIL_MIN;
     ranked.extend(top(Section::Friends, friends::search(s, &needle, detail), ENTITY_LIMIT));
     ranked_catalog(slice, &needle, detail, &mut ranked);
-    ranked_remote(s, slice, &needle, &mut ranked);
+    ranked_remote(slice, &needle, &mut ranked);
 
     // Whoever was asked for by address needs no guessing list under it.
     let search = Item::new(
@@ -125,7 +125,7 @@ fn ranked_catalog(slice: &Slice, needle: &Folded, detail: bool, out: &mut Vec<Ra
 
 /// What the host found: favourites, worlds, avatars and groups. An answer for
 /// an earlier query stays on screen for the rows that still match.
-fn ranked_remote(s: &State, slice: &Slice, needle: &Folded, out: &mut Vec<Ranked>) {
+fn ranked_remote(slice: &Slice, needle: &Folded, out: &mut Vec<Ranked>) {
     let mut seen_groups: HashSet<&str> = HashSet::new();
     for (section, items) in &slice.remote.groups {
         let scored: Vec<(u32, Item)> = items
@@ -152,14 +152,13 @@ fn ranked_remote(s: &State, slice: &Slice, needle: &Folded, out: &mut Vec<Ranked
         .collect();
     if needle.len() >= DETAIL_MIN {
         // Groups with an instance open now, which the lists above may not know.
-        let me = s.store.me();
-        for item in super::instances::items(&slice.instances, me) {
+        for item in &slice.instances {
             let Target::Entity(_, id) = &item.target else { continue };
             if seen_groups.contains(id.as_str()) {
                 continue;
             }
             if let Some(score) = score(needle, &Folded::new(&item.name)) {
-                joined.push((score, item));
+                joined.push((score, item.clone()));
             }
         }
     }
@@ -199,7 +198,6 @@ fn key_of(target: &Target) -> &'static str {
     use super::model::Command;
     match target {
         Target::Command(Command::Status) => "command:status",
-        Target::Command(Command::Theme) => "command:theme",
         Target::Command(Command::RefreshFriends) => "command:refresh",
         Target::Command(Command::Lock) => "command:lock",
         _ => "",

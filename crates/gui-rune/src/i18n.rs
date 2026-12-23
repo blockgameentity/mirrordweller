@@ -22,7 +22,6 @@ mod i18n_data_14;
 mod i18n_data_15;
 mod i18n_data_16;
 mod i18n_data_17;
-mod i18n_data_18;
 
 mod locale;
 
@@ -32,7 +31,7 @@ pub mod duration;
 pub use locale::{language, lookup, plural_category, set_language, LANGUAGES};
 
 /// Every block of entries, each sorted by key.
-static BLOCKS: &[&[(&str, &str)]] = &[i18n_data_01::ENTRIES, i18n_data_02::ENTRIES, i18n_data_03::ENTRIES, i18n_data_04::ENTRIES, i18n_data_05::ENTRIES, i18n_data_06::ENTRIES, i18n_data_07::ENTRIES, i18n_data_08::ENTRIES, i18n_data_09::ENTRIES, i18n_data_10::ENTRIES, i18n_data_11::ENTRIES, i18n_data_12::ENTRIES, i18n_data_13::ENTRIES, i18n_data_14::ENTRIES, i18n_data_15::ENTRIES, i18n_data_16::ENTRIES, i18n_data_17::ENTRIES, i18n_data_18::ENTRIES];
+static BLOCKS: &[&[(&str, &str)]] = &[i18n_data_01::ENTRIES, i18n_data_02::ENTRIES, i18n_data_03::ENTRIES, i18n_data_04::ENTRIES, i18n_data_05::ENTRIES, i18n_data_06::ENTRIES, i18n_data_07::ENTRIES, i18n_data_08::ENTRIES, i18n_data_09::ENTRIES, i18n_data_10::ENTRIES, i18n_data_11::ENTRIES, i18n_data_12::ENTRIES, i18n_data_13::ENTRIES, i18n_data_14::ENTRIES, i18n_data_15::ENTRIES, i18n_data_16::ENTRIES, i18n_data_17::ENTRIES];
 
 /// The English string for `key`, if the dictionary has one.
 #[must_use]

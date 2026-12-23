@@ -9,6 +9,7 @@ use super::{Tab, actions};
 use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
+use crate::ui::flow;
 
 fn memo_box(s: &mut State) -> &mut TextEdit {
     &mut s.features.worldview.personal.memo
@@ -27,15 +28,21 @@ fn label(key: &str) -> String {
 }
 
 pub fn view(s: &State, k: &Kit, world: &World) -> El {
-    col()
-        .key("world-info")
-        .w_full()
-        .gap(16.0)
-        .child(personal(s, k))
-        .child(stats(k, world))
-        .child(release(k, world))
-        .child(technical(s, k, world))
-        .child(tags(s, k, world))
+    let blocks = vec![
+        (8.0, personal(s, k)),
+        (6.0, stats(k, world)),
+        (6.0, release(k, world)),
+        (3.0, technical(s, k, world)),
+        (4.0, tags(s, k, world)),
+    ];
+    let page = col().key("world-info").w_full().gap(16.0);
+    match crate::shell::detail_width(s) {
+        width if width > 0.0 => {
+            let blocks = blocks.into_iter().map(|(tall, block)| (tall, block.pb(16.0))).collect();
+            page.child(flow::columns(width - 40.0, 380.0, blocks))
+        }
+        _ => page.children(blocks.into_iter().map(|(_, block)| block)),
+    }
 }
 
 fn personal(s: &State, k: &Kit) -> El {
@@ -156,9 +163,9 @@ fn tags(s: &State, k: &Kit, world: &World) -> El {
     }
     if !world.preview_youtube_id.is_empty() {
         let url = format!("https://www.youtube.com/watch?v={}", world.preview_youtube_id);
-        block = block.child(small(k, "world-youtube", label("youtube_preview"), move |s, tx| {
+        block = block.child(row().ml(-10.0).child(small(k, "world-youtube", label("youtube_preview"), move |s, tx| {
             actions::open_url(s, tx, &url);
-        }));
+        })));
     }
     if !world.url_list.is_empty() {
         let count = i18n::display_with(

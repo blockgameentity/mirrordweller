@@ -63,7 +63,6 @@ impl RealtimeHostRuntime {
             world_cache,
             friend_owner_lock: Mutex::new(()),
             feed,
-            reconnect_backfill_check: Mutex::new(None),
             notification_apply: Default::default(),
             friend_profile_bulk,
             current_user_refresh_inflight: Mutex::new(None),

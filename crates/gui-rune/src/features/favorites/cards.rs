@@ -14,7 +14,7 @@ use crate::store::Friend;
 use crate::ui::icons;
 
 pub const CARD_MIN: f32 = 160.0;
-pub const CARD_MAX: f32 = 240.0;
+pub const CARD_MAX: f32 = 320.0;
 /// Title and subtitle under a card's picture, and the line a note adds.
 const WORDS_HEIGHT: f32 = 52.0;
 const NOTE_HEIGHT: f32 = 16.0;

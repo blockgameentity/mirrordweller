@@ -29,12 +29,4 @@ pub enum TelemetryClientEvent {
         name: Option<String>,
         summary: Option<String>,
     },
-    AssistantToolError {
-        source: Option<String>,
-        summary: Option<String>,
-    },
-    AssistantTurnError {
-        code: String,
-        summary: Option<String>,
-    },
 }

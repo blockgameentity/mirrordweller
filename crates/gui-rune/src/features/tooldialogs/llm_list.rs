@@ -2,7 +2,7 @@
 
 use rune::{El, Icon, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, IconButton, Kit};
-use vrcx_0_assistant::LlmEndpointDto;
+use vrcx_0_llm::LlmEndpointDto;
 
 use super::frame::{self, button, note, warning, words};
 use super::llm::{self, Draft};

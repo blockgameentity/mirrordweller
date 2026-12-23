@@ -9,11 +9,13 @@ mod favorites;
 pub mod history;
 mod reduce;
 mod roster;
+mod shelf;
 
 pub use closed::Closed;
 pub use favorites::{FavoriteGroup, Favorites};
 pub use reduce::on_event;
 pub use roster::{Friend, Place, Presence, Roster};
+pub use shelf::{SETTLED, Shelf};
 
 /// How far a piece of the store has loaded.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

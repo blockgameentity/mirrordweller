@@ -11,7 +11,6 @@ flowchart TB
     subgraph Hosts
         GUI["Desktop app<br/>(Rune)"]
         Headless["Headless CLI"]
-        Recorder["Self-hosted Recorder"]
     end
 
     subgraph Runtime["Shared runtime (Rust)"]
@@ -24,7 +23,6 @@ flowchart TB
 
     subgraph Local["Local servers"]
         MCP["MCP server"]
-        Assistant["AI assistant"]
         IntegrationAPI["Integration API"]
     end
 
@@ -36,7 +34,6 @@ flowchart TB
     Adapters --> Infra
     Composition --> Adapters
     MCP --> Application
-    Assistant --> Application
     IntegrationAPI --> Application
 ```
 
@@ -44,16 +41,12 @@ flowchart TB
 
 The same runtime runs in several hosts. Each host only decides how the runtime is started and presented.
 
-| Host            | What it is                                                                                                                               | Entry point                                 |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Desktop app     | A native interface rendered with Rune, without a web view                                                                                | `crates/gui-rune/src/main.rs`               |
-| Headless        | The data runtime without a UI                                                                                                            | `crates/headless/`                          |
-| Recorder        | A small server binary that keeps recording the Feed while the desktop app is closed; the gap is filled in the next time the app connects | `crates/logger/`, `crates/logger-protocol/` |
-| MCP server      | Exposes local social data to external AI tools                                                                                           | `crates/mcp/`                               |
-| AI assistant    | An in-app agent that answers questions about your social data                                                                            | `crates/assistant/`                         |
-| Integration API | A local WebSocket stream of the current instance for overlays and scripts                                                                | `crates/integration-api/`                   |
-
-The Recorder is built as a static Linux binary and does not depend on the desktop stack. This is checked by a test (see [Boundaries are tested](#boundaries-are-tested)).
+| Host            | What it is                                                                | Entry point                   |
+| --------------- | ------------------------------------------------------------------------- | ----------------------------- |
+| Desktop app     | A native interface rendered with Rune, without a web view                 | `crates/gui-rune/src/main.rs` |
+| Headless        | The data runtime without a UI                                             | `crates/headless/`            |
+| MCP server      | Exposes local social data to external AI tools                            | `crates/mcp/`                 |
+| Integration API | A local WebSocket stream of the current instance for overlays and scripts | `crates/integration-api/`     |
 
 ## Rust workspace
 
@@ -68,7 +61,7 @@ The backend is a Cargo workspace of about 30 crates. They form layers, and depen
 | Composition     | `composition`                                                                                         | Builds the runtime from its parts and owns its lifecycle                                                                                                             |
 | Desktop hosting | `runtime-host-desktop`, `host-desktop`, `gui-rune`                                                    | The desktop host facade, desktop OS and device features, and the Rune interface                                                                                      |
 | VR              | `overlay-runtime`, `vr-overlay-backend`, `vr-overlay`                                                 | VR overlay lifecycle, compositor backends and rendering                                                                                                              |
-| Local servers   | `local-server`, `mcp`, `assistant`, `integration-api`                                                 | Shared loopback server primitives and the AI and integration surfaces                                                                                                |
+| Local servers   | `local-server`, `mcp`, `llm`, `integration-api`                                                       | Shared loopback server primitives and the AI and integration surfaces                                                                                                |
 
 Two conventions keep the layers honest:
 
@@ -82,8 +75,7 @@ The layering is not only a convention. [`crates/core/tests/architecture/`](crate
 - application crates do not depend on outbound implementations
 - shared contracts stay synchronous data and protocol only
 - the Rune interface does not depend on concrete infrastructure crates
-- the MCP server and the assistant depend only on application capabilities, not on the full host state
-- the Recorder stays free of the desktop stack
+- the MCP server depends only on application capabilities, not on the full host state
 - blocking work in the interface leaves the UI thread and the async workers
 - persistence and media code does not silently drop errors
 - functions that take a file path check that path
@@ -118,7 +110,7 @@ The VR overlay is rendered natively with [Slint](https://slint.dev/) instead of 
 
 ## AI features
 
-- **Assistant.** `crates/assistant/` runs an agent loop against any OpenAI-compatible endpoint, local or cloud, chosen by the user. It streams responses, calls tools over several rounds, persists sessions, and can cancel a turn safely.
+- **Translation.** `crates/llm/` keeps the OpenAI-compatible endpoints the user adds, local or cloud, and translates texts with them.
 - **MCP server.** `crates/mcp/` exposes more than 30 tools over the user's local data. The tools do the aggregation in SQL and return facts; the model only interprets them. There is no arbitrary SQL tool.
 - **Local only.** The MCP server and the Integration API listen on the loopback interface by default and require a token.
 
@@ -128,7 +120,6 @@ CI runs on every push:
 
 - Rust format, Clippy and `cargo deny`
 - the architecture tests above
-- a static Linux build of the Recorder
 - workspace test coverage with `cargo llvm-cov`
 
 ## Where to start reading

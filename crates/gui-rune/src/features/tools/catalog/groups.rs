@@ -49,7 +49,6 @@ pub static GROUPS: [Group; 4] = [
         title: ("ui.tools.group_data", "Data"),
         tools: &[
             "profile-backup",
-            "offline-record",
             "registry-backup",
             "vrcx-data",
             "export-friend-list",

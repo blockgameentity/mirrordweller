@@ -213,11 +213,6 @@ pub const SCENES: &[(&str, Scene)] = &[
     }),
     ("demo-favorite-friends", |s| demo_page(s, Route::FavoriteFriends)),
     ("demo-favorite-worlds", |s| demo_page(s, Route::FavoriteWorlds)),
-    ("demo-assistant", |s| {
-        demo_page(s, Route::FriendLocations);
-        features::assistant::demo(s);
-        s.assistant.open = true;
-    }),
     ("demo-profile", demo_profile),
     ("demo-profile-wide", |s| {
         demo_profile(s);
@@ -226,6 +221,18 @@ pub const SCENES: &[(&str, Scene)] = &[
     ("demo-group", |s| {
         demo_page(s, Route::FriendLocations);
         features::groupview::demo(s);
+    }),
+    ("demo-crowd", |s| {
+        demo_page(s, Route::FriendLocations);
+        demo::crowd::fill(s);
+    }),
+    ("demo-crowd-feed", |s| {
+        demo_page(s, Route::Feed);
+        demo::crowd::fill(s);
+    }),
+    ("demo-group-instances", |s| {
+        demo_page(s, Route::Feed);
+        vrcx_0_gui_rune::shell::demo_groups(s);
     }),
     ("demo-group-wide", |s| {
         demo_page(s, Route::FriendLocations);
@@ -252,7 +259,6 @@ pub const SCENES: &[(&str, Scene)] = &[
     ("demo-self-account", |s| demo_self(s, "account")),
     demo_tool!("app-launcher"),
     demo_tool!("llm-endpoints"),
-    demo_tool!("offline-record"),
     demo_tool!("presence-schedule"),
     demo_tool!("presence-room-rules"),
     demo_tool!("presence-invite-requests"),
@@ -271,14 +277,6 @@ pub const SCENES: &[(&str, Scene)] = &[
     demo_tool!("llm-endpoints.confirm"),
     demo_tool!("llm-endpoints.edit"),
     demo_tool!("llm-endpoints.menu"),
-    demo_tool!("offline-record.loading"),
-    demo_tool!("offline-record.error"),
-    demo_tool!("offline-record.connected"),
-    demo_tool!("offline-record.confirm"),
-    demo_tool!("offline-record.events"),
-    demo_tool!("offline-record.relogin"),
-    demo_tool!("offline-record.qr"),
-    demo_tool!("offline-record.toast"),
     demo_tool!("presence-schedule.loading"),
     demo_tool!("presence-schedule.error"),
     demo_tool!("presence-schedule.empty"),

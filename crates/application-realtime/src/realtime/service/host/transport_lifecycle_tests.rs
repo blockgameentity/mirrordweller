@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::test_support::*;
 use super::*;
@@ -1711,27 +1710,7 @@ fn reconnect_with_friend_at(
 }
 
 #[test]
-fn a_reconnect_while_the_recorder_may_be_recording_leaves_the_missed_changes_to_the_backfill(
-) -> Result<()> {
-    let (_dir, runtime, session) = runtime_with_active_session("reconnect-covered-by-recorder")?;
-    seed_online_friend(&runtime, &session)?;
-    let recorder_may_be_recording = Arc::new(AtomicBool::new(true));
-    let check = Arc::clone(&recorder_may_be_recording);
-    runtime
-        .runtime()
-        .set_reconnect_backfill_check(Arc::new(move || check.load(Ordering::SeqCst)));
-
-    reconnect_with_friend_at(&runtime, &session, 2, "wrld_new:456")?;
-    assert_eq!(location_rows(&runtime, &session)?, 0);
-
-    recorder_may_be_recording.store(false, Ordering::SeqCst);
-    reconnect_with_friend_at(&runtime, &session, 3, "wrld_old:123")?;
-    assert_eq!(location_rows(&runtime, &session)?, 1);
-    Ok(())
-}
-
-#[test]
-fn a_reconnect_the_recorder_did_not_cover_still_writes_what_changed() -> Result<()> {
+fn a_reconnect_writes_what_changed_meanwhile() -> Result<()> {
     let (_dir, runtime, session) = runtime_with_active_session("reconnect-not-covered")?;
     seed_online_friend(&runtime, &session)?;
 

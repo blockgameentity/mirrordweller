@@ -97,7 +97,7 @@ fn cell(s: &State, k: &Kit, entry: &Value, column: &str) -> El {
     let small = |value: String| text(value).font(k.ty.small).color(k.c.text_muted).truncate().w_full();
     let or_dash = |value: &str| if value.is_empty() { "\u{2014}".to_owned() } else { value.to_owned() };
     match column {
-        "created" => small(or_dash(&when(logs::created(entry))).replacen(' ', "\n", 1)).wrap().max_lines(2),
+        "created" => small(super::cells::day_over_time(&s.features.groups.moderate, or_dash(&when(logs::created(entry))))).wrap().max_lines(2),
         "type" => {
             let kind = str_of(entry, "eventType");
             let name = if kind.is_empty() { or_dash(kind) } else { logs::type_name(kind) };

@@ -29,7 +29,7 @@ macro_rules! features {
 features! {
     login, now, dashboard, feed, sessions, activity, people, mutual, favorites,
     worlds, groups, avatars, media, gallery, tools, tooldialogs, settings,
-    maintenance, themes, inbox, assistant, profile, selfprofile, worldview,
+    maintenance, themes, inbox, translate, profile, selfprofile, worldview,
     groupview, avatarview, invites, command, desktop, lock,
 }
 

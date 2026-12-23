@@ -101,12 +101,16 @@ pub fn cell(s: &State, k: &Kit, entry: &Value, column: &str) -> El {
         "status" => status_cell(k, record::status(entry)),
         "date" => {
             let date = record::date(entry);
-            // The time goes under the day, so neither is broken in half.
-            let shown = if date.is_empty() { "\u{2014}".to_owned() } else { when(date).replacen(' ', "\n", 1) };
+            let shown = if date.is_empty() { "\u{2014}".to_owned() } else { day_over_time(moderate, when(date)) };
             text(shown).font(k.ty.small).color(k.c.text_faint).wrap().max_lines(2).w_full()
         }
         _ => actions_cell(s, k, entry),
     }
+}
+
+/// The time goes under the day where both do not fit, so neither is broken in half.
+pub(super) fn day_over_time(moderate: &Moderate, date: String) -> String {
+    if moderate.size.0 >= 1200.0 { date } else { date.replacen(' ', "\n", 1) }
 }
 
 /// Too narrow for pictures beside the names.

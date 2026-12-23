@@ -127,7 +127,7 @@ pub fn upload(s: &mut State, tx: &mut Tx) {
         title: i18n::display("dialog.screenshot_metadata.upload"),
         ..FileDialogOptions::default()
     }
-    .filter(&crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
+    .filter(crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
     crate::features::desktop::pick_file(tx, options, move |s: &mut State, path, _| {
         let Some(path) = path.filter(|_| s.features.avatarview.is(generation)) else {
             return;

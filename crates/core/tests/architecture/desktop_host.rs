@@ -10,9 +10,7 @@ fn desktop_runtime_host_reaches_infrastructure_only_through_listed_modules() {
     const SOURCE_ROOT: &str = "crates/runtime-host-desktop/src";
     const PERSISTENCE_HANDLES: &[&str] = &["DatabaseService", "screenshot_cache::MetadataCacheDb"];
     const PERSISTENCE_QUERY_MODULES: &[&str] = &[
-        "assistant_adapters.rs",
         "data_dir.rs",
-        "feed_logger.rs",
         "game_log.rs",
         "game_log_import.rs",
         "game_state_store.rs",
@@ -40,7 +38,6 @@ fn desktop_runtime_host_reaches_infrastructure_only_through_listed_modules() {
             || relative.contains("/tests/")
             || file_name.ends_with("tests.rs")
             || file_name.ends_with("test_support.rs")
-            || file_name == "assistant_llm_harness.rs"
         {
             continue;
         }

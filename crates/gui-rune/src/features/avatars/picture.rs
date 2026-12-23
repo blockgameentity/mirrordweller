@@ -28,7 +28,7 @@ pub fn pick(s: &mut State, id: &str, tx: &mut Tx) {
         title: i18n::display("view.my_avatars.action.change_avatar_image"),
         ..FileDialogOptions::default()
     }
-    .filter(&crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
+    .filter(crate::i18n::t("ui.shell.filter_images", "Images"), &["png", "jpg", "jpeg", "gif", "webp"]);
     crate::features::desktop::pick_file(tx, options, move |s: &mut State, path, _| {
         if let Some(path) = path.filter(|_| s.store.me() == owner) {
             crop(s, row, path);

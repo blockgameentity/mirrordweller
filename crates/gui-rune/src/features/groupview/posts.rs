@@ -142,13 +142,13 @@ fn person(s: &State, k: &Kit, key: &str, prefix: &str, id: &str, known: &str) ->
     let name = known_name(s, id, known)?;
     let (user, title) = (id.to_owned(), name.clone());
     let label = format!("{prefix} {name}");
-    Some(button(k, key, label.trim(), ButtonVariant::Ghost, move |s, tx| {
+    Some(crate::ui::text_button(k, key, label.trim(), move |s, tx| {
         crate::shell::inspect(s, Kind::User, &user, &title, tx);
     }))
 }
 
 fn byline(s: &State, k: &Kit, key: &str, post: &Value) -> El {
-    let mut line = row().w_full().gap(6.0).items_center().flex_wrap();
+    let mut line = row().w_full().gap(8.0).items_center().flex_wrap();
     let author = first(post, &["authorId", "authorUserId"]);
     let author_name = first(post, &["authorDisplayName", "authorName"]);
     line = line.children(person(s, k, &format!("{key}-author"), "", author, author_name));
@@ -305,7 +305,10 @@ pub fn view(s: &State, k: &Kit, pad: f32) -> El {
         Load::Ready if rows.is_empty() => {
             body = body.child(note(k, &i18n::t("ui.groupview.no_posts", "No posts")));
         }
-        Load::Ready => body = body.children(rows.into_iter().map(|post| card(s, k, post))),
+        Load::Ready => body = {
+            let cards = rows.into_iter().map(|post| card(s, k, post)).collect();
+            body.child(crate::ui::flow::spread(s, 420.0, cards))
+        },
     }
     scroller("group-posts", pad, body)
 }

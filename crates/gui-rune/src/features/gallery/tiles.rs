@@ -314,7 +314,7 @@ pub fn view(s: &State, place: Place) -> El {
                 .w_full()
                 .px(PAD)
                 .growth(GrowthSpec::default())
-                .focus_group().virtual_rows(
+                .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
                     count,
                     height,
                     move |_: &State, row| {

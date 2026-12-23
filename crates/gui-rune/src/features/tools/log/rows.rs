@@ -69,7 +69,7 @@ fn line_row(s: &State, k: &Kit, entry: &Entry, narrow: bool, matcher: Option<&Ma
     let selected = s.features.tools.log.selected.contains(&line);
     let small = |content: String| text(content).font(k.ty.small).truncate();
     let more = entry.continuation_lines.len();
-    let mut message = text(entry.message.clone())
+    let mut message = text(vrchatlog::plain(&entry.message).into_owned())
         .font(k.ty.small)
         .color(k.c.text_base)
         .grow(1.0)
@@ -88,7 +88,7 @@ fn line_row(s: &State, k: &Kit, entry: &Entry, narrow: bool, matcher: Option<&Ma
         .key(format!("log-line-{line}"))
         .role("checkbox")
         .checked(selected)
-        .label(format!("{line} {} {}", entry.level, entry.message))
+        .label(format!("{line} {} {}", entry.level, vrchatlog::plain(&entry.message)))
         .focusable(true)
         .w_full()
         .h(ROW_HEIGHT)
@@ -118,7 +118,10 @@ fn line_row(s: &State, k: &Kit, entry: &Entry, narrow: bool, matcher: Option<&Ma
     )
     .child(small(entry.level.clone()).color(level_color(k, &entry.level)).w(52.0))
     .children((!narrow).then(|| {
-        let category = entry.category.clone().unwrap_or_else(|| "—".to_owned());
+        let category = entry
+            .category
+            .as_deref()
+            .map_or_else(|| "—".to_owned(), |it| vrchatlog::plain(it).into_owned());
         small(category.clone()).color(k.c.text_muted).w(128.0).help(category)
     }))
     .child(message.help(vrchatlog::entry_message_text(entry)))
@@ -150,7 +153,7 @@ pub(super) fn list(s: &State, k: &Kit) -> El {
         .key("vrchat-log-rows")
         .w_full()
         .growth(GrowthSpec::default())
-        .focus_group().virtual_rows(
+        .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
             log.entries.len(),
             ROW_HEIGHT,
             |s: &State, at| -> Cow<'_, str> {

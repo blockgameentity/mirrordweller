@@ -11,7 +11,7 @@ use vrcx_0_application_core::{
     ConfigStore, HostSessionRuntime, RuntimeAuthScope, TaskStopToken, TaskSupervisor,
 };
 use vrcx_0_contracts::telemetry::{
-    AssistantHealthPayload, ClientErrorPayload, ConfigSnapshotPayload, DialogTabUsagePayload,
+    ClientErrorPayload, ConfigSnapshotPayload, DialogTabUsagePayload,
     PageHealthPayload, PerformancePayload, TelemetryConfigSnapshot, TelemetryContext,
     TelemetryOfflineRecord, TelemetryVrcxOrigin, ToolUsagePayload,
 };
@@ -26,8 +26,6 @@ const TELEMETRY_BASIC_INFO_REPORTED_VERSION_CONFIG_KEY: &str = "telemetryBasicIn
 const TELEMETRY_CONFIG_REPORTED_VERSION_CONFIG_KEY: &str = "telemetryConfigReportedVersion";
 const TELEMETRY_ACCOUNT_CONFIG_REPORTED_VERSION_CONFIG_KEY: &str =
     "telemetryAccountConfigReportedVersion";
-const TELEMETRY_OFFLINE_RECORD_REPORTED_CONFIG_KEY: &str = "telemetryOfflineRecordReported";
-const OFFLINE_RECORD_SETTINGS_CONFIG_KEY: &str = "feedLogger";
 const LEGACY_VRCX_MARKER_CONFIG_KEYS: [&str; 2] = ["VRCX_lastVRCXVersion", "VRCX_id"];
 const ACCOUNT_SNAPSHOT_FRIEND_GRACE: Duration = Duration::from_secs(5 * 60);
 const TELEMETRY_CLIENT_ERROR_CURSOR_CONFIG_KEY: &str = "telemetryClientErrorCursor";
@@ -38,27 +36,6 @@ const EARLY_HEARTBEAT_INTERVALS: [Duration; 2] =
 const LOOP_SLEEP: Duration = Duration::from_secs(1);
 const SHUTDOWN_FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
 const SEND_RETRY_BACKOFF: Duration = Duration::from_secs(60);
-const MAX_FEEDBACK_LENGTH: usize = 2000;
-
-#[derive(Clone, Debug, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FeedbackPayload<'a> {
-    install_id: &'a str,
-    app_version: &'a str,
-    content: &'a str,
-}
-
-#[derive(Debug, Clone, Copy, thiserror::Error)]
-pub enum FeedbackSubmitError {
-    #[error("feedback content is empty")]
-    EmptyContent,
-    #[error("feedback content is too long")]
-    ContentTooLong,
-    #[error("telemetry is disabled")]
-    Disabled,
-    #[error("feedback request failed")]
-    RequestFailed,
-}
 
 pub type TelemetryPostFuture<'a> = BoxFuture<'a, std::result::Result<(), String>>;
 
@@ -129,7 +106,6 @@ struct TelemetryState {
     config_snapshot_attempted_at: Option<Instant>,
     account_config_snapshot_sent: bool,
     account_config_snapshot_attempted_at: Option<Instant>,
-    offline_record_checked_at: Option<Instant>,
     signed_in_at: Option<Instant>,
     last_heartbeat_at: Option<Instant>,
     heartbeats_scheduled: usize,
@@ -220,35 +196,6 @@ impl TelemetryRuntime {
         }
     }
 
-    pub async fn submit_feedback(&self, content: &str) -> Result<(), FeedbackSubmitError> {
-        let trimmed = content.trim();
-        if trimmed.is_empty() {
-            return Err(FeedbackSubmitError::EmptyContent);
-        }
-        if trimmed.chars().count() > MAX_FEEDBACK_LENGTH {
-            return Err(FeedbackSubmitError::ContentTooLong);
-        }
-        if !self.inner.transport.is_enabled() {
-            return Err(FeedbackSubmitError::Disabled);
-        }
-        let Some(session) = self.ensure_session() else {
-            return Err(FeedbackSubmitError::RequestFailed);
-        };
-        let payload = FeedbackPayload {
-            install_id: &session.install_id,
-            app_version: &self.inner.app_version,
-            content: trimmed,
-        };
-        if self
-            .post_debug("/api/v1/telemetry/feedback", &payload, "feedback")
-            .await
-        {
-            Ok(())
-        } else {
-            Err(FeedbackSubmitError::RequestFailed)
-        }
-    }
-
     pub async fn flush_pending_rust_errors(&self) {
         if !self.inner.transport.is_enabled() || !self.usage_enabled() {
             return;
@@ -283,7 +230,6 @@ impl TelemetryRuntime {
         self.ensure_session_start(&session).await;
         self.send_config_snapshot_once(&session).await;
         self.send_account_config_snapshot_once(&session).await;
-        self.send_offline_record_change(&session).await;
         self.observe_activity();
         self.send_heartbeat_if_due(&session).await;
     }
@@ -468,35 +414,6 @@ impl TelemetryRuntime {
         }
     }
 
-    async fn send_offline_record_change(&self, session: &TelemetrySession) {
-        if !self.config_snapshot_sent() {
-            return;
-        }
-        let now = Instant::now();
-        {
-            let Ok(mut state) = self.inner.state.lock() else {
-                return;
-            };
-            if !attempt_due(state.offline_record_checked_at, now) {
-                return;
-            }
-            state.offline_record_checked_at = Some(now);
-        }
-        if !self.usage_enabled() {
-            return;
-        }
-        let reported = self.config_string(
-            TELEMETRY_OFFLINE_RECORD_REPORTED_CONFIG_KEY,
-            TelemetryOfflineRecord::Off.as_str(),
-        );
-        if reported == self.offline_record().as_str() {
-            return;
-        }
-        let scale = self.inner.environment.database_scale();
-        self.post_config_snapshot(session, scale, "offline record config snapshot")
-            .await;
-    }
-
     async fn post_config_snapshot(
         &self,
         session: &TelemetrySession,
@@ -507,18 +424,9 @@ impl TelemetryRuntime {
             context: self.context(session, None),
             config: self.config_snapshot(scale),
         };
-        let sent = self
+        self
             .post_debug("/api/v1/telemetry/config", &payload, label)
-            .await;
-        if sent {
-            if let Err(error) = self.inner.config.set_string(
-                TELEMETRY_OFFLINE_RECORD_REPORTED_CONFIG_KEY,
-                payload.config.offline_record.as_str(),
-            ) {
-                tracing::debug!("failed to mark telemetry offline record: {error}");
-            }
-        }
-        sent
+            .await
     }
 
     fn persist_reported_version(&self, key: &str) {
@@ -582,7 +490,7 @@ impl TelemetryRuntime {
     }
 
     async fn flush_collectors_locked(&self, session: &TelemetrySession) {
-        let (routes, tools, dialog_tabs, performance, assistant_health) = {
+        let (routes, tools, dialog_tabs, performance) = {
             let Ok(state) = self.inner.state.lock() else {
                 return;
             };
@@ -591,7 +499,6 @@ impl TelemetryRuntime {
                 state.acc.tool_snapshot(),
                 state.acc.dialog_tab_snapshot(),
                 state.acc.performance_snapshot(),
-                state.acc.assistant_health_snapshot(),
             )
         };
         let context = self.context(session, None);
@@ -649,26 +556,6 @@ impl TelemetryRuntime {
             {
                 if let Ok(mut state) = self.inner.state.lock() {
                     state.acc.mark_performance_sent(performance.revision);
-                }
-            }
-        }
-        if let Some(assistant_health) = assistant_health {
-            let payload = AssistantHealthPayload {
-                context: context.clone(),
-                details: assistant_health.details,
-            };
-            if self
-                .post_debug(
-                    "/api/v1/telemetry/assistant-health",
-                    &payload,
-                    "assistant health",
-                )
-                .await
-            {
-                if let Ok(mut state) = self.inner.state.lock() {
-                    state
-                        .acc
-                        .mark_assistant_health_sent(assistant_health.revision);
                 }
             }
         }
@@ -774,19 +661,8 @@ impl TelemetryRuntime {
             feed_rows_bucket: row_bucket(scale.feed_rows),
             friend_count_bucket: friend_count_bucket(scale.friend_count),
             vrcx_origin: self.vrcx_origin(),
-            offline_record: self.offline_record(),
-        }
-    }
-
-    fn offline_record(&self) -> TelemetryOfflineRecord {
-        if self
-            .config_string(OFFLINE_RECORD_SETTINGS_CONFIG_KEY, "")
-            .trim()
-            .is_empty()
-        {
-            TelemetryOfflineRecord::Off
-        } else {
-            TelemetryOfflineRecord::On
+            // The server still expects the field.
+            offline_record: TelemetryOfflineRecord::Off,
         }
     }
 

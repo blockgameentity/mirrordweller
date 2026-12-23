@@ -5,7 +5,6 @@ mod activity;
 mod controls;
 mod menus;
 mod realtime;
-pub(in crate::shell) mod record;
 
 pub(in crate::shell) use controls::ask_isolation;
 
@@ -218,11 +217,11 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut right = row().key("status-right").h_full().gap(4.0).items_center();
     if !sidebar {
         right = right.children(tasks(s, k));
-        if shown.is_visible(Segment::Clocks) {
+        if shown.is_visible(Segment::Clocks) && !super::is_tiny(s) {
             right = right.children(controls::clocks(s, k, layer, narrow));
         }
         if shown.is_visible(Segment::Zoom) {
-            right = right.child(controls::zoom(s, k, layer));
+            right = right.child(controls::zoom(s, k));
         }
         if shown.is_visible(Segment::Uptime) {
             let words = format!(
@@ -235,7 +234,6 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                     .help(i18n::display("status_bar.app_uptime")),
             );
         }
-        right = right.children(record::light(s, k));
         if shown.is_visible(Segment::Proxy) {
             right = right.child(controls::proxy(s, k));
         }

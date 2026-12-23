@@ -1,7 +1,7 @@
 //! The info tab: your notes on them, their bio, their profile and what this
 //! machine has seen of them. Who they are is in `tab_details`.
 
-use rune::{El, Tx, col, row, text};
+use rune::{El, Tx, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use serde_json::Value;
 
@@ -20,7 +20,9 @@ use crate::ui::section;
 /// What pressing a row does.
 type Press = Box<dyn Fn(&mut State, &mut Tx)>;
 
-/// A label over its value; pressing it does something when it can. A row with
+const LABEL: f32 = 128.0;
+
+/// A label and its value; pressing it does something when it can. A row with
 /// nothing to say is left out.
 pub(super) fn stat(
     k: &Kit,
@@ -33,17 +35,26 @@ pub(super) fn stat(
     if shown.trim().is_empty() {
         return None;
     }
-    let named = if label.is_empty() { shown.clone() } else { format!("{label}: {shown}") };
-    let mut block = col()
+    line(k, key, label, &shown, text(shown.clone()).wrap(), press)
+}
+
+fn line(k: &Kit, key: &str, label: &str, shown: &str, value: El, press: Option<Press>) -> Option<El> {
+    if shown.trim().is_empty() {
+        return None;
+    }
+    let named = if label.is_empty() { shown.to_owned() } else { format!("{label}: {shown}") };
+    // Beside its label a value takes one line instead of two.
+    let mut block = row()
         .key(format!("stat-{key}"))
         .w_full()
-        .gap(2.0)
+        .gap(12.0)
         .px(12.0)
-        .py(4.0)
+        .py(3.0)
+        .items_start()
         .children((!label.is_empty()).then(|| {
-            text(label.to_owned()).font(k.ty.small).color(k.c.text_faint)
+            text(label.to_owned()).font(k.ty.ui).color(k.c.text_faint).w(LABEL).wrap()
         }))
-        .child(text(shown).font(k.ty.ui).color(k.c.text_base).wrap());
+        .child(value.font(k.ty.ui).color(k.c.text_base).grow(1.0).w(0.0).min_w(0.0));
     if let Some(press) = press {
         block = block.role("button").label(named).radius(6.0).hover_fill(k.c.hover).on_press_tx(press);
     }
@@ -53,10 +64,13 @@ pub(super) fn stat(
 /// A stat whose value is copied by pressing it.
 pub(super) fn copyable(k: &Kit, key: &str, label: &str, value: &str) -> Option<El> {
     let copied = value.to_owned();
+    let shown = value.strip_prefix("https://").unwrap_or(value);
     let press: Option<Press> = (!value.is_empty()).then(|| {
         Box::new(move |s: &mut State, tx: &mut Tx| super::actions::copy(s, tx, &copied)) as _
     });
-    stat(k, key, label, value, press)
+    // One line each: they are for copying, not for reading.
+    let shown = printable(shown);
+    line(k, key, label, &shown, text(shown.clone()).truncate(), press)
 }
 
 fn notes(s: &State, k: &Kit) -> Option<El> {
@@ -101,13 +115,13 @@ fn bio(s: &State, k: &Kit) -> Option<El> {
         return None;
     }
     let key = format!("bio:{}", s.features.profile.id);
-    let translated = crate::features::assistant::translation(s, &key).map(str::to_owned);
+    let translated = crate::features::translate::translation(s, &key).map(str::to_owned);
     let mut parts = Vec::new();
     let shown = translated.clone().unwrap_or_else(|| source.clone());
     if !shown.is_empty() {
         parts.push(text(shown).font(k.ty.ui).color(k.c.text_base).px(12.0).wrap());
     }
-    let status = crate::features::assistant::translation_status(s, k, &key);
+    let status = crate::features::translate::translation_status(s, k, &key);
     parts.extend(status.map(|line| line.px(12.0)));
     parts.extend((!links.is_empty()).then(|| super::links::buttons(k, &links)));
     // The buttons pad themselves, so their words line up with the text above.
@@ -119,7 +133,7 @@ fn bio(s: &State, k: &Kit) -> Option<El> {
                 .variant(ButtonVariant::Ghost)
                 .control_size(ControlSize::Small)
                 .on_press_tx(move |s: &mut State, tx| {
-                    crate::features::assistant::translate(s, key.clone(), source.clone(), tx);
+                    crate::features::translate::translate(s, key.clone(), source.clone(), tx);
                 })
                 .build(k)
                 .key("bio-translate"),
@@ -342,20 +356,16 @@ fn activity(s: &State, k: &Kit) -> Option<El> {
 }
 
 pub(super) fn build(s: &State, k: &Kit, wide: bool) -> El {
-    let first: Vec<El> =
-        [notes(s, k), bio(s, k), Some(profile(s, k))].into_iter().flatten().collect();
-    let second: Vec<El> = activity(s, k)
-        .into_iter()
-        .chain([tab_details::identity(s, k), tab_details::badges(s, k)])
-        .collect();
-    if wide {
-        row()
-            .w_full()
-            .items_start()
-            .gap(16.0)
-            .child(col().grow(1.0).w(0.0).children(first))
-            .child(col().grow(1.0).w(0.0).children(second))
-    } else {
-        col().w_full().children(first).children(second)
-    }
+    // Each with roughly how tall it is.
+    let blocks = [
+        (3.0, notes(s, k)),
+        (6.0, bio(s, k)),
+        (4.0, Some(profile(s, k))),
+        (6.0, activity(s, k)),
+        (8.0, Some(tab_details::identity(s, k))),
+        (4.0, Some(tab_details::badges(s, k))),
+    ];
+    let blocks = blocks.into_iter().filter_map(|(tall, block)| Some((tall, block?))).collect();
+    let width = if wide { crate::shell::detail_width(s) } else { 0.0 };
+    crate::ui::flow::columns(width, 480.0, blocks)
 }

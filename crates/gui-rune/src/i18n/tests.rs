@@ -32,7 +32,7 @@ fn a_plural_sentence_picks_its_form_and_fills_the_count() {
 #[test]
 fn every_block_is_sorted_and_has_no_duplicate_key() {
     let all = entries();
-    assert!(all.len() > 6000, "{}", all.len());
+    assert!(all.len() > 5900, "{}", all.len());
     let mut sorted = all.clone();
     sorted.sort_by(|a, b| a.0.cmp(b.0));
     sorted.dedup_by(|a, b| a.0 == b.0);

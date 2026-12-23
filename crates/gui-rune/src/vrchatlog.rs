@@ -323,6 +323,35 @@ pub fn entry_text(entry: &Entry) -> String {
         .join("\n")
 }
 
+/// Text without the markup games put in it, such as `<color=#fff>`. Other
+/// angle brackets stay.
+#[must_use]
+pub fn plain(text: &str) -> std::borrow::Cow<'_, str> {
+    const TAGS: [&str; 5] = ["color", "size", "b", "i", "u"];
+    if !text.contains('<') {
+        return text.into();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('<') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let end = rest.find('>').filter(|end| {
+            let inside = rest[1..*end].trim_start_matches('/');
+            let name = inside.split('=').next().unwrap_or_default();
+            TAGS.iter().any(|tag| name.eq_ignore_ascii_case(tag))
+        });
+        // A bracket that opens no tag is only a bracket.
+        let taken = end.map_or(1, |end| end + 1);
+        if end.is_none() {
+            out.push('<');
+        }
+        rest = &rest[taken..];
+    }
+    out.push_str(rest);
+    out.into()
+}
+
 /// `entryMessageText`: the message plus the continuations.
 #[must_use]
 pub fn entry_message_text(entry: &Entry) -> String {

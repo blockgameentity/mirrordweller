@@ -53,7 +53,7 @@ fn profile() -> Value {
         "createdAt": "2024-03-09T18:00:00.000Z",
         "tags": ["music", "hangout"],
         "links": ["https://example.com/owls", "https://discord.gg/example"],
-        "description": "Listening parties every Friday, open decks on Sundays.\nSchedule and sets: https://example.com/owls",
+        "description": "  [LISTENING PARTIES]     [Every Friday]\n\n\n\nOpen decks on Sundays. Doors open at eight, and the first set starts on the hour.\nBring headphones for the listening corner.\nSchedule and sets: https://example.com/owls",
         "rules": "Be kind.\nAsk before you record.\nNo mic spam during sets.",
         "galleries": [
             { "id": "ggal_1", "name": "Friday sets", "membersOnly": false, "description": "Photos from the floor" },

@@ -44,7 +44,6 @@ pub struct Catalog {
 /// Re-reads the status lines after a tool dialog saved something.
 pub fn refresh(s: &mut State) {
     status_load::load_local(s);
-    status_load::load_recorder(s);
 }
 
 /// Reads the two lists, what the machine can do and each tool's status.

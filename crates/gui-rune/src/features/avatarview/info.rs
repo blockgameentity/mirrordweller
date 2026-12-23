@@ -14,20 +14,23 @@ use crate::i18n;
 use crate::state::State;
 
 pub fn view(s: &State, k: &Kit, avatar: &Avatar) -> El {
-    let mut body = col()
-        .key("avatar-info")
-        .w_full()
-        .gap(16.0)
-        .child(personal(s, k, avatar))
-        .child(details(k, avatar));
+    let mut blocks = vec![(6.0, personal(s, k, avatar)), (6.0, details(k, avatar))];
     let listings = avatar.listings();
     if !listings.is_empty() {
-        body = body.child(market::view(s, k, avatar, &listings));
+        blocks.push((6.0, market::view(s, k, avatar, &listings)));
     }
     if let Some(ranks) = ranks(s, k, avatar) {
-        body = body.child(ranks);
+        blocks.push((4.0, ranks));
     }
-    body.child(tags(k, avatar))
+    blocks.push((3.0, tags(k, avatar)));
+    let page = col().key("avatar-info").w_full().gap(16.0);
+    match crate::shell::detail_width(s) {
+        width if width > 0.0 => {
+            let blocks = blocks.into_iter().map(|(tall, block)| (tall, block.pb(16.0))).collect();
+            page.child(crate::ui::flow::columns(width - 40.0, 380.0, blocks))
+        }
+        _ => page.children(blocks.into_iter().map(|(_, block)| block)),
+    }
 }
 
 fn section(k: &Kit, title: &str) -> El {

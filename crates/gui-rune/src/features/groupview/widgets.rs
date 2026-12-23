@@ -5,6 +5,7 @@ use rune_kit::{Button, ButtonVariant, Checkbox, Kit, Select, TextArea, TextInput
 
 use crate::i18n;
 use crate::state::State;
+use crate::ui::{text_actions, text_button};
 
 pub type Edit = fn(&mut State) -> &mut TextEdit;
 
@@ -19,7 +20,7 @@ pub fn form(key: &str) -> El {
 }
 
 pub fn scrolling(key: &str, body: El) -> El {
-    col().key(format!("{key}-scroll")).w_full().shrink().min_h(0.0).max_h(460.0).scroll(ScrollSpec::default()).child(body)
+    col().key(format!("{key}-scroll")).w_full().shrink().min_h(0.0).max_h(crate::ui::DIALOG_BODY).scroll(ScrollSpec::default()).child(body)
 }
 
 pub fn caption(k: &Kit, label: &str) -> El {
@@ -144,27 +145,29 @@ pub fn footer(
         )
 }
 
-/// Long text cut to `lines`, with a way to read the rest.
-pub fn expandable(s: &State, k: &Kit, key: &str, content: &str, lines: usize) -> El {
+/// Long text cut to `lines`, with a way to read the rest beside its other `actions`.
+pub fn expandable(s: &State, k: &Kit, key: &str, content: &str, lines: usize, actions: Vec<El>) -> El {
     let open = s.features.groupview.expanded.contains(key);
+    let content = crate::ui::tidy(content);
     let long = content.lines().count() > lines || content.chars().count() > lines * 40;
-    let mut body = text(content.to_owned()).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
+    let mut body = text(content).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
     if !open {
         body = body.max_lines(lines);
     }
-    let mut block = col().w_full().gap(2.0).items_start().child(body);
-    if long {
+    let more = long.then(|| {
         let label = if open {
             i18n::display("dialog.group.posts.collapse")
         } else {
             i18n::display("dialog.group.posts.expand")
         };
         let name = key.to_owned();
-        block = block.child(button(k, &format!("expand-{key}"), &label, ButtonVariant::Ghost, move |s, _| {
-            toggle(s, &name);
-        }));
+        text_button(k, &format!("expand-{key}"), &label, move |s, _| toggle(s, &name))
+    });
+    let block = col().w_full().gap(2.0).child(body);
+    if more.is_none() && actions.is_empty() {
+        return block;
     }
-    block
+    block.child(text_actions(more.into_iter().chain(actions)))
 }
 
 pub fn toggle(s: &mut State, key: &str) {

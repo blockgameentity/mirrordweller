@@ -17,6 +17,7 @@ use crate::features::worldview::hover_card;
 use crate::location::parse_location;
 use crate::state::State;
 use crate::store::Load;
+use crate::ui::flow;
 use crate::ui::icons;
 use crate::{i18n, shell, ui};
 
@@ -120,6 +121,9 @@ pub fn latest_pill(k: &Kit, stream: &Stream, column: Option<String>, list_key: S
     Some(row().key("feed-latest-bar").w_full().center().pb(6.0).child(pill))
 }
 
+/// The narrowest an entry gets before there are fewer beside each other.
+const ROW_MIN: f32 = 720.0;
+
 pub fn build(s: &State, k: &Kit) -> El {
     let stream = &s.features.feed.main;
     if let Some(blank) = blank(s, k, stream) {
@@ -136,21 +140,24 @@ pub fn build(s: &State, k: &Kit) -> El {
         entries.push(Entry::Row(index));
     }
     entries.push(Entry::Foot);
-    let count = entries.len();
+    let columns = flow::across(crate::shell::page_width(s) - 24.0, ROW_MIN);
+    let lines = Rc::new(flow::lines(entries.len(), columns, |at| !matches!(entries[at], Entry::Row(_))));
+    let count = lines.len();
     let height = if s.features.feed.prefs.compact_rows { 36.0 } else { 44.0 };
     let entries = Rc::new(entries);
-    let (keys, built, watched) = (entries.clone(), entries.clone(), entries);
+    let (keys, built) = (entries.clone(), entries);
+    let (key_lines, built_lines) = (lines.clone(), lines);
     let kit = k.clone();
     let rows = col()
         .key("feed-rows")
         .w_full()
         .px(12.0)
-        .focus_group().virtual_rows(
+        .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
             count,
             height,
             move |s: &State, index| {
                 let rows = &s.features.feed.main.rows;
-                match keys.get(index) {
+                match key_lines.get(index).and_then(|line| keys.get(line.from)) {
                     Some(Entry::Row(at)) => rows.get(*at).map_or_else(|| "gone".into(), Row::id),
                     Some(Entry::Day(at)) => {
                         format!("day-{}", rows.get(*at).map_or(0, |row| row.at_ms))
@@ -161,7 +168,8 @@ pub fn build(s: &State, k: &Kit) -> El {
             },
             move |s: &State, index| {
                 let rows = &s.features.feed.main.rows;
-                match built.get(index) {
+                let Some(line) = built_lines.get(index) else { return el() };
+                flow::line(*line, columns, |index| match built.get(index) {
                     Some(Entry::Row(at)) => {
                         rows.get(*at).map_or_else(el, |item| entry(s, &kit, item))
                     }
@@ -174,14 +182,13 @@ pub fn build(s: &State, k: &Kit) -> El {
                             .pb(4.0)
                     }),
                     _ => foot(s, &kit),
-                }
+                })
             },
         )
         .virtual_rows_version((stream.revision, s.features.feed.tick, s.store.closed.revision))
         .on_visible_rows(move |s: &mut State, range| {
             // Headings count too; the control only needs how near the end is.
-            let rows = watched.len();
-            control::seen(s, None, &range, rows)
+            control::seen(s, None, &range, count)
         })
         .growth(GrowthSpec::default());
     col()

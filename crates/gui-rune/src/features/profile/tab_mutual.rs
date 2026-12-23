@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::lists::{self, Tab};
 use super::model::{self, text as field};
-use super::tab_lists::{entry, framed};
+use super::tab_lists::{entry, framed, grid};
 use super::tabs::select;
 use super::{head, prefs};
 use crate::entitydialog::Kind;
@@ -112,7 +112,7 @@ fn drawing(s: &State, k: &Kit, rows: &[Value], wide: bool) -> El {
 }
 
 fn list(s: &State, k: &Kit, rows: &[Value]) -> El {
-    col().w_full().children(rows.iter().enumerate().map(|(index, row)| {
+    let cells = rows.iter().enumerate().map(|(index, row)| {
         let id = field(row, "id");
         let friend = s.store.roster.friends.get(id);
         let hidden = id == UNDISCLOSED;
@@ -128,5 +128,6 @@ fn list(s: &State, k: &Kit, rows: &[Value]) -> El {
         let open = (!hidden && !id.is_empty()).then(|| (Kind::User, id.to_owned()));
         let key = format!("mutual-{index}-{id}");
         entry(s, k, key, (picture(s, row), true), (&name, &detail), vec![], open)
-    }))
+    });
+    grid(s, cells.collect())
 }

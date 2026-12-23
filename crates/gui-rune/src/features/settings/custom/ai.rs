@@ -1,10 +1,9 @@
-//! The assistant's default model and behaviour, and whether language model
-//! endpoints go through the custom proxy.
+//! The default language model, whether language models go through the custom
+//! proxy, and the way to set them up.
 
 use rune::{El, Tx, text};
 use rune_kit::Kit;
-use serde_json::Value;
-use vrcx_0_assistant::LlmEndpointDto;
+use vrcx_0_llm::{LlmEndpointDto, ModelSelection};
 
 use super::mcp;
 use crate::features::settings::rows;
@@ -12,14 +11,11 @@ use crate::i18n;
 use crate::settingsmanifest::Entry;
 use crate::state::State;
 
-const MODES: [&str; 3] = ["auto", "guided", "open"];
-
 #[derive(Debug, Clone, Default)]
 pub struct Data {
     endpoints: Option<Vec<LlmEndpointDto>>,
     endpoint: Option<String>,
     model: Option<String>,
-    mode: String,
     proxy: Option<bool>,
     proxy_busy: bool,
 }
@@ -28,30 +24,27 @@ fn data(s: &mut State) -> &mut Data {
     &mut s.features.settings.custom.ai
 }
 
-/// The default model and playbook mode, as the host keeps them.
-fn apply(s: &mut State, selection: &Value) {
+/// The default model, as the host keeps it.
+fn apply(s: &mut State, selection: ModelSelection) {
     let data = data(s);
-    data.endpoint = selection["endpointId"].as_str().map(str::to_owned);
-    data.model = selection["model"].as_str().map(str::to_owned);
-    data.mode = selection["playbookMode"].as_str().unwrap_or("auto").to_owned();
+    data.endpoint = selection.endpoint_id;
+    data.model = selection.model;
 }
 
 pub fn load(s: &mut State, _tx: &mut Tx) {
     mcp::load(s);
     s.backend.call(
-        "app__assistant_runtime_status",
+        "app__llm_endpoint_list",
         |host| async move {
-            let assistant = host.assistant().await?;
-            let endpoints = assistant.endpoint_list().map_err(|error| error.to_string())?;
-            let status = assistant.runtime_status().map_err(|error| error.to_string())?;
-            let selection = serde_json::to_value(status.last_selection)
-                .map_err(|error| error.to_string())?;
-            let proxy = assistant.follow_custom_proxy().map_err(|error| error.to_string())?;
-            Ok::<_, String>((endpoints, selection, proxy))
+            let read = || {
+                let llm = host.llm();
+                Ok((llm.list()?, llm.default_model()?, llm.follow_custom_proxy()?))
+            };
+            read().map_err(|error: vrcx_0_llm::LlmEndpointError| error.to_string())
         },
         |s, result, _tx| match result {
             Ok((endpoints, selection, proxy)) => {
-                apply(s, &selection);
+                apply(s, selection);
                 let data = data(s);
                 data.endpoints = Some(endpoints);
                 data.proxy = Some(proxy);
@@ -61,32 +54,17 @@ pub fn load(s: &mut State, _tx: &mut Tx) {
     );
 }
 
-/// Changes the default model or the playbook mode, keeping the other as the
-/// host has it now.
-fn choose(s: &mut State, patch: Value) {
+fn choose(s: &mut State, selection: ModelSelection) {
     s.backend.call(
-        "app__assistant_set_default_runtime",
+        "app__llm_default_model_set",
         move |host| async move {
-            let assistant = host.assistant().await?;
-            let status = assistant.runtime_status().map_err(|error| error.to_string())?;
-            let mut next = serde_json::to_value(status.last_selection)
-                .map_err(|error| error.to_string())?;
-            if let (Some(next), Value::Object(patch)) = (next.as_object_mut(), patch) {
-                next.extend(patch);
-            }
-            let mode = serde_json::from_value(next["playbookMode"].clone())
-                .map_err(|error| error.to_string())?;
-            let saved = assistant
-                .set_default_runtime(
-                    next["endpointId"].as_str().map(str::to_owned),
-                    next["model"].as_str().map(str::to_owned),
-                    mode,
-                )
-                .map_err(|error| error.to_string())?;
-            serde_json::to_value(saved).map_err(|error| error.to_string())
+            host.llm()
+                .set_default_model(&selection)
+                .map(|()| selection)
+                .map_err(|error| error.to_string())
         },
         |s, result, _tx| match result {
-            Ok(selection) => apply(s, &selection),
+            Ok(selection) => apply(s, selection),
             Err(error) => s.ui.toasts.error(error),
         },
     );
@@ -101,8 +79,7 @@ fn set_proxy(s: &mut State, on: bool) {
     s.backend.call(
         "app__llm_endpoint_set_follow_custom_proxy",
         move |host| async move {
-            host.assistant()
-                .await?
+            host.llm()
                 .set_follow_custom_proxy(on)
                 .map_err(|error| error.to_string())
         },
@@ -145,9 +122,12 @@ fn model_picker(s: &State, k: &Kit, layer: &mut Vec<El>, label: &str) -> El {
         .zip(data.model.as_ref())
         .map(|(endpoint, model)| format!("{endpoint}\n{model}"))
         .unwrap_or_default();
-    rows::select(k, s, layer, "assistant-model", label, items, &current, |s, value, _tx| {
-        let Some((endpoint, model)) = value.split_once('\n') else { return };
-        choose(s, serde_json::json!({ "endpointId": endpoint, "model": model }));
+    rows::select(k, s, layer, "default-model", label, items, &current, |s, value, _tx| {
+        let (endpoint_id, model) = value
+            .split_once('\n')
+            .map(|(endpoint, model)| (endpoint.to_owned(), model.to_owned()))
+            .unzip();
+        choose(s, ModelSelection { endpoint_id, model });
     })
 }
 
@@ -160,7 +140,7 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
     let label = i18n::display(entry.label_key);
     let detail = entry.description_key.map(i18n::display);
     let control = match entry.id {
-        "ai.assistant.default-model" => match has_models(data) {
+        "ai.endpoints.default-model" => match has_models(data) {
             None => rune_kit::Spinner::new().build(k),
             Some(false) => rows::controls([
                 text(i18n::display("view.settings.ai.setup_hint"))
@@ -168,26 +148,10 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
                     .color(k.c.text_muted)
                     .w(250.0)
                     .wrap(),
-                manage(k, "assistant-add", "view.tools.llm_endpoints.add"),
+                manage(k, "llm-add", "view.tools.llm_endpoints.add"),
             ]),
             Some(true) => model_picker(s, k, layer, &label),
         },
-        "ai.assistant.playbook-mode" => {
-            // Nothing to steer until there is a model.
-            if has_models(data) != Some(true) {
-                return Some(rune::el().key(entry.id.to_owned()));
-            }
-            let items = MODES
-                .iter()
-                .map(|mode| {
-                    let words = format!("assistant.settings.playbook_mode_{mode}");
-                    ((*mode).to_owned(), i18n::display(&words))
-                })
-                .collect();
-            rows::select(k, s, layer, "playbook-mode", &label, items, &data.mode, |s, mode, _tx| {
-                choose(s, serde_json::json!({ "playbookMode": mode }));
-            })
-        }
         "ai.endpoints.follow-custom-proxy" => {
             let on = data.proxy.unwrap_or(true);
             rows::switch(k, "switch:llm-proxy", &label, on, |s, on, _tx| {
@@ -202,6 +166,6 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
 /// The way to the endpoints themselves, below their settings.
 #[must_use]
 pub fn endpoints_extra(k: &Kit) -> Vec<El> {
-    let button = manage(k, "llm-manage", "assistant.runtime.manage_endpoints");
+    let button = manage(k, "llm-manage", "view.settings.ai.manage_endpoints");
     vec![rune::row().w_full().px(12.0).py(6.0).child(button)]
 }

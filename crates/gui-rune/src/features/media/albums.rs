@@ -141,7 +141,7 @@ pub fn view(s: &State, k: &Kit) -> El {
                     }
                 })
                 .growth(GrowthSpec::default())
-                .focus_group().virtual_rows(
+                .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
                     count,
                     (width * 9.0 / 16.0).floor() + CAPTION + GAP,
                     move |_: &State, i| match keys.get(i) {

@@ -36,7 +36,6 @@ VRCX-0 は、元 VRCX メンテナーの一人がゼロから書き直した [VR
 
 ### VRCX-0 だけの機能
 
-- **AI アシスタント** — VRChat での交流をひも解く。よく遊ぶ相手、疎遠になりつつある相手、フレンドに会いやすい時間帯まで。普段使いの AI サービスをつなぐだけ
 - **アクティビティ** — 訪れたワールド、一緒にいた人、そのときのスクリーンショットをタイムラインで振り返り。よく見かける人もひと目で
 - **サイドバーモード** — 細いサイドバーでフレンドの動きをいつでもチェック。Windows・macOS では画面端で自動的に隠せます
 - **デスクトップのオーバーレイ** — デスクトップモードのプレイヤー向けに、最近の通知を小さなウィンドウで表示。システム通知の代わりに。Windows のみ
@@ -51,7 +50,6 @@ VRCX-0 は、元 VRCX メンテナーの一人がゼロから書き直した [VR
 
 - **MCP サーバー** — 外部の AI ツールからローカルのソーシャルデータを直接活用
 - **アプリ連携 API** — 外部アプリにゲーム中のデータをリアルタイムで提供。[詳細（英語）](guides/integration-api.md)
-- **セルフホストレコーダー（試験的）** — 自分のサーバーで動かしておけば、VRCX-0 を閉じている間もフィードを記録。次に開いたとき自動で反映。[導入方法](guides/recorder.ja-JP.md)
 - **ヘッドレスモード** — UI なしで動作。[詳細（英語）](guides/headless.md)
 
 ### VRCX との違い
@@ -89,7 +87,7 @@ macOS で初回起動がブロックされた場合は、**システム設定 �
 上記のダウンロードは以前の画面のアプリです。[Rune](https://github.com/anomalyco/rune) で描画する新しい画面にはまだインストーラーがありません。Nix で実行するか、[ソースからビルド](#ソースからビルド)してください。
 
 ```bash
-nix run github:blockgameentity/VRCX-0
+nix run github:blockgameentity/vrcx-rune
 ```
 
 ## プライバシー
@@ -121,8 +119,8 @@ Windows の場合は、**Visual Studio Build Tools** をインストールし、
 Linux の場合は、次のシステムパッケージ（Debian / Ubuntu での名前）もインストールしてください：`clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`。
 
 ```bash
-git clone https://github.com/blockgameentity/VRCX-0
-cd VRCX-0
+git clone https://github.com/blockgameentity/vrcx-rune
+cd vrcx-rune
 
 cargo run --release -p vrcx-0-gui-rune
 ```

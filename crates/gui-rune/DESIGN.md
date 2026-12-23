@@ -35,12 +35,38 @@ the middle, friends or the open detail on the right. Refine it; do not replace i
 - Sentence case. A button says what it does ("Save changes", then the toast says
   "Changes saved"). Errors say what went wrong and what to do. An empty page
   says how to fill it.
+- The default accent is ink, not a hue: pictures and status colours are the only
+  colour until the user picks an accent.
 - It must work at 880×560, with the dock open, in light and dark.
+- It must fill 3440×1440 too. Never cap a list with `max_w`: flow it into columns
+  with `ui::flow` (rows) or `ui::flow::columns` (blocks). Headings span them all.
+  From 1800 points an open detail stands beside the friends list; under 700 it
+  takes the page.
+- No page stacks thin header rows: from 900 points the title, tabs and buttons share
+  one line, and a page's switches, chips and search another. Now also gets a column of
+  latest activity from 1080, and draws places and people larger when they all fit.
+- A fact in a detail is one line, label beside value.
+- An action that belongs to a text (Show more, Translate, a person's name) is
+  `ui::text_button`, which lines up with the text; several share a line in
+  `ui::text_actions`. A framed or ghost button there looks indented.
+- Text people wrote goes through `ui::tidy`, names through `ui::one_line`: both are
+  often padded with spaces for VRChat's own font.
+- A row does not repeat its heading, and a number is said once.
+- Idle costs nothing: every landing redraws the window, so a job that repeats uses
+  `call_if`/`blocking_if` and answers `false` when nothing on screen changed. Never
+  copy the runtime's whole snapshot (it carries every friend and favourite) on a timer
+  or in a view. Pictures are decoded at the size they are
+  drawn and dropped 45 seconds after they leave the screen.
+- What is opened comes from `store::Shelf` when it was open before, and is read ahead
+  while the pointer rests on it (`shell::hovered`). Keep both when adding a detail.
+- Sizes are points after zoom (`Ctrl` with `+`, `-`, `0`), so 150% on a small window
+  is a smaller window. Ask `shell::page_width` how much room a page has.
 
 ## Building blocks
 
 `crate::ui`: `page`, `filter_bar`, `chip`, `section`, `rows` (virtual; use it for
-any list that can pass 100 rows), `stat`, `empty`, `loading`, `avatar`,
+any list that can pass 100 rows; a `virtual_rows` of your own takes
+`.virtual_overscan(ui::AHEAD, ui::REFILL)`, or Rune builds five screens of it), `stat`, `empty`, `loading`, `avatar`,
 `person_row`, `person_chip`, `Confirm`, `Toasts`, `Images`.
 
 `rune_kit`: Button, IconButton, Switch, Checkbox, Select, Combobox, TextInput,

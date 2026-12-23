@@ -20,7 +20,10 @@ fn target(world: &HotWorld) -> Target {
 }
 
 fn subtitle(world: &HotWorld) -> String {
-    let rooms = i18n::display_with("view.search.hot.rooms", &[("count", &world.instances.to_string())]);
+    let rooms = i18n::plural(
+        "view.friends_locations.world_instances",
+        world.instances,
+    );
     format!("{} \u{b7} {rooms}", world.author)
 }
 
@@ -133,7 +136,7 @@ pub fn build(s: &State, k: &Kit) -> El {
     // The first row holds the hero; every row is as tall as the others.
     let rows = 1 + (feed.worlds.len() - 1).div_ceil(per_row);
     let key = format!("discover-hot-{}-{}", u8::from(hot.discover), feed.seq);
-    ui::wide_rows(
+    ui::rows(
         &key,
         rows,
         height,

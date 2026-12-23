@@ -32,7 +32,7 @@ fn recovery(waiting: bool, retry_at: Option<i64>, now: i64, reconnecting: bool) 
 
 pub fn build(s: &State, k: &Kit) -> El {
     let link = &s.store.connection;
-    let phase = slice::read(s, |sh| sh.live.combined["authenticatedRuntimePhase"].clone());
+    let phase = slice::read(s, |sh| sh.live.runtime["authenticatedRuntimePhase"].clone());
     let text = |pointer: &str| phase.pointer(pointer).and_then(Value::as_str).unwrap_or_default();
     let lost = link.interrupted && !link.realtime;
     let waiting = text("/realtime/status") == "retryWaiting";

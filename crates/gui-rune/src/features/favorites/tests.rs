@@ -288,7 +288,7 @@ fn a_person_in_several_groups_is_listed_and_counted_once() {
         let shown = page::visible(s, Kind::Friend);
         let ids: Vec<&str> = shown.iter().map(|item| item.id.as_str()).collect();
         assert_eq!(ids, [a, b]);
-        let lines = super::list::lines(&shown, true, None);
+        let lines = super::list::lines(&shown, true, None, 1);
         assert_eq!(lines[0], super::list::Line::Heading(0, 1));
     };
     assert_eq!(super::groups::all_group(&s, Kind::Friend).count, 2);

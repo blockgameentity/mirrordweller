@@ -6,6 +6,7 @@ use rune_kit::{Button, ButtonVariant, Kit};
 use crate::i18n;
 use crate::notifications::{self as rules, Fold};
 use crate::state::State;
+use crate::ui::flow;
 use crate::ui::{self, icons};
 
 use super::bar::{bar, clear, filtered, type_panel};
@@ -110,6 +111,24 @@ fn fold_line(s: &State, k: &Kit, run: &str, items: &[Note], open: bool, now: i64
         .child(text(toggle).font(k.ty.small).color(k.c.text_muted))
 }
 
+/// The narrowest a notification gets before there are fewer beside each other.
+const CARD: f32 = 520.0;
+
+/// Notifications in columns where the window has the room, newest along the top.
+/// Each column stacks on its own, so a long one leaves no hole beside it.
+fn beside(s: &State, cards: Vec<El>) -> Vec<El> {
+    let columns = flow::across(crate::shell::page_width(s) - 24.0, CARD);
+    if columns < 2 {
+        return cards;
+    }
+    let mut sides: Vec<Vec<El>> = (0..columns).map(|_| Vec::new()).collect();
+    for (at, card) in cards.into_iter().enumerate() {
+        sides[at % columns].push(card);
+    }
+    let side = |cards: Vec<El>| col().grow(1.0).w(0.0).min_w(0.0).gap(8.0).children(cards);
+    vec![row().w_full().gap(8.0).items_start().children(sides.into_iter().map(side))]
+}
+
 fn feed(s: &State, k: &Kit, layer: &mut Vec<El>, rest: &[Note], now: i64) -> Vec<El> {
     let mut out = Vec::new();
     let mut start = 0;
@@ -124,20 +143,22 @@ fn feed(s: &State, k: &Kit, layer: &mut Vec<El>, rest: &[Note], now: i64) -> Vec
             |note| note.id(),
             |_| false,
         );
+        let mut cards = Vec::new();
         for fold in folds {
             match fold {
-                Fold::Single(note) => out.push(item(s, k, layer, note, now)),
+                Fold::Single(note) => cards.push(item(s, k, layer, note, now)),
                 Fold::Group { run_key, items, .. } => {
                     let open = s.features.inbox.folds.is_open(&run_key);
-                    out.push(fold_line(s, k, &run_key, &items, open, now));
+                    cards.push(fold_line(s, k, &run_key, &items, open, now));
                     if open {
-                        out.extend(
+                        cards.extend(
                             items.into_iter().map(|note| item(s, k, layer, note, now).pl(24.0)),
                         );
                     }
                 }
             }
         }
+        out.extend(beside(s, cards));
         start = end;
     }
     out
@@ -178,7 +199,7 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
         return nothing(s, k);
     }
     let limit = STEP * (inbox.more + 1);
-    let mut column = col().key("inbox-list").w_full().max_w(crate::ui::LINE_WIDTH).px(12.0).pb(20.0).gap(2.0);
+    let mut column = col().key("inbox-list").w_full().px(12.0).pb(20.0).gap(2.0);
     let older = if inbox.table {
         let lines: Vec<El> =
             shown.iter().take(limit).map(|note| line(s, k, layer, *note, now)).collect();
@@ -196,7 +217,7 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
             ));
             let rows: Vec<El> =
                 answers.iter().map(|note| item(s, k, layer, *note, now)).collect();
-            column = column.children(rows);
+            column = column.children(beside(s, rows));
         }
         column = column.children(feed(s, k, layer, &rest[..rest.len().min(limit)], now));
         rest.len()

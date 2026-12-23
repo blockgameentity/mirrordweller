@@ -1,6 +1,6 @@
 //! Made-up data for looking at the dialogs offline.
 
-use vrcx_0_assistant::LlmEndpointDto;
+use vrcx_0_llm::LlmEndpointDto;
 use vrcx_0_host_desktop::auto_launch::{
     AppLauncherEntry, AppLauncherEntryKind, AppLauncherPickedTarget,
 };

@@ -5,7 +5,7 @@ use serde_json::Value;
 
 use super::host::{body, load, say};
 use super::model::{Slice, merge};
-use super::{facts, lists, prefs};
+use super::{facts, keep, lists, prefs};
 use crate::state::State;
 use crate::store::{Load, Place, Presence};
 
@@ -32,12 +32,24 @@ pub(super) fn open(s: &mut State, id: &str, tx: &mut Tx) {
         return;
     }
     let old = std::mem::take(&mut s.features.profile);
+    let (generation, tab) = (old.generation + 1, old.tab);
+    let mut kept = keep::put_away(old);
+    if let Some((slice, at, fresh)) = kept.take(id) {
+        s.features.profile = Slice { generation, tab, kept, read: Some(at), ..slice };
+        if fresh {
+            facts::instance(s, false);
+            lists::open_tab(s, tx);
+        } else {
+            fetch(s, false, tx);
+        }
+        return;
+    }
     let user = s
         .store
         .roster
         .friends
         .get(id)
-        .map(|friend| Value::Object(friend.extra.clone()))
+        .map(|friend| Value::Object((*friend.extra).clone()))
         .or_else(|| {
             let me = s.store.session.as_ref().filter(|me| me.user_id == id)?;
             Some(me.user.clone())
@@ -45,10 +57,11 @@ pub(super) fn open(s: &mut State, id: &str, tx: &mut Tx) {
         .unwrap_or_default();
     s.features.profile = Slice {
         id: id.to_owned(),
-        generation: old.generation + 1,
+        generation,
         user,
         // The tab stays as it was, as people compare the same thing across people.
-        tab: old.tab,
+        tab,
+        kept,
         ..Slice::default()
     };
     fetch(s, false, tx);
@@ -66,7 +79,10 @@ pub(super) fn refresh(s: &mut State, tx: &mut Tx) {
 }
 
 fn fetch(s: &mut State, force: bool, tx: &mut Tx) {
-    s.features.profile.load = Load::Loading;
+    s.features.profile.read = Some(std::time::Instant::now());
+    if force || s.features.profile.load != Load::Ready {
+        s.features.profile.load = Load::Loading;
+    }
     let (id, me) = (s.features.profile.id.clone(), is_me(s));
     let friend = s.store.roster.friends.contains_key(&id);
 
@@ -91,6 +107,8 @@ fn fetch(s: &mut State, force: bool, tx: &mut Tx) {
                     remember(s);
                     after_profile(s, tx);
                 }
+                // What was shown last time stays.
+                Err(error) if p.load == Load::Ready => s.ui.toasts.error(error),
                 Err(error) => p.load = Load::Failed(error),
             }
         },
@@ -148,7 +166,7 @@ fn remember(s: &mut State) {
     crate::store::history::details(s, crate::entitydialog::Kind::User, &id, &name, &user);
 }
 
-fn overlay_appearance(p: &mut Slice) {
+pub(super) fn overlay_appearance(p: &mut Slice) {
     let fields: serde_json::Map<String, Value> = APPEARANCE
         .iter()
         .chain(&["backgroundGradientBottom"])

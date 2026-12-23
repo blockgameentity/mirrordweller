@@ -127,6 +127,9 @@ fn refresh_info(s: &mut State, room: &Room) {
                     if let (true, Some(row), Some(new)) = (same, row.as_object_mut(), body.as_object()) {
                         row.extend(new.clone());
                     }
+                    if same {
+                        super::instances::slim(row);
+                    }
                 }
             }
             Err(error) => s.ui.toasts.error(error),

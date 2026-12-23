@@ -15,6 +15,9 @@ use crate::i18n;
 /// Videos shown before "Show all".
 const VIDEOS_SHOWN: usize = 6;
 
+/// This few videos need no heading of their own.
+const VIDEOS_PLAIN: usize = 3;
+
 /// Height of a day heading; visit headings stick just under it.
 const DAY: f32 = 28.0;
 
@@ -38,10 +41,16 @@ pub fn lines(s: &State, at: usize) -> Vec<Entry> {
     if session.remote || !control::is_open(s, &key) {
         return out;
     }
+    let me = s.store.me();
+    // The heading already says when you came and went.
+    let mine = |event| {
+        !me.is_empty() && model::members(event).first().is_some_and(|who| who.user_id == me)
+    };
     let mut videos = Vec::new();
     for (index, event) in session.events.iter().enumerate() {
         match event.type_.as_str() {
             "VideoPlay" => videos.push(index),
+            "OnPlayerJoined" | "OnPlayerLeft" if mine(event) => {}
             "OnPlayerJoined" | "OnPlayerLeft" => out.push(Entry::Event(index)),
             "JoinGroup" | "LeftGroup" => {
                 out.push(Entry::Event(index));
@@ -53,7 +62,9 @@ pub fn lines(s: &State, at: usize) -> Vec<Entry> {
             _ => {}
         }
     }
-    if !videos.is_empty() {
+    if videos.len() <= VIDEOS_PLAIN {
+        out.extend(videos.into_iter().map(Entry::Video));
+    } else {
         out.push(Entry::VideoHead(videos.len()));
         if !slice.videos_hidden.contains(&key) {
             let all = slice.videos_all.contains(&key);
@@ -153,7 +164,7 @@ pub fn build(s: &State, k: &Kit) -> El {
         .key("sessions-rows")
         .w_full()
         .px(12.0)
-        .focus_group().virtual_rows(
+        .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
             count,
             240.0,
             |s: &State, index| {

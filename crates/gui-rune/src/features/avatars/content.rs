@@ -300,7 +300,7 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>, form: &Form) {
         .h((count.min(5) as f32) * ROW)
         .scroll(ScrollSpec::default())
         .child(
-            col().key("content-avatar-rows").w_full().growth(GrowthSpec::default()).focus_group().virtual_rows(
+            col().key("content-avatar-rows").w_full().growth(GrowthSpec::default()).focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
                 count,
                 ROW,
                 |s: &State, i| match &s.features.avatars.editor {

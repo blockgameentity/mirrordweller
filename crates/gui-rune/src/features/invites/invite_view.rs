@@ -77,7 +77,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     } else {
         let ids: Vec<String> = people.iter().map(|(id, _)| id.clone()).collect();
         col().key("invite-list").w_full().h(240.0).scroll(ScrollSpec::default()).child(
-            col().key("invite-rows").w_full().growth(rune::GrowthSpec::default()).focus_group().virtual_rows(
+            col().key("invite-rows").w_full().growth(rune::GrowthSpec::default()).focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
                 count,
                 36.0,
                 move |_s: &State, i| ids[i].clone().into(),

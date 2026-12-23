@@ -1,6 +1,8 @@
 //! Made-up people and places, so an offline snapshot shows a page the way it
 //! looks in use. Nothing here reaches the real app.
 
+pub mod crowd;
+
 use crate::features::now::info::{Instance, Lookup, World};
 use crate::state::State;
 use crate::store::{Friend, Load, Place, Presence, Session};

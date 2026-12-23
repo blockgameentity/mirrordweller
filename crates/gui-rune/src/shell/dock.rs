@@ -13,6 +13,7 @@ pub(super) mod looks;
 mod menus;
 pub(crate) use menus::{can_self_invite, self_invite};
 mod model;
+pub(super) mod open_instance;
 pub(super) mod places;
 pub(super) mod prefs;
 pub(super) mod rooms;
@@ -44,17 +45,44 @@ pub(super) fn width_in(window: f32) -> f32 {
     if window > 0.0 && window < super::NARROW_WINDOW { NARROW_WIDTH } else { WIDTH }
 }
 
+/// Room for more than a glance, where the window has it.
+const DETAIL_WIDTH: f32 = 420.0;
+
+/// Whether what is open and the friends list stand side by side.
+fn both(s: &State) -> bool {
+    super::is_wide(s) && s.dialog.is_open() && super::panel::list_wanted(s)
+}
+
+/// How wide the side columns are together.
+pub(super) fn width(s: &State) -> f32 {
+    let list = width_in(slice::read(s, |sh| sh.width));
+    if !super::is_wide(s) || !s.dialog.is_open() {
+        list
+    } else if both(s) {
+        DETAIL_WIDTH + list
+    } else {
+        DETAIL_WIDTH
+    }
+}
+
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let width = width_in(slice::read(s, |sh| sh.width));
+    let column = |key: &'static str, width: f32, body: El| {
+        col()
+            .key(key)
+            .h_full()
+            .w(width)
+            .pt(8.0)
+            .fill(k.c.bg_deep)
+            .border_sides([0.0, 0.0, 0.0, 1.0], k.c.border_muted)
+            .child(body)
+    };
+    if both(s) {
+        let beside = column("dock-detail", DETAIL_WIDTH, detail(s, k, layer, false));
+        let friends = column("dock", width(s) - DETAIL_WIDTH, list(s, k, layer));
+        return row().h_full().items_stretch().child(beside).child(friends);
+    }
     let body = if s.dialog.is_open() { detail(s, k, layer, false) } else { list(s, k, layer) };
-    col()
-        .key("dock")
-        .h_full()
-        .w(width)
-        .pt(8.0)
-        .fill(k.c.bg_deep)
-        .border_sides([0.0, 0.0, 0.0, 1.0], k.c.border_muted)
-        .child(body)
+    column("dock", width(s), body)
 }
 
 /// The list with nothing around it, for the window's sidebar mode.
@@ -126,11 +154,10 @@ pub(super) fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El 
                 .child(words(back).font(k.ty.ui).color(k.c.text_muted).truncate()),
         )
         .child(spacer())
-        .child(tool(
-            if wide { &icons::MINIMIZE2 } else { &icons::MAXIMIZE2 },
-            "detail-wide",
-            widen,
-        ))
+        // In a tiny window there is no beside.
+        .children((!super::is_tiny(s)).then(|| {
+            tool(if wide { &icons::MINIMIZE2 } else { &icons::MAXIMIZE2 }, "detail-wide", widen)
+        }))
         .child(tool(&icons::X, "detail-close", i18n::display("common.actions.close")));
     let body = FEATURES
         .iter()

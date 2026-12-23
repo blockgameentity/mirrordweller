@@ -38,7 +38,9 @@ pub fn visible(s: &State, kind: Kind) -> Vec<Item> {
 }
 
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
-    let width = s.features.favorites.pages[kind as usize].width;
+    let laid_out = s.features.favorites.pages[kind as usize].width;
+    // The first frame goes by the room the page will have.
+    let width = if laid_out > 0.0 { laid_out } else { crate::shell::page_width(s) };
     let narrow = width > 0.0 && width < NARROW;
     let body = match blocked(s, k, kind) {
         Some(state) => state,

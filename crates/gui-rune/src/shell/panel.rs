@@ -37,10 +37,16 @@ pub(super) fn visible(s: &State) -> bool {
     if is_settings(s.visible_route()) {
         return slice::read(s, |sh| sh.settings_dock);
     }
+    list_wanted(s) || (s.side_panel_open && s.dialog.is_open())
+}
+
+/// Whether the friends list shows here with nothing else open.
+pub(super) fn list_wanted(s: &State) -> bool {
+    if is_settings(s.visible_route()) {
+        return false;
+    }
     match hidden_path(s) {
-        Some(path) => {
-            stored(s).get(path) == Some(&true) || (s.side_panel_open && s.dialog.is_open())
-        }
+        Some(path) => stored(s).get(path) == Some(&true),
         None => s.side_panel_open,
     }
 }

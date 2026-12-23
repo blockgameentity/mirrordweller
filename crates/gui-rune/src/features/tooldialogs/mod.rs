@@ -1,5 +1,5 @@
 //! The dialog tools of the catalog: app launcher, list and note exports, LLM
-//! endpoints, offline record, presence automation and purchase history.
+//! endpoints, presence automation and purchase history.
 //!
 //! A dialog is open while `s.ui.open` is `tool:<catalog key>`.
 
@@ -38,12 +38,6 @@ mod presence_view;
 mod purchases;
 mod purchases_model;
 mod purchases_view;
-mod record;
-mod record_actions;
-mod record_login;
-mod record_model;
-mod record_status;
-mod record_view;
 mod reply;
 mod reply_view;
 
@@ -58,7 +52,6 @@ pub struct Slice {
     launcher: launcher::Launcher,
     llm: llm::Llm,
     notes: notes::Notes,
-    record: record::Record,
     purchases: purchases::History,
     presence: presence::Presence,
     options: presence_options::Options,
@@ -74,10 +67,9 @@ pub static FEATURE: Feature = Feature {
 const PREFIX: &str = "tool:";
 
 /// The catalog keys drawn here.
-const OWN: [&str; 11] = [
+const OWN: [&str; 10] = [
     "app-launcher",
     "llm-endpoints",
-    "offline-record",
     "presence-schedule",
     "presence-room-rules",
     "presence-invite-requests",
@@ -137,7 +129,6 @@ fn load(s: &mut State, key: &'static str) {
         "llm-endpoints" => llm::load(s),
         "discord-names" => export::load_discord(s),
         "export-notes" => notes::load(s),
-        "offline-record" => record::load(s),
         "export-friend-list" => export::load_friends(s),
         "export-own-avatars" => export::load_avatars(s),
         "purchase-history" => purchases::load(s),
@@ -195,7 +186,6 @@ fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Some("llm-endpoints") => llm_view::dialog(s, k, layer),
         Some("discord-names") => export::discord_dialog(s, k, layer),
         Some("export-notes") => notes_view::dialog(s, k, layer),
-        Some("offline-record") => record_view::dialog(s, k, layer),
         Some("export-friend-list") => export::friends_dialog(s, k, layer),
         Some("export-own-avatars") => export::avatars_dialog(s, k, layer),
         Some("purchase-history") => purchases_view::dialog(s, k, layer),
@@ -208,10 +198,6 @@ fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
 fn on_event(s: &mut State, event: &Event, _tx: &mut Tx) {
     if event.name == "appLauncherSnapshot" {
         launcher::on_snapshot(s, &event.payload);
-    } else if event.name == "feedLoggerHealth" {
-        record::on_health(s, &event.payload);
-    } else if event.name == "feedLoggerSync" {
-        record::on_sync(s, &event.payload);
     } else if event.name == "noteExportStatus" {
         notes::on_status(s, &event.payload);
     }

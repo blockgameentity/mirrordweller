@@ -1,7 +1,7 @@
 //! The bar's clocks, zoom, switches and right-click menus.
 
 use rune::{El, icon, row};
-use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Popover};
+use rune_kit::{Kit, Menu, MenuItem};
 use serde_json::{Value, json};
 use vrcx_0_runtime_host_desktop::desktop_widget::{DesktopWidget, DesktopWidgetSnapshot};
 use vrcx_0_runtime_host_desktop::notification::NotificationDoNotDisturbMode as Quiet;
@@ -81,58 +81,31 @@ pub(super) fn clocks(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> V
         .collect()
 }
 
-pub(super) fn zoom(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+/// How big everything is drawn: smaller, back to 100%, bigger.
+pub(super) fn zoom(s: &State, k: &Kit) -> El {
     let level = format!("{}%", s.zoom_level);
-    let title = i18n::display("status_bar.zoom");
-    let open = s.ui.is_open("shell-zoom");
-    let trigger = segment(k, "status-zoom", None, level.clone())
-        .label(format!("{title} {level}"))
-        .help(i18n::display("status_bar.zoom_tooltip"))
-        .role("button")
-        .focusable(true)
-        .hover_fill(k.c.hover)
-        .on_press_tx(|s: &mut State, tx| {
-            s.ui.toggle("shell-zoom");
-            // The keyboard goes into the popover with it.
-            let ring = tx.focus_visible();
-            tx.focus_when_shown("zoom-out", ring);
-        });
-    let mut popover = Popover::new("shell-zoom")
-        .label(title)
-        .trigger(trigger)
-        .open(open)
-        .padding(6.0)
-        .on_close(|s: &mut State| s.ui.open = None);
-    if open {
-        let step = |glyph, key: &'static str, label: String, act: fn(&mut State)| {
-            IconButton::new(glyph)
-                .variant(IconButtonVariant::GhostMuted)
-                .label(label.clone())
-                .help(label)
-                .on_press(act)
-                .build(k)
-                .key(key)
-        };
-        popover = popover.child(
-            row()
-                .gap(4.0)
-                .items_center()
-                .child(step(&icons::ZOOM_OUT, "zoom-out", i18n::display("app_menu.zoom_out"), State::zoom_out))
-                .child(
-                    Button::new(level)
-                        .variant(ButtonVariant::Ghost)
-                        .help(i18n::display("app_menu.reset_zoom"))
-                        .on_press(|s: &mut State| {
-                            s.zoom_level = crate::themes::DEFAULT_ZOOM_LEVEL;
-                            s.zoom = 1.0;
-                        })
-                        .build(k)
-                        .key("zoom-reset"),
-                )
-                .child(step(&icons::ZOOM_IN, "zoom-in", i18n::display("app_menu.zoom_in"), State::zoom_in)),
-        );
-    }
-    popover.build(k, layer)
+    let part = |key: &'static str, words: &str, label: String, act: fn(&mut State)| {
+        segment(k, key, None, words.to_owned())
+            .label(label.clone())
+            .help(label)
+            .role("button")
+            .focusable(true)
+            .hover_fill(k.c.hover)
+            .on_press(act)
+    };
+    let hint = |key: &str, chord: &str| format!("{} ({chord})", i18n::display(key));
+    row()
+        .key("status-zoom")
+        .h_full()
+        .items_center()
+        .child(part("zoom-out", "\u{2212}", hint("app_menu.zoom_out", "Ctrl -"), State::zoom_out))
+        .child(part(
+            "zoom-reset",
+            &level,
+            format!("{level}. {}", hint("app_menu.reset_zoom", "Ctrl 0")),
+            State::zoom_reset,
+        ))
+        .child(part("zoom-in", "+", hint("app_menu.zoom_in", "Ctrl +"), State::zoom_in))
 }
 
 pub(super) fn proxy(s: &State, k: &Kit) -> El {

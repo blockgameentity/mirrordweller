@@ -1,0 +1,15 @@
+[package]
+name = "vrcx-0-llm"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+description = "Language model endpoints"
+
+[dependencies]
+chrono = { workspace = true }
+getrandom = "0.4"
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+specta = { workspace = true }
+thiserror = { workspace = true }
+vrcx-0-contracts = { path = "../contracts" }

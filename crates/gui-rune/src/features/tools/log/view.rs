@@ -122,7 +122,7 @@ fn categories(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     for category in log.category_options() {
         let on = log.prefs.categories.contains(&category);
         menu = menu.item(
-            MenuItem::new(category.clone())
+            MenuItem::new(crate::vrchatlog::plain(&category).into_owned())
                 .checked(on)
                 .on_select_tx(move |s: &mut State, _| toggle_category(s, &category)),
         );

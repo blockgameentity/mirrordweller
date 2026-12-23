@@ -1,3 +1,5 @@
+//! Calls the tools as an outside client would, without a port.
+
 use std::borrow::Cow;
 
 use rmcp::model::CallToolRequestParams;
@@ -26,7 +28,7 @@ pub struct ToolCallOutcome {
     pub structured: Option<Value>,
 }
 
-/// In-process handle to the VRCX-0 MCP tool surface.
+/// In-process handle to the VRCX-0 MCP tool surface, for the tests.
 ///
 /// Wraps an rmcp client connected to a [`VrcxMcpServer`] over an in-memory
 /// duplex stream: no HTTP, no port, no auth token. Tool definitions and
@@ -72,7 +74,7 @@ impl InProcessMcpTools {
             params = params.with_arguments(arguments);
         }
         let result = self.client.call_tool(params).await.map_err(|error| {
-            tracing::debug!(tool = %tool_name, error = %error, "assistant: tool dispatch failed");
+            tracing::debug!(tool = %tool_name, error = %error, "mcp: tool dispatch failed");
             McpError::Custom(format!("call_tool failed: {error}"))
         })?;
         let text = result
@@ -83,7 +85,7 @@ impl InProcessMcpTools {
             .join("\n");
         let is_error = result.is_error.unwrap_or(false);
         if is_error {
-            tracing::debug!(tool = %tool_name, body = %text, "assistant: tool returned error");
+            tracing::debug!(tool = %tool_name, body = %text, "mcp: tool returned error");
         }
         Ok(ToolCallOutcome {
             is_error,

@@ -127,7 +127,6 @@ fn tone_color(k: &Kit, tone: Tone) -> rune::Color {
     match tone {
         Tone::Active => k.c.text_accent,
         Tone::Neutral => k.c.text_faint,
-        Tone::Warning => k.c.danger.fg,
     }
 }
 
@@ -188,7 +187,7 @@ pub(super) fn tool_row(
     let key = tool.key;
     let title = groups::title(tool);
     let catalog = &s.features.tools.catalog;
-    let line = catalog.status.line(key, s.store.me());
+    let line = catalog.status.line(key);
     let open = !catalog.collapsed.contains(key);
     let items = line.as_ref().map_or(&[][..], |line| line.items);
 

@@ -271,26 +271,6 @@ fn collect_fetched_friends(
     fetched_friends_by_id
 }
 
-pub(crate) fn friend_baseline_from_raw(
-    current_user: &Value,
-    online_friends: Vec<Value>,
-    offline_friends: Vec<Value>,
-) -> Result<Option<HashMap<String, FriendBaselineEntry>>> {
-    let CurrentUserSnapshotView {
-        state_by_id,
-        state_order_ids,
-        has_friend_list,
-        ..
-    } = CurrentUserSnapshotView::from_raw(current_user);
-    if !has_friend_list {
-        return Ok(None);
-    }
-    let fetched_friends_by_id = collect_fetched_friends(online_friends, offline_friends);
-    let friends_by_id =
-        build_fast_roster_records(&state_order_ids, &state_by_id, fetched_friends_by_id);
-    Ok(Some(serde_json::from_value(Value::Object(friends_by_id))?))
-}
-
 pub(crate) struct BuiltFriendRosterBaseline {
     pub(crate) output: SocialFriendRosterBaselineOutput,
     pub(crate) friends_by_id: Option<HashMap<String, FriendBaselineEntry>>,

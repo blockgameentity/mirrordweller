@@ -6,7 +6,7 @@ use super::*;
 
 #[test]
 fn the_catalog_has_every_category_and_tool() {
-    assert_eq!(TOOLS.len(), 30);
+    assert_eq!(TOOLS.len(), 29);
     // Keys are unique.
     let mut seen = std::collections::BTreeSet::new();
     for tool in &TOOLS {

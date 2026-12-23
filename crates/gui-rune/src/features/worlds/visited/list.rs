@@ -145,10 +145,14 @@ pub fn build(s: &State, k: &Kit, width: f32) -> El {
     let dated = dated && !page.day_mode;
     let lines = Rc::new(lines);
     let keys = Rc::clone(&lines);
-    let list = ui::rows(
+    let heads = Rc::clone(&lines);
+    let list = ui::flow(
+        s,
         "visited-list",
+        560.0,
         lines.len(),
         HEIGHT,
+        move |at| !matches!(heads.get(at), Some(Line::Visit(_))),
         move |s, at| {
             Cow::Owned(match keys.get(at) {
                 Some(Line::Visit(i)) => s.features.worlds.visited.rows.get(*i).map_or_else(

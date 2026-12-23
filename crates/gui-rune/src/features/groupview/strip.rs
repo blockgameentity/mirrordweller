@@ -1,17 +1,17 @@
 //! The tab strip: underlined like the page tabs, on one line, with what does not
 //! fit under "More".
 
-use rune::{Color, El, Tx, col, row, text};
+use rune::{El, Tx, col, row, text};
 use rune_kit::{Kit, Menu, MenuItem};
 
 use super::{Tab, instances_model, load};
 use crate::i18n;
 use crate::state::State;
+use crate::ui::{TAB_PAD, tab as underlined};
 
 const MORE: &str = "group-tabs-more";
 /// How many stay on the dock's line.
 const DOCKED: usize = 4;
-const PAD: f32 = 7.0;
 const GAP: f32 = 2.0;
 
 struct Item {
@@ -56,7 +56,7 @@ fn width_of(name: &str) -> f32 {
             _ => 13.0,
         })
         .sum();
-    letters + PAD * 2.0
+    letters + TAB_PAD * 2.0
 }
 
 /// How many of `widths` go on a line of `room`, leaving space for "More" when
@@ -74,25 +74,6 @@ pub fn fitting(widths: &[f32], more: f32, room: f32) -> usize {
             used <= room
         })
         .count()
-}
-
-fn underlined(k: &Kit, key: &str, name: &str, on: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    let line = if on { k.c.text_accent } else { Color::TRANSPARENT };
-    col()
-        .key(key.to_owned())
-        .role("tab")
-        .focus_selected(on)
-        .label(name.to_owned())
-        .h(34.0)
-        .px(PAD)
-        .justify_center()
-        .border_sides([0.0, 0.0, 2.0, 0.0], line)
-        .on_press_tx(press)
-        .child(
-            text(name.to_owned())
-                .font(if on { k.ty.ui_medium } else { k.ty.ui })
-                .color(if on { k.c.text_base } else { k.c.text_muted }),
-        )
 }
 
 fn choose(s: &mut State, tab: Option<Tab>, tx: &mut Tx) {

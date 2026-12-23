@@ -25,11 +25,9 @@ members = [
     "crates/runtime-host-desktop",
     "crates/overlay-runtime",
     "crates/headless",
-    "crates/logger-protocol",
-    "crates/logger",
     "crates/mcp",
     "crates/integration-api",
-    "crates/assistant",
+    "crates/llm",
     "crates/store-fjall",
     "crates/gui-rune"
 ]

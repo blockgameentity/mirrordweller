@@ -151,13 +151,13 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El
 
     let identity = row()
         .grow(1.0)
-        .min_w(280.0)
+        .min_w(if wide { 280.0 } else { 0.0 })
         .gap(10.0)
         .child(zoomable(s, k, "group-icon", first(group, &["iconUrl"]), &name, 48.0, 48.0))
         .child(who);
 
     let top = if wide {
-        row().w_full().flex_wrap().items_start().gap(16.0).child(identity).children(banner)
+        row().w_full().flex_wrap().items_start().gap(16.0).children(banner).child(identity)
     } else {
         col().w_full().gap(8.0).children(banner).child(identity.w_full())
     };

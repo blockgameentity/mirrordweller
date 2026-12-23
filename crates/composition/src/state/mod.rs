@@ -38,7 +38,7 @@ use background_ticks::{
     run_background_print_cleanup, run_background_profile_bio_scan,
     run_background_social_baseline_refresh, BackgroundTickContext,
 };
-pub use combined_snapshot::BackendRuntimeCombinedSnapshot;
+pub use combined_snapshot::{BackendRuntimeCombinedSnapshot, BackendRuntimeStatusSnapshot};
 use profile_lock::{AtomicFlagGuard, SharedAtomicFlagGuard};
 #[cfg(test)]
 use runtime_host_state::web_ua_app_version;

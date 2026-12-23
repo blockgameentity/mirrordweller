@@ -3,7 +3,7 @@
 use rune::{El, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Spinner};
 
-use crate::features::assistant;
+use crate::features::translate;
 use crate::feedtime::relative_time;
 use crate::i18n;
 use crate::notifications as rules;
@@ -34,7 +34,7 @@ fn dot(k: &Kit, s: &State, note: Note, now: i64) -> El {
 
 /// A text of an announcement, translated when asked for.
 fn shown(s: &State, id: &str, key: &str, original: &str) -> String {
-    let translated = assistant::translation(s, key).filter(|_| !s.features.inbox.original.contains(id));
+    let translated = translate::translation(s, key).filter(|_| !s.features.inbox.original.contains(id));
     translated.map_or_else(|| original.to_owned(), str::to_owned)
 }
 
@@ -96,7 +96,7 @@ fn translate_button(k: &Kit, id: &str, headline: String, body: String) -> El {
             for (part, text) in [("headline", &headline), ("body", &body)] {
                 if !text.is_empty() {
                     let key = format!("notification:{id}:{part}");
-                    assistant::translate(s, key, text.clone(), tx);
+                    translate::translate(s, key, text.clone(), tx);
                 }
             }
         })
@@ -223,7 +223,7 @@ pub(super) fn item(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
         has_foot = true;
         let translated = [&headline_key, &body_key]
             .iter()
-            .any(|key| assistant::translation(s, key).is_some());
+            .any(|key| translate::translation(s, key).is_some());
         foot = foot.child(if translated {
             original_button(s, k, &id)
         } else {
@@ -231,7 +231,7 @@ pub(super) fn item(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
         });
         if !s.features.inbox.original.contains(&id) {
             let mut keys = [&headline_key, &body_key].into_iter();
-            foot = foot.children(keys.find_map(|key| assistant::translation_status(s, k, key)));
+            foot = foot.children(keys.find_map(|key| translate::translation_status(s, k, key)));
         }
     }
     // The answers stay together, and take a line of their own when they do not fit.

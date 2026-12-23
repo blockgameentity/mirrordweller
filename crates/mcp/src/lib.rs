@@ -3,6 +3,7 @@ mod config;
 mod controller;
 mod disambiguation;
 mod error;
+#[cfg(test)]
 mod in_process;
 mod ports;
 mod runtime;
@@ -21,9 +22,8 @@ pub use config::{
     DEFAULT_MCP_PORT, MCP_ENABLED_CONFIG_KEY, MCP_PORT_CONFIG_KEY, MCP_TOKEN_CONFIG_KEY,
 };
 pub use controller::McpServerController;
-pub use disambiguation::{apply_user_choice, UserChoiceRequest};
+
 pub use error::McpError;
-pub use in_process::{spawn_in_process_tools, InProcessMcpTools, ToolCallOutcome, ToolDescriptor};
 pub use ports::{
     McpActivityQueries, McpActivityQueryPort, McpChatbox, McpChatboxPort, McpFavoritesQueries,
     McpFavoritesQueryPort, McpFeedQueries, McpFeedQueryPort, McpFriendCurrent, McpFriendLocalData,
@@ -32,5 +32,5 @@ pub use ports::{
     McpScreenshotQueries, McpScreenshotQueryPort, McpSocialHistoryQueries,
     McpSocialHistoryQueryPort, McpWorldLookup, McpWorldLookupPort,
 };
-pub use runtime::{McpCaller, McpRuntime, McpRuntimeDeps};
+pub use runtime::{McpRuntime, McpRuntimeDeps};
 pub use types::{ClientConfigSnippets, McpInstallClient, McpServerState, McpServerStatus};

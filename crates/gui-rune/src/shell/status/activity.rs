@@ -88,7 +88,7 @@ pub(super) fn tasks(s: &State, k: &Kit) -> Vec<El> {
         (
             sh.live.ancillary["dataDirMigrationCurrentStatus"].clone(),
             sh.live.ancillary["profileBackupCurrentStatus"].clone(),
-            sh.live.combined["backendRuntime"]["friendProfileLoad"].clone(),
+            sh.live.runtime["friendProfileLoad"].clone(),
             sh.live.ancillary["mutualGraphFetchStatus"].clone(),
             sh.live.collection_import.clone(),
         )
@@ -101,7 +101,7 @@ pub(super) fn tasks(s: &State, k: &Kit) -> Vec<El> {
             return;
         }
         let mut words = if failed {
-            format!("{label}: {}", i18n::display("offline_record.webhook_result_failed"))
+            format!("{label}: {}", i18n::display("status_bar.failed"))
         } else {
             label.to_owned()
         };

@@ -30,6 +30,7 @@ pub fn configure(app: App<State>, backend: &Backend) -> App<State> {
         .on_reopen(reopened)
         .on_open_url(links::arrived)
         .on_focus(shortcut::focus_changed)
+        .on_visibility(|s: &mut State, shown, _tx| crate::shell::shown(s, shown))
         .on_placement(window::placed)
         .on_window(window::attach);
     match backend.host() {

@@ -52,13 +52,6 @@ struct Correction {
     fields: Fields,
 }
 
-#[derive(Debug, Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Sync {
-    state: String,
-    inserted: i64,
-}
-
 fn fix(id: String, fields: Fields) -> Delta {
     let text = |value: Option<String>| value.unwrap_or_default().trim().to_owned();
     Delta::Fix {
@@ -120,15 +113,6 @@ pub fn on_event(s: &mut State, event: &Event, tx: &mut Tx) {
                 for stream in feed.column_streams.values_mut() {
                     stream.correct(&id, &display_name, &world_name);
                 }
-            }
-        }
-        // Entries recorded while the app was closed have just arrived.
-        "feedLoggerSync" => {
-            let filled = event
-                .decode::<Sync>()
-                .is_some_and(|sync| sync.state == "finished" && sync.inserted > 0);
-            if filled && s.features.feed.load == Load::Ready {
-                control::reload(s);
             }
         }
         _ => {
