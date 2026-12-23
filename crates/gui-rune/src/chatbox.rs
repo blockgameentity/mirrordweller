@@ -7,14 +7,6 @@ pub static VARIABLES: &[&str] = &[
     "memory", "gpu", "vram", "gputemp", "session", "heartrate",
 ];
 
-/// `CHATBOX_VARIABLE_LABEL_KEYS`.
-#[must_use]
-pub fn variable_label_key(variable: &str) -> Option<String> {
-    VARIABLES
-        .contains(&variable)
-        .then(|| format!("view.tools.chatbox.variables.{variable}"))
-}
-
 /// `templateVariables`: the known variables a template mentions, in template
 /// order and without duplicates.
 #[must_use]
@@ -89,34 +81,6 @@ pub fn char_count(text: &str) -> usize {
     text.chars().count()
 }
 
-/// A page line.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Line {
-    pub id: String,
-    pub template: String,
-    pub formats: Vec<(String, String)>,
-}
-
-/// A page.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Page {
-    pub id: String,
-    pub enabled: bool,
-    pub seconds: u32,
-    pub lines: Vec<Line>,
-}
-
-/// A page as `createChatboxPage` makes it.
-#[must_use]
-pub fn new_page(id: impl Into<String>) -> Page {
-    Page {
-        id: id.into(),
-        enabled: true,
-        seconds: 8,
-        lines: Vec::new(),
-    }
-}
-
 /// `moveById`: the reordered list, or `None` when the move is a no-op.
 #[must_use]
 pub fn move_by_id<T: Clone>(items: &[T], id_of: impl Fn(&T) -> &str, active_id: &str, over_id: &str) -> Option<Vec<T>> {
@@ -129,18 +93,6 @@ pub fn move_by_id<T: Clone>(items: &[T], id_of: impl Fn(&T) -> &str, active_id: 
     let moved = next.remove(from);
     next.insert(to, moved);
     Some(next)
-}
-
-/// `moveChatboxPage`.
-#[must_use]
-pub fn move_page(pages: &[Page], active_id: &str, over_id: &str) -> Option<Vec<Page>> {
-    move_by_id(pages, |page| page.id.as_str(), active_id, over_id)
-}
-
-/// `moveChatboxLine`.
-#[must_use]
-pub fn move_line(lines: &[Line], active_id: &str, over_id: &str) -> Option<Vec<Line>> {
-    move_by_id(lines, |line| line.id.as_str(), active_id, over_id)
 }
 
 /// The status fields `secondsUntilNextPage` reads.
@@ -174,23 +126,9 @@ pub fn seconds_until_next_page(status: &Status, received_at: i64, now: i64) -> O
 mod tests {
     use super::*;
 
-    fn line(id: &str) -> Line {
-        Line {
-            id: id.to_owned(),
-            template: String::new(),
-            formats: Vec::new(),
-        }
-    }
-
     #[test]
     fn variables_have_label_keys_and_the_known_set() {
         assert_eq!(VARIABLES.len(), 15);
-        for variable in VARIABLES {
-            let key = variable_label_key(variable).expect("known");
-            assert_eq!(key, format!("view.tools.chatbox.variables.{variable}"));
-        }
-        assert!(variable_label_key("nope").is_none());
-        assert!(variable_label_key("").is_none());
     }
 
     #[test]
@@ -243,36 +181,6 @@ mod tests {
         assert_eq!(char_count("日本語"), 3);
         assert_eq!(char_count(""), 0);
         assert_eq!(char_count("a👍b"), 3);
-    }
-
-    #[test]
-    fn a_new_page_matches_the_web_defaults() {
-        let page = new_page("p1");
-        assert_eq!(page.id, "p1");
-        assert!(page.enabled);
-        assert_eq!(page.seconds, 8);
-        assert!(page.lines.is_empty());
-    }
-
-    #[test]
-    fn pages_move_and_invalid_moves_do_nothing() {
-        let pages = vec![new_page("a"), new_page("b"), new_page("c")];
-        let moved = move_page(&pages, "a", "c").expect("moved");
-        let ids: Vec<&str> = moved.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, vec!["b", "c", "a"]);
-        assert!(move_page(&pages, "a", "a").is_none());
-        assert!(move_page(&pages, "a", "zz").is_none());
-        assert!(move_page(&pages, "zz", "a").is_none());
-        assert!(move_page(&[], "a", "b").is_none());
-    }
-
-    #[test]
-    fn lines_move_like_pages() {
-        let lines = vec![line("l1"), line("l2"), line("l3")];
-        let moved = move_line(&lines, "l3", "l1").expect("moved");
-        let ids: Vec<&str> = moved.iter().map(|l| l.id.as_str()).collect();
-        assert_eq!(ids, vec!["l3", "l1", "l2"]);
-        assert!(move_line(&lines, "l1", "l1").is_none());
     }
 
     #[test]

@@ -90,6 +90,18 @@ impl DesktopMediaRuntime {
         .await?)
     }
 
+    /// The local file holding the picture at `url`, downloaded when it is not
+    /// cached yet.
+    pub async fn cached_image(&self, url: &str) -> Result<String> {
+        let request = crate::notification::local_image_request(url).ok_or_else(|| {
+            vrcx_0_media::Error::Custom("this address is not a VRChat picture".to_string())
+        })?;
+        Ok(self
+            .image_cache
+            .get_image(&request.url, &request.file_id, &request.version)
+            .await?)
+    }
+
     pub async fn upload_legacy_entity_image(
         &self,
         input: LegacyEntityImageUploadInput,

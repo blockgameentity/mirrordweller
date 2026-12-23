@@ -51,12 +51,6 @@ pub struct ParsedLocation {
     pub age_gate: bool,
 }
 
-/// `normalizeLocationValue`: the text a location can be collapsed to.
-#[must_use]
-pub fn normalize_location_value(value: &str) -> String {
-    value.trim().to_owned()
-}
-
 /// `normalizeLaunchUrlTag`: rewrites the launch URLs VRChat ships into a tag.
 #[must_use]
 pub fn normalize_launch_url_tag(tag: &str) -> String {
@@ -281,13 +275,13 @@ pub fn resolve_region(parsed: &ParsedLocation) -> &str {
 pub fn display_location(location: &str, world_name: &str, group_name: &str) -> String {
     let parsed = parse_location(location);
     if parsed.is_offline {
-        return "Offline".to_owned();
+        return crate::i18n::display("location.offline");
     }
     if parsed.is_private {
-        return "Private".to_owned();
+        return crate::i18n::display("location.private");
     }
     if parsed.is_traveling {
-        return "Traveling".to_owned();
+        return crate::i18n::display("location.traveling");
     }
     if parsed.world_id.is_empty() {
         return world_name.to_owned();
@@ -299,17 +293,6 @@ pub fn display_location(location: &str, world_name: &str, group_name: &str) -> S
         return world_name.to_owned();
     }
     format!("{world_name} {}", parsed.access_type_name)
-}
-
-/// `locationSentinel`: `offline`, `private` or `traveling`, else empty.
-#[must_use]
-pub fn location_sentinel(value: &str) -> &'static str {
-    match normalize_location_status(value).as_str() {
-        "offline" => "offline",
-        "private" => "private",
-        "traveling" => "traveling",
-        _ => "",
-    }
 }
 
 /// `normalizeLocationStatus`: folds the doubled sentinels back to their short form.
@@ -354,18 +337,6 @@ pub fn location_text(
         } else {
             format!("{name} · {access_type_label}")
         };
-    }
-    String::new()
-}
-
-/// `launchTagForLocationObject`: the tag to launch into.
-#[must_use]
-pub fn launch_tag(parsed: &ParsedLocation) -> String {
-    if !parsed.tag.is_empty() {
-        return parsed.tag.clone();
-    }
-    if !parsed.world_id.is_empty() && !parsed.instance_id.is_empty() {
-        return format!("{}:{}", parsed.world_id, parsed.instance_id);
     }
     String::new()
 }

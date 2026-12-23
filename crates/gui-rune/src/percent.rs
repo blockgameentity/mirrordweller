@@ -51,6 +51,7 @@ pub fn decode_component(value: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -74,4 +75,3 @@ mod tests {
         assert_eq!(decode_component(""), "");
     }
 }
-

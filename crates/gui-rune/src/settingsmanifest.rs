@@ -43,15 +43,6 @@ pub struct Entry {
     pub platform_label_keys: &'static [(&'static str, &'static str)],
 }
 
-impl Entry {
-    /// `SETTINGS_DEFAULT_VALUES`: a boolean preference starts on unless the
-    /// manifest marks it off, which is what `isSettingModified` compares with.
-    #[must_use]
-    pub fn default_on(&self) -> bool {
-        self.pref_key.is_some()
-    }
-}
-
 /// `SETTINGS_MANIFEST_CARDS`.
 pub static CARDS: [Card; 45] = [
     Card { id: "system.startup", tab: "system", title_key: "view.settings.general.application.startup_header" },

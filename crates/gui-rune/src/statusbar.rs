@@ -110,17 +110,6 @@ fn duration_parts(ms: i64) -> (u64, u64, u64) {
     (hours, minutes, seconds)
 }
 
-/// `formatDuration`: `HH:MM:SS` once there is an hour, `MM:SS` before that.
-#[must_use]
-pub fn format_duration(ms: i64) -> String {
-    let (hours, minutes, seconds) = duration_parts(ms);
-    if hours > 0 {
-        format!("{hours:02}:{minutes:02}:{seconds:02}")
-    } else {
-        format!("{minutes:02}:{seconds:02}")
-    }
-}
-
 /// `formatAppUptime`: always `HH:MM:SS`, hours uncapped.
 #[must_use]
 pub fn format_app_uptime(ms: i64) -> String {
@@ -159,20 +148,6 @@ pub fn format_status_date(value: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn durations_switch_to_hours_when_they_have_them() {
-        assert_eq!(format_duration(0), "00:00");
-        assert_eq!(format_duration(999), "00:00");
-        assert_eq!(format_duration(1000), "00:01");
-        assert_eq!(format_duration(59_000), "00:59");
-        assert_eq!(format_duration(60_000), "01:00");
-        assert_eq!(format_duration(3_599_000), "59:59");
-        assert_eq!(format_duration(3_600_000), "01:00:00");
-        assert_eq!(format_duration(3_661_000), "01:01:01");
-        // Negative input clamps to zero instead of wrapping.
-        assert_eq!(format_duration(-5_000), "00:00");
-    }
 
     #[test]
     fn uptime_always_shows_hours() {

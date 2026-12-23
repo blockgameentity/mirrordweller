@@ -8,8 +8,6 @@ use serde_json::Value;
 pub const MIN_DEGREE_LIMITS: (i64, i64) = (0, 20);
 /// `MUTUAL_GRAPH_EMPTY_USER_ID`.
 pub const EMPTY_USER_ID: &str = "usr_00000000-0000-0000-0000-000000000000";
-/// `MUTUAL_GRAPH_AUTO_FETCH_PARAM`.
-pub const AUTO_FETCH_PARAM: &str = "fetch";
 
 /// `MUTUAL_GRAPH_DEFAULT_VIEW_FILTERS`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -217,13 +215,6 @@ pub fn normalize_friend_id(value: Option<&Value>) -> String {
         Some(Value::Null) | None => String::new(),
         Some(other) => other.to_string().trim().to_owned(),
     }
-}
-
-/// `isValidMutualFriendId`.
-#[must_use]
-pub fn is_valid_friend_id(value: Option<&Value>) -> bool {
-    let id = normalize_friend_id(value);
-    !id.is_empty() && id != EMPTY_USER_ID
 }
 
 /// `normalizeExcludedMutualFriendIds`.

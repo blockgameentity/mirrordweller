@@ -3,7 +3,6 @@
 
 use super::*;
 
-
 use serde_json::json;
 
 fn view() -> View {
@@ -14,20 +13,6 @@ fn view() -> View {
         utc_offset_minutes: 0,
         first_source_at: None,
     }
-}
-
-#[test]
-fn config_keys_are_the_web_strings() {
-    assert_eq!(config_key("range"), Some("VRCX_ActivityPageRange"));
-    assert_eq!(
-        config_key("showHomeWorld"),
-        Some("VRCX_ActivityPageShowHomeWorld")
-    );
-    assert_eq!(
-        config_key("companionOrder"),
-        Some("VRCX_ActivityPageCompanionOrder")
-    );
-    assert_eq!(config_key("nope"), None);
 }
 
 #[test]
@@ -215,112 +200,3 @@ fn date_keys_and_window_ranges_are_local_days() {
     );
 }
 
-#[test]
-fn period_directions_and_averages() {
-    assert_eq!(period_direction(10, 10), Direction::Same);
-    assert_eq!(period_direction(11, 10), Direction::More);
-    assert_eq!(period_direction(9, 10), Direction::Less);
-    assert_eq!(average_minutes_per_day(100, 30), 3);
-    // Half rounds up, as `Math.round` does.
-    assert_eq!(average_minutes_per_day(5, 2), 3);
-    assert_eq!(average_minutes_per_day(1, 3), 0);
-    assert_eq!(average_minutes_per_day(100, 0), 0);
-    assert_eq!(average_minutes_per_day(-5, 2), -3);
-}
-
-#[test]
-fn access_shares_and_visibility() {
-    assert_eq!(access_share(1, 2), 50);
-    assert_eq!(access_share(1, 3), 33);
-    assert_eq!(access_share(2, 3), 67);
-    assert_eq!(access_share(1, 0), 0);
-    assert_eq!(access_share(0, 10), 0);
-
-    let slices = vec![
-        AccessSlice { access: "public".into(), minutes: 990 },
-        AccessSlice { access: "friends".into(), minutes: 9 },
-        AccessSlice { access: "group".into(), minutes: 1 },
-    ];
-    let visible = visible_access_slices(&slices);
-    // 9/1000 is 1%, which passes; 1/1000 rounds to 0%, which does not.
-    assert_eq!(
-        visible.iter().map(|s| s.access.as_str()).collect::<Vec<_>>(),
-        vec!["public", "friends"]
-    );
-    assert!(visible_access_slices(&[]).is_empty());
-    // Without a total nothing is visible.
-    let zero = vec![AccessSlice { access: "public".into(), minutes: 0 }];
-    assert!(visible_access_slices(&zero).is_empty());
-}
-
-#[test]
-fn heatmap_buckets_become_percentiles() {
-    assert_eq!(normalize_heatmap_buckets(&[]), Vec::<f64>::new());
-    assert_eq!(normalize_heatmap_buckets(&[0, 0]), vec![0.0, 0.0]);
-    let normalized = normalize_heatmap_buckets(&[1, 2, 3]);
-    assert_eq!(normalized, vec![1.0 / 3.0, 2.0 / 3.0, 1.0]);
-    // Zero stays zero, and duplicates share a rank.
-    let with_zero = normalize_heatmap_buckets(&[0, 5, 5]);
-    assert_eq!(with_zero[0], 0.0);
-    assert_eq!(with_zero[1], 1.0);
-    assert_eq!(with_zero[2], 1.0);
-    // Input order is preserved.
-    let out_of_order = normalize_heatmap_buckets(&[3, 1, 2]);
-    assert_eq!(out_of_order, vec![1.0, 1.0 / 3.0, 2.0 / 3.0]);
-}
-
-#[test]
-fn hour_totals_need_a_full_week() {
-    let mut raw = vec![0i64; 7 * HOURS_PER_DAY];
-    // Hour 2 on every day gets 1; hour 5 gets 2 on one day.
-    for day in 0..7 {
-        raw[day * HOURS_PER_DAY + 2] = 1;
-    }
-    raw[3 * HOURS_PER_DAY + 5] = 2;
-    let totals = hour_totals(&raw);
-    assert_eq!(totals[2], 7);
-    assert_eq!(totals[5], 2);
-    assert_eq!(totals[0], 0);
-    // A short array has no totals at all.
-    assert_eq!(hour_totals(&[1, 2, 3]), vec![0; HOURS_PER_DAY]);
-}
-
-#[test]
-fn the_peak_hour_is_the_busiest_one() {
-    let mut raw = vec![0i64; 7 * HOURS_PER_DAY];
-    for day in 0..7 {
-        raw[day * HOURS_PER_DAY + 20] = 1;
-    }
-    raw[9] = 1;
-    assert_eq!(peak_hour(&raw), Some(20));
-    // Ties go to the earlier hour.
-    assert_eq!(peak_hour(&vec![1i64; 7 * HOURS_PER_DAY]), Some(0));
-    // Nothing positive has no peak.
-    assert_eq!(peak_hour(&vec![0i64; 7 * HOURS_PER_DAY]), None);
-    assert_eq!(peak_hour(&[]), None);
-}
-
-#[test]
-fn the_late_night_share_is_a_percentage() {
-    let mut raw = vec![0i64; 7 * HOURS_PER_DAY];
-    raw[0] = 1; // midnight
-    raw[6] = 3; // 06:00, not late
-    assert_eq!(late_night_share(&raw), 25);
-    // All late night.
-    assert_eq!(late_night_share(&vec![1i64; 7 * HOURS_PER_DAY]), 25);
-    // Nothing at all.
-    assert_eq!(late_night_share(&vec![0i64; 7 * HOURS_PER_DAY]), 0);
-    assert_eq!(late_night_share(&[]), 0);
-}
-
-#[test]
-fn activity_detection_needs_minutes() {
-    assert!(has_any_activity(Some(&view()), Some(1)));
-    assert!(!has_any_activity(Some(&view()), Some(0)));
-    assert!(!has_any_activity(Some(&view()), None));
-    assert!(!has_any_activity(None, Some(100)));
-    assert_eq!(
-        access_bucket_label_key("groupPlus"),
-        "view.activity.access.groupPlus"
-    );
-}

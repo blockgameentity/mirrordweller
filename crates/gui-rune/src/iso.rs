@@ -31,27 +31,6 @@ pub fn parse_millis(value: &str) -> Option<i64> {
     None
 }
 
-/// A calendar day, as `YYYY-MM-DD`, from a stored timestamp.
-///
-/// Returns the input verbatim when it is not a timestamp, which is what the web
-/// browse-history grouping does with an unparseable `lastViewedAt`.
-#[must_use]
-pub fn day_key(value: &str) -> String {
-    parse_millis(value)
-        .and_then(|millis| Utc.timestamp_millis_opt(millis).single())
-        .map(|date| date.format("%Y-%m-%d").to_string())
-        .unwrap_or_else(|| value.to_owned())
-}
-
-/// A calendar day, as `YYYY-MM-DD`, from milliseconds since the epoch.
-#[must_use]
-pub fn day_key_from_millis(millis: i64) -> String {
-    Utc.timestamp_millis_opt(millis)
-        .single()
-        .map(|date| date.format("%Y-%m-%d").to_string())
-        .unwrap_or_default()
-}
-
 /// `MM/DD HH:MM`, or empty when the value is missing or unparseable.
 #[must_use]
 pub fn status_date(value: Option<&str>) -> String {
@@ -104,16 +83,6 @@ mod tests {
         ] {
             assert_eq!(parse_millis(value), None, "{value}");
         }
-    }
-
-    #[test]
-    fn day_keys_are_utc_days_and_fall_through_on_junk() {
-        assert_eq!(day_key("2024-03-05T23:59:59Z"), "2024-03-05");
-        assert_eq!(day_key("2024-03-05T00:00:00Z"), "2024-03-05");
-        // 23:00Z on the 5th is 08:00+09 on the 6th, but the key stays UTC.
-        assert_eq!(day_key("2024-03-05T23:00:00+09:00"), "2024-03-05");
-        assert_eq!(day_key("nope"), "nope");
-        assert_eq!(day_key(""), "");
     }
 
     #[test]

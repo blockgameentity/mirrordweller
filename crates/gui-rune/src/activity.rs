@@ -5,24 +5,6 @@ use serde_json::Value;
 
 const DAY_MS: i64 = 86_400_000;
 const MINUTE_MS: i64 = 60_000;
-const HOURS_PER_DAY: usize = 24;
-const LATE_NIGHT_HOURS: [usize; 6] = [0, 1, 2, 3, 4, 5];
-const MIN_ACCESS_SHARE_PERCENT: u32 = 1;
-
-/// `ACTIVITY_PAGE_CONFIG_KEYS`.
-pub static CONFIG_KEYS: [(&str, &str); 3] = [
-    ("range", "VRCX_ActivityPageRange"),
-    ("showHomeWorld", "VRCX_ActivityPageShowHomeWorld"),
-    ("companionOrder", "VRCX_ActivityPageCompanionOrder"),
-];
-
-/// `ACTIVITY_PAGE_RANGE_KEY` and friends, in `CONFIG_KEYS` order.
-pub fn config_key(name: &str) -> Option<&'static str> {
-    CONFIG_KEYS
-        .iter()
-        .find(|(key, _)| *key == name)
-        .map(|(_, value)| *value)
-}
 
 /// `ActivityCompanionOrder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -259,4 +241,3 @@ pub fn window_date_range(window: WindowOverride, offset_minutes: OffsetMinutes) 
 
 #[path = "activity_part.rs"]
 mod part;
-pub use part::*;

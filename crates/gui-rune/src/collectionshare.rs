@@ -17,6 +17,7 @@ pub fn is_shortcode(value: Option<&str>) -> bool {
     value.is_some_and(|value| shortcode_regex().is_match(value.trim()))
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -35,4 +36,3 @@ mod tests {
         assert!(!is_shortcode(Some("abcdeé")));
     }
 }
-

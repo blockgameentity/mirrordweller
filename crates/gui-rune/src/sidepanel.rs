@@ -8,12 +8,6 @@
 
 use serde_json::Value;
 
-use rune::tok::{radius, space, type_};
-use rune::{El, col, el, row, text, text_input};
-use rune::TextStyle;
-
-use crate::state::{FriendRow, State};
-use crate::theme::Palette;
 
 /// `SidebarSystemTabId`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -95,15 +89,6 @@ impl TabItem {
         match self {
             Self::System { icon, .. } | Self::FavoriteCollection { icon, .. } => icon,
             Self::WorldRooms { .. } => "lucide:DoorOpen",
-        }
-    }
-
-    /// The name the rail and the tab list show.
-    #[must_use]
-    pub fn label(&self) -> String {
-        match self {
-            Self::System { key, .. } => key.key().to_owned(),
-            Self::FavoriteCollection { name, .. } | Self::WorldRooms { name, .. } => name.clone(),
         }
     }
 

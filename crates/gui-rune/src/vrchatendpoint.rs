@@ -23,13 +23,6 @@ pub fn normalize_endpoint(endpoint: Option<&str>) -> String {
     }
 }
 
-/// `normalizeVrchatEndpointKey`: the trimmed value with trailing slashes gone,
-/// and no default, so "not configured" stays empty.
-#[must_use]
-pub fn normalize_endpoint_key(endpoint: Option<&str>) -> String {
-    trimmed(endpoint).trim_end_matches('/').to_owned()
-}
-
 /// `normalizeVrchatEndpointDomain`: the endpoint with trailing slashes gone.
 #[must_use]
 pub fn normalize_endpoint_domain(endpoint: Option<&str>) -> String {
@@ -75,27 +68,6 @@ pub fn convert_file_url_to_image_url(
     )
 }
 
-/// `hsvToRgb`: hue in `0.0..1.0`, saturation and value in `0.0..=1.0`, as the
-/// eight-bit channels the avatar placeholder tints with.
-#[must_use]
-pub fn hsv_to_rgb(h: f64, s: f64, v: f64) -> (u8, u8, u8) {
-    let i = (h * 6.0).floor();
-    let f = h * 6.0 - i;
-    let p = v * (1.0 - s);
-    let q = v * (1.0 - f * s);
-    let t = v * (1.0 - (1.0 - f) * s);
-    let (r, g, b) = match (i as i64).rem_euclid(6) {
-        0 => (v, t, p),
-        1 => (q, v, p),
-        2 => (p, v, t),
-        3 => (p, q, v),
-        4 => (t, p, v),
-        _ => (v, p, q),
-    };
-    let channel = |value: f64| (value * 255.0).round().clamp(0.0, 255.0) as u8;
-    (channel(r), channel(g), channel(b))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -108,8 +80,6 @@ mod tests {
             normalize_endpoint_domain(Some("https://x/api/1///")),
             "https://x/api/1"
         );
-        assert_eq!(normalize_endpoint_key(None), "");
-        assert_eq!(normalize_endpoint_key(Some(" a// ")), " a");
     }
 
     #[test]
@@ -138,15 +108,4 @@ mod tests {
         assert_eq!(convert_file_url_to_image_url(Some(""), "128", None), "");
     }
 
-    #[test]
-    fn hsv_walks_the_six_sectors_and_clamps() {
-        assert_eq!(hsv_to_rgb(0.0, 0.0, 1.0), (255, 255, 255));
-        assert_eq!(hsv_to_rgb(0.0, 0.0, 0.0), (0, 0, 0));
-        assert_eq!(hsv_to_rgb(0.0, 1.0, 1.0), (255, 0, 0));
-        assert_eq!(hsv_to_rgb(1.0 / 3.0, 1.0, 1.0), (0, 255, 0));
-        assert_eq!(hsv_to_rgb(2.0 / 3.0, 1.0, 1.0), (0, 0, 255));
-        // A hue at or past 1 wraps, as `i % 6` does.
-        assert_eq!(hsv_to_rgb(1.0, 1.0, 1.0), hsv_to_rgb(0.0, 1.0, 1.0));
-    }
 }
-

@@ -16,42 +16,6 @@ pub enum Kind {
     Avatar,
 }
 
-impl Kind {
-    /// The stable key the store and the tabs file use.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::User => "user",
-            Self::World => "world",
-            Self::Group => "group",
-            Self::Avatar => "avatar",
-        }
-    }
-
-    /// `dialogFromBreadcrumb`: the four kinds a trail can name.
-    #[must_use]
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "user" => Some(Self::User),
-            "world" => Some(Self::World),
-            "group" => Some(Self::Group),
-            "avatar" => Some(Self::Avatar),
-            _ => None,
-        }
-    }
-
-    /// The translation key prefix the tab labels are built from.
-    #[must_use]
-    pub fn prefix(self) -> &'static str {
-        match self {
-            Self::User => "dialog.user",
-            Self::World => "dialog.world",
-            Self::Group => "dialog.group",
-            Self::Avatar => "dialog.avatar",
-        }
-    }
-}
-
 /// One tab of the strip, `EntityDialogTab` plus the `hidden` flag the user
 /// dialog sets on the feed and instance-history tabs.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,16 +105,6 @@ pub fn avatar_tabs(is_owner: bool) -> Vec<Tab> {
     tabs
 }
 
-/// `resolveTabValue`: the preferred tab when it exists, else the fallback.
-#[must_use]
-pub fn resolve_tab_value(tabs: &[Tab], preferred: &str, fallback: &str) -> String {
-    if tabs.iter().any(|tab| tab.value == preferred) {
-        preferred.to_owned()
-    } else {
-        fallback.to_owned()
-    }
-}
-
 /// The visible tabs of `kind`, with the data flags the web dialog derives.
 #[must_use]
 pub fn tabs_for(kind: Kind, is_current_user: bool, extra: bool) -> Vec<Tab> {
@@ -191,7 +145,9 @@ pub struct Active {
 }
 
 impl Active {
-    fn new(kind: Kind, entity_id: &str, title: &str) -> Self {
+    /// An entity opened on its first tab, with nothing loaded.
+    #[must_use]
+    pub fn new(kind: Kind, entity_id: &str, title: &str) -> Self {
         let tabs = tabs_for(kind, true, false);
         let tab = tabs.first().map_or_else(|| "info".to_owned(), |t| t.value.to_owned());
         Self {
@@ -208,24 +164,6 @@ impl Active {
         }
     }
 
-    /// The tabs this dialog offers, from its own flags.
-    #[must_use]
-    pub fn tabs(&self) -> Vec<Tab> {
-        tabs_for(self.kind, self.own, self.extra)
-    }
-
-    /// `formatPreviousInstanceCount`: an oversized count is capped in the strip.
-    #[must_use]
-    pub fn count_text(&self, value: &str) -> Option<String> {
-        let count = self.counts.iter().find(|(tab, _)| *tab == value).map(|(_, n)| *n)?;
-        if count == 0 {
-            return None;
-        }
-        if value == "instance-history" && count > 999 {
-            return Some("999+".to_owned());
-        }
-        Some(count.to_string())
-    }
 }
 
 /// The dialog store: the active dialog and its trail.
@@ -253,53 +191,13 @@ impl Host {
         self.active = Some(active);
     }
 
-    /// Opens `kind` with the flags its tab strip depends on.
-    pub fn open_with(&mut self, active: Active) {
-        self.breadcrumbs.push(Crumb {
-            kind: active.kind,
-            entity_id: active.entity_id.clone(),
-            label: active.title.clone(),
-        });
-        self.active = Some(active);
-    }
-
     /// `closeDialog`: the dialog and its trail both go.
     pub fn close(&mut self) {
         self.active = None;
         self.breadcrumbs.clear();
     }
 
-    /// `changeTab`: a hidden or unknown tab is refused.
-    pub fn select_tab(&mut self, value: &str) {
-        let Some(active) = self.active.as_mut() else {
-            return;
-        };
-        let tabs = active.tabs();
-        if !tabs.iter().any(|tab| tab.value == value && !tab.hidden) {
-            return;
-        }
-        active.tab = value.to_owned();
-    }
-
-    /// `popToBreadcrumb`: the trail is cut back to `index`.
-    pub fn pop_to(&mut self, index: usize) {
-        self.breadcrumbs.truncate(index + 1);
-        let Some(crumb) = self.breadcrumbs.get(index).cloned() else {
-            return;
-        };
-        if crumb.kind == Kind::User
-            || self
-                .active
-                .as_ref()
-                .is_some_and(|active| active.entity_id == crumb.entity_id)
-        {
-            return;
-        }
-        self.active = Some(Active::new(crumb.kind, &crumb.entity_id, &crumb.label));
-    }
 }
-
-pub use crate::entitydialogview::dialog;
 
 #[cfg(test)]
 #[path = "entitydialogtests.rs"]

@@ -29,26 +29,6 @@ impl Tab {
         }
     }
 
-    /// `UPLOAD_ASPECT_RATIOS`.
-    #[must_use]
-    pub fn upload_aspect_ratio(self) -> f32 {
-        match self {
-            Self::Gallery => 4.0 / 3.0,
-            Self::Icons => 1.0,
-            Self::Prints => 16.0 / 9.0,
-        }
-    }
-}
-
-/// `sanitizeGalleryTab`: anything unknown reads as `gallery`.
-#[must_use]
-pub fn sanitize_tab(value: Option<&str>) -> Tab {
-    match value.unwrap_or("") {
-        "gallery" => Tab::Gallery,
-        "icons" => Tab::Icons,
-        "prints" => Tab::Prints,
-        _ => Tab::DEFAULT,
-    }
 }
 
 /// `GalleryUploadTarget`: the tabs plus the two VRC+ only targets.
@@ -95,12 +75,6 @@ pub static FILE_TABS: &[FileTab] = &[
     },
 ];
 
-/// Looks a file tab up; prints has none.
-#[must_use]
-pub fn file_tab(tab: Tab) -> Option<&'static FileTab> {
-    FILE_TABS.iter().find(|definition| definition.tab == tab)
-}
-
 /// `buildPrintUploadParams`: the note is cut to 32 characters.
 #[must_use]
 pub fn build_print_upload_params(note: Option<&str>, timestamp: &str) -> (String, String) {
@@ -115,29 +89,8 @@ mod tests {
 
     #[test]
     fn tabs_sanitise_and_keep_their_order() {
-        assert_eq!(sanitize_tab(Some("gallery")), Tab::Gallery);
-        assert_eq!(sanitize_tab(Some("icons")), Tab::Icons);
-        assert_eq!(sanitize_tab(Some("prints")), Tab::Prints);
-        for rejected in ["", "Gallery", "prints ", "inventory", "nonsense"] {
-            assert_eq!(sanitize_tab(Some(rejected)), Tab::DEFAULT, "{rejected}");
-        }
-        assert_eq!(sanitize_tab(None), Tab::DEFAULT);
         let keys: Vec<&str> = Tab::ORDER.iter().map(|t| t.key()).collect();
         assert_eq!(keys, vec!["gallery", "icons", "prints"]);
-    }
-
-    #[test]
-    fn aspect_ratios_match_the_css_classes() {
-        assert!((Tab::Gallery.upload_aspect_ratio() - 4.0 / 3.0).abs() < f32::EPSILON);
-        assert_eq!(Tab::Icons.upload_aspect_ratio(), 1.0);
-        assert!((Tab::Prints.upload_aspect_ratio() - 16.0 / 9.0).abs() < f32::EPSILON);
-        // The file tabs declare the class that matches the ratio.
-        for definition in FILE_TABS {
-            assert!(definition.aspect_class.starts_with("aspect-"));
-            assert_eq!(definition.max, 64);
-            assert!(file_tab(definition.tab).is_some());
-        }
-        assert!(file_tab(Tab::Prints).is_none());
     }
 
     #[test]

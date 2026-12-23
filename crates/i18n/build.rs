@@ -73,11 +73,7 @@ fn main() {
 
 fn generate() -> Result<(), String> {
     let crate_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").map_err(display_error)?);
-    let repo_dir = crate_dir
-        .parent()
-        .and_then(Path::parent)
-        .ok_or_else(|| "i18n crate must be inside the workspace crates directory".to_string())?;
-    let localization_dir = repo_dir.join("src/localization");
+    let localization_dir = crate_dir.join("locales");
     let manifest_path = crate_dir.join("native-catalog.json");
     let language_codes_path = localization_dir.join("languageCodes.json");
 

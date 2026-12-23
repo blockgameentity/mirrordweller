@@ -3,7 +3,6 @@
 
 use super::*;
 
-
 use serde_json::json;
 
 #[test]
@@ -152,96 +151,12 @@ fn theme_colours_fall_back_to_the_default_key() {
 }
 
 #[test]
-fn a_custom_theme_colour_becomes_a_full_config() {
-    let resolved = resolve_theme_color("#000000");
-    assert_eq!(resolved.key, "#000000");
-    assert_eq!(resolved.primary, "#000000");
-    assert_eq!(resolved.ring, "#000000");
-    // Black is dark, so the foreground is white.
-    assert_eq!(resolved.foreground, "#ffffff");
-    assert_eq!(resolved.foreground_dark, "#ffffff");
-
-    let light = resolve_theme_color("#ffffff");
-    assert_eq!(light.foreground, "#000000");
-
-    // A preset keeps its own values.
-    let preset = resolve_theme_color("green");
-    assert_eq!(preset.label, "Green");
-    assert_eq!(preset.primary, "var(--color-lime-600)");
-    assert_eq!(preset.ring_dark, "var(--color-lime-400)");
-}
-
-#[test]
-fn the_brightness_threshold_is_128() {
-    // `#808080`: 128 * (299+587+114)/1000 = 128 -> black text.
-    assert_eq!(resolve_foreground("#808080"), "#000000");
-    assert_eq!(resolve_foreground("#7f7f7f"), "#ffffff");
-    assert_eq!(resolve_foreground("#ff0000"), "#ffffff");
-    assert_eq!(resolve_foreground("#fefefe"), "#000000");
-    // A short string cannot be read and reads as white.
-    assert_eq!(resolve_foreground("#fff"), "#ffffff");
-}
-
-#[test]
 fn language_keys_normalise() {
     assert_eq!(normalize_language_key(Some(&json!(" ENG "))), "eng");
     assert_eq!(normalize_language_key(Some(&json!("language_jpn"))), "jpn");
     assert_eq!(normalize_language_key(Some(&json!(42))), "42");
     assert_eq!(normalize_language_key(Some(&json!(null))), "");
     assert_eq!(normalize_language_key(None), "");
-}
-
-#[test]
-fn native_names_and_short_codes() {
-    assert_eq!(native_language_name(Some(&json!("jpn"))), "日本語");
-    assert_eq!(native_language_name(Some(&json!("ENG"))), "English");
-    // An unknown key is upper-cased.
-    assert_eq!(native_language_name(Some(&json!("xyz"))), "XYZ");
-    assert_eq!(native_language_name(None), "");
-
-    assert_eq!(language_short_code(Some(&json!("eng"))), "ENG");
-    assert_eq!(language_short_code(Some(&json!("ase"))), "ASE");
-    assert_eq!(language_short_code(None), "");
-}
-
-#[test]
-fn profile_language_keys_are_capped_and_unique() {
-    let values = json!(["eng", "ENG", "jpn", "fra", "deu", "spa"]);
-    assert_eq!(
-        normalize_profile_language_keys(Some(&values)),
-        vec!["eng", "jpn", "fra", "deu"]
-    );
-    assert!(normalize_profile_language_keys(None).is_empty());
-    assert!(normalize_profile_language_keys(Some(&json!("eng"))).is_empty());
-    // Empty strings are skipped.
-    assert_eq!(
-        normalize_profile_language_keys(Some(&json!(["", "eng"]))),
-        vec!["eng"]
-    );
-}
-
-#[test]
-fn option_labels_carry_the_short_code() {
-    let option = LanguageOption {
-        key: Some("jpn".into()),
-        value: Some("Japanese".into()),
-        ..LanguageOption::default()
-    };
-    assert_eq!(language_option_label(&option), "Japanese (JPN)");
-    // With no display value the native name is used.
-    let bare = LanguageOption {
-        key: Some("jpn".into()),
-        ..LanguageOption::default()
-    };
-    assert_eq!(language_option_label(&bare), "日本語 (JPN)");
-    // With no key there is no suffix.
-    let unkeyed = LanguageOption {
-        value: Some("Custom".into()),
-        key: Some(String::new()),
-        ..LanguageOption::default()
-    };
-    // The value doubles as the key here, so the display keeps its case.
-    assert_eq!(language_option_label(&unkeyed), "Custom (CUSTOM)");
 }
 
 #[test]

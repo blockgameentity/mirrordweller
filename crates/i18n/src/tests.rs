@@ -13,7 +13,7 @@ struct LocaleCase {
 #[test]
 fn normalization_matches_shared_locale_cases() {
     let cases = serde_json::from_str::<Vec<LocaleCase>>(include_str!(
-        "../../../src/localization/locale-cases.json"
+        "../locales/locale-cases.json"
     ))
     .expect("locale cases");
     let available = language_codes();
@@ -36,7 +36,7 @@ fn app_locale_resolves_against_every_ui_language() {
 }
 
 fn language_codes() -> Vec<String> {
-    serde_json::from_str(include_str!("../../../src/localization/languageCodes.json"))
+    serde_json::from_str(include_str!("../locales/languageCodes.json"))
         .expect("language codes")
 }
 

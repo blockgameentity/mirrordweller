@@ -53,7 +53,8 @@ fn id_regex(entity: Entity) -> &'static Regex {
         Entity::Instance => &INSTANCE,
     };
     slot.get_or_init(|| {
-        Regex::new(&format!("^{}{UUID_PATTERN}$", regex::escape(entity.prefix())))
+        // The web build matches with the `i` flag, prefix included.
+        Regex::new(&format!("(?i)^{}{UUID_PATTERN}$", regex::escape(entity.prefix())))
             .expect("the id pattern is a literal plus a fixed UUID body")
     })
 }
@@ -76,24 +77,6 @@ pub fn has_prefix(value: Option<&str>, entity: Entity) -> bool {
 #[must_use]
 pub fn is_id(value: Option<&str>, entity: Entity) -> bool {
     id_regex(entity).is_match(&normalized(value))
-}
-
-/// `hasUserIdPrefix`.
-#[must_use]
-pub fn has_user_id_prefix(value: Option<&str>) -> bool {
-    has_prefix(value, Entity::User)
-}
-
-/// `hasWorldIdPrefix`.
-#[must_use]
-pub fn has_world_id_prefix(value: Option<&str>) -> bool {
-    has_prefix(value, Entity::World)
-}
-
-/// `hasAvatarIdPrefix`.
-#[must_use]
-pub fn has_avatar_id_prefix(value: Option<&str>) -> bool {
-    has_prefix(value, Entity::Avatar)
 }
 
 /// `hasGroupIdPrefix`.
@@ -120,13 +103,6 @@ pub fn is_avatar_id(value: Option<&str>) -> bool {
     is_id(value, Entity::Avatar)
 }
 
-/// `isGroupId`.
-#[must_use]
-pub fn is_group_id(value: Option<&str>) -> bool {
-    is_id(value, Entity::Group)
-}
-
 #[cfg(test)]
 #[path = "vrchatids_tests.rs"]
 mod tests;
-

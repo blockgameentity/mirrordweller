@@ -10,9 +10,6 @@ pub static INSTANCE_DEFAULT_COLUMNS: &[&str] = &["icon", "displayName", "timer"]
 pub static INSTANCE_COLUMN_KEYS: &[&str] =
     &["icon", "displayName", "rank", "timer", "platform", "language", "status"];
 
-/// The filter types the feed and game-log widgets offer.
-pub static FILTER_TYPES: &[&str] = &["gps", "online", "offline", "friend", "avatar", "location"];
-
 /// `isDashboardConfig`: a plain object, not an array.
 fn is_config(value: &Value) -> bool {
     value.is_object()
@@ -278,13 +275,6 @@ fn to_base36(mut value: u32) -> String {
     String::from_utf8(out).unwrap_or_default()
 }
 
-/// `createDashboardPanelSelectOptions` labels, for the three definition groups.
-pub static SELECT_OPTION_LABEL_KEYS: [&str; 3] = [
-    "view.dashboard.dynamic.widget_value",
-    "view.dashboard.dynamic.page_value",
-    "view.dashboard.dynamic.existing_value",
-];
-
 /// `dashboardPagePanelComponentMap`: which route a dashboard panel embeds.
 ///
 /// The `social/` prefixed and short aliases resolve to the same page as their
@@ -320,12 +310,6 @@ pub fn page_panel(key: Option<&str>) -> Option<crate::Route> {
         .iter()
         .find(|(value, _)| *value == key)
         .map(|(_, route)| *route)
-}
-
-/// `canEmbedDashboardPagePanel`.
-#[must_use]
-pub fn can_embed_page_panel(key: Option<&str>) -> bool {
-    page_panel(key).is_some()
 }
 
 #[path = "dashboard_part.rs"]

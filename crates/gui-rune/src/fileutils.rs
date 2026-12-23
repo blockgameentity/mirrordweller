@@ -81,40 +81,6 @@ pub fn extract_variant_version(url: &str) -> String {
     "0".to_owned()
 }
 
-/// `getFaviconUrl`: DuckDuckGo's icon service for the URL's host.
-#[must_use]
-pub fn favicon_url(resource: Option<&str>) -> String {
-    let Some(resource) = resource.filter(|value| !value.is_empty()) else {
-        return String::new();
-    };
-    let host = match url_host(resource) {
-        Some(host) if !host.is_empty() => host,
-        _ => return String::new(),
-    };
-    format!("https://icons.duckduckgo.com/ip2/{host}.ico")
-}
-
-/// The `host` of an absolute URL (`new URL(...).host`).
-fn url_host(value: &str) -> Option<String> {
-    let (scheme, rest) = value.split_once("://")?;
-    if scheme.is_empty() {
-        return None;
-    }
-    let authority = rest
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or("");
-    if authority.is_empty() {
-        return None;
-    }
-    // `host` keeps the port and drops the userinfo.
-    let authority = authority.rsplit_once('@').map_or(authority, |(_, host)| host);
-    if authority.is_empty() {
-        return None;
-    }
-    Some(authority.to_owned())
-}
-
 /// `replaceVrcPackageUrl`: the API host becomes the website host.
 #[must_use]
 pub fn replace_vrchat_package_url(url: Option<&str>) -> String {
@@ -167,38 +133,6 @@ pub fn safe_json_parse(value: &str) -> Option<Value> {
     serde_json::from_str(value).ok()
 }
 
-/// `isRecord`: a JSON object.
-#[must_use]
-pub fn is_record(value: &Value) -> bool {
-    value.is_object()
-}
-
-/// `dataDirectoryPathForDisplay`: strips the Windows extended-path prefixes.
-#[must_use]
-pub fn data_directory_path_for_display(value: Option<&str>) -> String {
-    const EXTENDED: &str = r"\\?\";
-    const EXTENDED_UNC: &str = r"\\?\UNC\";
-    let Some(value) = value.filter(|value| !value.is_empty()) else {
-        return "-".to_owned();
-    };
-    if let Some(rest) = value.strip_prefix(EXTENDED_UNC) {
-        return format!(r"\\{rest}");
-    }
-    if let Some(rest) = value.strip_prefix(EXTENDED) {
-        return rest.to_owned();
-    }
-    value.to_owned()
-}
-
-/// `structuralEqual`: deep equality over JSON values.
-///
-/// `serde_json` already gives the same shape of comparison for JSON data, and
-/// object keys are ordered, so a plain `==` is the port.
-#[must_use]
-pub fn structural_equal(left: &Value, right: &Value) -> bool {
-    left == right
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,28 +180,6 @@ mod tests {
     }
 
     #[test]
-    fn favicons_use_the_host() {
-        assert_eq!(
-            favicon_url(Some("https://example.com/path")),
-            "https://icons.duckduckgo.com/ip2/example.com.ico"
-        );
-        // The port is part of `host`.
-        assert_eq!(
-            favicon_url(Some("https://example.com:8080/x")),
-            "https://icons.duckduckgo.com/ip2/example.com:8080.ico"
-        );
-        // Userinfo is not.
-        assert_eq!(
-            favicon_url(Some("https://user:pw@example.com/x")),
-            "https://icons.duckduckgo.com/ip2/example.com.ico"
-        );
-        assert_eq!(favicon_url(None), "");
-        assert_eq!(favicon_url(Some("")), "");
-        assert_eq!(favicon_url(Some("not a url")), "");
-        assert_eq!(favicon_url(Some("https://")), "");
-    }
-
-    #[test]
     fn the_vrchat_package_url_is_rewritten() {
         assert_eq!(
             replace_vrchat_package_url(Some("https://api.vrchat.cloud/api/1/file")),
@@ -309,38 +221,6 @@ mod tests {
         assert_eq!(safe_json_parse("[1,2]"), Some(json!([1, 2])));
         assert_eq!(safe_json_parse("nope"), None);
         assert_eq!(safe_json_parse(""), None);
-        assert!(is_record(&json!({})));
-        assert!(!is_record(&json!([])));
-        assert!(!is_record(&json!(null)));
-        assert!(!is_record(&json!(1)));
     }
 
-    #[test]
-    fn data_directory_paths_are_unwrapped() {
-        assert_eq!(data_directory_path_for_display(None), "-");
-        assert_eq!(data_directory_path_for_display(Some("")), "-");
-        assert_eq!(
-            data_directory_path_for_display(Some(r"C:\VRCX")),
-            r"C:\VRCX"
-        );
-        assert_eq!(
-            data_directory_path_for_display(Some(r"\\?\C:\VRCX")),
-            r"C:\VRCX"
-        );
-        // The UNC prefix becomes a plain UNC path.
-        assert_eq!(
-            data_directory_path_for_display(Some(r"\\?\UNC\server\share")),
-            r"\\server\share"
-        );
-    }
-
-    #[test]
-    fn structural_equality_is_deep() {
-        assert!(structural_equal(&json!({ "a": [1, { "b": 2 }] }), &json!({ "a": [1, { "b": 2 }] })));
-        assert!(!structural_equal(&json!({ "a": 1 }), &json!({ "a": 2 })));
-        assert!(!structural_equal(&json!({ "a": 1 }), &json!({ "a": 1, "b": 2 })));
-        assert!(!structural_equal(&json!([1, 2]), &json!([1, 2, 3])));
-        assert!(structural_equal(&json!(null), &json!(null)));
-        assert!(!structural_equal(&json!(1), &json!("1")));
-    }
 }

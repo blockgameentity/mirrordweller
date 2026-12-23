@@ -102,7 +102,6 @@ const fn prevent_default(mut s: Shortcut) -> Shortcut {
     s
 }
 
-const NAMES: &[&str] = &["Escape", "Enter", "Delete", "Space", "ArrowLeft", "ArrowRight"];
 const ESCAPE: Token = Token::Named("Escape");
 const SPACE: Token = Token::Named("Space");
 const DELETE: Token = Token::Named("Delete");
@@ -342,36 +341,6 @@ pub fn help_groups() -> Vec<HelpGroup> {
     groups
 }
 
-/// Human readable chord, e.g. `Ctrl+Shift+B`, for the help dialog.
-#[must_use]
-pub fn chord_label(keys: &[Token], is_mac: bool) -> String {
-    let mut parts: Vec<String> = Vec::new();
-    for token in keys {
-        let part = match token {
-            Token::Mod => {
-                if is_mac {
-                    "Cmd".to_owned()
-                } else {
-                    "Ctrl".to_owned()
-                }
-            }
-            Token::Shift => "Shift".to_owned(),
-            Token::Alt => {
-                if is_mac {
-                    "Option".to_owned()
-                } else {
-                    "Alt".to_owned()
-                }
-            }
-            Token::Char(c) => c.to_uppercase().to_string(),
-            Token::Named(name) => (*name).to_owned(),
-            Token::DigitRange => "1–9".to_owned(),
-        };
-        parts.push(part);
-    }
-    parts.join("+")
-}
-
 /// The chord as separate key caps, which is what `KbdGroup` draws: each
 /// modifier and the final key on its own, in press order.
 #[must_use]
@@ -386,12 +355,6 @@ pub fn chord_caps(keys: &[Token]) -> Vec<String> {
             Token::DigitRange => "1–9".to_owned(),
         })
         .collect()
-}
-
-/// The special key names the registry uses, exposed for tests.
-#[must_use]
-pub fn named_keys() -> &'static [&'static str] {
-    NAMES
 }
 
 #[cfg(test)]

@@ -32,15 +32,6 @@ pub const EMOJI_ANIMATION_STYLES: &[(&str, &str)] = &[
     ("ZZZ", "Preview_B2-ZZZ.gif"),
 ];
 
-/// The preview file for a style, if the list has it.
-#[must_use]
-pub fn preview_file(style: &str) -> Option<&'static str> {
-    EMOJI_ANIMATION_STYLES
-        .iter()
-        .find(|(candidate, _)| *candidate == style)
-        .map(|(_, file)| *file)
-}
-
 /// Every style name, in the list's order.
 #[must_use]
 pub fn styles() -> Vec<&'static str> {
@@ -54,12 +45,6 @@ mod tests {
     #[test]
     fn the_styles_are_listed_and_each_maps_to_a_gif() {
         assert!(EMOJI_ANIMATION_STYLES.len() > 20);
-        for (name, file) in EMOJI_ANIMATION_STYLES {
-            assert_eq!(preview_file(name), Some(*file), "{name}");
-            assert!(file.ends_with(".gif"), "{file}");
-        }
-        assert_eq!(preview_file("NoSuchStyle"), None);
         assert_eq!(styles().len(), EMOJI_ANIMATION_STYLES.len());
     }
 }
-

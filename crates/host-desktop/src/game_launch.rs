@@ -1,10 +1,13 @@
 #[cfg(target_os = "windows")]
 use std::path::Path;
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 use std::path::PathBuf;
 
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 use crate::vrchat_paths;
 use vrcx_0_platform::Error;
 
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct SteamLaunchCommand {
     program: PathBuf,
@@ -19,6 +22,7 @@ struct DirectLaunchCommand {
     args: Vec<String>,
 }
 
+#[cfg(any(target_os = "windows", target_os = "linux"))]
 impl SteamLaunchCommand {
     fn spawn(self) -> Result<(), Error> {
         std::process::Command::new(self.program)
@@ -46,6 +50,7 @@ impl DirectLaunchCommand {
     }
 }
 
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn split_launch_arguments(arguments: &str) -> Vec<String> {
     if arguments.is_empty() {
         Vec::new()
@@ -57,6 +62,7 @@ fn split_launch_arguments(arguments: &str) -> Vec<String> {
     }
 }
 
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn steam_launch_command(program: PathBuf, arguments: &str) -> SteamLaunchCommand {
     let mut args = vec!["-applaunch".to_string(), "438100".to_string()];
     args.extend(split_launch_arguments(arguments));
@@ -108,6 +114,7 @@ pub fn start_game(arguments: &str) -> Result<bool, Error> {
 
     #[cfg(target_os = "macos")]
     {
+        let _ = arguments;
         Err(Error::Custom(
             "Game launch is not supported on macOS".into(),
         ))
@@ -145,6 +152,7 @@ pub fn start_game_from_path(path: &str, arguments: &str) -> Result<bool, Error> 
 
     #[cfg(target_os = "macos")]
     {
+        let _ = (path, arguments);
         Err(Error::Custom(
             "Game launch is not supported on macOS".into(),
         ))
@@ -332,10 +340,12 @@ fn spawn_steam_app_launch(program: PathBuf, arguments: &str) -> Result<(), Error
 mod tests {
     use super::*;
 
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     struct TestDir {
         path: PathBuf,
     }
 
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     impl TestDir {
         fn new(name: &str) -> Self {
             let nonce = std::time::SystemTime::now()
@@ -349,6 +359,7 @@ mod tests {
         }
     }
 
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     impl Drop for TestDir {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.path);

@@ -17,15 +17,6 @@ pub const MAX_CLIENT_ENTRIES: usize = 2500;
 pub const FOLLOW_INTERVAL_MS: u64 = 2000;
 /// `LOG_ROW_HEIGHT`.
 pub const ROW_HEIGHT: f32 = 30.0;
-/// `LOG_HEADER_HEIGHT`.
-pub const HEADER_HEIGHT: f32 = 30.0;
-/// `LOG_ROW_OVERSCAN`.
-pub const ROW_OVERSCAN: usize = 18;
-/// `LOG_LOAD_OLDER_HEIGHT`.
-pub const LOAD_OLDER_HEIGHT: f32 = 40.0;
-/// `LOG_TABLE_GRID_CLASS`.
-pub const TABLE_GRID_CLASS: &str =
-    "grid-cols-[64px_172px_78px_minmax(136px,190px)_minmax(420px,1fr)]";
 
 /// `isVrchatLogLevel`.
 #[must_use]
@@ -136,29 +127,6 @@ pub fn file_label(file_name: &str, size: f64, latest: bool, latest_label: &str) 
     } else {
         format!("{file_name} ({size})")
     }
-}
-
-const ERROR_CLASS: &str = "bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300";
-const WARNING_CLASS: &str = "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300";
-const DEBUG_CLASS: &str = "bg-sky-50 text-sky-700 dark:bg-sky-950 dark:text-sky-300";
-
-/// `levelClassName`.
-#[must_use]
-pub fn level_class(level: &str) -> &'static str {
-    match level {
-        "Error" => ERROR_CLASS,
-        "Warning" => WARNING_CLASS,
-        _ => DEBUG_CLASS,
-    }
-}
-
-/// `levelChipClassName`: muted when the level is not active.
-#[must_use]
-pub fn level_chip_class(level: &str, active: bool) -> &'static str {
-    if !active {
-        return "text-muted-foreground";
-    }
-    level_class(level)
 }
 
 /// A highlight matcher: the query, its flags and the compiled pattern.

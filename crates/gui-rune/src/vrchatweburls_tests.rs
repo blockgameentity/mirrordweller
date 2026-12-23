@@ -10,11 +10,6 @@ fn an_entity_url_is_its_home_page_with_the_id_percent_encoded() {
     );
     assert_eq!(user_url("usr_1"), "https://vrchat.com/home/user/usr_1");
     assert_eq!(avatar_url("avtr_1"), "https://vrchat.com/home/avatar/avtr_1");
-    assert_eq!(group_url("grp_1"), "https://vrchat.com/home/group/grp_1");
-    assert_eq!(
-        group_calendar_url("grp_1", "evt_1"),
-        "https://vrchat.com/home/group/grp_1/calendar/evt_1"
-    );
     // An id with a slash in it must not escape its segment.
     assert_eq!(world_url("a/b"), "https://vrchat.com/home/world/a%2Fb");
 }

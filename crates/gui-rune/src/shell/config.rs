@@ -1,0 +1,192 @@
+//! The shell's preferences: the same config rows React used, in its formats.
+
+use std::collections::HashMap;
+
+use rune::Tx;
+use serde_json::Value;
+use vrcx_0_contracts::{ConfigWriteEntry, resolve_config_key};
+
+use super::slice::{self, Shell};
+use crate::state::State;
+use crate::statusbar::{Segment, Visibility};
+
+pub const STATUS_PRESETS: &str = "VRCX_statusPresets";
+pub const RIGHT_OPEN: &str = "rightSidebarOpen";
+pub const NAV_COLLAPSED: &str = "navIsCollapsed";
+const ZOOM: &str = "VRCX_ZoomLevel";
+pub const TAB_LAYOUT: &str = "sidebarTabLayout";
+pub const STATUS_VISIBILITY: &str = "VRCX_statusBarVisibility";
+pub const STATUS_CLOCKS: &str = "VRCX_statusBarClocks";
+pub const STATUS_CLOCK_COUNT: &str = "VRCX_statusBarClockCount";
+
+/// The stored row for `key`, if there is one.
+#[must_use]
+pub fn get<'a>(sh: &'a Shell, key: &str) -> Option<&'a str> {
+    sh.config.get(&resolve_config_key(key)).map(String::as_str)
+}
+
+#[must_use]
+pub fn flag(sh: &Shell, key: &str, default: bool) -> bool {
+    get(sh, key).map_or(default, |value| value == "true")
+}
+
+/// A string list stored as JSON.
+#[must_use]
+pub fn list(sh: &Shell, key: &str) -> Vec<String> {
+    get(sh, key).and_then(|raw| serde_json::from_str(raw).ok()).unwrap_or_default()
+}
+
+/// Writes one row, both into the mirror and to the database.
+pub fn set(s: &mut State, key: &str, value: impl Into<String>) {
+    let (key, value) = (resolve_config_key(key), value.into());
+    let known = slice::edit(s, |sh| {
+        let same = sh.config.get(&key) == Some(&value);
+        if !same {
+            sh.config.insert(key.clone(), value.clone());
+        }
+        same
+    });
+    if known {
+        return;
+    }
+    s.backend.send("app__config_set_values", move |host| async move {
+        host.config_set_values(vec![ConfigWriteEntry { key, value }])
+    });
+}
+
+pub fn set_flag(s: &mut State, key: &str, on: bool) {
+    set(s, key, if on { "true" } else { "false" });
+}
+
+pub fn set_list(s: &mut State, key: &str, value: &[String]) {
+    let json = serde_json::to_string(value).unwrap_or_else(|_| "[]".to_owned());
+    set(s, key, json);
+}
+
+/// Reads every row once, then applies it to the window.
+pub fn load(s: &mut State) {
+    s.backend.blocking(
+        "app__config_list_values",
+        |host| host.local_data().config_list_values().map_err(|e| e.to_string()),
+        |s, result, _tx| match result {
+            Ok(rows) => {
+                let map: HashMap<String, String> =
+                    rows.into_iter().map(|row| (row.key, row.value)).collect();
+                slice::edit(s, |sh| {
+                    sh.config = map;
+                    sh.config_loaded = true;
+                });
+                apply(s);
+            }
+            Err(error) => s.ui.toasts.error(error),
+        },
+    );
+}
+
+/// Puts the loaded rows into the fields of `State` the window draws from.
+pub fn apply(s: &mut State) {
+    let sh = slice::snapshot(s);
+    s.side_panel_open = flag(&sh, RIGHT_OPEN, true);
+    s.nav_collapsed = flag(&sh, NAV_COLLAPSED, false);
+    if let Some(zoom) = get(&sh, ZOOM).and_then(|raw| raw.parse().ok()) {
+        s.zoom_level = crate::themes::clamp_zoom(zoom);
+        s.zoom = s.zoom_level as f32 / 100.0;
+    }
+    let layout = get(&sh, TAB_LAYOUT)
+        .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+        .unwrap_or(Value::Null);
+    s.side_panel_layout = crate::sidepanel::normalize_layout(&layout);
+    let stored: Value = get(&sh, STATUS_VISIBILITY)
+        .and_then(|raw| serde_json::from_str(raw).ok())
+        .unwrap_or_default();
+    let defaults = Visibility::default();
+    s.status_bar = Visibility::from_fn(|segment| {
+        stored
+            .get(segment.key())
+            .and_then(Value::as_bool)
+            .unwrap_or_else(|| defaults.is_visible(segment))
+    });
+    let nav = get(&sh, crate::nav::NAV_CONFIG_KEY)
+        .and_then(|raw| serde_json::from_str::<Value>(raw).ok());
+    let center = get(&sh, "notificationLayout") != Some("table");
+    s.apply_stored_nav(nav.as_ref(), center);
+    let prefs = super::dock::prefs::Prefs::read(&sh);
+    let sections = super::slice::OpenSections {
+        favorites: flag(&sh, "isFriendsGroupFavorites", true),
+        online: flag(&sh, "isFriendsGroupOnline", true),
+        active: flag(&sh, "isFriendsGroupActive", false),
+        offline: flag(&sh, "isFriendsGroupOffline", true),
+        same_instance: !flag(&sh, "sidebarGroupByInstanceCollapsed", false),
+    };
+    slice::edit(s, |sh| {
+        sh.prefs = prefs;
+        sh.sections = sections;
+        sh.collapsed = list(sh, super::dock::prefs::COLLAPSED_GROUPS).into_iter().collect();
+    });
+}
+
+/// Saves what other code (shortcuts, other features) changed on `State`.
+pub fn persist_window(s: &mut State) {
+    if !slice::read(s, |sh| sh.config_loaded) {
+        return;
+    }
+    let (open, collapsed) = (s.side_panel_open, s.nav_collapsed);
+    let sh_open = slice::read(s, |sh| flag(sh, RIGHT_OPEN, true));
+    let sh_collapsed = slice::read(s, |sh| flag(sh, NAV_COLLAPSED, false));
+    let layout = s.side_panel_layout.clone();
+    let changed = slice::read(s, |sh| {
+        let stored = get(sh, TAB_LAYOUT).and_then(|raw| serde_json::from_str::<Value>(raw).ok());
+        crate::sidepanel::normalize_layout(&stored.unwrap_or(Value::Null)) != layout
+    });
+    if changed {
+        set(s, TAB_LAYOUT, crate::sidepanel::serialize_layout(&layout));
+    }
+    if open != sh_open {
+        set_flag(s, RIGHT_OPEN, open);
+    }
+    if collapsed != sh_collapsed {
+        set_flag(s, NAV_COLLAPSED, collapsed);
+    }
+    let zoom = s.zoom_level.to_string();
+    if slice::read(s, |sh| get(sh, ZOOM).unwrap_or("100") != zoom) {
+        set(s, ZOOM, zoom);
+    }
+}
+
+pub fn set_segment(s: &mut State, segment: Segment, on: bool) {
+    s.status_bar.set(segment, on);
+    let map: serde_json::Map<String, Value> = Segment::ALL
+        .iter()
+        .map(|it| (it.key().to_owned(), Value::Bool(s.status_bar.is_visible(*it))))
+        .collect();
+    set(s, STATUS_VISIBILITY, Value::Object(map).to_string());
+}
+
+
+/// Reads the status presets again, after the status dialog has stored them.
+pub(crate) fn reload_presets(s: &mut State, _tx: &mut Tx) {
+    reread(s, STATUS_PRESETS);
+}
+
+/// Reads one row again after another part of the window has written it. The
+/// short wait lets a write issued just before land first.
+pub(super) fn reread(s: &mut State, key: &str) {
+    let key = resolve_config_key(key);
+    s.backend.call(
+        "app__config_list_values",
+        |host| async move {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+            host.local_data().config_list_values().map_err(|e| e.to_string())
+        },
+        move |s, result, _tx| match result {
+            Ok(rows) => {
+                let value = rows.into_iter().find(|row| row.key == key).map(|row| row.value);
+                slice::edit(s, |sh| match value {
+                    Some(value) => sh.config.insert(key, value),
+                    None => sh.config.remove(&key),
+                });
+            }
+            Err(error) => s.ui.toasts.error(error),
+        },
+    );
+}

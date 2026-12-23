@@ -138,18 +138,7 @@ fn shutdown_runtime(state: &RuntimeHostState, reason: &str) {
 }
 
 fn product_app_version() -> String {
-    const TAURI_CONFIG: &str = include_str!("../../../src-tauri/tauri.conf.json");
-    serde_json::from_str::<Value>(TAURI_CONFIG)
-        .ok()
-        .and_then(|value| {
-            value
-                .get("version")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|version| !version.is_empty())
-                .map(ToOwned::to_owned)
-        })
-        .unwrap_or_else(|| env!("CARGO_PKG_VERSION").into())
+    env!("CARGO_PKG_VERSION").into()
 }
 
 struct StdinLoginPrompt;

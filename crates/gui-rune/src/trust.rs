@@ -215,68 +215,6 @@ pub fn normalize_theme_color(value: &str) -> String {
     normalize_custom_theme_color(&normalized).unwrap_or_else(|| crate::themes::DEFAULT_THEME_COLOR_KEY.to_owned())
 }
 
-/// A resolved theme colour, preset or custom.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolvedColor {
-    pub key: String,
-    pub label: String,
-    pub swatch: String,
-    pub primary: String,
-    pub primary_dark: String,
-    pub foreground: String,
-    pub foreground_dark: String,
-    pub ring: String,
-    pub ring_dark: String,
-}
-
-/// `resolveForeground`: black on a light colour, white on a dark one.
-#[must_use]
-pub fn resolve_foreground(color: &str) -> String {
-    let channel = |from: usize| -> f64 {
-        u32::from_str_radix(&color[from..from + 2], 16).map_or(0.0, f64::from)
-    };
-    if color.len() < 7 {
-        return "#ffffff".to_owned();
-    }
-    let brightness = (channel(1) * 299.0 + channel(3) * 587.0 + channel(5) * 114.0) / 1000.0;
-    if brightness >= 128.0 {
-        "#000000".to_owned()
-    } else {
-        "#ffffff".to_owned()
-    }
-}
-
-/// `resolveThemeColorConfig`.
-#[must_use]
-pub fn resolve_theme_color(value: &str) -> ResolvedColor {
-    let normalized = normalize_theme_color(value);
-    if let Some(preset) = crate::themes::theme_color(&normalized) {
-        return ResolvedColor {
-            key: preset.key.to_owned(),
-            label: preset.label.to_owned(),
-            swatch: preset.swatch.to_owned(),
-            primary: preset.primary.unwrap_or_default().to_owned(),
-            primary_dark: preset.primary_dark.unwrap_or_default().to_owned(),
-            foreground: preset.foreground.to_owned(),
-            foreground_dark: preset.foreground_dark.to_owned(),
-            ring: preset.ring.unwrap_or_default().to_owned(),
-            ring_dark: preset.ring_dark.unwrap_or_default().to_owned(),
-        };
-    }
-    let foreground = resolve_foreground(&normalized);
-    ResolvedColor {
-        label: normalized.clone(),
-        swatch: normalized.clone(),
-        primary: normalized.clone(),
-        primary_dark: normalized.clone(),
-        foreground: foreground.clone(),
-        foreground_dark: foreground,
-        ring: normalized.clone(),
-        ring_dark: normalized.clone(),
-        key: normalized,
-    }
-}
-
 /// `fallbackLanguageDisplayNames`: the native names the app ships.
 pub static LANGUAGE_NAMES: &[(&str, &str)] = &[
     ("afr", "Afrikaans"),

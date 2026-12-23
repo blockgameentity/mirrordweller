@@ -223,13 +223,6 @@ fn friend_ids_normalise_and_validate() {
     assert_eq!(normalize_friend_id(Some(&json!(42))), "42");
     assert_eq!(normalize_friend_id(Some(&json!(null))), "");
     assert_eq!(normalize_friend_id(None), "");
-    assert!(is_valid_friend_id(Some(&json!("usr_1"))));
-    assert!(!is_valid_friend_id(Some(&json!(""))));
-    assert!(!is_valid_friend_id(Some(&json!("   "))));
-    assert!(!is_valid_friend_id(None));
-    // The sentinel id is never valid.
-    assert!(!is_valid_friend_id(Some(&json!(EMPTY_USER_ID))));
-    assert!(!is_valid_friend_id(Some(&json!(format!("  {EMPTY_USER_ID}  ")))));
 }
 
 #[test]

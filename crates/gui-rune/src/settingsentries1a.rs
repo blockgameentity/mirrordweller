@@ -1,7 +1,7 @@
 use super::*;
 
 /// Manifest entries, part 1a.
-pub(crate) static PART: [Entry; 22] = [
+pub(crate) static PART: [Entry; 21] = [
     Entry {
         id: "system.startup.start-at-login",
         tab: "system",
@@ -124,20 +124,6 @@ Entry {
         requires_restart: false,
         pref_key: Some("backgroundModeDelayMinutes"),
         platforms: &[],
-        requires: None,
-        platform_label_keys: &[],
-    },
-    
-Entry {
-        id: "system.window.system-window-frame",
-        tab: "system",
-        card_id: "system.window",
-        label_key: "view.settings.general.application.system_window_frame",
-        description_key: Some("view.settings.general.application.system_window_frame_description"),
-        depends_on: None,
-        requires_restart: true,
-        pref_key: Some("systemWindowFrame"),
-        platforms: &["windows"],
         requires: None,
         platform_label_keys: &[],
     },

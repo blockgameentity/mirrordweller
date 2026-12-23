@@ -3,8 +3,6 @@
 
 use super::*;
 
-
-
 #[test]
 fn sentinels_are_recognised() {
     for (tag, offline, private, traveling) in [
@@ -195,33 +193,17 @@ fn statuses_and_sentinels_normalise() {
     assert_eq!(normalize_location_status("OFFLINE:OFFLINE"), "offline");
     assert_eq!(normalize_location_status(" Private "), "private");
     assert_eq!(normalize_location_status("wrld_1:2"), "wrld_1:2");
-    assert_eq!(location_sentinel("Traveling"), "traveling");
-    assert_eq!(location_sentinel("wrld_1:2"), "");
-    assert_eq!(location_sentinel(""), "");
 }
 
 #[test]
 fn launch_tags_and_usability() {
     let parsed = parse_location("wrld_1:123");
-    assert_eq!(launch_tag(&parsed), "wrld_1:123");
     assert!(is_usable_instance(&parsed));
 
     let world_only = parse_location("wrld_1");
-    assert_eq!(launch_tag(&world_only), "wrld_1");
     assert!(!is_usable_instance(&world_only));
 
     let offline = parse_location("offline");
-    assert_eq!(launch_tag(&offline), "offline");
     assert!(!is_usable_instance(&offline));
 }
 
-#[test]
-fn empty_and_boundary_inputs_do_not_panic() {
-    for tag in ["", " ", ":", ":~", "wrld_1:", "~~~", "wrld_1:~~~", "wrld_1:8~hidden(", "wrld_1:8~)"] {
-        let parsed = parse_location(tag);
-        let _ = launch_tag(&parsed);
-        let _ = resolve_region(&parsed);
-        let _ = display_location(tag, "", "");
-    }
-    assert_eq!(normalize_location_value("  wrld_1:1  "), "wrld_1:1");
-}

@@ -1,16 +1,23 @@
 {
   description = "VRCX-0 desktop client";
 
+  # The public cache at nix.desu.re. Nix asks before it uses a flake's nixConfig.
+  nixConfig = {
+    extra-substituters = [ "https://nix.desu.re/desu" ];
+    extra-trusted-public-keys = [ "desu:hGuTEgUS2RSA7zMvzOjAqHYNV3LUs6gZGym8Lkdkcck=" ];
+  };
+
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     flake-utils.url = "github:numtide/flake-utils";
+    crane.url = "github:ipetkov/crane";
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
 
-  outputs = { self, nixpkgs, flake-utils, rust-overlay }:
+  outputs = { self, nixpkgs, flake-utils, rust-overlay, crane }:
     flake-utils.lib.eachDefaultSystem (system:
       let
         overlays = [ (import rust-overlay) ];
@@ -84,7 +91,14 @@
           '';
         };
 
-        packages.default = pkgs.stdenv.mkDerivation {
+        packages.default = import ./nix/package.nix {
+          inherit pkgs;
+          craneLib = (crane.mkLib pkgs).overrideToolchain pkgs.rust-bin.stable.latest.minimal;
+        };
+
+        # The Tauri app. Its build downloads npm packages, which the Nix sandbox
+        # refuses, so it is kept out of what the cache builds.
+        legacyPackages.tauri = pkgs.stdenv.mkDerivation {
           pname = "vrcx-0";
           version = "2.35.0";
           src = ./.;

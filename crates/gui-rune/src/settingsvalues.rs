@@ -57,20 +57,6 @@ pub fn build_table_page_size_options(draft_sizes: &[i64]) -> Vec<u32> {
     normalize_table_page_sizes(Some(&all))
 }
 
-/// `filterTablePageSizeOptions`: a substring match on the decimal text.
-#[must_use]
-pub fn filter_table_page_size_options(options: &[u32], query: &str) -> Vec<u32> {
-    let search = query.trim();
-    if search.is_empty() {
-        return options.to_vec();
-    }
-    options
-        .iter()
-        .copied()
-        .filter(|size| size.to_string().contains(search))
-        .collect()
-}
-
 /// `parseIntegerInput`: the leading integer, or the fallback.
 #[must_use]
 pub fn parse_integer_input(value: &str, fallback: i64) -> i64 {
@@ -170,13 +156,6 @@ pub struct CustomFontDraft {
     pub override_family: String,
 }
 
-/// `CustomFontMode`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CustomFontMode {
-    Installed,
-    Css,
-}
-
 /// `composeCustomFontFamily`.
 #[must_use]
 pub fn compose_custom_font_family(value: &CustomFontDraft) -> String {
@@ -198,28 +177,6 @@ pub fn compose_custom_font_family(value: &CustomFontDraft) -> String {
     }
     parts.push("system-ui".to_owned());
     parts.join(", ")
-}
-
-/// `createEffectiveCustomFontDraft`: `css` mode keeps only the override.
-#[must_use]
-pub fn create_effective_custom_font_draft(value: &CustomFontDraft, mode: CustomFontMode) -> CustomFontDraft {
-    let draft = CustomFontDraft {
-        primary: value.primary.trim().to_owned(),
-        secondary: value.secondary.trim().to_owned(),
-        override_family: value.override_family.trim().to_owned(),
-    };
-    match mode {
-        CustomFontMode::Css => CustomFontDraft {
-            primary: String::new(),
-            secondary: String::new(),
-            override_family: draft.override_family,
-        },
-        CustomFontMode::Installed => CustomFontDraft {
-            primary: draft.primary,
-            secondary: draft.secondary,
-            override_family: String::new(),
-        },
-    }
 }
 
 /// The preference fields `createCustomFontDraftFromPrefs` reads.

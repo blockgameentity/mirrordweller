@@ -3,20 +3,6 @@
 
 use super::*;
 
-
-
-#[test]
-fn tabs_round_trip_and_hot_has_no_kind() {
-    for tab in PageTab::ALL {
-        assert_eq!(PageTab::parse(tab.key()), tab);
-    }
-    assert_eq!(PageTab::parse("nonsense"), PageTab::Kind(Tab::User));
-    assert_eq!(PageTab::parse(""), PageTab::Kind(Tab::User));
-    assert!(PageTab::Hot.kind().is_none());
-    assert_eq!(PageTab::Kind(Tab::Group).kind(), Some(Tab::Group));
-    assert_eq!(PageTab::ALL.len(), 5);
-}
-
 #[test]
 fn bio_symbols_fold_back_to_ascii() {
     // Each lookalike folds to the character it stands in for.
@@ -74,10 +60,6 @@ fn the_other_three_requests_carry_their_fields() {
     let group = group_request("  ＠clan ", 10, 5);
     assert_eq!(group["params"]["query"], json!(" @clan"));
     assert_eq!(group["params"]["offset"], json!(5));
-    let avatar = avatar_request("fox", "provider", 3);
-    assert_eq!(avatar["provider"], json!("provider"));
-    assert_eq!(avatar["query"], json!("fox"));
-    assert_eq!(avatar["offset"], json!(3));
     let user = user_request("ada", true, 10, 0);
     assert_eq!(user["params"]["sort"], json!("last_login"));
     assert_eq!(user["params"]["customFields"], json!("displayName"));
@@ -85,47 +67,3 @@ fn the_other_three_requests_carry_their_fields() {
     assert_eq!(user["params"]["sort"], json!("relevance"));
 }
 
-#[test]
-fn rows_filter_on_the_query() {
-    let rows = vec![
-        ResultRow { id: "u1".into(), name: "Ada".into(), ..ResultRow::default() },
-        ResultRow { id: "u2".into(), name: "Bo".into(), ..ResultRow::default() },
-    ];
-    assert_eq!(filter_rows(&rows, "").len(), 2);
-    assert_eq!(filter_rows(&rows, "a").len(), 1);
-    assert_eq!(filter_rows(&rows, "  ADA ")[0].id, "u1");
-    assert!(filter_rows(&rows, "zzz").is_empty());
-    assert!(filter_rows(&[], "a").is_empty());
-}
-
-#[test]
-fn the_page_draws_its_panels() {
-    use crate::theme;
-    let p = theme::palette(true);
-    let mut state = crate::State::default();
-    // The control band plus the landing empty state.
-    assert_eq!(page(&state, &p).len(), 2);
-    state.search_query.text = "ada".into();
-    state.search_searched = true;
-    // Searched but nothing to show: still the two rows.
-    assert_eq!(page(&state, &p).len(), 2);
-    state.search_results = vec![ResultRow {
-        id: "u1".into(),
-        name: "Ada".into(),
-        meta: "Trusted".into(),
-        description: "Hi".into(),
-        occupants: 0,
-    }];
-    // The band, the list and the pagination row.
-    assert_eq!(page(&state, &p).len(), 3);
-    // Each tab draws.
-    for tab in PageTab::ALL {
-        state.search_page_tab = tab.key().to_owned();
-        let rows = page(&state, &p);
-        assert!(rows.len() >= 2, "{}", tab.key());
-    }
-    // The hot tab does not depend on having searched.
-    state.search_page_tab = HOT.into();
-    state.search_searched = false;
-    assert_eq!(page(&state, &p).len(), 2);
-}

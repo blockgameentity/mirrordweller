@@ -1,7 +1,6 @@
 //! Instance-history date ranges, ported 1:1 from
 //! `src/features/instance-history/instanceHistoryDateRange.ts`.
 
-use crate::activity::{Date, date_key_at};
 
 /// `INSTANCE_HISTORY_DEFAULT_DAYS`.
 pub const DEFAULT_DAYS: i64 = 30;
@@ -52,61 +51,6 @@ pub fn default_range(now_ms: i64) -> Range {
         from: Some(now_ms - DEFAULT_DAYS * DAY_MS),
         to: Some(now_ms),
     }
-}
-
-/// `buildLocalDayInstanceHistoryDateRange`: the local day named by `day_key`,
-/// or an empty range when the key is not a valid date.
-#[must_use]
-pub fn local_day_range(day_key: &str, offset_minutes: i64) -> Range {
-    let mut parts = day_key.split('-');
-    let number = |value: Option<&str>| -> Option<i64> {
-        let value = value?.trim();
-        if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
-            return None;
-        }
-        value.parse().ok()
-    };
-    let (Some(year), Some(month), Some(day)) = (number(parts.next()), number(parts.next()), number(parts.next())) else {
-        return empty_range();
-    };
-    let date = Date {
-        year,
-        month0: month - 1,
-        day,
-    };
-    // `from.getFullYear() !== yearValue` guards against overflow such as
-    // 2024-02-31 rolling into March.
-    let round_trip = date_key_at(date_ms(date) - offset_minutes * 60_000, offset_minutes);
-    let expected = format!("{year:04}-{month:02}-{day:02}");
-    if round_trip != expected {
-        return empty_range();
-    }
-    let from = date_ms(date);
-    let next = Date {
-        year,
-        month0: month - 1,
-        day: day + 1,
-    };
-    Range {
-        from: Some(from),
-        to: Some(date_ms(next) - 1),
-    }
-}
-
-/// Local midnight of `date`, in epoch milliseconds.
-fn date_ms(date: Date) -> i64 {
-    // Reuse the civil-date maths from the activity window code.
-    days_from_civil(date.year, date.month0 + 1, date.day) * DAY_MS
-}
-
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = if year >= 0 { year } else { year - 399 } / 400;
-    let yoe = year - era * 400;
-    let mp = (month + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + day - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    era * 146_097 + doe - 719_468
 }
 
 /// `resolveClearedInstanceHistoryDateRange`.
@@ -191,29 +135,6 @@ mod tests {
         assert_eq!(range.to, Some(NOON));
         assert_eq!(range.from, Some(NOON - 30 * DAY_MS));
         assert!(!is_empty(range));
-    }
-
-    #[test]
-    fn a_local_day_spans_midnight_to_midnight() {
-        let range = local_day_range("2024-03-05", 0);
-        assert_eq!(range.from, Some(1_709_596_800_000));
-        // The day ends one millisecond before the 6th.
-        assert_eq!(range.to, Some(MARCH_6 - 1));
-    }
-
-    #[test]
-    fn a_leap_day_is_a_real_day() {
-        let range = local_day_range("2024-02-29", 0);
-        assert!(range.from.is_some());
-        let next = local_day_range("2024-03-01", 0);
-        assert_eq!(range.to.map(|to| to + 1), next.from);
-    }
-
-    #[test]
-    fn invalid_day_keys_yield_an_empty_range() {
-        for key in ["", "nope", "2024-13-01", "2024-02-31", "2024-02", "2024-00-01", "2024-01-00"] {
-            assert!(is_empty(local_day_range(key, 0)), "{key}");
-        }
     }
 
     #[test]

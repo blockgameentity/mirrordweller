@@ -5,9 +5,6 @@
 
 use serde_json::{Map, Value, json};
 
-/// `CATEGORY_ORDER`.
-pub static CATEGORY_ORDER: &[&str] = &["emojis", "stickers", "items", "cosmetics"];
-
 /// `INITIAL_INVENTORY_SUB_TABS`.
 pub static INITIAL_SUB_TABS: &[(&str, &str)] = &[
     ("emojis", "custom"),
@@ -22,18 +19,6 @@ pub enum Source {
     File,
     Inventory,
     Empty,
-}
-
-impl Source {
-    /// The source's stable key, matching the web string union.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::File => "file",
-            Self::Inventory => "inventory",
-            Self::Empty => "empty",
-        }
-    }
 }
 
 /// One inventory tab.

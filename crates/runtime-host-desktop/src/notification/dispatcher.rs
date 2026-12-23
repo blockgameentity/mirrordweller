@@ -437,13 +437,13 @@ fn notification_session_identity(auth_scope: &RuntimeAuthScope) -> (String, Stri
 }
 
 #[derive(Clone)]
-struct LocalImageRequest {
-    url: String,
-    file_id: String,
-    version: String,
+pub(crate) struct LocalImageRequest {
+    pub(crate) url: String,
+    pub(crate) file_id: String,
+    pub(crate) version: String,
 }
 
-fn local_image_request(image_url: &str) -> Option<LocalImageRequest> {
+pub(crate) fn local_image_request(image_url: &str) -> Option<LocalImageRequest> {
     let url = image_url.trim();
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return None;

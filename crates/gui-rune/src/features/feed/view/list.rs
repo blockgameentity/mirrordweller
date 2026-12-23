@@ -1,0 +1,369 @@
+//! The sentence list: entries grouped by day, the newest first.
+
+use std::rc::Rc;
+
+use rune::{El, GrowthSpec, ScrollSpec, col, el, row, spacer, text};
+use rune_kit::{IconButtonVariant, Button, ButtonVariant, IconButton, Kit, Spinner};
+
+use super::super::control;
+use super::super::details;
+use super::super::names;
+use super::super::row::Row;
+use super::super::stream::Stream;
+use super::super::time;
+use super::sentence::{self, Part};
+use super::{detail, marks, menus, now_ms};
+use crate::features::worldview::hover_card;
+use crate::location::parse_location;
+use crate::state::State;
+use crate::store::Load;
+use crate::ui::icons;
+use crate::{i18n, shell, ui};
+
+#[derive(Debug, Clone, Copy)]
+enum Entry {
+    /// The heading of the day that the row at this index opens.
+    Day(usize),
+    Row(usize),
+    Foot,
+}
+
+/// What the list shows in place of rows, when it has none to show.
+pub fn blank(s: &State, k: &Kit, stream: &Stream) -> Option<El> {
+    if control::waits_for_favorites(s, None) {
+        return Some(match &s.store.favorites.load {
+            Load::Failed(error) => ui::empty(
+                k,
+                &icons::CIRCLE_ALERT,
+                &i18n::display("view.feed.error.feed_query_failed"),
+                error,
+                None,
+            ),
+            _ => ui::empty(
+                k,
+                &icons::STAR,
+                &i18n::display("view.feed.label.favorites_are_still_hydrating"),
+                "",
+                Some(Spinner::new().build(k)),
+            ),
+        });
+    }
+    if !stream.rows.is_empty() {
+        return None;
+    }
+    match &stream.load {
+        Load::Ready => {}
+        Load::Failed(error) => {
+            let retry = Button::new(i18n::display("common.action.retry"))
+                .variant(ButtonVariant::Neutral)
+                .on_press(control::reload)
+                .build(k)
+                .key("feed-retry");
+            return Some(ui::empty(
+                k,
+                &icons::CIRCLE_ALERT,
+                &i18n::display("view.feed.error.feed_query_failed"),
+                error,
+                Some(retry),
+            ));
+        }
+        Load::Idle | Load::Loading => return ui::loading(k, &Load::Loading, |_, _| {}),
+    }
+    let filtered = stream.query.is_search()
+        || stream.query.favorites_only
+        || !s.features.feed.prefs.kinds.is_empty();
+    if filtered {
+        let clear = Button::new(i18n::display("empty_state.clear_search_and_filters"))
+            .variant(ButtonVariant::Neutral)
+            .on_press(control::clear_filters)
+            .build(k)
+            .key("feed-clear-filters");
+        return Some(ui::empty(
+            k,
+            &icons::SEARCH,
+            &i18n::display("view.feed.empty.no_feed_rows_match_the_current_filters"),
+            "",
+            Some(clear),
+        ));
+    }
+    Some(ui::empty(
+        k,
+        &icons::RSS,
+        &i18n::display("empty_state.feed_title"),
+        &i18n::display("empty_state.feed_description"),
+        None,
+    ))
+}
+
+/// The pill that leads back up to what has arrived since.
+pub fn latest_pill(k: &Kit, stream: &Stream, column: Option<String>, list_key: String) -> Option<El> {
+    if stream.at_top || (stream.new_count == 0 && !stream.dropped_latest) {
+        return None;
+    }
+    let label = if stream.new_count == 0 {
+        i18n::display("view.feed.columns.latest")
+    } else {
+        i18n::display_with(
+            "table.label.new_items_count",
+            &[("count", &stream.new_count.to_string())],
+        )
+    };
+    let pill = Button::new(label)
+        .variant(ButtonVariant::Neutral)
+        .icon(&icons::ARROW_UP)
+        .on_press_tx(move |s: &mut State, tx| {
+            control::to_latest(s, column.as_deref());
+            tx.scroll_to_y(list_key.clone(), 0.0);
+        })
+        .build(k)
+        .key("feed-latest");
+    Some(row().key("feed-latest-bar").w_full().center().pb(6.0).child(pill))
+}
+
+pub fn build(s: &State, k: &Kit) -> El {
+    let stream = &s.features.feed.main;
+    if let Some(blank) = blank(s, k, stream) {
+        return blank;
+    }
+    let mut entries = Vec::with_capacity(stream.rows.len() + 8);
+    let mut day = String::new();
+    for (index, item) in stream.rows.iter().enumerate() {
+        let key = time::day_key(item.at_ms);
+        if key != day {
+            day = key;
+            entries.push(Entry::Day(index));
+        }
+        entries.push(Entry::Row(index));
+    }
+    entries.push(Entry::Foot);
+    let count = entries.len();
+    let height = if s.features.feed.prefs.compact_rows { 36.0 } else { 44.0 };
+    let entries = Rc::new(entries);
+    let (keys, built, watched) = (entries.clone(), entries.clone(), entries);
+    let kit = k.clone();
+    let rows = col()
+        .key("feed-rows")
+        .w_full()
+        .px(12.0)
+        .focus_group().virtual_rows(
+            count,
+            height,
+            move |s: &State, index| {
+                let rows = &s.features.feed.main.rows;
+                match keys.get(index) {
+                    Some(Entry::Row(at)) => rows.get(*at).map_or_else(|| "gone".into(), Row::id),
+                    Some(Entry::Day(at)) => {
+                        format!("day-{}", rows.get(*at).map_or(0, |row| row.at_ms))
+                    }
+                    _ => "foot".to_owned(),
+                }
+                .into()
+            },
+            move |s: &State, index| {
+                let rows = &s.features.feed.main.rows;
+                match built.get(index) {
+                    Some(Entry::Row(at)) => {
+                        rows.get(*at).map_or_else(el, |item| entry(s, &kit, item))
+                    }
+                    Some(Entry::Day(at)) => rows.get(*at).map_or_else(el, |item| {
+                        text(time::day_heading(item.at_ms, now_ms()))
+                            .font(kit.ty.small_medium)
+                            .color(kit.c.text_faint)
+                            .px(8.0)
+                            .pt(14.0)
+                            .pb(4.0)
+                    }),
+                    _ => foot(s, &kit),
+                }
+            },
+        )
+        .virtual_rows_version((stream.revision, s.features.feed.tick, s.store.closed.revision))
+        .on_visible_rows(move |s: &mut State, range| {
+            // Headings count too; the control only needs how near the end is.
+            let rows = watched.len();
+            control::seen(s, None, &range, rows)
+        })
+        .growth(GrowthSpec::default());
+    col()
+        .key("feed-list-page")
+        .w_full()
+        .h_full()
+        .min_h(0.0)
+        .children(latest_pill(k, stream, None, "feed-scroll".to_owned()))
+        .child(
+            col()
+                .key("feed-scroll")
+                .w_full()
+                .grow(1.0)
+                .h(0.0)
+                .scroll(ScrollSpec::default())
+                .child(rows),
+        )
+}
+
+/// The last line of a list: more to come, or how many there are.
+pub fn foot(s: &State, k: &Kit) -> El {
+    let stream = &s.features.feed.main;
+    let limits = control::limits(s);
+    let line = row().key("feed-foot").w_full().center().py(10.0).gap(8.0);
+    if stream.loading_older {
+        return line.child(Spinner::new().build(k));
+    }
+    if stream.wants_older(limits).is_some() {
+        return line.child(
+            Button::new(i18n::display("common.load_more"))
+                .variant(ButtonVariant::Ghost)
+                .on_press(|s: &mut State| {
+                    control::load_older(s, None);
+                })
+                .build(k)
+                .key("feed-load-more"),
+        );
+    }
+    let count = format!("{} {}", stream.rows.len(), i18n::display("view.feed.label.rows"));
+    line.child(text(count).font(k.ty.small).color(k.c.text_faint))
+}
+
+fn part(s: &State, k: &Kit, item: &Row, index: usize, part: &Part, person: &str) -> El {
+    let words = |value: &str, color| text(value.to_owned()).font(k.ty.ui).color(color);
+    let link = |value: &str, key: &str| {
+        words(value, k.c.text_base)
+            .key(format!("feed-{key}-{}-{index}", item.id()))
+            .font(k.ty.ui_medium)
+            .role("button")
+            .label(value.to_owned())
+            .hover_fill(k.c.hover)
+            .radius(4.0)
+            .truncate()
+    };
+    match part {
+        Part::Words(value) if value.starts_with('“') => {
+            words(value, k.c.text_muted).truncate().shrink()
+        }
+        Part::Words(value) => words(value, k.c.text_muted),
+        Part::Instance(value) => {
+            words(value, k.c.text_faint).font(k.ty.small).truncate().shrink()
+        }
+        Part::Person => {
+            let (id, name) = (item.user_id.clone(), person.to_owned());
+            let user = item.user_id.clone();
+            let press = link(person, "person").max_w(260.0).on_press_tx(move |s: &mut State, tx| {
+                super::super::actions::open_person(s, &id, &name, tx);
+            });
+            shell::person_hover(press, format!("feed-person-{}-{index}", item.id()), &user)
+        }
+        Part::Place(value) => {
+            let location = item.shown_location().to_owned();
+            let key = format!("{}-{index}", item.id());
+            let world = if marks::restricted(s, &location) {
+                String::new()
+            } else {
+                parse_location(&location).world_id
+            };
+            let name = value.clone();
+            let (before, after) =
+                (marks::before(s, k, &location, &key), marks::after(s, k, &location, &key));
+            let press = link(value, "place").shrink().on_press_tx(move |s: &mut State, tx| {
+                super::super::actions::open_world(s, &location, &name, tx);
+            });
+            row()
+                .gap(4.0)
+                .items_center()
+                .min_w(0.0)
+                .shrink()
+                .children(before)
+                .child(hover_card(press, &format!("feed-place-{key}"), &world))
+                .children(after)
+        }
+        Part::Avatar(value) => {
+            let item = item.clone();
+            link(value, "avatar").shrink().on_press_tx(move |s: &mut State, tx| {
+                super::super::avatar::open(s, &item, false, tx);
+            })
+        }
+        Part::Status(status) => row()
+            .gap(4.0)
+            .items_center()
+            .child(el().size(8.0, 8.0).radius(4.0).fill(sentence::status_color(status)))
+            .child(words(&sentence::status_name(status), k.c.text_base))
+            .children(s.features.feed.prefs.compact_rows.then(el)),
+    }
+}
+
+/// The person's picture, or their initial when they are no longer a friend.
+pub fn face(s: &State, k: &Kit, user_id: &str, name: &str, size: f32) -> El {
+    match s.store.roster.friends.get(user_id) {
+        Some(friend) => ui::avatar(s, k, friend, size),
+        None => col()
+            .size(size, size)
+            .radius(size / 2.0)
+            .center()
+            .fill(k.c.surface_raised)
+            .child(
+                text(name.chars().next().map(String::from).unwrap_or_default())
+                    .font(k.ty.small)
+                    .color(k.c.text_muted),
+            ),
+    }
+}
+
+/// One entry: the sentence, its time, and its details when open.
+fn entry(s: &State, k: &Kit, item: &Row) -> El {
+    let id = item.id();
+    let name = names::of(s, item);
+    let parts = sentence::parts(s, item);
+    let compact = s.features.feed.prefs.compact_rows;
+    let open = s.features.feed.expanded.contains(&id);
+    let prefs = &s.features.feed.prefs;
+    let mut line = row()
+        .key(format!("feed-row-{id}"))
+        .label(sentence::spoken(&parts, &name))
+        .w_full()
+        .h(if compact { 36.0 } else { 44.0 })
+        .px(8.0)
+        .gap(8.0)
+        .items_center()
+        .radius(8.0)
+        .hover_fill(k.c.hover)
+        .child(face(s, k, &item.user_id, &name, if compact { 24.0 } else { 30.0 }));
+    if s.features.feed.fresh.contains(&id) {
+        line = line.fill(k.c.surface_raised);
+    }
+    let mut words = row().gap(4.0).items_center().grow(1.0).w(0.0).min_w(0.0);
+    for (index, value) in parts.iter().enumerate() {
+        words = words.child(part(s, k, item, index, value, &name));
+    }
+    line = line.child(words);
+    if item.can_expand() {
+        let chevron = if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
+        line = line.child(rune::icon(chevron, 14.0).color(k.c.icon_faint));
+        let row_id = id.clone();
+        line = line.role("button").on_press(move |s: &mut State| details::toggle(s, &row_id));
+    }
+    let menu_row = id.clone();
+    let more_row = id.clone();
+    let line = line
+        .child(
+            text(time::clock(item.at_ms, prefs.hour12))
+                .key(format!("feed-time-{id}"))
+                .font(k.ty.small)
+                .color(k.c.text_faint)
+                .help(time::full(item.at_ms, prefs.hour12)),
+        )
+        .child(
+            IconButton::new(&icons::ELLIPSIS)
+                .variant(IconButtonVariant::GhostMuted)
+                .label(i18n::display("accessibility.more"))
+                .help(i18n::display("accessibility.more"))
+                .on_press_tx(move |s: &mut State, tx| menus::open_here(s, None, &more_row, tx))
+                .build(k)
+                .key(format!("feed-more-{id}")),
+        )
+        .on_secondary_press(move |s: &mut State, at, _| menus::open_at(s, None, &menu_row, at));
+    col()
+        .key(format!("feed-entry-{id}"))
+        .w_full()
+        .child(line)
+        .children((open && item.can_expand()).then(|| detail::build(s, k, item)))
+        .child(spacer().h(0.0))
+}

@@ -59,6 +59,7 @@ pub fn background_keys() -> Vec<&'static str> {
     PROFILE_BACKGROUND_FILES.iter().map(|(key, _)| *key).collect()
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -84,4 +85,3 @@ mod tests {
             .all(|(_, file)| file.ends_with(".png")));
     }
 }
-

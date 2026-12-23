@@ -1,0 +1,110 @@
+//! The pieces the cards share.
+
+use rune::{col, el, icon, row, spacer, text, El, Icon, SurfaceFit};
+use rune_kit::Kit;
+
+use super::control;
+use crate::state::State;
+use crate::ui::icons;
+
+/// A titled block of the overview.
+pub fn card(k: &Kit, key: &str, title: &str, aside: Option<El>) -> El {
+    col()
+        .key(key.to_owned())
+        .w_full()
+        .min_w(0.0)
+        .gap(8.0)
+        .padding(16.0)
+        .radius(10.0)
+        .border(1.0, k.c.border_muted)
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .items_center()
+                .flex_wrap()
+                .child(
+                    text(title.to_owned())
+                        .font(k.ty.small_medium)
+                        .color(k.c.text_muted)
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .wrap(),
+                )
+                .children(aside),
+        )
+}
+
+/// The big number of a card with its unit.
+pub fn headline(k: &Kit, value: &str, unit: &str) -> El {
+    row()
+        .gap(4.0)
+        .items_end()
+        .child(text(value.to_owned()).font(rune::TextStyle::new(28.0, 650.0)).color(k.c.text_base))
+        .child(text(unit.to_owned()).font(k.ty.ui).color(k.c.text_muted).pb(4.0))
+}
+
+pub fn caption(k: &Kit, words: impl Into<String>) -> El {
+    text(words.into()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
+}
+
+/// A share drawn as a filled track. The number beside it says the same.
+pub fn bar(k: &Kit, width: f32, fraction: f64) -> El {
+    let fraction = (fraction as f32).clamp(0.0, 1.0);
+    let fill = if fraction > 0.0 { (width * fraction).max(2.0) } else { 0.0 };
+    row()
+        .size(width, 4.0)
+        .radius(2.0)
+        .fill(k.c.surface_raised)
+        .child(el().size(fill, 4.0).radius(2.0).fill(k.c.icon_accent))
+}
+
+/// A picture, or a quiet placeholder while there is none.
+pub fn picture(
+    s: &State,
+    k: &Kit,
+    url: &str,
+    width: f32,
+    height: f32,
+    radius: f32,
+    fallback: &'static Icon,
+) -> El {
+    let frame = el().size(width, height).radius(radius).clip_rounded(radius);
+    match s.ui.images.get(&s.backend, url, width.max(height)) {
+        Some(pixels) => frame.child(el().size(width, height).pixels_fit(&pixels, SurfaceFit::Fill)),
+        None => frame
+            .fill(k.c.surface_raised)
+            .center()
+            .child(icon(fallback, (height / 2.0).min(18.0)).color(k.c.icon_faint)),
+    }
+}
+
+/// A round picture of a person.
+pub fn face(s: &State, k: &Kit, id: &str, size: f32) -> El {
+    let url = match s.store.roster.friends.get(id) {
+        Some(friend) if !friend.icon_url.is_empty() => friend.icon_url.as_str(),
+        _ => s.features.activity.pictures.get(id).map_or("", String::as_str),
+    };
+    picture(s, k, url, size, size, size / 2.0, &icons::USER)
+}
+
+/// A row that opens or closes a card's details.
+pub fn disclosure(k: &Kit, key: &'static str, label: &str, open: bool) -> El {
+    let chevron = if open { &icons::CHEVRON_UP } else { &icons::CHEVRON_DOWN };
+    row()
+        .key(key)
+        .role("button")
+        .label(label.to_owned())
+        .expanded(open)
+        .w_full()
+        .h(30.0)
+        .px(6.0)
+        .gap(6.0)
+        .radius(6.0)
+        .items_center()
+        .hover_fill(k.c.hover)
+        .on_press(move |s: &mut State| control::toggle_expanded(s, key))
+        .child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_muted))
+        .child(spacer())
+        .child(icon(chevron, 14.0).color(k.c.icon_muted))
+}
