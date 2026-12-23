@@ -19,7 +19,7 @@ pub mod region;
 pub mod rune_words;
 pub mod table_layout;
 
-pub use blocks::{chip, empty, filter_bar, loading, page, rows, section, stat};
+pub use blocks::{chip, empty, filter_bar, loading, page, rows, section, stat, wide_rows, LINE_WIDTH};
 pub use clear::ClearWhen;
 pub use icon_table::by_name as icon_by_name;
 pub use image::Images;

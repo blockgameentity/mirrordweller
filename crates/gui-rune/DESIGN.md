@@ -1,20 +1,19 @@
 # VRCX-0 desktop interface
 
-The Rune interface replaces the React one in `/src`. React is the reference for
-**what the app can do**; this file says **how it looks and where things live**.
-When the port is complete the React tree is deleted, so anything not ported is
-lost.
+The interface is written in Rust and drawn with Rune. This file says how it
+looks and where things live. It replaced a React app; where comments say what
+"React" did, they explain a stored format or a behaviour users already know.
 
 ## What was wrong, and the rule that fixes it
 
-1. *Fourteen pages named after database tables* (Feed, Game Log, Friend Log,
+1. _Fourteen pages named after database tables_ (Feed, Game Log, Friend Log,
    Instance History and Browse History are all "history"). → Eight sections
    named after things: Now, Timeline, People, Worlds, Groups, Avatars, Media,
    Tools. A page is a tab of its section (`src/section.rs`).
-2. *Looking someone up covered what you were doing* with a modal. → A person,
+2. _Looking someone up covered what you were doing_ with a modal. → A person,
    world, group or avatar opens in the dock on the right: call
    `shell::inspect(s, Kind::User, id, name, tx)`. Never build a modal for them.
-3. *The main action hid behind "…"*. → Show the one or two actions people come
+3. _The main action hid behind "…"_. → Show the one or two actions people come
    for as labelled buttons (Join, Request invite, Invite). The rest go in a
    "More" menu. A right click opens the same menu.
 
@@ -64,24 +63,22 @@ Pictures: `s.ui.images.get(&s.backend, url, points)` returns pixels or `None`
 `src/features/<name>/` holds one `Slice` (state), one `FEATURE` (hooks) and as
 many files as it needs. `s.features.<name>` is the slice. Hooks:
 
-| hook | when |
-| --- | --- |
-| `page` | draws a route you own |
-| `actions` | buttons beside the page title |
-| `detail` | draws the entity in `s.dialog.active` of a kind you own (`wide` = full page) |
-| `overlays` | your dialogs and menus |
-| `opened` | a route became visible: load its data |
-| `inspected` | `s.dialog` shows another entity: load it |
-| `on_event` | a runtime event (store already updated) |
+| hook        | when                                                                         |
+| ----------- | ---------------------------------------------------------------------------- |
+| `page`      | draws a route you own                                                        |
+| `actions`   | buttons beside the page title                                                |
+| `detail`    | draws the entity in `s.dialog.active` of a kind you own (`wide` = full page) |
+| `overlays`  | your dialogs and menus                                                       |
+| `opened`    | a route became visible: load its data                                        |
+| `inspected` | `s.dialog` shows another entity: load it                                     |
+| `on_event`  | a runtime event (store already updated)                                      |
 
 `page` and `detail` are pure functions of `&State`. They never load anything.
 Navigate with `shell::go(s, route, tx)`, never by setting `s.route`.
 
 ## Talking to the host
 
-Everything real happens in `DesktopRuntimeHostState`. The Tauri commands in
-`src-tauri/src/commands` are nearly all one call to it, so find the command the
-React code uses and make the same call:
+Everything real happens in `DesktopRuntimeHostState`. Find the method on it and call it through the backend:
 
 ```rust
 let id = world_id.clone();
@@ -103,33 +100,26 @@ s.backend.call(
 - Never block or do I/O in a view or handler.
 - Shared facts (session, friends and where they are, favourites, connection) are
   in `s.store`. Read them there. Do not load them again.
-- Events: `event.name` is the camelCase name from `BackendRuntimeEventPayloadMap`
-  (`src-tauri/src/bindings_export.rs`); read `event.payload` as a `Value` or with
+- Events: `event.name` is the camelCase name of the runtime event; read `event.payload` as a `Value` or with
   `event.decode::<T>()` into a local `#[serde(default, rename_all = "camelCase")]`
   struct.
-- Preferences are config rows. Read and write the same keys and formats as React
-  so existing users keep their settings.
-- If a Tauri command holds real logic in `src-tauri`, move the part you need into
-  your feature (or `runtime-host-desktop` when it is not UI) without a
-  `tauri` dependency. Leave `src-tauri` itself alone.
+- Preferences are config rows. Keep their keys and formats, so existing
+  users keep their settings.
 
 ## Words
 
 Every visible string goes through `i18n`: `i18n::display("dialog.user.info.x")`
-for a key that exists in `/src/localization/en.json` (search there first),
+for a key that exists in the shared catalogue (search there first),
 `display_with(key, &[("name", &name)])` for placeholders, `plural(base, n)`, and
 `i18n::t("ui.<feature>.<thing>", "English text")` for a string this interface
 adds. All eleven languages then work.
 
-## Existing pure models
+## Shared pure models
 
-The crate root already has tested ports of React's pure logic (`location`,
-`presence`, `trust`, `feed*`, `gamelog`, `favorites`, `notifications`,
-`settingsmanifest`, `toolscatalog`, `mutual`, `moderation`, `vrchatlog`,
-`chatbox`, `quicksearch`, `entitydialog`, …). Use them. The old *views* there
-(`pages*`, `sidepanel`, `*view`, `settingspage`, `titlebar`, `components`,
-`widgets`) are the previous look: take logic from them, not layout, and do not
-delete them (one cleanup pass does that at the end).
+The crate root holds tested logic without a view (`location`, `presence`,
+`trust`, `feed*`, `gamelog`, `favorites`, `notifications`, `settingsmanifest`,
+`toolscatalog`, `mutual`, `moderation`, `vrchatlog`, `chatbox`, `quicksearch`,
+`entitydialog`, …). Use it before writing your own.
 
 ## Code
 

@@ -1,6 +1,8 @@
 {
-    "i18n-ally.localesPaths": ["src/localization"],
-    "i18n-ally.enabledFrameworks": ["react"],
+    "i18n-ally.localesPaths": [
+        "crates/gui-rune/locales",
+        "crates/gui-rune/locales/ui"
+    ],
     "i18n-ally.keystyle": "nested",
     "i18n-ally.dirStructure": "file",
     "i18n-ally.namespace": false,
@@ -12,13 +14,7 @@
     "[javascript]": {
         "editor.defaultFormatter": "oxc.oxc-vscode"
     },
-    "[javascriptreact]": {
-        "editor.defaultFormatter": "oxc.oxc-vscode"
-    },
     "[typescript]": {
-        "editor.defaultFormatter": "oxc.oxc-vscode"
-    },
-    "[typescriptreact]": {
         "editor.defaultFormatter": "oxc.oxc-vscode"
     },
     "[json]": {
@@ -26,12 +22,5 @@
     },
     "[jsonc]": {
         "editor.defaultFormatter": "oxc.oxc-vscode"
-    },
-    "files.associations": {
-        "*.css": "tailwindcss"
-    },
-    "editor.quickSuggestions": {
-        "strings": "on"
-    },
-    "js/ts.tsdk.path": "node_modules\\typescript\\lib"
+    }
 }

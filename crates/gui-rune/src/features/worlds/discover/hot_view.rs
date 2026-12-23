@@ -133,7 +133,7 @@ pub fn build(s: &State, k: &Kit) -> El {
     // The first row holds the hero; every row is as tall as the others.
     let rows = 1 + (feed.worlds.len() - 1).div_ceil(per_row);
     let key = format!("discover-hot-{}-{}", u8::from(hot.discover), feed.seq);
-    ui::rows(
+    ui::wide_rows(
         &key,
         rows,
         height,

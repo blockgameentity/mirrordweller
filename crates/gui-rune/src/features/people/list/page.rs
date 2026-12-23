@@ -219,7 +219,7 @@ fn column(id: &str) -> TableColumn {
         "avatar" => base.width(56.0).resizable(false),
         "displayName" => base.width(150.0).flex(1.0).min(120.0),
         "rank" => base.width(kit::width_for(110.0, rank_keys(), 7.2, 24.0)).min(90.0),
-        "status" => base.width(180.0).min(120.0),
+        "status" => base.width(180.0).flex(1.0).min(120.0),
         "language" => base.width(110.0).min(70.0),
         "bioLink" => base.width(100.0).min(70.0),
         "joinCount" | "mutualFriends" => base.width(110.0).min(80.0).align(Align::End),

@@ -11,20 +11,32 @@ use crate::i18n;
 use crate::state::State;
 
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, world: &World, wide: bool) -> El {
+    let facts = [
+        names(s, k, world),
+        tags(s, k, world),
+        numbers(k, world),
+        mine(s, k),
+        platforms(s, k, world),
+        menu::bar(s, k, layer, world),
+    ];
     let mut head = col().key("world-head").w_full().gap(8.0);
-    head = head.child(picture(s, k, world, wide));
-    head = head.child(names(s, k, world));
-    head = head.child(tags(s, k, world));
-    head = head.child(numbers(k, world));
-    head = head.child(mine(s, k));
-    head = head.child(platforms(s, k, world));
-    head = head.child(menu::bar(s, k, layer, world));
+    head = if wide {
+        // The full page has room for them beside the picture.
+        let beside = col().grow(1.0).min_w(280.0).gap(8.0).children(facts);
+        let top = row().w_full().flex_wrap().items_start().gap(16.0);
+        head.child(top.child(picture(s, k, world, wide)).child(beside))
+    } else {
+        head.child(picture(s, k, world, wide)).children(facts)
+    };
     head.child(description(s, k, world))
 }
 
 fn picture(s: &State, k: &Kit, world: &World, wide: bool) -> El {
-    let height = if wide { 240.0 } else { 150.0 };
-    let base = el().key("world-picture").w_full().h(height).clip_rounded(10.0).fill(k.c.surface_raised);
+    let height = if wide { 270.0 } else { 150.0 };
+    let base = el().key("world-picture");
+    // The full page keeps the 4:3 that uploads are cropped to.
+    let base = if wide { base.w(360.0) } else { base.w_full() };
+    let base = base.h(height).clip_rounded(10.0).fill(k.c.surface_raised);
     let url = if world.thumbnail_url.is_empty() { &world.image_url } else { &world.thumbnail_url };
     match s.ui.images.get(&s.backend, url, 512.0) {
         Some(pixels) => base

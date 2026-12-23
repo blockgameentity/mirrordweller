@@ -166,7 +166,7 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
                 text(i18n::display("view.settings.ai.setup_hint"))
                     .font(k.ty.small)
                     .color(k.c.text_muted)
-                    .max_w(280.0)
+                    .w(250.0)
                     .wrap(),
                 manage(k, "assistant-add", "view.tools.llm_endpoints.add"),
             ]),

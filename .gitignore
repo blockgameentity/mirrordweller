@@ -3,20 +3,15 @@ dist/
 .idea/
 *.log
 
-# Tauri / Rust
+# Rust
 target/
-src-tauri/gen/
 docs/
-src-tauri/resources/licenses/THIRD_PARTY_NOTICES.txt
 
 # Misc
 .env.local
 CLAUDE.md
-coverage/
 bun.lock
 .codex
-scripts/package-windows-release.ps1
 .claude/
 .agents/
 .mcp.json
-tsconfig.tsbuildinfo

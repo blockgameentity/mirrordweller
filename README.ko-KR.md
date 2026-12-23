@@ -19,7 +19,7 @@
 
 Windows · macOS · Linux
 
-![VRCX-0](images/screenshots/user-dialog.webp)
+![VRCX-0](images/screenshots/now.webp)
 
 </div>
 
@@ -32,7 +32,6 @@ VRCX-0는 VRCX의 이전 유지보수 담당자 중 한 명이 처음부터 다�
 - **몇 년치 기록도 쾌적하게** — VRCX가 느려지는 데이터양도 VRCX-0에서는 쾌적하게 동작하며, 저사양 PC나 NAS급 미니 PC에서도 실행 가능
 - **VRCX 대비 메모리 약 50%–70% 절감**
 - **백그라운드 모드는 메모리 수십 MB**, 핵심 기능은 그대로 동작
-- **아바타 하나보다 작은 용량** — 다운로드 10MB대, 설치 후 30MB대로 VRCX의 10분의 1 이하
 - **간편한 마이그레이션** — VRCX 데이터베이스와 설정을 자동으로 가져오며, VRCX 쪽 데이터베이스는 수정하지 않아 언제든 되돌아갈 수 있음
 
 ### VRCX-0에만 있는 기능
@@ -87,7 +86,11 @@ macOS에서 처음 실행이 차단되면 **시스템 설정 → 개인정보 �
 
 ### Linux
 
-앱 화면의 하드웨어 가속은 기본적으로 꺼져 있으며, **설정 → 시스템 → 하드웨어 가속 (실험적)** 항목에서 켤 수 있습니다. 화면이 제대로 표시되지 않으면 VRCX-0이 자동으로 다시 끕니다. X11 또는 Hyprland 환경의 NVIDIA GPU에서는 대체로 사용할 수 없습니다. `WEBKIT_DISABLE_DMABUF_RENDERER`를 직접 설정한 경우 이 옵션은 표시되지 않습니다.
+위 다운로드는 이전 화면의 앱입니다. [Rune](https://github.com/anomalyco/rune)으로 그리는 새 화면은 아직 설치 파일이 없으므로 Nix로 실행하거나 [소스에서 빌드](#소스에서-빌드)하세요.
+
+```bash
+nix run github:blockgameentity/VRCX-0
+```
 
 ## 개인정보
 
@@ -101,9 +104,9 @@ VRCX-0은 앱 개선을 위해 익명 사용 정보를 수집합니다. 무작�
 
 ## 기술 구조
 
-- 비즈니스 로직, VRChat 프로토콜, 데이터 저장, 백그라운드 작업은 모두 약 30개 crate로 이루어진 Rust 워크스페이스가 담당하고, React 19 화면은 렌더링만 맡습니다
+- 비즈니스 로직, VRChat 프로토콜, 데이터 저장, 백그라운드 작업은 모두 약 30개 crate로 이루어진 Rust 워크스페이스가 담당하고, Rune으로 그리는 화면은 렌더링만 맡습니다
 - 데스크톱 앱, 헤드리스 모드, MCP 서버, AI 어시스턴트가 같은 런타임을 공유합니다
-- Rust와 화면 사이의 IPC는 모두 타입이 지정되어 있으며, TypeScript 바인딩은 Rust에서 자동 생성됩니다
+- 웹뷰를 쓰지 않습니다. 화면도 Rust로 작성되어 런타임을 직접 호출합니다
 - 레이어 간 경계는 CI의 아키텍처 테스트로 강제합니다
 - VR 오버레이는 네이티브로 렌더링하며 OpenVR와 OpenXR을 모두 지원합니다
 
@@ -113,27 +116,15 @@ VRCX-0은 앱 개선을 위해 익명 사용 정보를 수집합니다. 무작�
 
 다음 단계는 VRCX-0 개발에 참여하거나 로컬에서 직접 빌드할 때 사용합니다. 기여하기 전에 [CONTRIBUTING.md](CONTRIBUTING.md)를 확인하세요.
 
-필요 사항: Node.js ≥ 24.10, npm ≥ 11.5, rustup을 통해 설치한 안정 버전 Rust 툴체인.
+필요 사항: rustup을 통해 설치한 안정 버전 Rust 툴체인.
 Windows에서는 **Visual Studio Build Tools**를 설치하고 **"C++를 사용한 데스크톱 개발"** 을 선택해야 합니다.
-Linux에서는 Tauri [사전 요구 사항](https://v2.tauri.app/start/prerequisites/#linux)에 나온 시스템 패키지도 설치해야 합니다.
+Linux에서는 다음 시스템 패키지(Debian/Ubuntu 이름)도 설치해야 합니다: `clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`.
 
 ```bash
-git clone https://github.com/Map1en/VRCX-0
+git clone https://github.com/blockgameentity/VRCX-0
 cd VRCX-0
 
-npm install
-```
-
-개발 서버 실행:
-
-```bash
-npm run tauri:dev
-```
-
-릴리스 빌드 (서명 및 설치 프로그램 생성 생략):
-
-```bash
-npm run tauri:build -- --no-sign --no-bundle
+cargo run --release -p vrcx-0-gui-rune
 ```
 
 ## 라이선스

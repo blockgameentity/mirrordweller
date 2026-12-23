@@ -34,21 +34,6 @@ type CargoMetadata = {
 };
 
 const rootDir = path.join(import.meta.dirname, '..');
-const outputDir = path.join(rootDir, 'dist', 'licenses');
-const frontendLicenseJsonPath = path.join(outputDir, 'frontend-licenses.json');
-const outputManifestPath = path.join(outputDir, 'third-party-licenses.json');
-const packageLockPath = path.join(rootDir, 'package-lock.json');
-const tauriLicenseResourceDir = path.join(
-    rootDir,
-    'src-tauri',
-    'resources',
-    'licenses'
-);
-const tauriResourceNoticePath = path.join(
-    tauriLicenseResourceDir,
-    'THIRD_PARTY_NOTICES.txt'
-);
-const bundledFontPackages = Object.freeze(['@fontsource-variable/geist']);
 const crateLicenseFilePattern = /^(licen[cs]e|copying|notice|unlicense)/i;
 const defaultLoggerTarget = 'x86_64-unknown-linux-musl';
 const vendoredLicenseDir = path.join(
@@ -74,127 +59,6 @@ function sanitizeId(value: unknown): string {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '');
-}
-
-function readRequiredJsonArray(filePath: string): unknown[] {
-    if (!fs.existsSync(filePath)) {
-        throw new Error(
-            `Missing frontend license manifest: ${path.relative(rootDir, filePath)}`
-        );
-    }
-
-    const parsed: unknown = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    if (!Array.isArray(parsed)) {
-        throw new Error(
-            `Frontend license manifest must be a JSON array: ${path.relative(rootDir, filePath)}`
-        );
-    }
-
-    return parsed;
-}
-
-function normalizeFrontendEntry(
-    entry: unknown,
-    index: number
-): ThirdPartyLicenseEntry {
-    const source = isRecord(entry) ? entry : {};
-    const packageName =
-        normalizeWhitespace(source.name) || `frontend-package-${index + 1}`;
-    const version = normalizeWhitespace(source.version);
-    const license = normalizeWhitespace(source.identifier || source.license);
-    const noticeText = normalizeWhitespace(source.text || source.noticeText);
-
-    return {
-        id: `frontend-${sanitizeId(`${packageName}-${version || index + 1}`)}`,
-        name: packageName,
-        version,
-        license,
-        sourceType: 'frontend',
-        sourceLabel: 'Frontend bundle',
-        noticeTexts: noticeText ? [noticeText] : [],
-        needsReview: !license && !noticeText
-    };
-}
-
-function getPackageDir(packageName: string): string {
-    return path.join(rootDir, 'node_modules', ...packageName.split('/'));
-}
-
-function readPackageJson(packageName: string): JsonRecord {
-    const packageJsonPath = path.join(
-        getPackageDir(packageName),
-        'package.json'
-    );
-    if (!fs.existsSync(packageJsonPath)) {
-        return {};
-    }
-
-    const parsed: unknown = JSON.parse(
-        fs.readFileSync(packageJsonPath, 'utf8')
-    );
-    return isRecord(parsed) ? parsed : {};
-}
-
-function readPackageLicenseText(packageName: string): string {
-    const licensePath = path.join(getPackageDir(packageName), 'LICENSE');
-    if (!fs.existsSync(licensePath)) {
-        return '';
-    }
-
-    return normalizeWhitespace(fs.readFileSync(licensePath, 'utf8'));
-}
-
-function readBundledFontEntries(
-    existingEntries: readonly ThirdPartyLicenseEntry[]
-): ThirdPartyLicenseEntry[] {
-    if (!fs.existsSync(packageLockPath)) {
-        return [];
-    }
-
-    const parsedPackageLock: unknown = JSON.parse(
-        fs.readFileSync(packageLockPath, 'utf8')
-    );
-    const packageLock = isRecord(parsedPackageLock) ? parsedPackageLock : {};
-    const packages = isRecord(packageLock.packages) ? packageLock.packages : {};
-    const existingEntryKeys = new Set(
-        existingEntries.map((entry) => `${entry.name}@${entry.version}`)
-    );
-
-    return bundledFontPackages
-        .map((packageName, index): ThirdPartyLicenseEntry | null => {
-            const lockEntryValue = packages[`node_modules/${packageName}`];
-            if (!isRecord(lockEntryValue)) {
-                return null;
-            }
-
-            const packageJson = readPackageJson(packageName);
-            const entryName =
-                normalizeWhitespace(packageJson.name) || packageName;
-            const version = normalizeWhitespace(
-                packageJson.version || lockEntryValue.version
-            );
-            if (existingEntryKeys.has(`${entryName}@${version}`)) {
-                return null;
-            }
-
-            const license = normalizeWhitespace(
-                packageJson.license || lockEntryValue.license
-            );
-            const noticeText = readPackageLicenseText(packageName);
-
-            return {
-                id: `font-${sanitizeId(`${entryName}-${version || index + 1}`)}`,
-                name: entryName,
-                version,
-                license,
-                sourceType: 'font',
-                sourceLabel: 'Bundled font asset',
-                projectUrl: normalizeWhitespace(packageJson.homepage),
-                noticeTexts: noticeText ? [noticeText] : [],
-                needsReview: !license && !noticeText
-            };
-        })
-        .filter((entry): entry is ThirdPartyLicenseEntry => entry !== null);
 }
 
 function entryLabel(entry: ThirdPartyLicenseEntry): string {
@@ -382,24 +246,6 @@ function readCargoMetadata(filterPlatform?: string): CargoMetadata {
     return parseCargoMetadata(JSON.parse(output));
 }
 
-function readRustEntries(): ThirdPartyLicenseEntry[] {
-    if (!fs.existsSync(path.join(rootDir, 'Cargo.toml'))) {
-        return [];
-    }
-
-    let metadata: CargoMetadata;
-    try {
-        metadata = readCargoMetadata();
-    } catch (error) {
-        console.warn(
-            `Skipping Rust dependency licenses (cargo unavailable): ${error instanceof Error ? error.message : String(error)}`
-        );
-        return [];
-    }
-
-    return rustEntries(metadata);
-}
-
 function rustEntries(
     metadata: CargoMetadata,
     includedPackages?: ReadonlySet<string>
@@ -427,18 +273,12 @@ function rustEntries(
                 version: pkg.version,
                 license,
                 sourceType: 'rust',
-                sourceLabel: 'Rust dependency (backend)',
+                sourceLabel: 'Rust dependency',
                 projectUrl: normalizeWhitespace(pkg.repository || pkg.homepage),
                 noticeTexts,
                 needsReview: !license && !noticeTexts.length
             };
         });
-}
-
-function removeIntermediateFrontendManifest(): void {
-    if (fs.existsSync(frontendLicenseJsonPath)) {
-        fs.unlinkSync(frontendLicenseJsonPath);
-    }
 }
 
 function readShippedPackages(
@@ -487,9 +327,19 @@ function writeLoggerNotices(outputPath: string, target: string): void {
 // The fonts and icons the Rune app carries inside the program.
 function bundledAssetEntries(): ThirdPartyLicenseEntry[] {
     return [
-        ['Geist', 'geist-OFL.txt', 'OFL-1.1', 'https://github.com/vercel/geist-font'],
+        [
+            'Geist',
+            'geist-OFL.txt',
+            'OFL-1.1',
+            'https://github.com/vercel/geist-font'
+        ],
         ['Inter', 'inter-OFL.txt', 'OFL-1.1', 'https://github.com/rsms/inter'],
-        ['Lucide', 'lucide-ISC.txt', 'ISC', 'https://github.com/lucide-icons/lucide']
+        [
+            'Lucide',
+            'lucide-ISC.txt',
+            'ISC',
+            'https://github.com/lucide-icons/lucide'
+        ]
     ].map(([name, file, license, projectUrl]) => ({
         id: `asset-${sanitizeId(name)}`,
         name,
@@ -567,34 +417,7 @@ function main(): void {
         return;
     }
 
-    fs.mkdirSync(outputDir, { recursive: true });
-    fs.mkdirSync(tauriLicenseResourceDir, { recursive: true });
-
-    const frontendEntries = readRequiredJsonArray(frontendLicenseJsonPath)
-        .map(normalizeFrontendEntry)
-        .sort((left, right) => left.name.localeCompare(right.name));
-    const bundledFontEntries = readBundledFontEntries(frontendEntries);
-    const rustEntries = readRustEntries();
-    const entries = [
-        ...frontendEntries,
-        ...bundledFontEntries,
-        ...rustEntries
-    ].sort((left, right) => left.name.localeCompare(right.name));
-    const manifest = createLicenseManifest(entries);
-
-    fs.writeFileSync(outputManifestPath, JSON.stringify(manifest, null, 4));
-    fs.writeFileSync(
-        tauriResourceNoticePath,
-        createThirdPartyNoticeText(entries)
-    );
-    removeIntermediateFrontendManifest();
-
-    const reviewCount = manifest.entries.filter(
-        (entry) => entry.needsReview
-    ).length;
-    console.log(
-        `Generated third-party license manifest with ${manifest.entries.length} entries (${reviewCount} requiring review).`
-    );
+    throw new Error('Pass --app <directory> or --logger <file>');
 }
 
 if (
@@ -607,7 +430,6 @@ if (
 export {
     createLicenseManifest,
     createThirdPartyNoticeText,
-    normalizeFrontendEntry,
     parseCargoMetadata,
     parseCargoTreePackages,
     readCrateLicenseTexts,

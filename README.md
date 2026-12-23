@@ -19,7 +19,7 @@ English | [Français](README.fr-FR.md) | [简体中文](README.zh-CN.md) | [繁�
 
 Windows · macOS · Linux
 
-![VRCX-0](images/screenshots/user-dialog.webp)
+![VRCX-0](images/screenshots/now.webp)
 
 </div>
 
@@ -34,8 +34,6 @@ VRCX-0 is a ground-up rewrite of [VRCX](https://github.com/vrcx-team/VRCX) by on
 - **About 50%–70% less memory than VRCX**
 - **Background mode needs just tens of MB of memory**, with all core features
   still running
-- **Smaller than a single avatar bundle** — just over 10 MB to download, just
-  over 30 MB installed; less than a tenth the size of VRCX
 - **Seamless migration** — imports your VRCX database and settings
   automatically; VRCX's own database is never modified, so you can switch back
   at any time
@@ -108,11 +106,13 @@ Security** and click **Open Anyway**.
 
 ### Linux
 
-Hardware acceleration for the app interface is off by default. Turn it on under
-**Settings → System → Hardware acceleration (experimental)**; if the interface
-doesn't display properly, VRCX-0 turns it back off automatically. NVIDIA GPUs
-on X11 or Hyprland usually can't use it. Setting
-`WEBKIT_DISABLE_DMABUF_RENDERER` yourself hides this option.
+These downloads still hold the earlier app. The new interface, drawn with
+[Rune](https://github.com/anomalyco/rune), has no installers yet: run it with
+Nix, or [build it from source](#building-from-source).
+
+```bash
+nix run github:blockgameentity/VRCX-0
+```
 
 ## Privacy
 
@@ -132,9 +132,9 @@ you.
 
 ## How it's built
 
-- A Rust workspace of about 30 crates owns all business logic, the VRChat protocol, storage and background work; the React 19 interface only renders
+- A Rust workspace of about 30 crates owns all business logic, the VRChat protocol, storage and background work; the interface, drawn with Rune, only renders
 - One runtime powers the desktop app, headless mode, the MCP server and the AI assistant
-- IPC between Rust and the interface is fully typed, with TypeScript bindings generated from Rust
+- No web view: the interface is Rust too and calls the runtime directly
 - Layer boundaries are enforced by architecture tests in CI
 - The VR overlay renders natively and supports both OpenVR and OpenXR
 
@@ -144,27 +144,15 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the full picture.
 
 Use these steps to contribute or build VRCX-0 locally. Before contributing, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Requirements: Node.js ≥ 24.10, npm ≥ 11.5, and a stable Rust toolchain via rustup.
+Requirements: a stable Rust toolchain via rustup. Node.js ≥ 24.10 is only needed for the checks on the scripts.
 On Windows, also install **Visual Studio Build Tools** with the **Desktop development with C++** workload.
-On Linux, also install the system packages listed in Tauri's [prerequisites](https://v2.tauri.app/start/prerequisites/#linux).
+On Linux, also install (Debian and Ubuntu names): `clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`.
 
 ```bash
-git clone https://github.com/Map1en/VRCX-0
+git clone https://github.com/blockgameentity/VRCX-0
 cd VRCX-0
 
-npm install
-```
-
-Start the dev server:
-
-```bash
-npm run tauri:dev
-```
-
-Build for release (skip code signing and installer):
-
-```bash
-npm run tauri:build -- --no-sign --no-bundle
+cargo run --release -p vrcx-0-gui-rune
 ```
 
 ## License

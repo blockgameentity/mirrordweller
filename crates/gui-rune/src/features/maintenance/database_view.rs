@@ -227,6 +227,7 @@ fn block(s: &State, layer: &mut Vec<El>) {
     if gate::database_held(s) {
         layer.push(
             el().key("maintenance-held")
+                .a11y_hidden()
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .on_press(|_: &mut State| {}),
         );

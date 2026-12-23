@@ -21,7 +21,7 @@ let
     inherit (craneLib.crateNameFromCargoToml { cargoToml = ../crates/gui-rune/Cargo.toml; }) version;
     src = lib.fileset.toSource {
       root = ../.;
-      # What cargo reads: a change to the docs or the React app rebuilds nothing.
+      # What cargo reads: a change to the docs rebuilds nothing.
       fileset = lib.fileset.unions [
         ../Cargo.toml
         ../Cargo.lock
@@ -33,7 +33,6 @@ let
         ../LICENSES
         ../NOTICE
         ../DISCLAIMER.txt
-        ../src-tauri
       ];
     };
     cargoVendorDir = craneLib.vendorCargoDeps {

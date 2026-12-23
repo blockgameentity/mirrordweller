@@ -1,231 +1,231 @@
 {
-  "notifications": {
-    "has_joined": "参加",
-    "has_left": "退出",
-    "joined_with_others": "ほか {count} 人が参加",
-    "left_with_others": "ほか {count} 人が退出",
-    "is_joining": "まもなく参加",
-    "gps": "{location} に移動",
-    "online": "オンライン",
-    "online_location": "{location} でオンライン",
-    "offline": "オフライン",
-    "status_update": "ステータスを {status} に変更 {description}",
-    "avatar_change": "アバターを {avatar} に変更",
-    "friend": "新しいフレンド",
-    "unfriend": "フレンド解除",
-    "display_name": "表示名を {displayName} に変更",
-    "trust_level": "トラストランクが {trustLevel} に変更",
-    "bio": "自己紹介を更新",
-    "sentence": {
-      "has_joined": "{name} が参加しました",
-      "has_left": "{name} が退出しました",
-      "is_joining": "{name} がまもなく参加します",
-      "gps": "{name} は今 {location} にいます",
-      "online_location": "{name} が {location} でオンラインになりました",
-      "online": "{name} がオンラインになりました",
-      "offline": "{name} がオフラインになりました",
-      "status_update": "{name} のステータスが {status} {description} になりました",
-      "invite": "{name} から {location} への招待が届きました {message}",
-      "request_invite": "{name} から招待リクエストが届きました {message}",
-      "invite_response": "{name} から招待の返事が届きました {message}",
-      "request_invite_response": "{name} から招待リクエストへの返信が届きました {message}",
-      "friend_request": "{name} からフレンドリクエストが届きました",
-      "friend": "{name} とフレンドになりました",
-      "unfriend": "{name} とのフレンドが解除されました",
-      "trust_level": "{name} のトラストランクが {trustLevel} になりました",
-      "display_name": "{name} が表示名を {displayName} に変更しました",
-      "bio": "{name} が自己紹介を更新しました",
-      "avatar_change": "{name} がアバターを {avatar} に変更しました"
-    },
-    "invite": "{location} への招待 {message}",
-    "request_invite": "招待リクエスト {message}",
-    "invite_response": "招待の返事 {message}",
-    "request_invite_response": "招待リクエストへの返信 {message}",
-    "friend_request": "フレンドリクエスト",
-    "group_announcement_title": "グループのお知らせ",
-    "group_event_created_title": "グループイベントの作成",
-    "group_event_starting_title": "グループイベントの開始",
-    "group_informative_title": "グループのインフォメーション",
-    "group_invite_title": "グループへの招待",
-    "group_join_request_title": "グループ参加リクエスト",
-    "group_transfer_request_title": "グループ譲渡リクエスト",
-    "group_left": "このグループのメンバーではなくなりました",
-    "group_member_updated": "このグループでのメンバー情報が更新されました",
-    "group_member_roles": "ロールが {roles} に変更",
-    "group_role_updated": "ロール「{role}」が変更されました",
-    "group_queue_ready_title": "インスタンスキュー準備完了",
-    "group_instance_opened": "新しいインスタンスを作成しました",
-    "group_instance_opened_location": "新しいインスタンス {location} を作成しました",
-    "group_instances_opened": "新しいインスタンスを {count} 件作成しました",
-    "instance_closed_title": "インスタンスが閉じられました",
-    "instance_closed_location": "{location} が閉じられました",
-    "event_title": "イベント",
-    "external_title": "外部アプリ",
-    "video_play_title": "動画再生",
-    "tracker_title": "トラッカー",
-    "tracker_disconnected": "接続が切れました",
-    "tracker_disconnected_battery": "接続が切れました · 最後の残量 {percent}%",
-    "trackers_disconnected": "{count} 台の接続が切れました",
-    "blocked_player_joined": "ブロックしたユーザーが参加しました",
-    "blocked_player_left": "ブロックしたユーザーが退出しました",
-    "muted_player_joined": "ミュートしたユーザーが参加しました",
-    "muted_player_left": "ミュートしたユーザーが退出しました"
-  },
-  "status_bar": {
-    "instance_queue_ready_to_join": "{location} に参加できるようになりました"
-  },
-  "overlay": {
-    "footer": {
-      "players": "{count} 人",
-      "instance_duration": "滞在 {duration}",
-      "online_duration": "オンライン {duration}"
-    },
-    "generic_instance_location": "インスタンス",
-    "discord": {
-      "title": {
-        "invite": "{name} からの招待",
-        "request_invite": "{name} からの招待リクエスト",
-        "invite_response": "{name} からの招待への返信",
-        "request_invite_response": "{name} からの招待リクエストへの返信",
-        "gps": "{name} が移動しました",
-        "status": "{name} がステータスを変更しました",
-        "avatar_change": "{name} がアバターを変更しました",
-        "online": "{name} がオンラインになりました",
-        "offline": "{name} がオフラインになりました"
-      }
-    }
-  },
-  "dialog": {
-    "new_instance": {
-      "access_type_public": "パブリック",
-      "access_type_invite": "インバイト",
-      "access_type_invite_plus": "インバイト+",
-      "access_type_friend": "フレンド",
-      "access_type_friend_plus": "フレンド+",
-      "access_type_group": "グループ",
-      "group_access_type_public": "グループパブリック",
-      "group_access_type_plus": "グループ+",
-      "group_access_type_members": "グループメンバー"
-    },
-    "user": {
-      "status": {
+    "notifications": {
+        "has_joined": "参加",
+        "has_left": "退出",
+        "joined_with_others": "ほか {count} 人が参加",
+        "left_with_others": "ほか {count} 人が退出",
+        "is_joining": "まもなく参加",
+        "gps": "{location} に移動",
         "online": "オンライン",
-        "join_me": "だれでもおいで",
-        "ask_me": "きいてみてね",
-        "busy": "取り込み中",
-        "active": "アクティブ",
-        "offline": "オフライン"
-      }
-    }
-  },
-  "view": {
-    "settings": {
-      "discord_presence": {
-        "rpc": {
-          "desktop": "デスクトップ",
-          "vr": "VR",
-          "private_world": "プライベート"
+        "online_location": "{location} でオンライン",
+        "offline": "オフライン",
+        "status_update": "ステータスを {status} に変更 {description}",
+        "avatar_change": "アバターを {avatar} に変更",
+        "friend": "新しいフレンド",
+        "unfriend": "フレンド解除",
+        "display_name": "表示名を {displayName} に変更",
+        "trust_level": "トラストランクが {trustLevel} に変更",
+        "bio": "自己紹介を更新",
+        "sentence": {
+            "has_joined": "{name} が参加しました",
+            "has_left": "{name} が退出しました",
+            "is_joining": "{name} がまもなく参加します",
+            "gps": "{name} は今 {location} にいます",
+            "online_location": "{name} が {location} でオンラインになりました",
+            "online": "{name} がオンラインになりました",
+            "offline": "{name} がオフラインになりました",
+            "status_update": "{name} のステータスが {status} {description} になりました",
+            "invite": "{name} から {location} への招待が届きました {message}",
+            "request_invite": "{name} から招待リクエストが届きました {message}",
+            "invite_response": "{name} から招待の返事が届きました {message}",
+            "request_invite_response": "{name} から招待リクエストへの返信が届きました {message}",
+            "friend_request": "{name} からフレンドリクエストが届きました",
+            "friend": "{name} とフレンドになりました",
+            "unfriend": "{name} とのフレンドが解除されました",
+            "trust_level": "{name} のトラストランクが {trustLevel} になりました",
+            "display_name": "{name} が表示名を {displayName} に変更しました",
+            "bio": "{name} が自己紹介を更新しました",
+            "avatar_change": "{name} がアバターを {avatar} に変更しました"
+        },
+        "invite": "{location} への招待 {message}",
+        "request_invite": "招待リクエスト {message}",
+        "invite_response": "招待の返事 {message}",
+        "request_invite_response": "招待リクエストへの返信 {message}",
+        "friend_request": "フレンドリクエスト",
+        "group_announcement_title": "グループのお知らせ",
+        "group_event_created_title": "グループイベントの作成",
+        "group_event_starting_title": "グループイベントの開始",
+        "group_informative_title": "グループのインフォメーション",
+        "group_invite_title": "グループへの招待",
+        "group_join_request_title": "グループ参加リクエスト",
+        "group_transfer_request_title": "グループ譲渡リクエスト",
+        "group_left": "このグループのメンバーではなくなりました",
+        "group_member_updated": "このグループでのメンバー情報が更新されました",
+        "group_member_roles": "ロールが {roles} に変更",
+        "group_role_updated": "ロール「{role}」が変更されました",
+        "group_queue_ready_title": "インスタンスキュー準備完了",
+        "group_instance_opened": "新しいインスタンスを作成しました",
+        "group_instance_opened_location": "新しいインスタンス {location} を作成しました",
+        "group_instances_opened": "新しいインスタンスを {count} 件作成しました",
+        "instance_closed_title": "インスタンスが閉じられました",
+        "instance_closed_location": "{location} が閉じられました",
+        "event_title": "イベント",
+        "external_title": "外部アプリ",
+        "video_play_title": "動画再生",
+        "tracker_title": "トラッカー",
+        "tracker_disconnected": "接続が切れました",
+        "tracker_disconnected_battery": "接続が切れました · 最後の残量 {percent}%",
+        "trackers_disconnected": "{count} 台の接続が切れました",
+        "blocked_player_joined": "ブロックしたユーザーが参加しました",
+        "blocked_player_left": "ブロックしたユーザーが退出しました",
+        "muted_player_joined": "ミュートしたユーザーが参加しました",
+        "muted_player_left": "ミュートしたユーザーが退出しました"
+    },
+    "status_bar": {
+        "instance_queue_ready_to_join": "{location} に参加できるようになりました"
+    },
+    "overlay": {
+        "footer": {
+            "players": "{count} 人",
+            "instance_duration": "滞在 {duration}",
+            "online_duration": "オンライン {duration}"
+        },
+        "generic_instance_location": "インスタンス",
+        "discord": {
+            "title": {
+                "invite": "{name} からの招待",
+                "request_invite": "{name} からの招待リクエスト",
+                "invite_response": "{name} からの招待への返信",
+                "request_invite_response": "{name} からの招待リクエストへの返信",
+                "gps": "{name} が移動しました",
+                "status": "{name} がステータスを変更しました",
+                "avatar_change": "{name} がアバターを変更しました",
+                "online": "{name} がオンラインになりました",
+                "offline": "{name} がオフラインになりました"
+            }
         }
-      }
     },
-    "tools": {
-      "chatbox": {
-        "in_game": {
-          "afk": "AFK"
+    "dialog": {
+        "new_instance": {
+            "access_type_public": "パブリック",
+            "access_type_invite": "インバイト",
+            "access_type_invite_plus": "インバイト+",
+            "access_type_friend": "フレンド",
+            "access_type_friend_plus": "フレンド+",
+            "access_type_group": "グループ",
+            "group_access_type_public": "グループパブリック",
+            "group_access_type_plus": "グループ+",
+            "group_access_type_members": "グループメンバー"
+        },
+        "user": {
+            "status": {
+                "online": "オンライン",
+                "join_me": "だれでもおいで",
+                "ask_me": "きいてみてね",
+                "busy": "取り込み中",
+                "active": "アクティブ",
+                "offline": "オフライン"
+            }
         }
-      }
-    }
-  },
-  "desktop_widget": {
-    "title": "デスクトップのオーバーレイ",
-    "menu": {
-      "pin": "常に手前に表示",
-      "click_through": "クリックを透過",
-      "close": "閉じる"
     },
-    "tray": {
-      "turn_on": "オンにする",
-      "show": "最前面に表示"
-    }
-  },
-  "nativeShell": {
-    "tray": {
-      "open": "VRCX-0 を開く",
-      "backgroundMode": "バックグラウンドモード",
-      "lock": "ロック",
-      "doNotDisturb": "通知を一時停止",
-      "doNotDisturbOneHour": "1時間",
-      "doNotDisturbThreeHours": "3時間",
-      "doNotDisturbUntilStopped": "オフにするまで",
-      "doNotDisturbTurnOff": "一時停止を解除",
-      "gameIsolation": "ゲーム分離モード",
-      "rebuildUi": "UI を再読み込み",
-      "sidebarMode": "サイドバーモード",
-      "disableTheme": "テーマを無効化",
-      "exit": "終了",
-      "realtimeReconnecting": "リアルタイム接続が切れたため、再接続しています"
+    "view": {
+        "settings": {
+            "discord_presence": {
+                "rpc": {
+                    "desktop": "デスクトップ",
+                    "vr": "VR",
+                    "private_world": "プライベート"
+                }
+            }
+        },
+        "tools": {
+            "chatbox": {
+                "in_game": {
+                    "afk": "AFK"
+                }
+            }
+        }
     },
-    "notification": {
-      "backgroundModeStarted": {
-        "title": "バックグラウンドモードに切り替えました",
-        "body": "VRCX-0 はバックグラウンドモードで実行中です。"
-      },
-      "authFailure": {
-        "title": "VRChat ログインの有効期限が切れました",
-        "body": "再ログインが必要です"
-      }
+    "desktop_widget": {
+        "title": "デスクトップのオーバーレイ",
+        "menu": {
+            "pin": "常に手前に表示",
+            "click_through": "クリックを透過",
+            "close": "閉じる"
+        },
+        "tray": {
+            "turn_on": "オンにする",
+            "show": "最前面に表示"
+        }
     },
-    "menu": {
-      "app": {
-        "about": "VRCX-0 について",
-        "settings": "設定",
-        "checkUpdates": "アップデートを確認",
-        "restart": "VRCX-0 を再起動",
-        "startBackgroundMode": "バックグラウンドモードへ切り替える",
-        "logout": "ログアウト",
-        "quit": "VRCX-0 を終了"
-      },
-      "view": {
-        "title": "表示",
-        "notificationCenter": "通知センター",
-        "quickSearch": "クイック検索",
-        "directAccess": "ダイレクトアクセス",
-        "toggleNav": "ナビを切り替え",
-        "toggleFriendsSidebar": "フレンドサイドバーを切り替え",
-        "customNav": "ナビゲーションの編集",
-        "themes": "テーマ",
-        "zoomIn": "拡大",
-        "zoomOut": "縮小",
-        "resetZoom": "ズームをリセット"
-      },
-      "tools": {
-        "title": "ツール",
-        "allTools": "すべてのツール"
-      },
-      "edit": {
-        "title": "編集",
-        "undo": "元に戻す",
-        "redo": "やり直す",
-        "cut": "切り取り",
-        "copy": "コピー",
-        "paste": "ペースト",
-        "selectAll": "すべて選択"
-      },
-      "window": {
-        "title": "ウィンドウ",
-        "minimize": "最小化",
-        "maximize": "最大化",
-        "close": "ウィンドウを閉じる"
-      },
-      "help": {
-        "title": "ヘルプ",
-        "changelog": "更新履歴",
-        "keyboardShortcuts": "キーボードショートカット",
-        "sendFeedback": "フィードバックを送信",
-        "reportIssue": "GitHub で問題を報告",
-        "openDevtools": "DevTools を開く",
-        "supportVrcx": "VRCX-0 をサポート"
-      }
+    "nativeShell": {
+        "tray": {
+            "open": "VRCX-0 を開く",
+            "backgroundMode": "バックグラウンドモード",
+            "lock": "ロック",
+            "doNotDisturb": "通知を一時停止",
+            "doNotDisturbOneHour": "1時間",
+            "doNotDisturbThreeHours": "3時間",
+            "doNotDisturbUntilStopped": "オフにするまで",
+            "doNotDisturbTurnOff": "一時停止を解除",
+            "gameIsolation": "ゲーム分離モード",
+            "rebuildUi": "UI を再読み込み",
+            "sidebarMode": "サイドバーモード",
+            "disableTheme": "テーマを無効化",
+            "exit": "終了",
+            "realtimeReconnecting": "リアルタイム接続が切れたため、再接続しています"
+        },
+        "notification": {
+            "backgroundModeStarted": {
+                "title": "バックグラウンドモードに切り替えました",
+                "body": "VRCX-0 はバックグラウンドモードで実行中です。"
+            },
+            "authFailure": {
+                "title": "VRChat ログインの有効期限が切れました",
+                "body": "再ログインが必要です"
+            }
+        },
+        "menu": {
+            "app": {
+                "about": "VRCX-0 について",
+                "settings": "設定",
+                "checkUpdates": "アップデートを確認",
+                "restart": "VRCX-0 を再起動",
+                "startBackgroundMode": "バックグラウンドモードへ切り替える",
+                "logout": "ログアウト",
+                "quit": "VRCX-0 を終了"
+            },
+            "view": {
+                "title": "表示",
+                "notificationCenter": "通知センター",
+                "quickSearch": "クイック検索",
+                "directAccess": "ダイレクトアクセス",
+                "toggleNav": "ナビを切り替え",
+                "toggleFriendsSidebar": "フレンドサイドバーを切り替え",
+                "customNav": "ナビゲーションの編集",
+                "themes": "テーマ",
+                "zoomIn": "拡大",
+                "zoomOut": "縮小",
+                "resetZoom": "ズームをリセット"
+            },
+            "tools": {
+                "title": "ツール",
+                "allTools": "すべてのツール"
+            },
+            "edit": {
+                "title": "編集",
+                "undo": "元に戻す",
+                "redo": "やり直す",
+                "cut": "切り取り",
+                "copy": "コピー",
+                "paste": "ペースト",
+                "selectAll": "すべて選択"
+            },
+            "window": {
+                "title": "ウィンドウ",
+                "minimize": "最小化",
+                "maximize": "最大化",
+                "close": "ウィンドウを閉じる"
+            },
+            "help": {
+                "title": "ヘルプ",
+                "changelog": "更新履歴",
+                "keyboardShortcuts": "キーボードショートカット",
+                "sendFeedback": "フィードバックを送信",
+                "reportIssue": "GitHub で問題を報告",
+                "openDevtools": "DevTools を開く",
+                "supportVrcx": "VRCX-0 をサポート"
+            }
+        }
     }
-  }
 }

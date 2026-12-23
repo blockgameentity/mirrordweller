@@ -178,7 +178,7 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
         return nothing(s, k);
     }
     let limit = STEP * (inbox.more + 1);
-    let mut column = col().key("inbox-list").w_full().px(12.0).pb(20.0).gap(2.0);
+    let mut column = col().key("inbox-list").w_full().max_w(crate::ui::LINE_WIDTH).px(12.0).pb(20.0).gap(2.0);
     let older = if inbox.table {
         let lines: Vec<El> =
             shown.iter().take(limit).map(|note| line(s, k, layer, *note, now)).collect();

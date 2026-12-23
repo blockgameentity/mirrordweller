@@ -117,6 +117,7 @@ pub fn view(
             ),
         None => el(),
     };
+    let body = if dense { col().max_w(crate::ui::LINE_WIDTH) } else { col() };
     col()
         .key(format!("favorite-scroll-{}", kind.key()))
         .w_full()
@@ -124,7 +125,7 @@ pub fn view(
         .min_h(0.0)
         .scroll(ScrollSpec::default())
         .child(
-            col()
+            body
                 .key("favorite-items")
                 .w_full()
                 .px(PAD)

@@ -1,202 +1,202 @@
 {
-  "notifications": {
-    "has_joined": "Připojil(a) se",
-    "has_left": "Odešel/odešla",
-    "joined_with_others": "Připojil(a) se s {count} dalšími",
-    "left_with_others": "Odešel/odešla s {count} dalšími",
-    "is_joining": "Připojuje se",
-    "gps": "V {location}",
-    "online": "Online",
-    "online_location": "Online v {location}",
-    "offline": "Offline",
-    "status_update": "Změnil(a) status na {status} {description}",
-    "avatar_change": "Změnil(a) avatara na {avatar}",
-    "friend": "Nyní přátelé",
-    "unfriend": "Již nejste přátelé",
-    "display_name": "Přejmenován(a) na {displayName}",
-    "trust_level": "Úroveň důvěry je nyní {trustLevel}",
-    "invite": "Pozvánka do {location} {message}",
-    "request_invite": "Žádost o pozvání {message}",
-    "invite_response": "Odpověď na pozvánku {message}",
-    "request_invite_response": "Odpověď na žádost o pozvání {message}",
-    "friend_request": "Žádost o přátelství",
-    "group_announcement_title": "Oznámení skupiny",
-    "group_event_created_title": "Vytvořena událost skupiny",
-    "group_event_starting_title": "Událost skupiny brzy začne",
-    "group_informative_title": "Informace o skupině",
-    "group_invite_title": "Pozvánka do skupiny",
-    "group_join_request_title": "Žádost o vstup do skupiny",
-    "group_transfer_request_title": "Žádost o převod skupiny",
-    "group_left": "Už nejste členem této skupiny",
-    "group_member_updated": "Vaše členství v této skupině bylo aktualizováno",
-    "group_member_roles": "Vaše role jsou nyní {roles}",
-    "group_role_updated": "Role „{role}“ byla změněna",
-    "group_queue_ready_title": "Fronta do instance je připravena",
-    "group_instance_opened": "Vytvořena nová instance",
-    "group_instance_opened_location": "Vytvořena nová instance {location}",
-    "group_instances_opened": "Vytvořeny nové instance ({count})",
-    "instance_closed_title": "Instance uzavřena",
-    "instance_closed_location": "Instance {location} uzavřena",
-    "blocked_player_joined": "Zablokovaný uživatel se připojil",
-    "blocked_player_left": "Zablokovaný uživatel odešel",
-    "muted_player_joined": "Ztlumený uživatel se připojil",
-    "muted_player_left": "Ztlumený uživatel odešel"
-  },
-  "status_bar": {
-    "instance_queue_ready_to_join": "Instance {location} je připravena k připojení"
-  },
-  "overlay": {
-    "footer": {
-      "players": "{count} hráčů",
-      "instance_duration": "Instance {duration}",
-      "online_duration": "Online {duration}"
-    },
-    "generic_instance_location": "instanci",
-    "discord": {
-      "title": {
-        "invite": "Pozvánka od {name}",
-        "request_invite": "Žádost o pozvánku od {name}",
-        "invite_response": "Odpověď na pozvánku od {name}",
-        "request_invite_response": "Odpověď na žádost o pozvánku od {name}",
-        "gps": "Lokace uživatele {name}",
-        "status": "{name} změnil(a) status",
-        "avatar_change": "{name} změnil(a) avatara",
-        "online": "{name} se přihlásil(a)",
-        "offline": "{name} se odhlásil(a)"
-      }
-    }
-  },
-  "dialog": {
-    "new_instance": {
-      "access_type_public": "Veřejná",
-      "access_type_invite": "Pozvánka",
-      "access_type_invite_plus": "Pozvánka+",
-      "access_type_friend": "Přátelé",
-      "access_type_friend_plus": "Přátelé+",
-      "access_type_group": "Skupina",
-      "group_access_type_public": "Veřejná",
-      "group_access_type_plus": "Skupina+",
-      "group_access_type_members": "Členové"
-    },
-    "user": {
-      "status": {
+    "notifications": {
+        "has_joined": "Připojil(a) se",
+        "has_left": "Odešel/odešla",
+        "joined_with_others": "Připojil(a) se s {count} dalšími",
+        "left_with_others": "Odešel/odešla s {count} dalšími",
+        "is_joining": "Připojuje se",
+        "gps": "V {location}",
         "online": "Online",
-        "join_me": "Přidejte se ke mně",
-        "ask_me": "Zeptejte se mě",
-        "busy": "Nerušit",
-        "active": "Aktivní",
-        "offline": "Offline"
-      }
-    }
-  },
-  "view": {
-    "settings": {
-      "discord_presence": {
-        "rpc": {
-          "desktop": "Desktop",
-          "vr": "VR",
-          "private_world": "Soukromý svět"
+        "online_location": "Online v {location}",
+        "offline": "Offline",
+        "status_update": "Změnil(a) status na {status} {description}",
+        "avatar_change": "Změnil(a) avatara na {avatar}",
+        "friend": "Nyní přátelé",
+        "unfriend": "Již nejste přátelé",
+        "display_name": "Přejmenován(a) na {displayName}",
+        "trust_level": "Úroveň důvěry je nyní {trustLevel}",
+        "invite": "Pozvánka do {location} {message}",
+        "request_invite": "Žádost o pozvání {message}",
+        "invite_response": "Odpověď na pozvánku {message}",
+        "request_invite_response": "Odpověď na žádost o pozvání {message}",
+        "friend_request": "Žádost o přátelství",
+        "group_announcement_title": "Oznámení skupiny",
+        "group_event_created_title": "Vytvořena událost skupiny",
+        "group_event_starting_title": "Událost skupiny brzy začne",
+        "group_informative_title": "Informace o skupině",
+        "group_invite_title": "Pozvánka do skupiny",
+        "group_join_request_title": "Žádost o vstup do skupiny",
+        "group_transfer_request_title": "Žádost o převod skupiny",
+        "group_left": "Už nejste členem této skupiny",
+        "group_member_updated": "Vaše členství v této skupině bylo aktualizováno",
+        "group_member_roles": "Vaše role jsou nyní {roles}",
+        "group_role_updated": "Role „{role}“ byla změněna",
+        "group_queue_ready_title": "Fronta do instance je připravena",
+        "group_instance_opened": "Vytvořena nová instance",
+        "group_instance_opened_location": "Vytvořena nová instance {location}",
+        "group_instances_opened": "Vytvořeny nové instance ({count})",
+        "instance_closed_title": "Instance uzavřena",
+        "instance_closed_location": "Instance {location} uzavřena",
+        "blocked_player_joined": "Zablokovaný uživatel se připojil",
+        "blocked_player_left": "Zablokovaný uživatel odešel",
+        "muted_player_joined": "Ztlumený uživatel se připojil",
+        "muted_player_left": "Ztlumený uživatel odešel"
+    },
+    "status_bar": {
+        "instance_queue_ready_to_join": "Instance {location} je připravena k připojení"
+    },
+    "overlay": {
+        "footer": {
+            "players": "{count} hráčů",
+            "instance_duration": "Instance {duration}",
+            "online_duration": "Online {duration}"
+        },
+        "generic_instance_location": "instanci",
+        "discord": {
+            "title": {
+                "invite": "Pozvánka od {name}",
+                "request_invite": "Žádost o pozvánku od {name}",
+                "invite_response": "Odpověď na pozvánku od {name}",
+                "request_invite_response": "Odpověď na žádost o pozvánku od {name}",
+                "gps": "Lokace uživatele {name}",
+                "status": "{name} změnil(a) status",
+                "avatar_change": "{name} změnil(a) avatara",
+                "online": "{name} se přihlásil(a)",
+                "offline": "{name} se odhlásil(a)"
+            }
         }
-      }
     },
-    "tools": {
-      "chatbox": {
-        "in_game": {
-          "afk": "AFK"
+    "dialog": {
+        "new_instance": {
+            "access_type_public": "Veřejná",
+            "access_type_invite": "Pozvánka",
+            "access_type_invite_plus": "Pozvánka+",
+            "access_type_friend": "Přátelé",
+            "access_type_friend_plus": "Přátelé+",
+            "access_type_group": "Skupina",
+            "group_access_type_public": "Veřejná",
+            "group_access_type_plus": "Skupina+",
+            "group_access_type_members": "Členové"
+        },
+        "user": {
+            "status": {
+                "online": "Online",
+                "join_me": "Přidejte se ke mně",
+                "ask_me": "Zeptejte se mě",
+                "busy": "Nerušit",
+                "active": "Aktivní",
+                "offline": "Offline"
+            }
         }
-      }
-    }
-  },
-  "desktop_widget": {
-    "title": "Desktopový overlay",
-    "menu": {
-      "pin": "Vždy navrchu",
-      "click_through": "Propouštět kliknutí myši",
-      "close": "Zavřít"
     },
-    "tray": {
-      "turn_on": "Zapnout",
-      "show": "Přenést do popředí"
-    }
-  },
-  "nativeShell": {
-    "tray": {
-      "open": "Otevřít VRCX-0",
-      "backgroundMode": "Režim na pozadí",
-      "lock": "Zamknout",
-      "doNotDisturb": "Nerušit",
-      "doNotDisturbOneHour": "1 hodina",
-      "doNotDisturbThreeHours": "3 hodiny",
-      "doNotDisturbUntilStopped": "Do vypnutí",
-      "doNotDisturbTurnOff": "Vypnout",
-      "gameIsolation": "Oddělení od hry",
-      "rebuildUi": "Znovu načíst UI",
-      "sidebarMode": "Režim postranního panelu",
-      "disableTheme": "Zakázat motiv",
-      "exit": "Ukončit",
-      "realtimeReconnecting": "Spojení v reálném čase bylo přerušeno, probíhá opětovné připojení"
+    "view": {
+        "settings": {
+            "discord_presence": {
+                "rpc": {
+                    "desktop": "Desktop",
+                    "vr": "VR",
+                    "private_world": "Soukromý svět"
+                }
+            }
+        },
+        "tools": {
+            "chatbox": {
+                "in_game": {
+                    "afk": "AFK"
+                }
+            }
+        }
     },
-    "notification": {
-      "backgroundModeStarted": {
-        "title": "Režim na pozadí spuštěn",
-        "body": "VRCX-0 běží v režimu na pozadí."
-      },
-      "authFailure": {
-        "title": "Přihlášení do VRChat vypršelo",
-        "body": "Přihlaste se znovu, abyste mohli pokračovat."
-      }
+    "desktop_widget": {
+        "title": "Desktopový overlay",
+        "menu": {
+            "pin": "Vždy navrchu",
+            "click_through": "Propouštět kliknutí myši",
+            "close": "Zavřít"
+        },
+        "tray": {
+            "turn_on": "Zapnout",
+            "show": "Přenést do popředí"
+        }
     },
-    "menu": {
-      "app": {
-        "about": "O aplikaci VRCX-0",
-        "settings": "Nastavení",
-        "checkUpdates": "Zkontrolovat aktualizace",
-        "restart": "Restartovat VRCX-0",
-        "startBackgroundMode": "Přepnout do režimu na pozadí",
-        "logout": "Odhlásit se",
-        "quit": "Ukončit VRCX-0"
-      },
-      "view": {
-        "title": "Zobrazit",
-        "notificationCenter": "Centrum oznámení",
-        "quickSearch": "Rychlé vyhledávání",
-        "directAccess": "Přímý přístup",
-        "toggleNav": "Přepnout navigaci",
-        "toggleFriendsSidebar": "Přepnout postranní panel přátel",
-        "customNav": "Přizpůsobit navigaci",
-        "themes": "Motiv",
-        "zoomIn": "Přiblížit",
-        "zoomOut": "Oddálit",
-        "resetZoom": "Obnovit přiblížení"
-      },
-      "tools": {
-        "title": "Nástroje",
-        "allTools": "Všechny nástroje"
-      },
-      "edit": {
-        "title": "Úpravy",
-        "undo": "Zpět",
-        "redo": "Znovu",
-        "cut": "Vyjmout",
-        "copy": "Kopírovat",
-        "paste": "Vložit",
-        "selectAll": "Vybrat vše"
-      },
-      "window": {
-        "title": "Okno",
-        "minimize": "Minimalizovat",
-        "maximize": "Maximalizovat",
-        "close": "Zavřít okno"
-      },
-      "help": {
-        "title": "Nápověda",
-        "changelog": "Seznam změn",
-        "keyboardShortcuts": "Klávesové zkratky",
-        "sendFeedback": "Odeslat zpětnou vazbu",
-        "reportIssue": "Nahlásit problém na GitHubu",
-        "openDevtools": "Otevřít DevTools",
-        "supportVrcx": "Podpořte VRCX-0"
-      }
+    "nativeShell": {
+        "tray": {
+            "open": "Otevřít VRCX-0",
+            "backgroundMode": "Režim na pozadí",
+            "lock": "Zamknout",
+            "doNotDisturb": "Nerušit",
+            "doNotDisturbOneHour": "1 hodina",
+            "doNotDisturbThreeHours": "3 hodiny",
+            "doNotDisturbUntilStopped": "Do vypnutí",
+            "doNotDisturbTurnOff": "Vypnout",
+            "gameIsolation": "Oddělení od hry",
+            "rebuildUi": "Znovu načíst UI",
+            "sidebarMode": "Režim postranního panelu",
+            "disableTheme": "Zakázat motiv",
+            "exit": "Ukončit",
+            "realtimeReconnecting": "Spojení v reálném čase bylo přerušeno, probíhá opětovné připojení"
+        },
+        "notification": {
+            "backgroundModeStarted": {
+                "title": "Režim na pozadí spuštěn",
+                "body": "VRCX-0 běží v režimu na pozadí."
+            },
+            "authFailure": {
+                "title": "Přihlášení do VRChat vypršelo",
+                "body": "Přihlaste se znovu, abyste mohli pokračovat."
+            }
+        },
+        "menu": {
+            "app": {
+                "about": "O aplikaci VRCX-0",
+                "settings": "Nastavení",
+                "checkUpdates": "Zkontrolovat aktualizace",
+                "restart": "Restartovat VRCX-0",
+                "startBackgroundMode": "Přepnout do režimu na pozadí",
+                "logout": "Odhlásit se",
+                "quit": "Ukončit VRCX-0"
+            },
+            "view": {
+                "title": "Zobrazit",
+                "notificationCenter": "Centrum oznámení",
+                "quickSearch": "Rychlé vyhledávání",
+                "directAccess": "Přímý přístup",
+                "toggleNav": "Přepnout navigaci",
+                "toggleFriendsSidebar": "Přepnout postranní panel přátel",
+                "customNav": "Přizpůsobit navigaci",
+                "themes": "Motiv",
+                "zoomIn": "Přiblížit",
+                "zoomOut": "Oddálit",
+                "resetZoom": "Obnovit přiblížení"
+            },
+            "tools": {
+                "title": "Nástroje",
+                "allTools": "Všechny nástroje"
+            },
+            "edit": {
+                "title": "Úpravy",
+                "undo": "Zpět",
+                "redo": "Znovu",
+                "cut": "Vyjmout",
+                "copy": "Kopírovat",
+                "paste": "Vložit",
+                "selectAll": "Vybrat vše"
+            },
+            "window": {
+                "title": "Okno",
+                "minimize": "Minimalizovat",
+                "maximize": "Maximalizovat",
+                "close": "Zavřít okno"
+            },
+            "help": {
+                "title": "Nápověda",
+                "changelog": "Seznam změn",
+                "keyboardShortcuts": "Klávesové zkratky",
+                "sendFeedback": "Odeslat zpětnou vazbu",
+                "reportIssue": "Nahlásit problém na GitHubu",
+                "openDevtools": "Otevřít DevTools",
+                "supportVrcx": "Podpořte VRCX-0"
+            }
+        }
     }
-  }
 }

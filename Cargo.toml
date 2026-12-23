@@ -1,6 +1,5 @@
 [workspace]
 members = [
-    "src-tauri",
     "crates/i18n",
     "crates/core",
     "crates/persistence",
@@ -33,40 +32,6 @@ members = [
     "crates/assistant",
     "crates/store-fjall",
     "crates/gui-rune"
-]
-default-members = [
-    "src-tauri",
-    "crates/i18n",
-    "crates/core",
-    "crates/persistence",
-    "crates/integrations",
-    "crates/vrchat-client",
-    "crates/vrchat-protocol",
-    "crates/vr-overlay",
-    "crates/vr-overlay-backend",
-    "crates/platform",
-    "crates/local-server",
-    "crates/host-desktop",
-    "crates/media",
-    "crates/osc",
-    "crates/runtime-event",
-    "crates/contracts",
-    "crates/application-core",
-    "crates/outbound-adapters",
-    "crates/application-activity",
-    "crates/application-realtime",
-    "crates/application",
-    "crates/application-game",
-    "crates/composition",
-    "crates/runtime-host-desktop",
-    "crates/overlay-runtime",
-    "crates/headless",
-    "crates/logger-protocol",
-    "crates/logger",
-    "crates/mcp",
-    "crates/integration-api",
-    "crates/assistant",
-    "crates/store-fjall"
 ]
 resolver = "2"
 

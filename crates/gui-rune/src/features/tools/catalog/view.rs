@@ -239,7 +239,6 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .h_full()
             .min_h(0.0)
             .px(8.0)
-            .items_center()
             .scroll(ScrollSpec::default())
             .child(body)
     };

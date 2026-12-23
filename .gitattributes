@@ -4,10 +4,9 @@
 # Rust
 *.rs text diff=rust
 
-# Web
+# Scripts and data
 *.js text
 *.ts text
-*.vue text
 *.css text
 *.html text
 *.json text

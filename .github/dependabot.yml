@@ -14,11 +14,5 @@ updates:
       schedule:
           interval: 'weekly'
       ignore:
-          # tauri-specta pins an exact specta prerelease; bump the three by hand
-          # together and regenerate bindings.ts in the same change.
+          # The crates use an exact specta prerelease.
           - dependency-name: 'specta'
-          - dependency-name: 'tauri-specta'
-          - dependency-name: 'specta-typescript'
-          # src-tauri pins rust-ini =0.21.1 only to hold tauri-plugin-deep-link's
-          # Linux build; drop both pins once deep-link builds with a newer rust-ini.
-          - dependency-name: 'rust-ini'
