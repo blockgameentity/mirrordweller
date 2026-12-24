@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use vrcx_0_application::avatars::cloudflare_block;
-use vrcx_0_application::telemetry::TelemetryRuntime;
 use vrcx_0_application_core::{
     Error, Result, RuntimeDiagnostics, RuntimeOperationStatus, RuntimeSyncEngine, WebClient,
 };
@@ -17,7 +16,6 @@ pub struct ExternalApiRuntime {
     web: Arc<WebClient>,
     diagnostics: RuntimeDiagnostics,
     sync: RuntimeSyncEngine,
-    telemetry: TelemetryRuntime,
 }
 
 impl ExternalApiRuntime {
@@ -25,13 +23,11 @@ impl ExternalApiRuntime {
         web: Arc<WebClient>,
         diagnostics: RuntimeDiagnostics,
         sync: RuntimeSyncEngine,
-        telemetry: TelemetryRuntime,
     ) -> Self {
         Self {
             web,
             diagnostics,
             sync,
-            telemetry,
         }
     }
 
@@ -40,7 +36,6 @@ impl ExternalApiRuntime {
         url: String,
         vrcx_id: String,
     ) -> Result<ExternalApiAvatarSearchResponse> {
-        let provider_url = url.clone();
         let response = self
             .execute(
                 "app__external_api_avatar_search_get",
@@ -55,10 +50,6 @@ impl ExternalApiRuntime {
             )
             .await?;
         let server_blocked = response.status != 200 && cloudflare_block(&response.data).is_some();
-        if response.status != 200 && !server_blocked {
-            self.telemetry
-                .record_avatar_search_failure(&provider_url, response.status);
-        }
         Ok(ExternalApiAvatarSearchResponse {
             status: response.status,
             data: response.data,

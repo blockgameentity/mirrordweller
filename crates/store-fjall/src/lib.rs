@@ -19,7 +19,7 @@ pub mod store;
 #[cfg(feature = "sqlite-migrator")]
 pub use legacy::{
     backup_sqlite_to_path, has_sqlite_table, is_sqlite_file, quick_check_sqlite,
-    read_sqlite_config_value, write_sqlite_configs, ImportReport, MigrationStatus, SqliteImporter,
+    read_sqlite_config_value, ImportReport, MigrationStatus, SqliteImporter,
     TableImportStats,
 };
 pub use partition::Partition;

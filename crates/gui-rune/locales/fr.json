@@ -3455,11 +3455,6 @@
                             "failed": "L'importation a échoué"
                         }
                     },
-                    "usage_data": {
-                        "header": "Données d’utilisation",
-                        "share": "Partager des données d’utilisation anonymes",
-                        "description": "Partager uniquement les informations anonymes nécessaires pour améliorer VRCX-0."
-                    },
                     "danger": {
                         "avatar_history": "Historique des avatars",
                         "delete": "Supprimer…"
@@ -3479,13 +3474,6 @@
                     "auto_cache_management": {
                         "header": "Gérer automatiquement le cache lors de la fermeture de VRChat",
                         "description": "Suppression automatique des anciennes versions du cache"
-                    },
-                    "improvement": {
-                        "header": "Aider à améliorer VRCX-0"
-                    },
-                    "anonymous_usage_telemetry": {
-                        "header": "Collecter des informations d'utilisation anonymes",
-                        "description": "Collecter uniquement les informations anonymes nécessaires pour aider à améliorer VRCX-0."
                     },
                     "save_instance_prints_to_file": {
                         "header": "Enregistrement des imprimés d'instance dans un fichier",

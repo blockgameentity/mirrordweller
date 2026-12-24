@@ -160,7 +160,6 @@ pub fn control(id: &str) -> Control {
         "advanced.storage.feed-history" => off("feedPersistenceDisabled"),
         "advanced.troubleshooting.udon-exception-logging" => on("udonExceptionLogging"),
         "advanced.troubleshooting.resource-load-logging" => on("logResourceLoad"),
-        "advanced.usage-data.share" => on("anonymousUsageTelemetry"),
         _ => Control::Custom,
     }
 }

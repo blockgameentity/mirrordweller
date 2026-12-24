@@ -55,8 +55,4 @@ impl DesktopRuntimeHostState {
     ) -> Result<vrcx_0_application::profile::CommunityThemeProjection> {
         Ok(self.desktop.community_theme.configure(input).await?)
     }
-
-    pub async fn report_community_theme_install(&self, theme_id: &str) -> bool {
-        self.desktop.community_theme.report_install(theme_id).await
-    }
 }

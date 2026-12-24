@@ -2,7 +2,6 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use vrcx_0_store_fjall::{backup_sqlite_to_path, quick_check_sqlite};
 
-use crate::config::{read_preserved_config, write_preserved_config};
 use crate::legacy_vrcx::{LegacyVrcxDiscovery, LegacyVrcxSource};
 use crate::Error;
 pub use vrcx_0_contracts::{LegacyMigrationPaths, LegacyMigrationProgress};
@@ -175,9 +174,7 @@ fn copy_legacy_vrcx_data(
     paths: &LegacyMigrationPaths,
     source: &LegacyVrcxSource,
 ) -> Result<(), Error> {
-    let preserved = read_preserved_config(&paths.db_file);
     copy_database_snapshot(&source.db_path, &paths.db_file, |_, _| {})?;
-    write_preserved_config(&paths.db_file, &preserved);
 
     if let Some(config_path) = source.config_path.as_ref() {
         copy_replace(config_path.clone(), paths.config_file.clone())?;
@@ -200,7 +197,6 @@ fn install_staged_legacy_vrcx_data(
     }
 
     let staged_database = staging_dir.join(STAGED_DATABASE_FILE);
-    write_preserved_config(&staged_database, &read_preserved_config(&paths.db_file));
     remove_sidecars(&paths.db_file)?;
     crate::profile_backup::replace_file_atomically(&staged_database, &paths.db_file)?;
     crate::profile_backup::sync_directory_durable(&paths.app_data)?;

@@ -121,23 +121,6 @@ impl CommunityThemeRemote for ExternalCommunityThemeRemote {
             protocol::parse_community_theme_stats(&body).map_err(protocol_error)
         })
     }
-
-    fn report_install<'a>(&'a self, theme_id: &'a str) -> CommunityThemeRemoteFuture<'a, bool> {
-        Box::pin(async move {
-            let input =
-                protocol::community_theme_install_report_input(theme_id).map_err(protocol_error)?;
-            let response = self
-                .web
-                .execute_external_api_limited(
-                    input,
-                    ExternalApiScope::CommunityTheme,
-                    protocol::COMMUNITY_THEME_REPORT_MAX_BYTES,
-                )
-                .await?;
-            Ok((200..300).contains(&response.status)
-                && response.data.len() <= protocol::COMMUNITY_THEME_REPORT_MAX_BYTES)
-        })
-    }
 }
 
 fn collect_catalog_manifests(

@@ -5,7 +5,6 @@ use vrcx_0_application::profile::{
     AppUpdateBuildInfo, AppUpdateRuntime, AppUpdateRuntimeDeps, BackgroundImageService,
     CommunityThemeService, ProfileConfigStore,
 };
-use vrcx_0_application::telemetry::{TelemetryRuntime, TelemetryRuntimeDeps};
 use vrcx_0_application_core::{BackendRuntimeStatusPublisher, UpdaterPort};
 use vrcx_0_composition::{Result, RuntimeHostState, RuntimeHostStateBuilder};
 use vrcx_0_contracts::InstanceRosterObserver;
@@ -108,23 +107,6 @@ pub(crate) fn build_desktop_runtime(
     updater_port: Arc<dyn UpdaterPort>,
 ) -> Arc<DesktopRuntimeBundle> {
     let context = builder.desktop_assembly();
-    let telemetry = TelemetryRuntime::new(TelemetryRuntimeDeps {
-        config: context.config_store(),
-        environment: Arc::new(vrcx_0_outbound_adapters::LocalTelemetryEnvironment::new(
-            Arc::clone(context.database()),
-            builder.paths().app_data.clone(),
-            Arc::new(|| {
-                vrcx_0_host_desktop::system_theme::current_system_theme_category()
-                    .unwrap_or_default()
-                    .to_string()
-            }),
-        )),
-        transport: Arc::new(vrcx_0_outbound_adapters::HttpTelemetryTransport::production()),
-        tasks: context.tasks().clone(),
-        auth_scope: context.auth_scope().clone(),
-        session: context.session().clone(),
-        app_version: build.app_version.clone(),
-    });
     let app_update = AppUpdateRuntime::new(AppUpdateRuntimeDeps {
         release_catalog: Arc::new(vrcx_0_outbound_adapters::GitHubReleaseCatalogAdapter::new(
             Arc::clone(builder.web_client()),
@@ -166,7 +148,6 @@ pub(crate) fn build_desktop_runtime(
         vr_overlay_runtime,
         desktop_widget,
         app_update,
-        telemetry,
         background_image,
         community_theme,
         integration_api: Arc::clone(&wiring.integration_api_input.runtime),

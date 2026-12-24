@@ -39,7 +39,7 @@ fn stage_label_matches_the_ipc_camel_case_name() {
 }
 
 #[test]
-fn sqlite_categories_use_stable_telemetry_labels() {
+fn sqlite_categories_use_stable_labels() {
     for (category, expected) in [
         (Some(SqliteErrorCategory::Malformed), "malformed"),
         (Some(SqliteErrorCategory::DiskFull), "disk_full"),

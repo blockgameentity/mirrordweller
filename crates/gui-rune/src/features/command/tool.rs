@@ -64,12 +64,6 @@ fn record(s: &State, key: &'static str) {
             }
         },
     );
-    s.backend.send("app__telemetry_record_events", move |host| async move {
-        let event = serde_json::from_value(serde_json::json!({ "type": "toolOpen", "tool": key }))
-            .map_err(|error| error.to_string())?;
-        host.record_telemetry_events(vec![event]);
-        Ok::<_, String>(())
-    });
 }
 
 fn folder(s: &State, method: &'static str, done: &'static str, failed: &'static str) {

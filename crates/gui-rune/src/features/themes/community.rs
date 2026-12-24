@@ -48,20 +48,8 @@ fn said(s: &mut State, key: &str) {
 pub fn install(s: &mut State, id: &str) {
     let theme_id = id.to_owned();
     background::stop_for_community(s);
-    configure(s, Input::Install { theme_id: theme_id.clone() }, move |s, _tx| {
+    configure(s, Input::Install { theme_id }, |s, _tx| {
         said(s, "view.community_themes.toast.theme_enabled");
-        s.backend.call(
-            "app__community_theme_install_report",
-            move |host| async move {
-                let reported = host.report_community_theme_install(&theme_id).await;
-                Ok::<_, String>((theme_id, reported))
-            },
-            |s, result, _tx| {
-                if let Ok((id, true)) = result {
-                    *s.features.themes.downloads.entry(id).or_default() += 1;
-                }
-            },
-        );
     });
 }
 

@@ -3448,11 +3448,6 @@
                             "failed": "補完を完了できませんでした"
                         }
                     },
-                    "usage_data": {
-                        "header": "使用状況データ",
-                        "share": "匿名の使用状況データを共有",
-                        "description": "VRCX-0 の改善に必要な匿名情報のみを共有します。"
-                    },
                     "danger": {
                         "avatar_history": "アバター履歴",
                         "delete": "削除"
@@ -3472,13 +3467,6 @@
                     "auto_cache_management": {
                         "header": "キャッシュの自動管理",
                         "description": "VRChat の終了時に、旧バージョンのキャッシュを自動で削除する"
-                    },
-                    "improvement": {
-                        "header": "VRCX-0 の品質向上に協力"
-                    },
-                    "anonymous_usage_telemetry": {
-                        "header": "品質向上のための匿名データ送信",
-                        "description": "VRCX-0 の改善に役立てるため、必要最小限の匿名データを送信します。"
                     },
                     "save_instance_prints_to_file": {
                         "header": "インスタンス内にあるプリントを、ローカルファイルに保存",

@@ -3448,11 +3448,6 @@
                             "failed": "補錄未能完成"
                         }
                     },
-                    "usage_data": {
-                        "header": "使用資料",
-                        "share": "分享匿名使用資料",
-                        "description": "僅分享有助於改善 VRCX-0 所需的匿名資訊。"
-                    },
                     "danger": {
                         "avatar_history": "角色歷史紀錄",
                         "delete": "刪除"
@@ -3472,13 +3467,6 @@
                     "auto_cache_management": {
                         "header": "關閉 VRChat 時自動管理快取",
                         "description": "自動從快取中刪除舊版本"
-                    },
-                    "improvement": {
-                        "header": "協助改進 VRCX-0"
-                    },
-                    "anonymous_usage_telemetry": {
-                        "header": "收集匿名使用資訊",
-                        "description": "僅收集用於改進 VRCX-0 所必需的匿名資訊。"
                     },
                     "save_instance_prints_to_file": {
                         "header": "將房間拍立得儲存至檔案",

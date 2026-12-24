@@ -1,7 +1,7 @@
 use super::*;
 
 /// Manifest entries, part 4b.
-pub(crate) static PART: [Entry; 22] = [
+pub(crate) static PART: [Entry; 21] = [
 Entry {
         id: "integrations.api.enabled",
         tab: "integrations",
@@ -171,6 +171,20 @@ Entry {
     },
     
 Entry {
+        id: "advanced.storage.purge-avatar-history",
+        tab: "advanced",
+        card_id: "advanced.storage",
+        label_key: "view.settings.advanced.advanced_ui.danger.avatar_history",
+        description_key: Some("view.settings.advanced_groups.danger.cannot_be_undone"),
+        depends_on: None,
+        requires_restart: false,
+        pref_key: None,
+        platforms: &[],
+        requires: None,
+        platform_label_keys: &[],
+    },
+    
+Entry {
         id: "advanced.troubleshooting.udon-exception-logging",
         tab: "advanced",
         card_id: "advanced.troubleshooting",
@@ -274,34 +288,6 @@ Entry {
         card_id: "advanced.import-recovery",
         label_key: "view.settings.advanced.advanced_ui.import_recovery.game_log.label",
         description_key: Some("view.settings.advanced.advanced_ui.import_recovery.game_log.description"),
-        depends_on: None,
-        requires_restart: false,
-        pref_key: None,
-        platforms: &[],
-        requires: None,
-        platform_label_keys: &[],
-    },
-    
-Entry {
-        id: "advanced.usage-data.share",
-        tab: "advanced",
-        card_id: "advanced.usage-data",
-        label_key: "view.settings.advanced.advanced_ui.usage_data.share",
-        description_key: Some("view.settings.advanced.advanced_ui.usage_data.description"),
-        depends_on: None,
-        requires_restart: false,
-        pref_key: Some("anonymousUsageTelemetry"),
-        platforms: &[],
-        requires: None,
-        platform_label_keys: &[],
-    },
-    
-Entry {
-        id: "advanced.usage-data.purge-avatar-history",
-        tab: "advanced",
-        card_id: "advanced.usage-data",
-        label_key: "view.settings.advanced.advanced_ui.danger.avatar_history",
-        description_key: Some("view.settings.advanced_groups.danger.cannot_be_undone"),
         depends_on: None,
         requires_restart: false,
         pref_key: None,

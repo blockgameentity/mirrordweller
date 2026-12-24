@@ -3448,11 +3448,6 @@
                             "failed": "补录未能完成"
                         }
                     },
-                    "usage_data": {
-                        "header": "使用数据",
-                        "share": "共享匿名使用数据",
-                        "description": "仅共享改进 VRCX-0 所需的匿名信息。"
-                    },
                     "danger": {
                         "avatar_history": "模型历史记录",
                         "delete": "删除"
@@ -3472,13 +3467,6 @@
                     "auto_cache_management": {
                         "header": "缓存自动清理",
                         "description": "退出游戏时自动从缓存中删除过期数据"
-                    },
-                    "improvement": {
-                        "header": "帮助改进 VRCX-0"
-                    },
-                    "anonymous_usage_telemetry": {
-                        "header": "启用诊断数据收集（匿名）",
-                        "description": "仅收集用于改进 VRCX-0 所必需的匿名信息（如应用性能）。"
                     },
                     "save_instance_prints_to_file": {
                         "header": "“拍立得”照片保存选项",

@@ -88,7 +88,6 @@ pub fn start_services(backend: &Backend) {
         return;
     };
     let _entered = tasks.enter();
-    host.start_telemetry_runtime();
     host.start_data_services();
     host.start_game_services();
     host.start_desktop_services();

@@ -21,7 +21,8 @@ pub use journal::{
 };
 pub use lifecycle::{
     cleanup_interrupted_data_dir_migration, complete_data_dir_migration, dismiss_data_dir_cleanup,
-    inspect_data_dir_migration_target, record_data_dir_migration_database_open_failure,
+    ensure_migrated_database_present, inspect_data_dir_migration_target,
+    record_data_dir_migration_database_open_failure,
 };
 pub use types::{
     DataDirCleanupPending, DataDirCleanupReport, DataDirMigrationFinalizeOutcome,

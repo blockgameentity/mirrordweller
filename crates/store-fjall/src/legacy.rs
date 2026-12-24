@@ -1362,27 +1362,3 @@ pub fn backup_sqlite_to_path(
     }
     result
 }
-
-/// Writes `configs` key-value pairs into a SQLite database file (used only when
-/// preserving telemetry identifiers across legacy VRCX SQLite import staging).
-pub fn write_sqlite_configs(
-    sqlite_path: &Path,
-    entries: &[(String, String)],
-    replace: bool,
-) -> Result<()> {
-    if entries.is_empty() {
-        return Ok(());
-    }
-    let conn = Connection::open(sqlite_path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
-    let verb = if replace {
-        "INSERT OR REPLACE"
-    } else {
-        "INSERT OR IGNORE"
-    };
-    let sql = format!("{verb} INTO configs (key, value) VALUES (?1, ?2)");
-    for (key, value) in entries {
-        conn.execute(&sql, [key, value])
-            .map_err(|e| StoreError::Sqlite(e.to_string()))?;
-    }
-    Ok(())
-}

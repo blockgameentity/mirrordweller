@@ -3478,11 +3478,6 @@
                             "failed": "Import se nepodařilo dokončit"
                         }
                     },
-                    "usage_data": {
-                        "header": "Údaje o používání",
-                        "share": "Sdílet anonymní údaje o používání",
-                        "description": "Sdílet pouze anonymní informace potřebné ke zlepšování VRCX-0."
-                    },
                     "danger": {
                         "avatar_history": "Historie avatarů",
                         "delete": "Odstranit"
@@ -3502,13 +3497,6 @@
                     "auto_cache_management": {
                         "header": "Automatically Manage Cache When Closing VRChat",
                         "description": "Auto delete old versions from cache"
-                    },
-                    "improvement": {
-                        "header": "Pomozte zlepšit VRCX-0"
-                    },
-                    "anonymous_usage_telemetry": {
-                        "header": "Shromažďovat anonymní informace o používání",
-                        "description": "Shromažďuje pouze nezbytné anonymní informace, které pomáhají zlepšovat VRCX-0."
                     },
                     "save_instance_prints_to_file": {
                         "header": "Save Instance Prints To File",

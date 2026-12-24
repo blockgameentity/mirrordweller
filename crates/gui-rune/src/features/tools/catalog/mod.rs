@@ -110,12 +110,6 @@ fn record(s: &mut State, key: &'static str) {
     catalog.recent = groups::opened(&catalog.recent, key);
     let json = serde_json::to_string(&catalog.recent).unwrap_or_default();
     common::write_config(s, toolscatalog::RECENT_TOOLS_CONFIG_KEY, json);
-    s.backend.send("app__telemetry_record_events", move |host| async move {
-        let event = serde_json::from_value(serde_json::json!({ "type": "toolOpen", "tool": key }))
-            .map_err(|error| error.to_string())?;
-        host.record_telemetry_events(vec![event]);
-        Ok::<_, String>(())
-    });
 }
 
 /// Opens the tool `key`, wherever it lives.

@@ -27,7 +27,6 @@ pub mod shortcut_recorder;
 pub mod sidebar_native;
 pub mod sidebar_window;
 pub mod system_fonts;
-pub mod system_theme;
 pub mod system_usage;
 pub mod taskbar_overlay;
 pub mod tts;

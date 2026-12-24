@@ -7290,7 +7290,6 @@ dependencies = [
  "moka",
  "serde",
  "serde_json",
- "sys-locale",
  "tokio",
  "tracing",
  "url",

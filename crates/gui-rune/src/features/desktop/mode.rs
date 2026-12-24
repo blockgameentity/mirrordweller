@@ -179,16 +179,7 @@ pub fn quit(s: &mut State, _tx: &mut Tx) {
         return;
     };
     let _entered = tasks.enter();
-    host.stop_for_application_exit("application-exit", || {
-        tasks.block_on(async {
-            let flush = async {
-                host.shutdown_telemetry_flush().await;
-            };
-            if tokio::time::timeout(Duration::from_secs(5), flush).await.is_err() {
-                tracing::warn!("gave up flushing before exit");
-            }
-        });
-    });
+    host.stop_for_application_exit("application-exit");
     let _ = host.storage_flush();
 }
 

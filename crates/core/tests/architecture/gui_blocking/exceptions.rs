@@ -61,11 +61,6 @@ pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "Only runs inside a `Backend::blocking` or `spawn_blocking` closure.",
     ),
     (
-        "features/login/transfer.rs",
-        "stop_services",
-        "Only runs inside a `Backend::blocking` or `spawn_blocking` closure.",
-    ),
-    (
         "features/maintenance/about.rs",
         "read_manifest",
         "Only runs inside a `Backend::blocking` or `spawn_blocking` closure.",

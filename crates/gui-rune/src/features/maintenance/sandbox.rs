@@ -109,7 +109,7 @@ pub(super) fn open(
 /// Ends the host as quitting does, so the next one can open the profile.
 pub(super) fn close(host: DesktopRuntimeHostState, runtime: &tokio::runtime::Runtime) {
     let _entered = runtime.enter();
-    host.stop_for_application_exit("test", || {});
+    host.stop_for_application_exit("test");
     let _ = host.storage_flush();
     host.release_profile_lock();
 }

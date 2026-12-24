@@ -3385,11 +3385,6 @@
                             "failed": "보충을 완료하지 못했습니다"
                         }
                     },
-                    "usage_data": {
-                        "header": "사용 데이터",
-                        "share": "익명 사용 데이터 공유",
-                        "description": "VRCX-0 개선에 필요한 익명 정보만 공유합니다."
-                    },
                     "danger": {
                         "avatar_history": "아바타 기록",
                         "delete": "삭제"
@@ -3409,13 +3404,6 @@
                     "auto_cache_management": {
                         "header": "VRChat을 종료할 때 캐시 관리",
                         "description": "VRChat을 종료할 때 오래된 캐시 데이터를 자동으로 정리합니다."
-                    },
-                    "improvement": {
-                        "header": "VRCX-0 개선에 참여"
-                    },
-                    "anonymous_usage_telemetry": {
-                        "header": "익명 사용 정보 수집",
-                        "description": "VRCX-0 개선에 필요한 익명 정보만 수집합니다."
                     },
                     "save_instance_prints_to_file": {
                         "header": "인스턴스 프린트를 파일에 저장",

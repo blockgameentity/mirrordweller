@@ -396,10 +396,7 @@ fn external_url_allowed(url: &Url, scope: ExternalApiScope, policy: &ExternalApi
         ExternalApiScope::CommunityTheme => {
             (origin == COMMUNITY_THEME_CATALOG_ORIGIN
                 && url.path().starts_with(COMMUNITY_THEME_CATALOG_PATH_PREFIX))
-                || (origin == COMMUNITY_THEME_STATS_ORIGIN
-                    && (url.path() == "/v1/themes/stats"
-                        || (url.path().starts_with("/v1/themes/")
-                            && url.path().ends_with("/install"))))
+                || (origin == COMMUNITY_THEME_STATS_ORIGIN && url.path() == "/v1/themes/stats")
         }
     }
 }

@@ -70,7 +70,7 @@ nix run github:blockgameentity/mirrordweller
 
 ## 隐私
 
-为了改进软件，Mirrordweller 会收集匿名使用信息，只包括随机生成的安装 ID 和必要信息，敏感内容在发送前都会脱敏。数据发送到 VRCX-0 项目的服务器（`stats.vrcx-0.dev`），而不是 Mirrordweller。此功能默认开启，可在 **设置 → 高级 → 启用诊断数据收集（匿名）** 中关闭。关闭后，每次更新仍会发送一条基础记录，用于统计活跃安装数；如果无法接受，建议不要使用本软件。
+Mirrordweller 不收集任何使用信息。没有统计分析、安装 ID 或崩溃上报，错误只会写入你电脑上的日志文件。
 
 ## 反馈与交流
 

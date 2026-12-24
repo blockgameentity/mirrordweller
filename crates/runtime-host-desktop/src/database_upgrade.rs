@@ -1,19 +1,13 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use vrcx_0_application::profile::{
     DatabaseUpgradePreflight, DatabaseUpgradePreflightStatus, DatabaseUpgradeProgress,
-    DatabaseUpgradeRunResult, DatabaseUpgradeRunStatus, DatabaseUpgradeRuntime,
+    DatabaseUpgradeRunResult, DatabaseUpgradeRuntime,
 };
-use vrcx_0_application::telemetry::TelemetryRuntime;
-use vrcx_0_application_core::ConfigStore;
 use vrcx_0_contracts::{LegacyMigrationPaths, LegacyVrcxSource};
 
 use crate::{Error, Result};
-
-const ANONYMOUS_USAGE_TELEMETRY_CONFIG_KEY: &str = "anonymousUsageTelemetry";
-const FAILURE_TELEMETRY_FLUSH_TIMEOUT: Duration = Duration::from_secs(1);
 
 pub trait DatabaseUpgradeLifecycle: Send + Sync {
     fn stop_runtime_services(&self);
@@ -23,22 +17,13 @@ pub trait DatabaseUpgradeLifecycle: Send + Sync {
 #[derive(Clone)]
 pub struct DesktopDatabaseUpgradeRuntime {
     runtime: DatabaseUpgradeRuntime,
-    config: Arc<dyn ConfigStore>,
-    telemetry: TelemetryRuntime,
     failure_log_path: PathBuf,
 }
 
 impl DesktopDatabaseUpgradeRuntime {
-    pub fn new(
-        runtime: DatabaseUpgradeRuntime,
-        config: Arc<dyn ConfigStore>,
-        telemetry: TelemetryRuntime,
-        failure_log_path: PathBuf,
-    ) -> Self {
+    pub fn new(runtime: DatabaseUpgradeRuntime, failure_log_path: PathBuf) -> Self {
         Self {
             runtime,
-            config,
-            telemetry,
             failure_log_path,
         }
     }
@@ -66,24 +51,20 @@ impl DesktopDatabaseUpgradeRuntime {
                         .unwrap_or("previous database upgrade did not finish"),
                 );
             }
-            self.flush_failure_telemetry().await;
         }
         Ok(preflight)
     }
 
     pub async fn run(&self) -> Result<DatabaseUpgradeRunResult> {
         let runtime = self.runtime.clone();
-        let result = tokio::task::spawn_blocking(move || runtime.run())
+        tokio::task::spawn_blocking(move || runtime.run())
             .await
             .map_err(|error| {
                 vrcx_0_application_core::Error::Custom(format!(
                     "database upgrade task failed: {error}"
                 ))
-            })?;
-        if result.status == DatabaseUpgradeRunStatus::Failed {
-            self.flush_failure_telemetry().await;
-        }
-        Ok(result)
+                .into()
+            })
     }
 
     pub fn progress(&self) -> DatabaseUpgradeProgress {
@@ -92,17 +73,14 @@ impl DesktopDatabaseUpgradeRuntime {
 
     pub async fn retry(&self) -> Result<DatabaseUpgradeRunResult> {
         let runtime = self.runtime.clone();
-        let result = tokio::task::spawn_blocking(move || runtime.retry())
+        tokio::task::spawn_blocking(move || runtime.retry())
             .await
             .map_err(|error| {
                 vrcx_0_application_core::Error::Custom(format!(
                     "database upgrade retry task failed: {error}"
                 ))
-            })??;
-        if result.status == DatabaseUpgradeRunStatus::Failed {
-            self.flush_failure_telemetry().await;
-        }
-        Ok(result)
+            })?
+            .map_err(Error::from)
     }
 
     pub async fn prepare_legacy_migration(
@@ -122,7 +100,6 @@ impl DesktopDatabaseUpgradeRuntime {
                 .map_err(Error::from);
         if let Err(error) = &result {
             tracing::error!(error = %error, "legacy VRCX snapshot preparation failed");
-            self.flush_failure_telemetry().await;
         }
         result
     }
@@ -135,10 +112,6 @@ impl DesktopDatabaseUpgradeRuntime {
         &self,
         lifecycle: Arc<dyn DatabaseUpgradeLifecycle>,
     ) -> Result<String> {
-        let anonymous_usage_telemetry = self
-            .config
-            .get_bool(ANONYMOUS_USAGE_TELEMETRY_CONFIG_KEY, true)
-            .unwrap_or(true);
         lifecycle.stop_runtime_services();
         let runtime = self.runtime.clone();
         let recovery_result = tokio::task::spawn_blocking(move || runtime.start_fresh_database())
@@ -148,18 +121,8 @@ impl DesktopDatabaseUpgradeRuntime {
                     "database fresh-start task failed: {error}"
                 ))
             })?;
-        let config = self.config.clone();
-        let result = finalize_start_fresh(
-            recovery_result.map_err(Error::from),
-            anonymous_usage_telemetry,
-            move || {
-                config
-                    .set_bool(ANONYMOUS_USAGE_TELEMETRY_CONFIG_KEY, false)
-                    .map_err(Error::from)
-            },
-            move || lifecycle.request_restart(),
-        );
-        match result {
+        lifecycle.request_restart();
+        match recovery_result.map_err(Error::from) {
             Ok(recovery_dir) => {
                 tracing::info!(
                     recovery_dir = %recovery_dir.display(),
@@ -173,36 +136,6 @@ impl DesktopDatabaseUpgradeRuntime {
             }
         }
     }
-
-    async fn flush_failure_telemetry(&self) {
-        if tokio::time::timeout(
-            FAILURE_TELEMETRY_FLUSH_TIMEOUT,
-            self.telemetry.flush_pending_rust_errors(),
-        )
-        .await
-        .is_err()
-        {
-            tracing::debug!("database upgrade failure telemetry flush timed out");
-        }
-    }
-}
-
-fn finalize_start_fresh<T>(
-    result: Result<T>,
-    anonymous_usage_telemetry: bool,
-    preserve_disabled_telemetry: impl FnOnce() -> Result<()>,
-    request_restart: impl FnOnce(),
-) -> Result<T> {
-    if result.is_ok() && !anonymous_usage_telemetry {
-        if let Err(error) = preserve_disabled_telemetry() {
-            tracing::error!(
-                error = %error,
-                "failed to preserve the disabled telemetry preference in the fresh database"
-            );
-        }
-    }
-    request_restart();
-    result
 }
 
 fn database_upgrade_failure_token(value: Option<&str>, fallback: &str) -> String {
@@ -237,9 +170,7 @@ fn log_interrupted_database_upgrade(
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    use super::{database_upgrade_failure_token, finalize_start_fresh};
+    use super::database_upgrade_failure_token;
 
     #[test]
     fn failure_tokens_preserve_the_existing_diagnostic_sanitization() {
@@ -255,36 +186,5 @@ mod tests {
             database_upgrade_failure_token(Some(&"a".repeat(80)), "fallback").len(),
             64
         );
-    }
-
-    #[test]
-    fn fresh_database_completion_preserves_disabled_telemetry_and_always_restarts() {
-        for (succeeds, telemetry_enabled, expected_preserves) in
-            [(true, false, 1), (true, true, 0), (false, false, 0)]
-        {
-            let preserves = AtomicUsize::new(0);
-            let restarts = AtomicUsize::new(0);
-            let result = if succeeds {
-                Ok("recovery")
-            } else {
-                Err(vrcx_0_application_core::Error::Custom("failed".into()).into())
-            };
-
-            let result = finalize_start_fresh(
-                result,
-                telemetry_enabled,
-                || {
-                    preserves.fetch_add(1, Ordering::SeqCst);
-                    Ok(())
-                },
-                || {
-                    restarts.fetch_add(1, Ordering::SeqCst);
-                },
-            );
-
-            assert_eq!(result.is_ok(), succeeds);
-            assert_eq!(preserves.load(Ordering::SeqCst), expected_preserves);
-            assert_eq!(restarts.load(Ordering::SeqCst), 1);
-        }
     }
 }

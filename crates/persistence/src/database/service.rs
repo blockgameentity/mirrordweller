@@ -277,22 +277,3 @@ fn open_and_migrate_store(db_path: &Path, fjall_path: &Path) -> Result<Arc<Fjall
     }
     Ok(store)
 }
-
-/// Computes total regular file bytes inside `dir` recursively.
-pub(crate) fn directory_size_bytes(dir: &Path) -> u64 {
-    let mut total = 0u64;
-    let Ok(entries) = fs::read_dir(dir) else {
-        return 0;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if let Ok(meta) = fs::metadata(&path) {
-            if meta.is_dir() {
-                total = total.saturating_add(directory_size_bytes(&path));
-            } else if meta.is_file() {
-                total = total.saturating_add(meta.len());
-            }
-        }
-    }
-    total
-}

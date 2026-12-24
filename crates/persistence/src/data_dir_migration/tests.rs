@@ -7,6 +7,8 @@ use super::*;
 use crate::profile_backup::hash_file_with_progress;
 use crate::{DatabaseService, FrozenDatabase, Result};
 
+mod migrated_database;
+
 struct TestDir {
     path: PathBuf,
 }

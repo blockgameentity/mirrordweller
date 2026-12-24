@@ -121,19 +121,6 @@ impl CommunityThemeService {
         self.inner.remote.load_stats().await
     }
 
-    pub async fn report_install(&self, theme_id: &str) -> bool {
-        if !protocol::is_community_theme_id(theme_id) {
-            return false;
-        }
-        match self.inner.remote.report_install(theme_id).await {
-            Ok(reported) => reported,
-            Err(error) => {
-                tracing::debug!(theme_id, error = %error, "failed to report community theme install");
-                false
-            }
-        }
-    }
-
     pub async fn configure(
         &self,
         input: CommunityThemeConfigureInput,

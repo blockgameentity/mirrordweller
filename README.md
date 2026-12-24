@@ -89,14 +89,8 @@ nix run github:blockgameentity/mirrordweller
 
 ## Privacy
 
-To help improve the app, Mirrordweller collects anonymous usage information: a
-random install ID and only the information it needs. Sensitive data is removed
-before anything is sent. It goes to the VRCX-0 project's server
-(`stats.vrcx-0.dev`), not to Mirrordweller. It's on by default; turn it off under
-**Settings → Advanced → Collect Anonymous Usage Information**. Even when it's
-off, Mirrordweller still sends one basic record after each update, so active
-installs can be counted. If you're not comfortable with that, this software may
-not be the right fit for you.
+Mirrordweller doesn't collect usage data. There are no analytics, install IDs or
+crash reports: errors are only written to a log file on your computer.
 
 ## Feedback
 

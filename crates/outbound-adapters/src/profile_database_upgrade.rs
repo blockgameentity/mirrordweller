@@ -552,7 +552,7 @@ fn recover_failed_upgrade(
 ) -> DatabaseUpgradeRunResult {
     let operation = failure.operation.clone();
     let sqlite_category = sqlite_category_label(&failure.error);
-    let telemetry_reason = failure.error.to_string();
+    let failure_reason = failure.error.to_string();
     let active_upgrade = failure
         .upgrade_started
         .then(|| db.get_failed_upgrade().ok().flatten())
@@ -562,11 +562,11 @@ fn recover_failed_upgrade(
         .and_then(|status| status.app_version.as_deref())
         .filter(|version| !version.is_empty())
         .unwrap_or(env!("CARGO_PKG_VERSION"));
-    let telemetry_from_version = active_upgrade
+    let started_from_version = active_upgrade
         .as_ref()
         .map(|status| status.from_version)
         .unwrap_or(failure.from_version);
-    let telemetry_to_version = active_upgrade
+    let started_to_version = active_upgrade
         .as_ref()
         .map(|status| status.to_version)
         .unwrap_or(VRCX0_SCHEMA_VERSION);
@@ -574,12 +574,12 @@ fn recover_failed_upgrade(
         failure.stage,
         &operation,
         sqlite_category,
-        telemetry_from_version,
-        telemetry_to_version,
+        started_from_version,
+        started_to_version,
         started_app_version,
-        &telemetry_reason,
+        &failure_reason,
     );
-    let mut error = telemetry_reason.clone();
+    let mut error = failure_reason.clone();
     if failure.upgrade_started {
         if let Err(recovery_error) = db.fail_upgrade(error.clone()) {
             error = format!(

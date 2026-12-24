@@ -9,18 +9,8 @@ use vrcx_0_runtime_host_desktop::{LegacyMigrationLifecycle, LegacyMigrationReque
 use super::auto;
 use super::settings::{Migration, Restore};
 use crate::backend::events::Event;
-use crate::backend::Host;
 use crate::i18n;
 use crate::state::State;
-
-fn stop_services(host: &Arc<Host>, tasks: &tokio::runtime::Handle) {
-    let flushing = Arc::clone(host);
-    host.stop_for_application_exit("application-exit", || {
-        tasks.block_on(async move {
-            flushing.shutdown_telemetry_flush().await;
-        });
-    });
-}
 
 /// Stops the services, starts a fresh copy of the app and quits this one.
 pub fn restart(s: &mut State, tx: &mut Tx) {
@@ -34,9 +24,8 @@ pub fn restart_after_task(s: &mut State, _tx: &mut Tx) {
     s.backend.call(
         "app_restart_application",
         |host| async move {
-            let tasks = tokio::runtime::Handle::current();
             tokio::task::spawn_blocking(move || {
-                stop_services(&host, &tasks);
+                host.stop_for_application_exit("application-exit");
                 host.release_profile_lock();
                 crate::features::desktop::spawn_replacement()?;
                 Ok::<_, std::io::Error>(())

@@ -11,10 +11,6 @@ use vrcx_0_composition::{BackendRuntimeCombinedSnapshot, BackendRuntimeStatusSna
 use super::{DesktopRuntimeHostState, RuntimeJobRecordInput};
 
 impl DesktopRuntimeHostState {
-    pub fn start_telemetry_runtime(&self) {
-        self.desktop.telemetry.start();
-    }
-
     pub fn start_game_services(&self) {
         self.extension.start_game_services(&self.runtime);
     }
@@ -180,10 +176,9 @@ impl DesktopRuntimeHostState {
         self.runtime.launched_from_autostart()
     }
 
-    pub fn stop_for_application_exit(&self, reason: &str, flush_telemetry: impl FnOnce()) {
+    pub fn stop_for_application_exit(&self, reason: &str) {
         self.desktop.desktop_widget.shutdown();
         self.runtime.stop_backend_runtime(reason);
-        flush_telemetry();
         self.runtime.desktop_assembly().tasks().stop_all();
     }
 

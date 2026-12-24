@@ -33,7 +33,6 @@ use vrcx_0_application::profile::{
 };
 use vrcx_0_application::remote::{VrchatRemoteFacade, WorldRemoteRuntime};
 use vrcx_0_application::social::CurrentUserMutationRuntime;
-use vrcx_0_application::telemetry::TelemetryRuntime;
 use vrcx_0_application_core::{
     BackendRuntimeMode, BackendRuntimePhase, BackendRuntimeStatusPublisher,
     BackendRuntimeTelemetryKind, ConfigStore, GameProcessEvent, GameProcessEventSink,
@@ -71,7 +70,6 @@ mod lifecycle;
 mod notifications;
 mod registry_backup;
 mod social_ops;
-mod telemetry;
 
 use background_ticks::{
     background_capability_session, run_background_discord_tick, run_background_presence_tick,
@@ -164,7 +162,6 @@ pub struct DesktopRuntimeBundle {
     pub vr_overlay_runtime: Arc<DesktopVrOverlayRuntime>,
     pub desktop_widget: Arc<crate::desktop_widget::DesktopWidget>,
     pub app_update: AppUpdateRuntime,
-    pub telemetry: TelemetryRuntime,
     pub background_image: BackgroundImageService,
     pub community_theme: CommunityThemeService,
     pub integration_api: Arc<DesktopIntegrationApiRuntime>,
@@ -293,11 +290,7 @@ impl DesktopRuntimeHostState {
             assembly::build_runtime_composition(&builder, &wiring, Arc::clone(&extension));
         let runtime = builder.finish(composition)?;
         assembly::bind_realtime_runtime(&runtime, &wiring);
-        let remote = assembly::remote::build_remote_runtimes(
-            &runtime,
-            &desktop.host_file_access,
-            &desktop.telemetry,
-        );
+        let remote = assembly::remote::build_remote_runtimes(&runtime, &desktop.host_file_access);
         let local = assembly::local::build_local_runtimes(
             &runtime,
             &game,

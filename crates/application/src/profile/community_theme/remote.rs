@@ -16,7 +16,6 @@ pub trait CommunityThemeRemote: Send + Sync {
     ) -> CommunityThemeRemoteFuture<'a, CommunityThemeManifest>;
     fn load_css<'a>(&'a self, theme_id: &'a str) -> CommunityThemeRemoteFuture<'a, String>;
     fn load_stats(&self) -> CommunityThemeRemoteFuture<'_, CommunityThemeStatsById>;
-    fn report_install<'a>(&'a self, theme_id: &'a str) -> CommunityThemeRemoteFuture<'a, bool>;
 }
 
 pub(super) fn protocol_error(error: protocol::CommunityThemeProtocolError) -> Error {

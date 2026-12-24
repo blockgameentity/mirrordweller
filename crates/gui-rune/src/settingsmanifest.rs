@@ -42,7 +42,7 @@ pub struct Entry {
 }
 
 /// `SETTINGS_MANIFEST_CARDS`.
-pub static CARDS: [Card; 42] = [
+pub static CARDS: [Card; 41] = [
     Card { id: "system.startup", tab: "system", title_key: "view.settings.general.application.startup_header" },
     Card { id: "system.window", tab: "system", title_key: "view.settings.general.application.window_header" },
     Card { id: "system.vrchat", tab: "system", title_key: "view.settings.advanced.advanced_ui.behavior.header" },
@@ -84,7 +84,6 @@ pub static CARDS: [Card; 42] = [
     Card { id: "advanced.storage", tab: "advanced", title_key: "view.settings.advanced.advanced_ui.storage.header" },
     Card { id: "advanced.troubleshooting", tab: "advanced", title_key: "view.settings.advanced.advanced_ui.troubleshooting.header" },
     Card { id: "advanced.import-recovery", tab: "advanced", title_key: "view.settings.advanced.advanced_ui.import_recovery.header" },
-    Card { id: "advanced.usage-data", tab: "advanced", title_key: "view.settings.advanced.advanced_ui.usage_data.header" },
 ];
 
 /// `SETTINGS_MANIFEST`: every setting, in card then declaration order.

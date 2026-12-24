@@ -35,24 +35,18 @@ use vrcx_0_application_realtime::{
     FriendProjectionSink, RealtimeCurrentUserSnapshotSink, RealtimeHostRuntime,
     RealtimeHostRuntimeDeps, RealtimeSessionContext,
 };
-use vrcx_0_persistence::data_dir_migration::{
-    cleanup_interrupted_data_dir_migration, complete_data_dir_migration,
-    finalize_data_dir_migration, read_pending_data_dir_migration,
-    record_data_dir_migration_database_open_failure, DataDirMigrationFinalizeOutcome,
-    DataDirMigrationJournalPhase, PendingDataDirMigration,
-};
-use vrcx_0_persistence::legacy_migration::{
-    consume_pending_legacy_migration, LegacyMigrationPaths,
-};
+use vrcx_0_persistence::data_dir_migration::complete_data_dir_migration;
 use vrcx_0_persistence::legacy_vrcx::{LegacyVrcxMigrationStatus, LegacyVrcxSource};
-use vrcx_0_persistence::profile_backup::{
-    cleanup_profile_backup_artifacts, consume_pending_profile_restore, ProfileRestoreFailureCode,
-};
 use vrcx_0_persistence::storage::StorageService;
 use vrcx_0_persistence::DatabaseService;
 use vrcx_0_platform::app_paths::{
-    app_data_paths_match, commit_app_data_dir_pointer, AppDataDirResolution, AppDataDirSource,
-    AppPaths,
+    app_data_paths_match, commit_app_data_dir_pointer, AppDataDirResolution, AppPaths,
+};
+
+mod profile_startup;
+use profile_startup::{
+    open_startup_profile, prepare_data_dir_migration_startup,
+    rollback_failed_data_dir_migration_startup, OpenedProfile,
 };
 
 #[cfg(test)]
@@ -149,122 +143,6 @@ fn prepare_secrets_at_rest(
     vrcx_0_application::profile::run_secret_startup(&mut startup);
 }
 
-struct PreparedDataDirMigration {
-    journal: PendingDataDirMigration,
-    outcome: DataDirMigrationFinalizeOutcome,
-}
-
-struct OpenedProfile {
-    storage: Arc<StorageService>,
-    db: Arc<DatabaseService>,
-    legacy_vrcx_source: Option<LegacyVrcxSource>,
-    legacy_vrcx_migration_status: LegacyVrcxMigrationStatus,
-}
-
-fn set_active_data_dir(resolution: &mut AppDataDirResolution, path: PathBuf) {
-    resolution.current_dir = path.clone();
-    if app_data_paths_match(&path, &resolution.default_dir) {
-        resolution.persisted_dir = None;
-        resolution.source = AppDataDirSource::Default;
-    } else {
-        resolution.persisted_dir = Some(path);
-        resolution.source = AppDataDirSource::Persisted;
-    }
-}
-
-fn prepare_data_dir_migration_startup(
-    resolution: &mut AppDataDirResolution,
-) -> Result<Option<PreparedDataDirMigration>> {
-    if resolution.source == AppDataDirSource::Cli {
-        return Ok(None);
-    }
-    let Some(journal) = read_pending_data_dir_migration(&resolution.default_dir)? else {
-        return Ok(None);
-    };
-    match journal.phase {
-        DataDirMigrationJournalPhase::Copying => {
-            if !app_data_paths_match(&resolution.current_dir, Path::new(&journal.source_dir)) {
-                return Err(vrcx_0_application_core::Error::Custom(format!(
-                    "Interrupted data directory migration does not match the active directory: {}",
-                    resolution.current_dir.display()
-                ))
-                .into());
-            }
-            cleanup_interrupted_data_dir_migration(&resolution.default_dir, &journal)?;
-            Ok(None)
-        }
-        DataDirMigrationJournalPhase::Switched => {
-            let source_dir = PathBuf::from(&journal.source_dir);
-            let target_dir = PathBuf::from(&journal.target_dir).canonicalize()?;
-            if app_data_paths_match(&resolution.current_dir, &source_dir) {
-                commit_app_data_dir_pointer(&resolution.default_dir, &target_dir)?;
-                set_active_data_dir(resolution, target_dir);
-            } else if !app_data_paths_match(&resolution.current_dir, &target_dir) {
-                return Err(vrcx_0_application_core::Error::Custom(format!(
-                    "Pending data directory migration does not match the active directory: {}",
-                    resolution.current_dir.display()
-                ))
-                .into());
-            }
-            let outcome = finalize_data_dir_migration(&resolution.default_dir, &journal)?;
-            Ok(Some(PreparedDataDirMigration { journal, outcome }))
-        }
-    }
-}
-
-fn open_profile(paths: &AppPaths) -> Result<OpenedProfile> {
-    let migration_paths = LegacyMigrationPaths::from_app_data(paths.app_data.clone());
-    consume_pending_legacy_migration(&migration_paths)?;
-    let pending_profile_restore = consume_pending_profile_restore(&paths.app_data, &paths.db_file)?;
-    if let Err(error) = cleanup_profile_backup_artifacts(&paths.app_data) {
-        tracing::warn!(error = %error, "failed to clean up profile backup artifacts");
-    }
-    let legacy_vrcx_discovery = vrcx_0_persistence::legacy_vrcx::discover_legacy_vrcx_migration(
-        &paths.db_file,
-        &paths.config_file,
-    );
-    let legacy_vrcx_source = legacy_vrcx_discovery.importable_source;
-    let legacy_vrcx_migration_status = legacy_vrcx_discovery.status;
-    let storage = Arc::new(StorageService::new(&paths.config_file)?);
-    let db = match DatabaseService::new(&paths.db_file) {
-        Ok(db) => {
-            if let Some(pending) = pending_profile_restore {
-                if let Err(error) = pending.finalize() {
-                    tracing::warn!(
-                        error = %error,
-                        "failed to finalize profile restore; journal remains for the next start"
-                    );
-                }
-            }
-            db
-        }
-        Err(error) => {
-            let Some(pending) = pending_profile_restore else {
-                return Err(error.into());
-            };
-            pending.rollback(ProfileRestoreFailureCode::DatabaseOpenFailed)?;
-            DatabaseService::new(&paths.db_file)?
-        }
-    };
-    Ok(OpenedProfile {
-        storage,
-        db: Arc::new(db),
-        legacy_vrcx_source,
-        legacy_vrcx_migration_status,
-    })
-}
-
-fn rollback_failed_data_dir_migration_startup(
-    resolution: &mut AppDataDirResolution,
-    prepared: &PreparedDataDirMigration,
-) -> Result<()> {
-    let source_dir = PathBuf::from(&prepared.journal.source_dir).canonicalize()?;
-    commit_app_data_dir_pointer(&resolution.default_dir, &source_dir)?;
-    record_data_dir_migration_database_open_failure(&resolution.default_dir, &prepared.journal)?;
-    set_active_data_dir(resolution, source_dir);
-    Ok(())
-}
-
 impl RuntimeHostStateBuilder {
     pub fn new(options: RuntimeHostOptions) -> Result<Self> {
         let RuntimeHostOptions {
@@ -279,7 +157,7 @@ impl RuntimeHostStateBuilder {
         let prepared_migration = prepare_data_dir_migration_startup(&mut app_data_dir)?;
         let mut paths = AppPaths::from_app_data(app_data_dir.current_dir.clone());
         let mut profile_lock = ProfileLock::acquire(&paths.app_data)?;
-        let opened = match open_profile(&paths) {
+        let opened = match open_startup_profile(&paths, prepared_migration.as_ref()) {
             Ok(opened) => opened,
             Err(error) => {
                 let Some(prepared) = prepared_migration.as_ref() else {
@@ -290,7 +168,7 @@ impl RuntimeHostStateBuilder {
                 rollback_failed_data_dir_migration_startup(&mut app_data_dir, prepared)?;
                 paths = AppPaths::from_app_data(app_data_dir.current_dir.clone());
                 profile_lock = ProfileLock::acquire(&paths.app_data)?;
-                open_profile(&paths)?
+                open_startup_profile(&paths, None)?
             }
         };
         if let Some(prepared) = prepared_migration.as_ref() {

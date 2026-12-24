@@ -23,7 +23,6 @@ pub const COMMUNITY_THEME_CATALOG_MAX_BYTES: usize = 64 * 1024;
 pub const COMMUNITY_THEME_MANIFEST_MAX_BYTES: usize = 64 * 1024;
 pub const COMMUNITY_THEME_CSS_MAX_BYTES: usize = 1024 * 1024;
 pub const COMMUNITY_THEME_STATS_MAX_BYTES: usize = 256 * 1024;
-pub const COMMUNITY_THEME_REPORT_MAX_BYTES: usize = 64 * 1024;
 pub const COMMUNITY_THEME_MAX_COUNT: usize = 128;
 
 const COMMUNITY_THEME_ID_MAX_LEN: usize = 64;
@@ -74,16 +73,6 @@ pub fn community_theme_stats_input() -> ExternalHttpRequestInput {
         &format!("{COMMUNITY_THEME_STATS_API_URL}/v1/themes/stats"),
         ExternalHttpMethod::Get,
     )
-}
-
-pub fn community_theme_install_report_input(
-    theme_id: &str,
-) -> Result<ExternalHttpRequestInput, CommunityThemeProtocolError> {
-    require_theme_id(theme_id)?;
-    Ok(external_request(
-        &format!("{COMMUNITY_THEME_STATS_API_URL}/v1/themes/{theme_id}/install"),
-        ExternalHttpMethod::Post,
-    ))
 }
 
 pub fn community_theme_asset_url(

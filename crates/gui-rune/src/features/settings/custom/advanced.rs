@@ -289,7 +289,7 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
             &words("import_recovery.game_log.select"),
             import::choose,
         ),
-        "advanced.usage-data.purge-avatar-history" => Button::new(words("danger.delete"))
+        "advanced.storage.purge-avatar-history" => Button::new(words("danger.delete"))
             .variant(ButtonVariant::Danger)
             .on_press(|s: &mut State| s.features.settings.custom.open = Open::Purge)
             .build(k)

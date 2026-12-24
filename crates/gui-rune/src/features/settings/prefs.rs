@@ -49,7 +49,7 @@ pub fn default_of(name: &str) -> &'static str {
         | "desktopNotificationAvatars" | "busyStatusDoNotDisturb" | "imageNotifications"
         | "hmdNotificationAvatars" | "hmdNotificationTrackerDisconnect"
         | "desktopWidgetNewestOnTop" | "webhookAuthEventsEnabled" | "wristOverlayDarkBackground"
-        | "wristOverlayShowDevices" | "vrcQuitFix" | "anonymousUsageTelemetry"
+        | "wristOverlayShowDevices" | "vrcQuitFix"
         | "feedHiddenUsersHideNotifications" | "discordInstance" | "discordHideInvite"
         | "notificationDoNotDisturbEndOnGameStart"
         | "discordShowPlatform" | "discordWorldIntegration" => "true",

@@ -12,8 +12,10 @@ use super::types::{
     DataDirMigrationResultStatus, DataDirMigrationTargetState, PendingDataDirMigration,
 };
 use crate::{Error, Result};
+use vrcx_0_store_fjall::is_sqlite_file;
 
 const PROFILE_DATABASE_FILE: &str = "VRCX-0.sqlite3";
+const PROFILE_STORE_DIRECTORY: &str = "VRCX-0.fjall";
 
 pub fn inspect_data_dir_migration_target(target_dir: &Path) -> Result<DataDirMigrationTargetState> {
     if !target_dir.is_dir() {
@@ -23,7 +25,7 @@ pub fn inspect_data_dir_migration_target(target_dir: &Path) -> Result<DataDirMig
         )));
     }
     if target_dir.join(PROFILE_DATABASE_FILE).is_file()
-        || target_dir.join("VRCX-0.fjall").is_dir()
+        || target_dir.join(PROFILE_STORE_DIRECTORY).is_dir()
     {
         return Ok(DataDirMigrationTargetState::ExistingProfile);
     }
@@ -32,6 +34,20 @@ pub fn inspect_data_dir_migration_target(target_dir: &Path) -> Result<DataDirMig
     } else {
         Ok(DataDirMigrationTargetState::ForeignContent)
     }
+}
+
+/// Opening a data directory without a database creates an empty one, so a switched
+/// migration has to prove its target holds the migrated data before it is opened.
+pub fn ensure_migrated_database_present(target_dir: &Path) -> Result<()> {
+    if target_dir.join(PROFILE_STORE_DIRECTORY).is_dir()
+        || is_sqlite_file(&target_dir.join(PROFILE_DATABASE_FILE))
+    {
+        return Ok(());
+    }
+    Err(Error::InvalidData(format!(
+        "The migrated data directory has no usable database: {}",
+        target_dir.display()
+    )))
 }
 
 pub fn cleanup_interrupted_data_dir_migration(
