@@ -13,7 +13,7 @@ use openvr::{
     tracked_device_index, ApplicationType, Context, Overlay, System, TrackedControllerRole,
     TrackedDeviceClass, TrackedDeviceIndex, MAX_TRACKED_DEVICE_COUNT,
 };
-use vrcx_0_vr_overlay::{OverlaySurfaceId, RgbaFrame, MAIN_SURFACE_ID};
+use vrcx_0_vr_overlay::{rasterize_scene, OverlayScene, OverlaySurfaceId, RgbaFrame, MAIN_SURFACE_ID};
 
 use super::openvr_helpers::{
     frame_fingerprint, load_overlay_fn_table, overlay_button_mask, set_overlay_premultiplied_alpha,
@@ -72,6 +72,9 @@ type PollNextOverlayEvent =
     unsafe extern "C" fn(openvr_sys::VROverlayHandle_t, *mut openvr_sys::VREvent_t, u32) -> bool;
 
 mod openvr_devices;
+mod openvr_vulkan;
+
+use openvr_vulkan::OpenVrVulkanState;
 
 pub struct OpenVrOverlayBackend {
     context: Option<Context>,
@@ -79,6 +82,8 @@ pub struct OpenVrOverlayBackend {
     overlay: Option<Overlay>,
     poll_next_overlay_event: Option<PollNextOverlayEvent>,
     system: Option<System>,
+    vulkan: Option<OpenVrVulkanState>,
+    vulkan_init_attempted: bool,
     surfaces: HashMap<OverlaySurfaceId, OpenVrSurface>,
     hmd_battery_readings: HashMap<String, BatteryReadingState>,
     hmd_user_present: Option<bool>,
@@ -113,6 +118,7 @@ struct OpenVrSurface {
     visible: bool,
     active: bool,
     pending_frame: Option<PendingFrame>,
+    pending_scene: Option<OverlayScene>,
     last_uploaded_frame_fingerprint: Option<FrameFingerprint>,
     last_visible_frame_upload_at: Option<Instant>,
     current_alpha: f32,
@@ -174,11 +180,76 @@ impl OpenVrOverlayBackend {
             overlay: None,
             poll_next_overlay_event: None,
             system: None,
+            vulkan: None,
+            vulkan_init_attempted: false,
             surfaces: HashMap::new(),
             hmd_battery_readings: HashMap::new(),
             hmd_user_present: None,
             outstanding_raw_frames: 0,
         }
+    }
+
+    fn ensure_vulkan(&mut self) -> Option<&mut OpenVrVulkanState> {
+        if !self.vulkan_init_attempted {
+            self.vulkan_init_attempted = true;
+            match OpenVrVulkanState::new() {
+                Ok(state) => {
+                    tracing::info!("OpenVR zero-copy Vulkan overlay renderer initialized");
+                    self.vulkan = Some(state);
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        error = %error,
+                        "OpenVR Vulkan init failed; falling back to CPU set_raw_data uploads"
+                    );
+                }
+            }
+        }
+        self.vulkan.as_mut()
+    }
+
+    fn submit_scene_vulkan(
+        &mut self,
+        surface_id: &OverlaySurfaceId,
+        scene: &OverlayScene,
+    ) -> Result<(), String> {
+        let (back_slot, back_handle, front_handle, visible) = {
+            let surface = self.surfaces.get(surface_id).ok_or_else(|| {
+                format!(
+                    "overlay surface '{}' is not registered",
+                    surface_id.as_str()
+                )
+            })?;
+            let back_slot = 1 - surface.front;
+            (
+                back_slot,
+                surface.handles[back_slot],
+                surface.front_handle(),
+                surface.visible,
+            )
+        };
+        let vulkan = self
+            .vulkan
+            .as_mut()
+            .ok_or_else(|| "OpenVR Vulkan state unavailable".to_string())?;
+        vulkan.render_and_submit(surface_id, back_slot, back_handle, scene)?;
+        if let Some(surface) = self.surfaces.get_mut(surface_id) {
+            surface.front = back_slot;
+            surface.back_loading = false;
+            surface.last_uploaded_frame_fingerprint = None;
+            surface.last_visible_frame_upload_at = Some(Instant::now());
+        }
+        if visible {
+            if let Some(overlay) = self.overlay.as_mut() {
+                overlay
+                    .set_visibility(back_handle, true)
+                    .map_err(|error| format!("set overlay visibility failed: {error:?}"))?;
+                overlay
+                    .set_visibility(front_handle, false)
+                    .map_err(|error| format!("set overlay visibility failed: {error:?}"))?;
+            }
+        }
+        Ok(())
     }
 }
 
@@ -193,9 +264,13 @@ impl OverlayBackend for OpenVrOverlayBackend {
         self.outstanding_raw_frames > 0
             || self.surfaces.values().any(|surface| {
                 surface.visible
-                    && surface.pending_frame.is_some()
+                    && (surface.pending_frame.is_some() || surface.pending_scene.is_some())
                     && visible_frame_upload_interval(surface) <= MAIN_VISIBLE_FRAME_UPLOAD_INTERVAL
             })
+    }
+
+    fn supports_scene(&self) -> bool {
+        true
     }
 
     fn start(&mut self) -> Result<(), BackendStartError> {
@@ -268,6 +343,7 @@ impl OverlayBackend for OpenVrOverlayBackend {
                 visible: false,
                 active: true,
                 pending_frame: None,
+                pending_scene: None,
                 last_uploaded_frame_fingerprint: None,
                 last_visible_frame_upload_at: None,
                 current_alpha: 1.0,
@@ -292,6 +368,7 @@ impl OverlayBackend for OpenVrOverlayBackend {
                     surface_id.as_str()
                 )
             })?;
+            surface.pending_scene = None;
             if surface.last_uploaded_frame_fingerprint == Some(fingerprint) {
                 surface.pending_frame = None;
                 return Ok(());
@@ -303,6 +380,40 @@ impl OverlayBackend for OpenVrOverlayBackend {
             return Ok(());
         };
         self.upload_to_back(surface_id, handle, pending_frame)
+    }
+
+    fn update_scene(
+        &mut self,
+        surface_id: &OverlaySurfaceId,
+        scene: OverlayScene,
+    ) -> Result<(), String> {
+        if !self.surfaces.contains_key(surface_id) {
+            return Err(format!(
+                "overlay surface '{}' is not registered",
+                surface_id.as_str()
+            ));
+        }
+        if self.ensure_vulkan().is_some() {
+            let visible = self
+                .surfaces
+                .get(surface_id)
+                .is_some_and(|surface| surface.visible);
+            if visible {
+                if let Some(surface) = self.surfaces.get_mut(surface_id) {
+                    surface.pending_scene = None;
+                    surface.pending_frame = None;
+                }
+                return self.submit_scene_vulkan(surface_id, &scene);
+            }
+            if let Some(surface) = self.surfaces.get_mut(surface_id) {
+                surface.pending_frame = None;
+                surface.pending_scene = Some(scene);
+            }
+            return Ok(());
+        }
+        // Fallback: Vulkan unavailable on this machine; rasterize on CPU and upload via set_raw_data.
+        let frame = rasterize_scene(&scene)?;
+        self.update_frame(surface_id, frame)
     }
 
     fn show(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String> {
@@ -349,9 +460,13 @@ impl OverlayBackend for OpenVrOverlayBackend {
             return Ok(());
         }
         self.set_visibility(surface_id, false)?;
+        if let Some(vulkan) = self.vulkan.as_mut() {
+            vulkan.remove_surface(surface_id);
+        }
         if let Some(surface) = self.surfaces.get_mut(surface_id) {
             surface.active = false;
             surface.policy.close();
+            surface.pending_scene = None;
         }
         Ok(())
     }
@@ -534,6 +649,8 @@ impl OpenVrOverlayBackend {
 
     fn clear_runtime_handles(&mut self) {
         self.surfaces.clear();
+        self.vulkan = None;
+        self.vulkan_init_attempted = false;
         self.hmd_battery_readings.clear();
         self.hmd_user_present = None;
         self.overlay = None;
@@ -679,30 +796,55 @@ impl OpenVrOverlayBackend {
         surface_id: &OverlaySurfaceId,
         visible: bool,
     ) -> Result<(), String> {
-        let (handle, back_handle, current_visible, pending_before_show) = {
+        let (handle, back_handle, current_visible, pending_scene_before_show, pending_before_show) =
+        {
             let surface = self.surfaces.get_mut(surface_id).ok_or_else(|| {
                 format!(
                     "overlay surface '{}' is not registered",
                     surface_id.as_str()
                 )
             })?;
+            let pending_scene = if visible && !surface.visible {
+                surface.pending_scene.take()
+            } else {
+                None
+            };
+            let pending_frame =
+                if pending_scene.is_none() && visible && !surface.visible && !surface.back_loading {
+                    surface.pending_frame.take()
+                } else {
+                    None
+                };
             (
                 surface.front_handle(),
                 surface.back_handle(),
                 surface.visible,
-                if visible && !surface.visible && !surface.back_loading {
-                    surface.pending_frame.take()
-                } else {
-                    None
-                },
+                pending_scene,
+                pending_frame,
             )
         };
         if current_visible == visible {
             return Ok(());
         }
-        if let Some(pending_frame) = pending_before_show {
+        let handle = if let Some(scene) = pending_scene_before_show {
+            if self.ensure_vulkan().is_some() {
+                self.submit_scene_vulkan(surface_id, &scene)?;
+                self.surfaces
+                    .get(surface_id)
+                    .map(|surface| surface.front_handle())
+                    .unwrap_or(handle)
+            } else {
+                let frame = rasterize_scene(&scene)?;
+                let fingerprint = frame_fingerprint(&frame);
+                self.upload_to_back(surface_id, back_handle, PendingFrame { frame, fingerprint })?;
+                handle
+            }
+        } else if let Some(pending_frame) = pending_before_show {
             self.upload_to_back(surface_id, back_handle, pending_frame)?;
-        }
+            handle
+        } else {
+            handle
+        };
         let overlay = self
             .overlay
             .as_mut()

@@ -173,6 +173,7 @@ fn test_main_surface(frame: RgbaFrame, last_uploaded_at: Instant) -> OpenVrSurfa
         visible: true,
         active: true,
         pending_frame: Some(PendingFrame { frame, fingerprint }),
+        pending_scene: None,
         last_uploaded_frame_fingerprint: None,
         last_visible_frame_upload_at: Some(last_uploaded_at),
         current_alpha: 1.0,

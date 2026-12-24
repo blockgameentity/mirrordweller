@@ -140,6 +140,7 @@ pub struct VrOverlayRuntime {
     devices: Mutex<Vec<VrDeviceSnapshot>>,
     tracker_watch: Mutex<TrackerWatch>,
     pub(crate) hmd_toasts: Mutex<VecDeque<HmdToastState>>,
+    pub(crate) pending_hmd_haptics: AtomicBool,
     pub(crate) avatar_bitmap_cache: Arc<AvatarBitmapCache>,
     pub(crate) manager: Mutex<VrOverlayManager<HostVrOverlayService>>,
     running_mirror: AtomicBool,
@@ -254,6 +255,7 @@ impl VrOverlayRuntime {
             devices: Mutex::new(Vec::new()),
             tracker_watch: Mutex::new(TrackerWatch::default()),
             hmd_toasts: Mutex::new(VecDeque::new()),
+            pending_hmd_haptics: AtomicBool::new(false),
             avatar_bitmap_cache: Arc::new(AvatarBitmapCache::new()),
             frame_producer_factory,
             frame_producer: Mutex::new(None),
@@ -768,20 +770,20 @@ impl VrOverlayRuntime {
         let wrist_visible = wrist_surface_ids(config.hand)
             .iter()
             .any(|surface_id| manager.is_surface_visible(surface_id));
-        let frame = match self
+        let output = match self
             .frame_producer
             .lock()
             .map_err(|_| "wrist frame producer lock poisoned".to_string())
             .and_then(|mut producer| {
                 let producer = producer.get_or_insert_with(|| (self.frame_producer_factory)());
-                producer.next_frame(VrOverlayFrameInput {
+                producer.next_output(VrOverlayFrameInput {
                     config,
                     devices,
                     wrist_visible,
                     test_mode: self.is_test_mode(),
                 })
             }) {
-            Ok(Some(frame)) => frame,
+            Ok(Some(output)) => output,
             Ok(None) => return,
             Err(error) => {
                 tracing::warn!(error = %error, "failed to render wrist overlay frame");
@@ -791,22 +793,48 @@ impl VrOverlayRuntime {
 
         let surface_ids = wrist_surface_ids(config.hand);
         let last_index = surface_ids.len().saturating_sub(1);
-        let mut frame = Some(frame);
-        for (index, surface_id) in surface_ids.into_iter().enumerate() {
-            let upload = if index == last_index {
-                frame.take().expect("last surface consumes rendered frame")
-            } else {
-                frame
-                    .as_ref()
-                    .expect("rendered frame available for clone")
-                    .clone()
-            };
-            if let Err(error) = manager.update_surface_frame(&surface_id, upload) {
-                tracing::warn!(
-                    error = %error,
-                    surface_id = surface_id.as_str(),
-                    "failed to update wrist overlay frame"
-                );
+        match output {
+            frame::VrOverlayOutput::Scene(scene) => {
+                let mut scene = Some(scene);
+                for (index, surface_id) in surface_ids.into_iter().enumerate() {
+                    let upload = if index == last_index {
+                        scene.take().expect("last surface consumes rendered scene")
+                    } else {
+                        scene
+                            .as_ref()
+                            .expect("rendered scene available for clone")
+                            .clone()
+                    };
+                    if let Err(error) = manager.update_surface_scene(&surface_id, upload) {
+                        tracing::warn!(
+                            error = %error,
+                            surface_id = surface_id.as_str(),
+                            "failed to update wrist overlay scene"
+                        );
+                    }
+                }
+            }
+            frame::VrOverlayOutput::Frame(frame_data) => {
+                let mut frame_data = Some(frame_data);
+                for (index, surface_id) in surface_ids.into_iter().enumerate() {
+                    let upload = if index == last_index {
+                        frame_data
+                            .take()
+                            .expect("last surface consumes rendered frame")
+                    } else {
+                        frame_data
+                            .as_ref()
+                            .expect("rendered frame available for clone")
+                            .clone()
+                    };
+                    if let Err(error) = manager.update_surface_frame(&surface_id, upload) {
+                        tracing::warn!(
+                            error = %error,
+                            surface_id = surface_id.as_str(),
+                            "failed to update wrist overlay frame"
+                        );
+                    }
+                }
             }
         }
     }

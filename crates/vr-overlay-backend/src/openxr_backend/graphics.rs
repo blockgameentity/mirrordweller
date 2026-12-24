@@ -3,8 +3,9 @@ use std::mem;
 
 use ash::vk::{self, Handle};
 use openxr as xr;
+use vrcx_0_vr_overlay::OverlayScene;
 
-use super::super::types::BackendStartError;
+use super::super::{gpu_renderer::VulkanOverlayRenderer, types::BackendStartError};
 
 pub(super) struct VulkanContext {
     queue_family_index: u32,
@@ -13,6 +14,7 @@ pub(super) struct VulkanContext {
     command_buffer: vk::CommandBuffer,
     fence: vk::Fence,
     staging: Option<StagingBuffer>,
+    renderer: Option<VulkanOverlayRenderer>,
     device: ash::Device,
     physical_device: vk::PhysicalDevice,
     memory_properties: vk::PhysicalDeviceMemoryProperties,
@@ -150,6 +152,7 @@ impl VulkanContext {
             command_buffer,
             fence,
             staging: None,
+            renderer: None,
             device,
             physical_device,
             memory_properties,
@@ -172,6 +175,47 @@ impl VulkanContext {
 
     pub fn raw_device(&self) -> *const c_void {
         self.device.handle().as_raw() as usize as *const c_void
+    }
+
+    pub fn render_scene(
+        &mut self,
+        image: vk::Image,
+        format: vk::Format,
+        width: u32,
+        height: u32,
+        scene: &OverlayScene,
+    ) -> Result<(), String> {
+        if self.renderer.is_none() {
+            let renderer = VulkanOverlayRenderer::new(
+                &self.instance,
+                self.physical_device,
+                self.device.clone(),
+                self.queue,
+                self.queue_family_index,
+            )?;
+            self.renderer = Some(renderer);
+        }
+        let renderer = self
+            .renderer
+            .as_mut()
+            .ok_or_else(|| "Vulkan overlay renderer unavailable".to_string())?;
+        renderer.render_to_image(
+            image,
+            format,
+            width,
+            height,
+            vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+            vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+            scene,
+            None,
+            None,
+        )
+    }
+
+    pub fn invalidate_image(&mut self, image: vk::Image) {
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.invalidate_target(image);
+        }
     }
 
     pub fn upload_rgba(
@@ -389,6 +433,7 @@ impl Drop for VulkanContext {
         if let Some(staging) = self.staging.take() {
             self.destroy_staging(staging);
         }
+        drop(self.renderer.take());
         unsafe {
             self.device.destroy_fence(self.fence, None);
             self.device.destroy_command_pool(self.command_pool, None);

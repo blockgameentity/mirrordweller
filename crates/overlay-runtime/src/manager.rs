@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use vrcx_0_vr_overlay::{OverlaySurfaceId, RgbaFrame};
+use vrcx_0_vr_overlay::{OverlayScene, OverlaySurfaceId, RgbaFrame};
 use vrcx_0_vr_overlay_backend::{OverlaySurfaceConfig, VrDeviceSnapshot};
 
 use super::{
@@ -105,6 +105,23 @@ where
         frame: RgbaFrame,
     ) -> Result<(), String> {
         self.service.update_surface_frame(surface_id, frame)
+    }
+
+    pub fn update_surface_scene(
+        &mut self,
+        surface_id: &OverlaySurfaceId,
+        scene: OverlayScene,
+    ) -> Result<(), String> {
+        self.service.update_surface_scene(surface_id, scene)
+    }
+
+    pub fn trigger_haptics(
+        &mut self,
+        intensity: f32,
+        duration: f32,
+        frequency: f32,
+    ) -> Result<(), String> {
+        self.service.trigger_haptics(intensity, duration, frequency)
     }
 
     pub fn show_surface(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String> {

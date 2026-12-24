@@ -2,11 +2,8 @@ use crate::{
     AvatarBitmap, Color, FeedRelation, FeedSeverity, MainSurfaceModel, RgbaFrame, ToastCard,
 };
 
-use super::canvas::{
-    draw_avatar_bitmap, draw_avatar_placeholder, draw_favorite_star, fill_rounded_rect,
-    mask_rounded_rect, new_pixmap, pixmap_to_frame, stroke_rounded_rect_inset, with_text_engine,
-    PixelClip, RectF, TextStyle, VAlign,
-};
+use super::canvas::{push_avatar_placeholder_quads, with_text_engine, RectF, TextStyle, VAlign};
+use super::scene::{rasterize_scene, DrawQuad, OverlayScene, SceneRect};
 
 const CARD_COLOR: Color = Color::rgba(0x11, 0x16, 0x1d, 0xff);
 const CARD_BORDER_COLOR: Color = Color::rgba(0xff, 0xff, 0xff, 0x24);
@@ -29,6 +26,7 @@ pub(super) struct HmdToastItem {
 
 pub struct HmdRenderer {
     last_model: Option<MainSurfaceModel>,
+    last_scene: Option<OverlayScene>,
     last_frame: Option<RgbaFrame>,
     render_count: u64,
 }
@@ -37,9 +35,24 @@ impl HmdRenderer {
     pub fn new() -> Self {
         Self {
             last_model: None,
+            last_scene: None,
             last_frame: None,
             render_count: 0,
         }
+    }
+
+    pub fn render_scene(&mut self, model: &MainSurfaceModel) -> Result<OverlayScene, String> {
+        if self.last_model.as_ref() == Some(model) {
+            if let Some(scene) = self.last_scene.clone() {
+                return Ok(scene);
+            }
+        }
+        let scene = build_hmd_scene(model)?;
+        self.last_model = Some(model.clone());
+        self.last_scene = Some(scene.clone());
+        self.last_frame = None;
+        self.render_count += 1;
+        Ok(scene)
     }
 
     pub fn render(&mut self, model: &MainSurfaceModel) -> Result<RgbaFrame, String> {
@@ -48,10 +61,9 @@ impl HmdRenderer {
                 return Ok(frame);
             }
         }
-        let frame = render_hmd_frame(model)?;
-        self.last_model = Some(model.clone());
+        let scene = self.render_scene(model)?;
+        let frame = rasterize_scene(&scene)?;
         self.last_frame = Some(frame.clone());
-        self.render_count += 1;
         Ok(frame)
     }
 
@@ -169,11 +181,16 @@ fn measure_card(toast: &HmdToastItem, compact: bool) -> MeasuredCard {
     }
 }
 
-fn render_hmd_frame(model: &MainSurfaceModel) -> Result<RgbaFrame, String> {
-    let mut pixmap = new_pixmap(model.size)?;
+pub fn build_hmd_scene(model: &MainSurfaceModel) -> Result<OverlayScene, String> {
+    if model.size.width == 0 || model.size.height == 0 {
+        return Err(format!(
+            "invalid panel size {}x{}",
+            model.size.width, model.size.height
+        ));
+    }
     let items = hmd_toast_items(model);
     if items.is_empty() {
-        return Ok(pixmap_to_frame(&pixmap, model.size));
+        return Ok(OverlayScene::empty(model.size));
     }
 
     let measured: Vec<MeasuredCard> = items
@@ -192,7 +209,7 @@ fn render_hmd_frame(model: &MainSurfaceModel) -> Result<RgbaFrame, String> {
     let total_stack_h: f32 = measured.iter().map(|m| m.card_height).sum::<f32>()
         + spacing * measured.len().saturating_sub(1) as f32;
 
-    let mut y = if model.stack_upward {
+    let initial_y = if model.stack_upward {
         model.size.height as f32 - anchored_padding - total_stack_h
     } else {
         anchored_padding
@@ -202,162 +219,210 @@ fn render_hmd_frame(model: &MainSurfaceModel) -> Result<RgbaFrame, String> {
     let radius = if model.compact { 12.0 } else { 14.0 };
     let actor_font = if model.compact { 22.0 } else { 28.0 };
 
-    for (toast, m) in items.iter().zip(measured.iter()) {
-        let card_x = 20.0 + ((inner_width - m.card_width) * 0.5).floor();
-        let card_rect = RectF::new(card_x, y.round(), m.card_width.round(), m.card_height);
+    let mut attempt = 0;
+    loop {
+        let mut quads = Vec::new();
+        let mut images = Vec::new();
+        let start_gen = with_text_engine(|text| text.atlas_generation());
+        let mut y = initial_y;
 
-        fill_rounded_rect(&mut pixmap, card_rect, radius, CARD_COLOR, 1.0, None);
-        let card_mask =
-            mask_rounded_rect(model.size.width, model.size.height, card_rect, radius, 1.0);
-        let card_clip = PixelClip::from_rect(card_rect, 1.0, model.size.width, model.size.height);
+        for (toast, m) in items.iter().zip(measured.iter()) {
+            let card_x = 20.0 + ((inner_width - m.card_width) * 0.5).floor();
+            let card_rect = SceneRect::new(card_x, y.round(), m.card_width.round(), m.card_height);
 
-        // Severity bar
-        let bar_margin = if model.compact { 10.0 } else { 12.0 };
-        fill_rounded_rect(
-            &mut pixmap,
-            RectF::new(
-                card_rect.x,
-                card_rect.y + bar_margin,
-                5.0,
-                (card_rect.h - bar_margin * 2.0).max(0.0),
-            ),
-            3.0,
-            toast.severity_color,
-            1.0,
-            card_mask.as_ref(),
-        );
+            quads.push(DrawQuad::rounded_rect(
+                card_rect,
+                radius,
+                CARD_COLOR,
+                SceneRect::empty(),
+                0.0,
+            ));
 
-        // Avatar ring + bitmap or placeholder
-        if toast.show_avatar {
-            let ring_size = m.avatar_size + 8.0;
-            let ring_rect = RectF::new(
-                card_rect.x + m.avatar_x - 4.0,
-                card_rect.y + (card_rect.h - ring_size) * 0.5,
-                ring_size,
-                ring_size,
-            );
-            fill_rounded_rect(
-                &mut pixmap,
-                ring_rect,
-                ring_size * 0.5,
-                AVATAR_SURFACE_COLOR,
-                1.0,
-                card_mask.as_ref(),
-            );
-            stroke_rounded_rect_inset(
-                &mut pixmap,
-                ring_rect,
-                ring_size * 0.5,
-                2.0,
-                toast.relation_color,
-                1.0,
-                card_mask.as_ref(),
-            );
+            // Severity bar
+            let bar_margin = if model.compact { 10.0 } else { 12.0 };
+            quads.push(DrawQuad::rounded_rect(
+                SceneRect::new(
+                    card_rect.x,
+                    card_rect.y + bar_margin,
+                    5.0,
+                    (card_rect.h - bar_margin * 2.0).max(0.0),
+                ),
+                3.0,
+                toast.severity_color,
+                card_rect,
+                radius,
+            ));
 
-            let av_x = card_rect.x + m.avatar_x;
-            let av_y = card_rect.y + (card_rect.h - m.avatar_size) * 0.5;
-            let drew_avatar = toast.avatar.as_ref().is_some_and(|bitmap| {
-                draw_avatar_bitmap(&mut pixmap, av_x, av_y, m.avatar_size, bitmap, 1.0, 1.0, true)
-            });
-            if !drew_avatar {
-                draw_avatar_placeholder(&mut pixmap, av_x, av_y, m.avatar_size, 1.0, 1.0);
+            // Avatar ring + bitmap or placeholder
+            if toast.show_avatar {
+                let ring_size = m.avatar_size + 8.0;
+                let ring_rect = SceneRect::new(
+                    card_rect.x + m.avatar_x - 4.0,
+                    card_rect.y + (card_rect.h - ring_size) * 0.5,
+                    ring_size,
+                    ring_size,
+                );
+                quads.push(DrawQuad::rounded_rect(
+                    ring_rect,
+                    ring_size * 0.5,
+                    AVATAR_SURFACE_COLOR,
+                    card_rect,
+                    radius,
+                ));
+                quads.push(DrawQuad::rounded_rect_stroke(
+                    ring_rect,
+                    ring_size * 0.5,
+                    2.0,
+                    toast.relation_color,
+                    card_rect,
+                    radius,
+                ));
+
+                let av_x = card_rect.x + m.avatar_x;
+                let av_y = card_rect.y + (card_rect.h - m.avatar_size) * 0.5;
+                let valid_avatar = toast.avatar.as_ref().filter(|bitmap| {
+                    bitmap.width > 0
+                        && bitmap.height > 0
+                        && bitmap
+                            .width
+                            .checked_mul(bitmap.height)
+                            .and_then(|p| p.checked_mul(4))
+                            .map(|b| b as usize)
+                            == Some(bitmap.rgba.len())
+                });
+                if let Some(bitmap) = valid_avatar {
+                    let image_index = images.len() as u32;
+                    images.push(bitmap.clone());
+                    quads.push(DrawQuad::image(
+                        SceneRect::new(av_x, av_y, m.avatar_size, m.avatar_size),
+                        image_index,
+                        m.avatar_size * 0.5,
+                        255,
+                        card_rect,
+                        radius,
+                    ));
+                } else {
+                    push_avatar_placeholder_quads(&mut quads, av_x, av_y, m.avatar_size, 1.0);
+                }
             }
+
+            // Actor text
+            let actor_x = card_rect.x + m.content_x;
+            let actor_y = card_rect.y
+                + if m.single_line {
+                    (card_rect.h - 34.0) * 0.5
+                } else if model.compact {
+                    9.0
+                } else {
+                    17.0
+                };
+            let actor_w = if m.single_line {
+                m.actor_pref_w.min(m.content_width * 0.4)
+            } else {
+                (m.content_width - m.star_room).max(0.0)
+            };
+            let actor_rect = RectF::new(actor_x, actor_y, actor_w, 34.0);
+            let actor_clip = SceneRect::new(actor_rect.x, actor_rect.y, actor_rect.w, actor_rect.h)
+                .intersect(card_rect);
+            with_text_engine(|text| {
+                let mut style = TextStyle::semibold(actor_font, toast.relation_color);
+                style.v_align = VAlign::Center;
+                style.elide = true;
+                text.emit_text_quads(
+                    &mut quads,
+                    &toast.actor,
+                    actor_rect,
+                    style,
+                    1.0,
+                    actor_clip,
+                    0.0,
+                );
+            });
+
+            // Favorite star
+            if toast.is_favorite {
+                let star_size = if model.compact { 18.0 } else { 22.0 };
+                let star_x = card_rect.x + m.content_x + m.actor_pref_w.min(actor_w) + 8.0;
+                let star_y = actor_y + (34.0 - star_size) * 0.5;
+                quads.push(DrawQuad::star(
+                    SceneRect::new(star_x, star_y, star_size, star_size),
+                    toast.relation_color,
+                    card_rect,
+                    radius,
+                ));
+            }
+
+            // Action text
+            let inline_offset = actor_w + m.star_room + 12.0;
+            let action_x = card_rect.x
+                + if m.single_line {
+                    m.content_x + inline_offset
+                } else {
+                    m.content_x
+                };
+            let action_y = card_rect.y
+                + if m.single_line {
+                    (card_rect.h - 34.0) * 0.5
+                } else if model.compact {
+                    45.0
+                } else {
+                    59.0
+                };
+            let action_w = if m.single_line {
+                (m.content_width - inline_offset).max(0.0)
+            } else {
+                m.content_width
+            };
+            let action_h = if m.single_line { 34.0 } else { 27.0 };
+            let action_rect = RectF::new(action_x, action_y, action_w, action_h);
+            let action_clip =
+                SceneRect::new(action_rect.x, action_rect.y, action_rect.w, action_rect.h)
+                    .intersect(card_rect);
+            with_text_engine(|text| {
+                let mut style = TextStyle::regular(20.0, ACTION_COLOR);
+                style.v_align = VAlign::Center;
+                style.elide = true;
+                text.emit_text_quads(
+                    &mut quads,
+                    &toast.action,
+                    action_rect,
+                    style,
+                    1.0,
+                    action_clip,
+                    0.0,
+                );
+            });
+
+            // Card border drawn on top
+            quads.push(DrawQuad::rounded_rect_stroke(
+                card_rect,
+                radius,
+                1.0,
+                CARD_BORDER_COLOR,
+                SceneRect::empty(),
+                0.0,
+            ));
+
+            y += m.card_height + spacing;
         }
 
-        // Actor text
-        let actor_x = card_rect.x + m.content_x;
-        let actor_y = card_rect.y
-            + if m.single_line {
-                (card_rect.h - 34.0) * 0.5
-            } else if model.compact {
-                9.0
-            } else {
-                17.0
-            };
-        let actor_w = if m.single_line {
-            m.actor_pref_w.min(m.content_width * 0.4)
-        } else {
-            (m.content_width - m.star_room).max(0.0)
-        };
-        let actor_rect = RectF::new(actor_x, actor_y, actor_w, 34.0);
-        with_text_engine(|text| {
-            let mut style = TextStyle::semibold(actor_font, toast.relation_color);
-            style.v_align = VAlign::Center;
-            style.elide = true;
-            text.draw_text(
-                &mut pixmap,
-                &toast.actor,
-                actor_rect,
-                style,
-                1.0,
-                Some(
-                    PixelClip::from_rect(actor_rect, 1.0, model.size.width, model.size.height)
-                        .intersect(card_clip),
-                ),
-            );
+        let (end_gen, atlas) = with_text_engine(|text| {
+            let gen = text.atlas_generation();
+            if gen == start_gen {
+                text.normalize_scene_uvs(&mut quads);
+            }
+            (gen, text.atlas_snapshot())
         });
-
-        // Favorite star
-        if toast.is_favorite {
-            let star_size = if model.compact { 18.0 } else { 22.0 };
-            let star_x = card_rect.x + m.content_x + m.actor_pref_w.min(actor_w) + 8.0;
-            let star_y = actor_y + (34.0 - star_size) * 0.5;
-            draw_favorite_star(&mut pixmap, star_x, star_y, star_size, toast.relation_color, 1.0);
+        if end_gen != start_gen && attempt == 0 {
+            attempt += 1;
+            continue;
         }
-
-        // Action text
-        let inline_offset = actor_w + m.star_room + 12.0;
-        let action_x = card_rect.x
-            + if m.single_line {
-                m.content_x + inline_offset
-            } else {
-                m.content_x
-            };
-        let action_y = card_rect.y
-            + if m.single_line {
-                (card_rect.h - 34.0) * 0.5
-            } else if model.compact {
-                45.0
-            } else {
-                59.0
-            };
-        let action_w = if m.single_line {
-            (m.content_width - inline_offset).max(0.0)
-        } else {
-            m.content_width
-        };
-        let action_h = if m.single_line { 34.0 } else { 27.0 };
-        let action_rect = RectF::new(action_x, action_y, action_w, action_h);
-        with_text_engine(|text| {
-            let mut style = TextStyle::regular(20.0, ACTION_COLOR);
-            style.v_align = VAlign::Center;
-            style.elide = true;
-            text.draw_text(
-                &mut pixmap,
-                &toast.action,
-                action_rect,
-                style,
-                1.0,
-                Some(
-                    PixelClip::from_rect(action_rect, 1.0, model.size.width, model.size.height)
-                        .intersect(card_clip),
-                ),
-            );
+        return Ok(OverlayScene {
+            size: model.size,
+            scale: 1.0,
+            quads,
+            images,
+            atlas,
         });
-
-        // Card border drawn on top
-        stroke_rounded_rect_inset(
-            &mut pixmap,
-            card_rect,
-            radius,
-            1.0,
-            CARD_BORDER_COLOR,
-            1.0,
-            None,
-        );
-
-        y += m.card_height + spacing;
     }
-
-    Ok(pixmap_to_frame(&pixmap, model.size))
 }

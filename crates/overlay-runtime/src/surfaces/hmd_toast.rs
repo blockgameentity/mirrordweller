@@ -11,11 +11,11 @@ use vrcx_0_application_activity::{
 use vrcx_0_contracts::activity::ActivityKind;
 use vrcx_0_core::location::{is_meaningful_world_name, parse_location, world_id_from_location};
 use vrcx_0_i18n::OverlayMessage;
-use vrcx_0_vr_overlay::{AvatarBitmap, OverlaySurfaceId, RgbaFrame, MAIN_SURFACE_ID};
+use vrcx_0_vr_overlay::{AvatarBitmap, OverlayScene, OverlaySurfaceId, MAIN_SURFACE_ID};
 
 use super::super::config::{HmdNotificationStyle, VrOverlayRuntimeConfig};
 use super::super::manager::VrOverlayManager;
-use super::super::runtime::frame::render_hmd_frame;
+use super::super::runtime::frame::render_hmd_scene;
 use super::super::runtime::VrOverlayRuntime;
 use super::super::service::HostVrOverlayService;
 use super::super::test_preview::test_hmd_toast_views;
@@ -122,6 +122,10 @@ impl VrOverlayRuntime {
     }
 
     fn enqueue_hmd_toast(&self, entry: ActivityEntry, now: Instant, timeout: Duration) -> bool {
+        let should_haptic = matches!(
+            entry.category,
+            ActivityCategory::ActionRequired | ActivityCategory::SystemSafety
+        );
         let Ok(mut queue) = self.hmd_toasts.lock() else {
             return false;
         };
@@ -153,6 +157,10 @@ impl VrOverlayRuntime {
         if last_toast_expired {
             self.avatar_bitmap_cache.clear();
         }
+        if should_haptic {
+            self.pending_hmd_haptics
+                .store(true, std::sync::atomic::Ordering::Release);
+        }
         true
     }
 
@@ -160,6 +168,8 @@ impl VrOverlayRuntime {
         if let Ok(mut queue) = self.hmd_toasts.lock() {
             queue.clear();
         }
+        self.pending_hmd_haptics
+            .store(false, std::sync::atomic::Ordering::Release);
         self.release_hmd_renderer();
     }
 
@@ -193,15 +203,15 @@ impl VrOverlayRuntime {
             self.release_hmd_renderer_on_current_thread();
             return;
         }
-        let frame = match self.render_hmd_frame(toasts, config) {
-            Ok(frame) => frame,
+        let scene = match self.render_hmd_scene(toasts, config) {
+            Ok(scene) => scene,
             Err(error) => {
-                tracing::warn!(error = %error, "failed to render HMD overlay frame");
+                tracing::warn!(error = %error, "failed to build HMD overlay scene");
                 return;
             }
         };
-        if let Err(error) = manager.update_surface_frame(&surface_id, frame) {
-            tracing::warn!(error = %error, "failed to update HMD overlay frame");
+        if let Err(error) = manager.update_surface_scene(&surface_id, scene) {
+            tracing::warn!(error = %error, "failed to update HMD overlay scene");
             return;
         }
         if let Err(error) =
@@ -211,6 +221,14 @@ impl VrOverlayRuntime {
         }
         if let Err(error) = manager.show_surface(&surface_id) {
             tracing::warn!(error = %error, "failed to show HMD overlay surface");
+        }
+        if self
+            .pending_hmd_haptics
+            .swap(false, std::sync::atomic::Ordering::AcqRel)
+        {
+            if let Err(error) = manager.trigger_haptics(0.6, 0.12, 160.0) {
+                tracing::debug!(error = %error, "failed to trigger HMD toast haptics");
+            }
         }
     }
 
@@ -255,11 +273,11 @@ impl VrOverlayRuntime {
             .min()
     }
 
-    fn render_hmd_frame(
+    fn render_hmd_scene(
         &self,
         toasts: Vec<HmdToastView>,
         config: VrOverlayRuntimeConfig,
-    ) -> Result<RgbaFrame, String> {
+    ) -> Result<OverlayScene, String> {
         let model = build_main_surface_model(MainOverlayFrameInput {
             toasts,
             locale: config.locale,
@@ -267,7 +285,7 @@ impl VrOverlayRuntime {
             compact: config.hmd.style == HmdNotificationStyle::Compact,
             stack_upward: config.hmd.position.stacks_upward(),
         });
-        render_hmd_frame(&model)
+        render_hmd_scene(&model)
     }
 
     fn spawn_avatar_fetch(self: &Arc<Self>, entry: &ActivityEntry) {

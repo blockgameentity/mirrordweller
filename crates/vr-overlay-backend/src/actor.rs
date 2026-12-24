@@ -5,12 +5,14 @@ use std::sync::{
 use std::thread;
 use std::time::{Duration, Instant};
 
-use vrcx_0_vr_overlay::{OverlaySurfaceId, RgbaFrame};
+use vrcx_0_vr_overlay::{rasterize_scene, OverlayScene, OverlaySurfaceId, RgbaFrame};
 
 #[cfg(all(feature = "steamvr-overlay", any(windows, target_os = "linux")))]
 use super::openvr_backend::OpenVrOverlayBackend;
 #[cfg(all(feature = "openxr-overlay", any(windows, target_os = "linux")))]
 use super::openxr_backend::OpenXrOverlayBackend;
+#[cfg(all(feature = "wayvr-overlay", target_os = "linux"))]
+use super::wayvr_backend::WayVrOverlayBackend;
 use super::{
     command::{OverlayCommandError, OverlayServiceCommand},
     noop::NoopOverlayBackend,
@@ -34,6 +36,9 @@ pub trait OverlayBackend: Send + 'static {
     fn needs_high_frequency_tick(&self) -> bool {
         false
     }
+    fn supports_scene(&self) -> bool {
+        false
+    }
     fn start(&mut self) -> Result<(), BackendStartError>;
     fn register_surface(&mut self, config: OverlaySurfaceConfig) -> Result<(), String>;
     fn unregister_surface(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String> {
@@ -44,6 +49,22 @@ pub trait OverlayBackend: Send + 'static {
         surface_id: &OverlaySurfaceId,
         frame: RgbaFrame,
     ) -> Result<(), String>;
+    fn update_scene(
+        &mut self,
+        surface_id: &OverlaySurfaceId,
+        scene: OverlayScene,
+    ) -> Result<(), String> {
+        let frame = rasterize_scene(&scene)?;
+        self.update_frame(surface_id, frame)
+    }
+    fn trigger_haptics(
+        &mut self,
+        _intensity: f32,
+        _duration: f32,
+        _frequency: f32,
+    ) -> Result<(), String> {
+        Ok(())
+    }
     fn show(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String>;
     fn hide(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String>;
     fn set_alpha(&mut self, _surface_id: &OverlaySurfaceId, _alpha: f32) -> Result<(), String> {
@@ -96,6 +117,11 @@ impl OverlayActorHandle {
     #[cfg(all(feature = "openxr-overlay", any(windows, target_os = "linux")))]
     pub fn spawn_openxr() -> Self {
         Self::spawn_with_backend(OpenXrOverlayBackend::new())
+    }
+
+    #[cfg(all(feature = "wayvr-overlay", target_os = "linux"))]
+    pub fn spawn_wayvr() -> Self {
+        Self::spawn_with_backend(WayVrOverlayBackend::new())
     }
 
     #[cfg(test)]
@@ -239,6 +265,8 @@ fn command_name(command: &OverlayServiceCommand) -> &'static str {
         OverlayServiceCommand::RegisterOptionalSurface(_) => "register_optional_surface",
         OverlayServiceCommand::UnregisterSurface(_) => "unregister_surface",
         OverlayServiceCommand::UpdateFrame { .. } => "update_frame",
+        OverlayServiceCommand::UpdateScene { .. } => "update_scene",
+        OverlayServiceCommand::TriggerHaptics { .. } => "trigger_haptics",
         OverlayServiceCommand::Show(_) => "show",
         OverlayServiceCommand::Hide(_) => "hide",
         OverlayServiceCommand::SetAlpha { .. } => "set_alpha",
@@ -253,6 +281,8 @@ fn command_timeout(command: &OverlayServiceCommand) -> Duration {
         | OverlayServiceCommand::RegisterOptionalSurface(_)
         | OverlayServiceCommand::UnregisterSurface(_) => SURFACE_COMMAND_TIMEOUT,
         OverlayServiceCommand::UpdateFrame { .. }
+        | OverlayServiceCommand::UpdateScene { .. }
+        | OverlayServiceCommand::TriggerHaptics { .. }
         | OverlayServiceCommand::Show(_)
         | OverlayServiceCommand::Hide(_)
         | OverlayServiceCommand::SetAlpha { .. }
@@ -444,6 +474,16 @@ where
                 .update_frame(&surface_id, frame)
                 .map_err(|error| record_backend_error(status, error))
         }
+        OverlayServiceCommand::UpdateScene { surface_id, scene } => backend
+            .update_scene(&surface_id, scene)
+            .map_err(|error| record_backend_error(status, error)),
+        OverlayServiceCommand::TriggerHaptics {
+            intensity,
+            duration,
+            frequency,
+        } => backend
+            .trigger_haptics(intensity, duration, frequency)
+            .map_err(|error| record_backend_error(status, error)),
         OverlayServiceCommand::Show(surface_id) => backend
             .show(&surface_id)
             .map_err(|error| record_backend_error(status, error)),

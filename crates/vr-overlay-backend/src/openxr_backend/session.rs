@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use ash::vk::{self, Handle as _};
 use openxr as xr;
 use openxr::sys::Handle as _;
-use vrcx_0_vr_overlay::{OverlaySurfaceId, RgbaFrame};
+use vrcx_0_vr_overlay::{OverlayScene, OverlaySurfaceId, RgbaFrame};
 
 use super::super::{
     policy::WristVisibilityPolicy,
@@ -35,6 +35,10 @@ pub(super) enum SessionCommand {
     UpdateFrame {
         surface_id: OverlaySurfaceId,
         frame: RgbaFrame,
+    },
+    UpdateScene {
+        surface_id: OverlaySurfaceId,
+        scene: OverlayScene,
     },
     Show {
         surface_id: OverlaySurfaceId,
@@ -79,10 +83,12 @@ struct SurfaceState {
     pose: xr::Posef,
     swapchain: xr::Swapchain<xr::Vulkan>,
     images: Vec<vk::Image>,
+    format: vk::Format,
     width: u32,
     height: u32,
     policy: WristVisibilityPolicy,
     pending_frame: Option<RgbaFrame>,
+    pending_scene: Option<OverlayScene>,
     uploaded: bool,
     visible: bool,
     requested_visible: bool,
@@ -306,12 +312,13 @@ impl SessionContext {
                         || (surface.config.force_visible && present);
                 }
             }
-            if surface.visible && surface.pending_frame.is_some() {
+            if surface.visible && (surface.pending_scene.is_some() || surface.pending_frame.is_some())
+            {
                 if let Err(error) = upload_surface_frame(&mut self.vk, surface) {
                     tracing::warn!(
                         error = %error,
                         surface_id = surface.config.surface_id.as_str(),
-                        "failed to upload wrist overlay frame"
+                        "failed to update overlay surface"
                     );
                 }
             }
@@ -369,15 +376,34 @@ impl SessionContext {
                 let _ = reply.send(self.register_surface(config));
             }
             SessionCommand::UnregisterSurface { surface_id, reply } => {
-                self.surfaces.remove(&surface_id);
+                if let Some(removed) = self.surfaces.remove(&surface_id) {
+                    for img in removed.images {
+                        self.vk.invalidate_image(img);
+                    }
+                }
                 let _ = reply.send(Ok(()));
             }
             SessionCommand::UpdateFrame { surface_id, frame } => {
                 match self.surfaces.get_mut(&surface_id) {
-                    Some(surface) => surface.pending_frame = Some(frame),
+                    Some(surface) => {
+                        surface.pending_scene = None;
+                        surface.pending_frame = Some(frame);
+                    }
                     None => tracing::debug!(
                         surface_id = surface_id.as_str(),
                         "dropping frame for unregistered overlay surface"
+                    ),
+                }
+            }
+            SessionCommand::UpdateScene { surface_id, scene } => {
+                match self.surfaces.get_mut(&surface_id) {
+                    Some(surface) => {
+                        surface.pending_frame = None;
+                        surface.pending_scene = Some(scene);
+                    }
+                    None => tracing::debug!(
+                        surface_id = surface_id.as_str(),
+                        "dropping scene for unregistered overlay surface"
                     ),
                 }
             }
@@ -393,6 +419,7 @@ impl SessionContext {
                     surface.policy.close();
                     surface.visible = false;
                     surface.pending_frame = None;
+                    surface.pending_scene = None;
                 }
             }
             SessionCommand::SnapshotDevices { reply } => {
@@ -411,7 +438,11 @@ impl SessionContext {
                 existing.config = config;
                 return Ok(());
             }
-            self.surfaces.remove(&config.surface_id);
+            if let Some(removed) = self.surfaces.remove(&config.surface_id) {
+                for img in removed.images {
+                    self.vk.invalidate_image(img);
+                }
+            }
         }
 
         let formats = self
@@ -461,10 +492,12 @@ impl SessionContext {
                 pose: placement_pose(&config.placement),
                 swapchain,
                 images,
+                format: vk::Format::from_raw(format as i32),
                 width,
                 height,
                 policy: WristVisibilityPolicy::default(),
                 pending_frame: None,
+                pending_scene: None,
                 uploaded: false,
                 visible: false,
                 requested_visible: false,
@@ -549,14 +582,30 @@ impl SessionContext {
 }
 
 fn upload_surface_frame(vk: &mut VulkanContext, surface: &mut SurfaceState) -> Result<(), String> {
-    let Some(frame) = surface.pending_frame.take() else {
-        return Ok(());
+    let pending_scene = surface.pending_scene.take();
+    let pending_frame = if pending_scene.is_none() {
+        surface.pending_frame.take()
+    } else {
+        None
     };
-    if frame.size.width != surface.width || frame.size.height != surface.height {
-        return Err(format!(
-            "frame size {}x{} does not match surface {}x{}",
-            frame.size.width, frame.size.height, surface.width, surface.height
-        ));
+    if pending_scene.is_none() && pending_frame.is_none() {
+        return Ok(());
+    }
+    if let Some(ref scene) = pending_scene {
+        if scene.size.width != surface.width || scene.size.height != surface.height {
+            return Err(format!(
+                "scene size {}x{} does not match surface {}x{}",
+                scene.size.width, scene.size.height, surface.width, surface.height
+            ));
+        }
+    }
+    if let Some(ref frame) = pending_frame {
+        if frame.size.width != surface.width || frame.size.height != surface.height {
+            return Err(format!(
+                "frame size {}x{} does not match surface {}x{}",
+                frame.size.width, frame.size.height, surface.width, surface.height
+            ));
+        }
     }
     let index = surface
         .swapchain
@@ -568,7 +617,15 @@ fn upload_surface_frame(vk: &mut VulkanContext, surface: &mut SurfaceState) -> R
         .wait_image(xr::Duration::INFINITE)
         .map_err(|error| format!("xrWaitSwapchainImage failed: {error}"))?;
     let upload = match surface.images.get(index).copied() {
-        Some(image) => vk.upload_rgba(image, surface.width, surface.height, &frame.data),
+        Some(image) => {
+            if let Some(ref scene) = pending_scene {
+                vk.render_scene(image, surface.format, surface.width, surface.height, scene)
+            } else if let Some(ref frame) = pending_frame {
+                vk.upload_rgba(image, surface.width, surface.height, &frame.data)
+            } else {
+                Ok(())
+            }
+        }
         None => Err(format!("swapchain image index {index} out of range")),
     };
     surface

@@ -2,6 +2,15 @@
 
 mod actor;
 mod command;
+#[cfg(all(
+    any(
+        feature = "steamvr-overlay",
+        feature = "openxr-overlay",
+        feature = "wayvr-overlay"
+    ),
+    any(windows, target_os = "linux")
+))]
+pub mod gpu_renderer;
 mod noop;
 #[cfg(all(feature = "steamvr-overlay", any(windows, target_os = "linux")))]
 mod openvr_backend;
@@ -16,6 +25,10 @@ mod openxr_backend;
 mod policy;
 mod status;
 mod types;
+#[cfg(all(feature = "wayvr-overlay", target_os = "linux"))]
+mod wayvr_backend;
+#[cfg(all(feature = "wayvr-overlay", target_os = "linux"))]
+pub mod wayvr_ipc;
 
 pub use actor::{OverlayActorHandle, OverlayBackend, TickOutcome};
 pub use command::{OverlayCommandError, OverlayServiceCommand};
@@ -29,3 +42,5 @@ pub use types::{
     BackendStartError, BackendStartErrorReason, OverlayActivationButton, OverlayPlacement,
     OverlaySurfaceConfig, VrDeviceRole, VrDeviceSnapshot, VrDeviceStatus,
 };
+#[cfg(all(feature = "wayvr-overlay", target_os = "linux"))]
+pub use wayvr_backend::{probe_runtime as probe_wayvr_runtime, WayVrOverlayBackend};

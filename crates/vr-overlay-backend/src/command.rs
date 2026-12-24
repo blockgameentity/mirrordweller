@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use thiserror::Error;
-use vrcx_0_vr_overlay::{OverlaySurfaceId, RgbaFrame};
+use vrcx_0_vr_overlay::{OverlayScene, OverlaySurfaceId, RgbaFrame};
 
 use super::types::OverlaySurfaceConfig;
 
@@ -14,6 +14,15 @@ pub enum OverlayServiceCommand {
     UpdateFrame {
         surface_id: OverlaySurfaceId,
         frame: RgbaFrame,
+    },
+    UpdateScene {
+        surface_id: OverlaySurfaceId,
+        scene: OverlayScene,
+    },
+    TriggerHaptics {
+        intensity: f32,
+        duration: f32,
+        frequency: f32,
     },
     Show(OverlaySurfaceId),
     Hide(OverlaySurfaceId),

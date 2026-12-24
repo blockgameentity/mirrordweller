@@ -7,8 +7,17 @@ description = "VR compositor overlay backends"
 
 [features]
 default = []
-steamvr-overlay = ["dep:openvr", "dep:openvr_sys"]
-openxr-overlay = ["dep:openxr", "dep:ash"]
+steamvr-overlay = ["dep:openvr", "dep:openvr_sys", "dep:ash", "dep:bytemuck", "dep:naga"]
+openxr-overlay = ["dep:openxr", "dep:ash", "dep:bytemuck", "dep:naga"]
+wayvr-overlay = [
+    "dep:ash",
+    "dep:bytemuck",
+    "dep:naga",
+    "dep:serde_json",
+    "dep:wayland-backend",
+    "dep:wayland-client",
+    "dep:wayland-protocols",
+]
 
 [dependencies]
 serde = { workspace = true, features = ["derive"] }
@@ -23,4 +32,12 @@ openxr = { version = "0.22", optional = true, default-features = false, features
     "loaded"
 ] }
 ash = { version = "0.38", optional = true }
+bytemuck = { version = "1", features = ["derive"], optional = true }
+naga = { version = "30", features = ["wgsl-in", "spv-out"], optional = true }
+serde_json = { workspace = true, optional = true }
 vrcx-0-vr-overlay = { path = "../vr-overlay" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+wayland-backend = { version = "0.3", features = ["client_system", "dlopen"], optional = true }
+wayland-client = { version = "0.31", optional = true }
+wayland-protocols = { version = "0.32", features = ["client"], optional = true }

@@ -7,7 +7,7 @@ use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use openxr as xr;
-use vrcx_0_vr_overlay::{OverlaySurfaceId, RgbaFrame};
+use vrcx_0_vr_overlay::{OverlayScene, OverlaySurfaceId, RgbaFrame};
 
 use super::super::{
     actor::OverlayBackend,
@@ -201,6 +201,10 @@ impl OverlayBackend for OpenXrOverlayBackend {
         self.request(|reply| SessionCommand::UnregisterSurface { surface_id, reply })
     }
 
+    fn supports_scene(&self) -> bool {
+        true
+    }
+
     fn update_frame(
         &mut self,
         surface_id: &OverlaySurfaceId,
@@ -209,6 +213,17 @@ impl OverlayBackend for OpenXrOverlayBackend {
         self.post(SessionCommand::UpdateFrame {
             surface_id: surface_id.clone(),
             frame,
+        })
+    }
+
+    fn update_scene(
+        &mut self,
+        surface_id: &OverlaySurfaceId,
+        scene: OverlayScene,
+    ) -> Result<(), String> {
+        self.post(SessionCommand::UpdateScene {
+            surface_id: surface_id.clone(),
+            scene,
         })
     }
 
