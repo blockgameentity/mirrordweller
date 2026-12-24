@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use vrcx_0_vr_overlay::{OverlaySurfaceId, RgbaFrame};
+use vrcx_0_vr_overlay::{rasterize_scene, OverlayScene, OverlaySurfaceId, RgbaFrame};
 use vrcx_0_vr_overlay_backend::{
     OverlayActorHandle, OverlayCommandError, OverlayServiceCommand, OverlayServicePhase,
     OverlaySurfaceConfig, VrDeviceSnapshot,
@@ -66,6 +66,7 @@ pub enum OverlayBackendPreference {
     Auto,
     OpenVr,
     OpenXr,
+    WayVr,
 }
 
 impl OverlayBackendPreference {
@@ -73,6 +74,7 @@ impl OverlayBackendPreference {
         match value.trim() {
             "openvr" => Self::OpenVr,
             "openxr" => Self::OpenXr,
+            "wayvr" => Self::WayVr,
             _ => Self::Auto,
         }
     }
@@ -85,6 +87,22 @@ pub trait VrOverlayServiceControl {
         surface_id: &OverlaySurfaceId,
         frame: RgbaFrame,
     ) -> Result<(), String>;
+    fn update_surface_scene(
+        &mut self,
+        surface_id: &OverlaySurfaceId,
+        scene: OverlayScene,
+    ) -> Result<(), String> {
+        let frame = rasterize_scene(&scene)?;
+        self.update_surface_frame(surface_id, frame)
+    }
+    fn trigger_haptics(
+        &mut self,
+        _intensity: f32,
+        _duration: f32,
+        _frequency: f32,
+    ) -> Result<(), String> {
+        Ok(())
+    }
     fn show_surface(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String>;
     fn hide_surface(&mut self, _surface_id: &OverlaySurfaceId) -> Result<(), String> {
         Ok(())
@@ -128,6 +146,7 @@ pub struct HostVrOverlayService {
     preference: OverlayBackendPreference,
     active_backend: Option<&'static str>,
     last_surface_frames: HashMap<OverlaySurfaceId, RgbaFrame>,
+    last_surface_scenes: HashMap<OverlaySurfaceId, OverlayScene>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -169,13 +188,17 @@ impl HostVrOverlayService {
             preference: OverlayBackendPreference::Auto,
             active_backend: None,
             last_surface_frames: HashMap::new(),
+            last_surface_scenes: HashMap::new(),
         }
     }
 
     pub fn backend_available() -> bool {
-        cfg!(all(
-            any(feature = "steamvr-overlay", feature = "openxr-overlay"),
-            any(windows, target_os = "linux")
+        cfg!(any(
+            all(
+                any(feature = "steamvr-overlay", feature = "openxr-overlay"),
+                any(windows, target_os = "linux")
+            ),
+            target_os = "linux"
         ))
     }
 
@@ -231,6 +254,7 @@ impl HostVrOverlayService {
 
     fn clear_active_state(&mut self) {
         self.last_surface_frames.clear();
+        self.last_surface_scenes.clear();
         self.active_backend = None;
         self.surfaces_registered = false;
     }
@@ -385,6 +409,7 @@ impl VrOverlayServiceControl for HostVrOverlayService {
                 surface_id.as_str()
             ));
         }
+        self.last_surface_scenes.remove(surface_id);
         if self.last_surface_frames.get(surface_id) == Some(&frame) {
             return Ok(());
         }
@@ -397,6 +422,50 @@ impl VrOverlayServiceControl for HostVrOverlayService {
         }
         self.last_surface_frames.insert(surface_id.clone(), frame);
         Ok(())
+    }
+
+    fn update_surface_scene(
+        &mut self,
+        surface_id: &OverlaySurfaceId,
+        scene: OverlayScene,
+    ) -> Result<(), String> {
+        if !self.surface_ids.contains(surface_id) {
+            return Err(format!(
+                "overlay surface '{}' is not registered",
+                surface_id.as_str()
+            ));
+        }
+        self.last_surface_frames.remove(surface_id);
+        if self.last_surface_scenes.get(surface_id) == Some(&scene) {
+            return Ok(());
+        }
+        let actor = self.active_actor()?;
+        if let Err(error) = actor.send(OverlayServiceCommand::UpdateScene {
+            surface_id: surface_id.clone(),
+            scene: scene.clone(),
+        }) {
+            return Err(self.map_actor_error(error));
+        }
+        self.last_surface_scenes.insert(surface_id.clone(), scene);
+        Ok(())
+    }
+
+    fn trigger_haptics(
+        &mut self,
+        intensity: f32,
+        duration: f32,
+        frequency: f32,
+    ) -> Result<(), String> {
+        let Some(actor) = self.actor.as_ref().cloned() else {
+            return Ok(());
+        };
+        actor
+            .send(OverlayServiceCommand::TriggerHaptics {
+                intensity,
+                duration,
+                frequency,
+            })
+            .map_err(|error| self.map_actor_error(error))
     }
 
     fn show_surface(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String> {
@@ -421,6 +490,7 @@ impl VrOverlayServiceControl for HostVrOverlayService {
             return Err(self.map_actor_error(error));
         }
         self.last_surface_frames.remove(surface_id);
+        self.last_surface_scenes.remove(surface_id);
         Ok(())
     }
 
@@ -495,12 +565,16 @@ impl VrOverlayServiceControl for HostVrOverlayService {
             self.surfaces_registered = true;
             self.last_surface_frames
                 .retain(|surface_id, _| self.surface_ids.contains(surface_id));
+            self.last_surface_scenes
+                .retain(|surface_id, _| self.surface_ids.contains(surface_id));
             return Ok(());
         }
         self.configs = configs;
         self.surface_ids = surface_ids;
         self.surfaces_registered = false;
         self.last_surface_frames
+            .retain(|surface_id, _| self.surface_ids.contains(surface_id));
+        self.last_surface_scenes
             .retain(|surface_id, _| self.surface_ids.contains(surface_id));
         Ok(())
     }
@@ -658,12 +732,18 @@ fn spawn_auto_overlay_actor(
     let spawned = match preference {
         OverlayBackendPreference::OpenVr => spawn_openvr_actor(),
         OverlayBackendPreference::OpenXr => spawn_openxr_actor(),
+        OverlayBackendPreference::WayVr => spawn_wayvr_actor(),
         OverlayBackendPreference::Auto => {
-            let openxr_supported = openxr_runtime_supported();
-            if cfg!(target_os = "linux") && openxr_supported {
-                spawn_openxr_actor()
+            if cfg!(target_os = "linux") && wayvr_runtime_supported() {
+                spawn_wayvr_actor()
             } else {
-                spawn_openvr_actor().or_else(|| openxr_supported.then(spawn_openxr_actor).flatten())
+                let openxr_supported = openxr_runtime_supported();
+                if cfg!(target_os = "linux") && openxr_supported {
+                    spawn_openxr_actor()
+                } else {
+                    spawn_openvr_actor()
+                        .or_else(|| openxr_supported.then(spawn_openxr_actor).flatten())
+                }
             }
         }
     };
@@ -674,6 +754,34 @@ fn spawn_auto_overlay_actor(
         );
         (OverlayActorHandle::spawn_noop(), "noop")
     })
+}
+
+fn spawn_wayvr_actor() -> Option<(OverlayActorHandle, &'static str)> {
+    #[cfg(target_os = "linux")]
+    {
+        Some((OverlayActorHandle::spawn_wayvr(), "wayvr"))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
+fn wayvr_runtime_supported() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        match vrcx_0_vr_overlay_backend::probe_wayvr_runtime() {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::debug!(error = %error, "WayVR overlay runtime probe failed");
+                false
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
 }
 
 fn spawn_openvr_actor() -> Option<(OverlayActorHandle, &'static str)> {

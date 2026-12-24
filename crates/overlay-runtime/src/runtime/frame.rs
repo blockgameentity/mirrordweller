@@ -3,7 +3,8 @@ use std::sync::Arc;
 
 use vrcx_0_core::text::first_non_empty_owned;
 use vrcx_0_vr_overlay::{
-    HmdRenderer, MainSurfaceModel, OverlaySize, RgbaFrame, WristRenderer, WristSurfaceModel,
+    HmdRenderer, MainSurfaceModel, OverlayScene, OverlaySize, RgbaFrame, WristRenderer,
+    WristSurfaceModel,
 };
 use vrcx_0_vr_overlay_backend::VrDeviceSnapshot;
 
@@ -18,8 +19,21 @@ use crate::{
 use super::text::{elapsed_duration_text, instance_duration_text, local_time_text, now_ms};
 use super::VrOverlayFrameInput;
 
+pub(super) enum VrOverlayOutput {
+    Scene(OverlayScene),
+    Frame(RgbaFrame),
+}
+
 pub(super) trait VrOverlayFrameProducer: Send {
     fn next_frame(&mut self, input: VrOverlayFrameInput) -> Result<Option<RgbaFrame>, String>;
+
+    fn next_output(
+        &mut self,
+        input: VrOverlayFrameInput,
+    ) -> Result<Option<VrOverlayOutput>, String> {
+        self.next_frame(input)
+            .map(|frame| frame.map(VrOverlayOutput::Frame))
+    }
 }
 
 pub(super) type VrOverlayFrameProducerFactory =
@@ -42,10 +56,11 @@ impl RuntimeWristFrameProducer {
             last_rendered: None,
         }
     }
-}
 
-impl VrOverlayFrameProducer for RuntimeWristFrameProducer {
-    fn next_frame(&mut self, input: VrOverlayFrameInput) -> Result<Option<RgbaFrame>, String> {
+    fn next_wrist_model(
+        &mut self,
+        input: VrOverlayFrameInput,
+    ) -> Option<(crate::config::WristOverlayHand, WristSurfaceModel)> {
         let hand = input.config.hand;
         let frame_input = if input.test_mode {
             test_wrist_frame_input(
@@ -68,11 +83,32 @@ impl VrOverlayFrameProducer for RuntimeWristFrameProducer {
             .as_ref()
             .is_some_and(|(last_hand, last_model)| *last_hand == hand && *last_model == model)
         {
-            return Ok(None);
+            return None;
         }
+        Some((hand, model))
+    }
+}
+
+impl VrOverlayFrameProducer for RuntimeWristFrameProducer {
+    fn next_frame(&mut self, input: VrOverlayFrameInput) -> Result<Option<RgbaFrame>, String> {
+        let Some((hand, model)) = self.next_wrist_model(input) else {
+            return Ok(None);
+        };
         let frame = render_wrist_frame(&model)?;
         self.last_rendered = Some((hand, model));
         Ok(Some(frame))
+    }
+
+    fn next_output(
+        &mut self,
+        input: VrOverlayFrameInput,
+    ) -> Result<Option<VrOverlayOutput>, String> {
+        let Some((hand, model)) = self.next_wrist_model(input) else {
+            return Ok(None);
+        };
+        let scene = render_wrist_scene(&model)?;
+        self.last_rendered = Some((hand, model));
+        Ok(Some(VrOverlayOutput::Scene(scene)))
     }
 }
 
@@ -85,18 +121,27 @@ fn render_wrist_frame(model: &WristSurfaceModel) -> Result<RgbaFrame, String> {
     })
 }
 
+fn render_wrist_scene(model: &WristSurfaceModel) -> Result<OverlayScene, String> {
+    WRIST_RENDERER.with(|renderer| {
+        renderer
+            .borrow_mut()
+            .get_or_insert_with(WristRenderer::new)
+            .render_scene(model)
+    })
+}
+
 pub(super) fn clear_wrist_renderer() {
     WRIST_RENDERER.with(|renderer| {
         renderer.borrow_mut().take();
     });
 }
 
-pub(crate) fn render_hmd_frame(model: &MainSurfaceModel) -> Result<RgbaFrame, String> {
+pub(crate) fn render_hmd_scene(model: &MainSurfaceModel) -> Result<OverlayScene, String> {
     HMD_RENDERER.with(|renderer| {
         renderer
             .borrow_mut()
             .get_or_insert_with(HmdRenderer::new)
-            .render(model)
+            .render_scene(model)
     })
 }
 

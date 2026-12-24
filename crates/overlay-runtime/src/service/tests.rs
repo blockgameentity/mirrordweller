@@ -16,7 +16,8 @@ use vrcx_0_vr_overlay_backend::{
 
 use super::{
     apply_surface_config_change, condemned_probe_due, is_running_phase, quit_cooldown_remaining,
-    retire_outcome_for_stop_result, HostVrOverlayService, RetireOutcome, VrOverlayServiceControl,
+    retire_outcome_for_stop_result, HostVrOverlayService, OverlayBackendPreference, RetireOutcome,
+    VrOverlayServiceControl,
 };
 
 #[test]
@@ -372,6 +373,32 @@ impl OverlayBackend for RecordingBackend {
         Ok(())
     }
 
+    fn supports_scene(&self) -> bool {
+        true
+    }
+
+    fn update_scene(
+        &mut self,
+        surface_id: &OverlaySurfaceId,
+        _scene: vrcx_0_vr_overlay::OverlayScene,
+    ) -> Result<(), String> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(format!("scene:{}", surface_id.as_str()));
+        Ok(())
+    }
+
+    fn trigger_haptics(
+        &mut self,
+        _intensity: f32,
+        _duration: f32,
+        _frequency: f32,
+    ) -> Result<(), String> {
+        self.calls.lock().unwrap().push("haptics".to_string());
+        Ok(())
+    }
+
     fn show(&mut self, _surface_id: &OverlaySurfaceId) -> Result<(), String> {
         Ok(())
     }
@@ -389,4 +416,59 @@ impl OverlayBackend for RecordingBackend {
     }
 
     fn stop(&mut self) {}
+}
+
+#[test]
+fn backend_preference_parses_wayvr_and_defaults_to_auto() {
+    assert_eq!(
+        OverlayBackendPreference::from_config("wayvr"),
+        OverlayBackendPreference::WayVr
+    );
+    assert_eq!(
+        OverlayBackendPreference::from_config(" openxr "),
+        OverlayBackendPreference::OpenXr
+    );
+    assert_eq!(
+        OverlayBackendPreference::from_config("openvr"),
+        OverlayBackendPreference::OpenVr
+    );
+    assert_eq!(
+        OverlayBackendPreference::from_config("unknown"),
+        OverlayBackendPreference::Auto
+    );
+}
+
+#[test]
+fn service_dispatches_and_deduplicates_overlay_scenes_and_forwards_haptics() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let actor = OverlayActorHandle::spawn_with_backend(RecordingBackend {
+        calls: Arc::clone(&calls),
+    });
+    actor
+        .send(OverlayServiceCommand::Start)
+        .expect("start actor");
+    let config = surface_config("wrist-left");
+    let surface_id = config.surface_id.clone();
+    let mut service = HostVrOverlayService::new_noop(vec![config]);
+    service.actor = Some(actor.clone());
+    service.surfaces_registered = true;
+
+    let scene = vrcx_0_vr_overlay::OverlayScene::empty(vrcx_0_vr_overlay::OverlaySize::new(64, 64));
+    service
+        .update_surface_scene(&surface_id, scene.clone())
+        .expect("send first scene");
+    service
+        .update_surface_scene(&surface_id, scene)
+        .expect("deduplicate equal scene");
+    service
+        .trigger_haptics(0.5, 0.1, 140.0)
+        .expect("send haptics");
+
+    assert_eq!(
+        calls.lock().unwrap().as_slice(),
+        ["scene:wrist-left", "haptics"]
+    );
+    actor
+        .send(OverlayServiceCommand::Stop)
+        .expect("stop overlay actor");
 }

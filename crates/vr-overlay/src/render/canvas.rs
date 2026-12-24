@@ -15,6 +15,8 @@ use tiny_skia::{
 
 use crate::{AvatarBitmap, Color, OverlaySize, RgbaFrame};
 
+use super::scene::{DrawQuad, GlyphAtlas, GlyphAtlasSnapshot, GlyphKey, SceneRect};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum HAlign {
     Left,
@@ -113,6 +115,7 @@ pub(super) struct TextEngine {
     font_cx: FontContext,
     layout_cx: LayoutContext<()>,
     scale_cx: ScaleContext,
+    atlas: GlyphAtlas,
 }
 
 impl TextEngine {
@@ -121,6 +124,41 @@ impl TextEngine {
             font_cx: FontContext::new(),
             layout_cx: LayoutContext::new(),
             scale_cx: ScaleContext::new(),
+            atlas: GlyphAtlas::new(),
+        }
+    }
+
+    pub(super) fn atlas_generation(&self) -> u64 {
+        self.atlas.generation()
+    }
+
+    pub(super) fn atlas_snapshot(&self) -> GlyphAtlasSnapshot {
+        self.atlas.snapshot()
+    }
+
+    pub(super) fn normalize_scene_uvs(&self, quads: &mut [DrawQuad]) {
+        let (aw, ah) = self.atlas.alpha_size();
+        let (cw, ch) = self.atlas.color_size();
+        let inv_aw = 1.0 / aw.max(1) as f32;
+        let inv_ah = 1.0 / ah.max(1) as f32;
+        let inv_cw = 1.0 / cw.max(1) as f32;
+        let inv_ch = 1.0 / ch.max(1) as f32;
+        for quad in quads {
+            match quad.kind {
+                super::scene::QuadKind::GlyphAlpha => {
+                    quad.uv[0] *= inv_aw;
+                    quad.uv[1] *= inv_ah;
+                    quad.uv[2] *= inv_aw;
+                    quad.uv[3] *= inv_ah;
+                }
+                super::scene::QuadKind::GlyphColor => {
+                    quad.uv[0] *= inv_cw;
+                    quad.uv[1] *= inv_ch;
+                    quad.uv[2] *= inv_cw;
+                    quad.uv[3] *= inv_ch;
+                }
+                _ => {}
+            }
         }
     }
 
@@ -487,10 +525,276 @@ impl TextEngine {
             }
         }
     }
+    pub(super) fn emit_text_quads(
+        &mut self,
+        out: &mut Vec<DrawQuad>,
+        text: &str,
+        rect: RectF,
+        style: TextStyle,
+        scale: f32,
+        clip: SceneRect,
+        clip_radius: f32,
+    ) {
+        if text.is_empty() || rect.w <= 0.0 || rect.h <= 0.0 || style.color.a == 0 {
+            return;
+        }
+        let owned;
+        let display_text = if !style.wrap && style.elide {
+            owned = self.elide_single_line(text, style.font_size, style.weight, rect.w, scale);
+            owned.as_str()
+        } else {
+            text
+        };
+
+        let (layout, line_limit, origin_x_px, origin_y_px) =
+            self.layout_text_positioned(display_text, rect, style, scale);
+
+        if let Some(shadow_color) = style.shadow {
+            self.emit_layout_quads(
+                out,
+                &layout,
+                line_limit,
+                origin_x_px + scale,
+                origin_y_px + scale,
+                scale,
+                shadow_color,
+                clip,
+                clip_radius,
+            );
+        }
+        self.emit_layout_quads(
+            out,
+            &layout,
+            line_limit,
+            origin_x_px,
+            origin_y_px,
+            scale,
+            style.color,
+            clip,
+            clip_radius,
+        );
+    }
+
+    fn layout_text_positioned(
+        &mut self,
+        display_text: &str,
+        rect: RectF,
+        style: TextStyle,
+        scale: f32,
+    ) -> (Layout<()>, usize, f32, f32) {
+        let parley_align = match style.h_align {
+            HAlign::Left => Alignment::Start,
+            HAlign::Center => Alignment::Center,
+            HAlign::Right => Alignment::End,
+        };
+        let max_advance_px = if style.wrap || style.h_align != HAlign::Left {
+            Some((rect.w * scale).max(1.0))
+        } else {
+            None
+        };
+        let mut layout = self.build_layout(
+            display_text,
+            style.font_size,
+            style.weight,
+            scale,
+            max_advance_px,
+            parley_align,
+        );
+        if !style.wrap && style.h_align != HAlign::Left && layout.len() > 1 {
+            layout = self.build_layout(
+                display_text,
+                style.font_size,
+                style.weight,
+                scale,
+                None,
+                Alignment::Start,
+            );
+        }
+
+        let line_limit = style.max_lines.unwrap_or(usize::MAX);
+        let shown_height_px: f32 = layout
+            .lines()
+            .take(line_limit)
+            .map(|line| line.metrics().line_height)
+            .sum();
+
+        let origin_x_px = if !style.wrap
+            && (max_advance_px.is_none()
+                || (layout.len() == 1
+                    && style.h_align != HAlign::Left
+                    && layout.layout_max_advance().is_infinite()))
+        {
+            let text_w_px = layout.full_width();
+            match style.h_align {
+                HAlign::Left => rect.x * scale,
+                HAlign::Center => rect.x * scale + (rect.w * scale - text_w_px) * 0.5,
+                HAlign::Right => (rect.x + rect.w) * scale - text_w_px,
+            }
+        } else {
+            rect.x * scale
+        };
+
+        let origin_y_px = match style.v_align {
+            VAlign::Top => rect.y * scale,
+            VAlign::Center => rect.y * scale + (rect.h * scale - shown_height_px) * 0.5,
+        };
+
+        (layout, line_limit, origin_x_px, origin_y_px)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn emit_layout_quads(
+        &mut self,
+        out: &mut Vec<DrawQuad>,
+        layout: &Layout<()>,
+        line_limit: usize,
+        origin_x: f32,
+        origin_y: f32,
+        scale: f32,
+        color: Color,
+        clip: SceneRect,
+        clip_radius: f32,
+    ) {
+        if color.a == 0 {
+            return;
+        }
+        let inv_scale = 1.0 / scale.max(1e-4);
+
+        for line in layout.lines().take(line_limit) {
+            for item in line.items() {
+                let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
+                    continue;
+                };
+                let run = glyph_run.run();
+                let font = run.font();
+                let font_id = font.data.id();
+                let font_index = font.index;
+                let font_size = run.font_size();
+                let coords = run.normalized_coords();
+                let Some(font_ref) = FontRef::from_index(font.data.as_ref(), font.index as usize)
+                else {
+                    continue;
+                };
+
+                let mut pen_x = origin_x + glyph_run.offset();
+                let baseline_y = origin_y + glyph_run.baseline();
+
+                for glyph in glyph_run.glyphs() {
+                    let gx = pen_x + glyph.x;
+                    let gy = baseline_y - glyph.y;
+                    pen_x += glyph.advance;
+
+                    let key = GlyphKey::new(
+                        font_id,
+                        font_index,
+                        font_size,
+                        glyph.id as u16,
+                        coords.iter().map(|c| c.to_bits()),
+                    );
+                    let entry = match self.atlas.get(&key) {
+                        Some(entry) => entry,
+                        None => {
+                            let mut scaler = self
+                                .scale_cx
+                                .builder(font_ref)
+                                .size(font_size)
+                                .hint(true)
+                                .normalized_coords(coords.iter().map(|c| c.to_bits()))
+                                .build();
+                            let Some(image) = Render::new(&[
+                                Source::ColorOutline(0),
+                                Source::ColorBitmap(StrikeWith::BestFit),
+                                Source::Outline,
+                            ])
+                            .format(Format::Alpha)
+                            .render(&mut scaler, glyph.id as u16) else {
+                                continue;
+                            };
+                            let gw = image.placement.width;
+                            let gh = image.placement.height;
+                            if gw == 0 || gh == 0 {
+                                continue;
+                            }
+                            let inserted = match image.content {
+                                Content::Mask => self.atlas.insert_alpha(
+                                    key,
+                                    gw,
+                                    gh,
+                                    image.placement.left,
+                                    image.placement.top,
+                                    image.data,
+                                ),
+                                Content::Color => self.atlas.insert_color(
+                                    key,
+                                    gw,
+                                    gh,
+                                    image.placement.left,
+                                    image.placement.top,
+                                    image.data,
+                                ),
+                                Content::SubpixelMask => {
+                                    let mut alpha_buf = Vec::with_capacity((gw * gh) as usize);
+                                    for chunk in image.data.chunks_exact(4) {
+                                        let avg = ((u16::from(chunk[0])
+                                            + u16::from(chunk[1])
+                                            + u16::from(chunk[2]))
+                                            / 3) as u8;
+                                        alpha_buf.push(avg);
+                                    }
+                                    self.atlas.insert_alpha(
+                                        key,
+                                        gw,
+                                        gh,
+                                        image.placement.left,
+                                        image.placement.top,
+                                        alpha_buf,
+                                    )
+                                }
+                            };
+                            let Some(entry) = inserted else {
+                                continue;
+                            };
+                            entry
+                        }
+                    };
+
+                    let dst_x0 = (gx.round() + entry.left as f32) * inv_scale;
+                    let dst_y0 = (gy.round() - entry.top as f32) * inv_scale;
+                    let dst_w = entry.width as f32 * inv_scale;
+                    let dst_h = entry.height as f32 * inv_scale;
+                    // Store pixel-space rect in UV; normalize_scene_uvs divides by final atlas size.
+                    let raw_uv = [
+                        entry.x as f32,
+                        entry.y as f32,
+                        (entry.x + entry.width) as f32,
+                        (entry.y + entry.height) as f32,
+                    ];
+                    let quad = if entry.is_color {
+                        DrawQuad::glyph_color(
+                            SceneRect::new(dst_x0, dst_y0, dst_w, dst_h),
+                            raw_uv,
+                            color.a,
+                            clip,
+                            clip_radius,
+                        )
+                    } else {
+                        DrawQuad::glyph_alpha(
+                            SceneRect::new(dst_x0, dst_y0, dst_w, dst_h),
+                            raw_uv,
+                            color,
+                            clip,
+                            clip_radius,
+                        )
+                    };
+                    out.push(quad);
+                }
+            }
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
-fn blit_alpha_mask(
+pub(super) fn blit_alpha_mask(
     dst: &mut [u8],
     dst_w: i32,
     dst_h: i32,
@@ -543,7 +847,7 @@ fn blit_alpha_mask(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn blit_color_rgba(
+pub(super) fn blit_color_rgba(
     dst: &mut [u8],
     dst_w: i32,
     dst_h: i32,
@@ -773,6 +1077,51 @@ pub(super) fn draw_avatar_placeholder(
         scale,
         Some(&shoulder_mask),
     );
+}
+
+pub(super) fn push_avatar_placeholder_quads(
+    out: &mut Vec<DrawQuad>,
+    x: f32,
+    y: f32,
+    diameter: f32,
+    opacity: f32,
+) {
+    let radius = diameter * 0.5;
+    let bg = color_with_opacity(Color::rgba(0x2a, 0x34, 0x41, 255), opacity);
+    let line = color_with_opacity(Color::rgba(0x9a, 0xa8, 0xba, 255), opacity);
+    let stroke_w = diameter * 0.075;
+    let circle_clip = SceneRect::new(x, y, diameter, diameter);
+
+    out.push(DrawQuad::rounded_rect(
+        circle_clip,
+        radius,
+        bg,
+        SceneRect::empty(),
+        0.0,
+    ));
+
+    // Head outline
+    let head_d = diameter * 0.4167;
+    out.push(DrawQuad::rounded_rect_stroke(
+        SceneRect::new(x + diameter * 0.2917, y + diameter * 0.125, head_d, head_d),
+        head_d * 0.5,
+        stroke_w,
+        line,
+        circle_clip,
+        radius,
+    ));
+
+    // Shoulders clipped to top 87.5% of avatar circle
+    let shoulder_clip = SceneRect::new(x, y, diameter, diameter * 0.875);
+    let body_d = diameter * 0.6667;
+    out.push(DrawQuad::rounded_rect_stroke(
+        SceneRect::new(x + diameter * 0.1667, y + diameter * 0.5417, body_d, body_d),
+        body_d * 0.5,
+        stroke_w,
+        line,
+        shoulder_clip,
+        radius,
+    ));
 }
 
 pub(super) fn draw_avatar_bitmap(

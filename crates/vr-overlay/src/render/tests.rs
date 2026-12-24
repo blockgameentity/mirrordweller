@@ -780,3 +780,77 @@ fn device(
         priority,
     }
 }
+
+#[test]
+fn glyph_atlas_deduplicates_grows_and_bumps_generation_on_reset() {
+    let mut atlas = GlyphAtlas::new();
+    let initial_gen = atlas.generation();
+    let initial_alpha_size = atlas.alpha_size();
+
+    let key = GlyphKey::new(1, 0, 14.0, 42, []);
+    let first = atlas
+        .insert_alpha(key, 4, 4, 0, 4, vec![200; 16])
+        .expect("insert first alpha glyph");
+    let dup = atlas
+        .insert_alpha(key, 4, 4, 0, 4, vec![100; 16])
+        .expect("duplicate insert returns existing entry");
+    assert_eq!(first.region_index, dup.region_index);
+    assert_eq!(first.x, dup.x);
+    assert_eq!(first.y, dup.y);
+    assert_eq!(atlas.snapshot().alpha_regions.len(), 1);
+
+    // Insert a large glyph that forces the atlas to grow beyond initial 512x512.
+    let big_key = GlyphKey::new(1, 0, 600.0, 1, []);
+    let big = atlas
+        .insert_alpha(big_key, 600, 16, 0, 16, vec![128; 600 * 16])
+        .expect("atlas should grow to fit 600px glyph");
+    assert!(atlas.alpha_size().0 > initial_alpha_size.0);
+    assert_eq!(big.width, 600);
+
+    // Reset increments generation and clears entries.
+    atlas.reset();
+    assert!(atlas.generation() > initial_gen);
+    assert!(atlas.get(&key).is_none());
+    assert!(atlas.snapshot().alpha_regions.is_empty());
+}
+
+#[test]
+fn wrist_and_hmd_scene_builders_emit_normalized_uvs_and_valid_images() {
+    let wrist_scene = build_wrist_scene(&sample_wrist_model()).expect("build wrist scene");
+    assert!(!wrist_scene.is_empty());
+    assert_eq!(wrist_scene.size, OverlaySize::new(512, 512));
+    for quad in &wrist_scene.quads {
+        if matches!(quad.kind, QuadKind::GlyphAlpha | QuadKind::GlyphColor) {
+            for uv in quad.uv {
+                assert!(
+                    (0.0..=1.0).contains(&uv),
+                    "glyph UV out of [0, 1]: {:?}",
+                    quad.uv
+                );
+            }
+            assert!(quad.uv[2] >= quad.uv[0] && quad.uv[3] >= quad.uv[1]);
+        }
+        if quad.kind == QuadKind::Image {
+            assert!((quad.image_index as usize) < wrist_scene.images.len());
+        }
+    }
+
+    let hmd_scene = build_hmd_scene(&sample_main_model()).expect("build hmd scene");
+    assert!(!hmd_scene.is_empty());
+    for quad in &hmd_scene.quads {
+        if matches!(quad.kind, QuadKind::GlyphAlpha | QuadKind::GlyphColor) {
+            for uv in quad.uv {
+                assert!((0.0..=1.0).contains(&uv), "hmd glyph UV out of [0, 1]: {:?}", quad.uv);
+            }
+        }
+        if quad.kind == QuadKind::Image {
+            assert!((quad.image_index as usize) < hmd_scene.images.len());
+        }
+    }
+
+    let mut empty_model = sample_main_model();
+    empty_model.toasts.clear();
+    let empty_scene = build_hmd_scene(&empty_model).expect("build empty hmd scene");
+    assert!(empty_scene.is_empty());
+}
+

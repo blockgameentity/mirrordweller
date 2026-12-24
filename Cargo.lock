@@ -7701,14 +7701,20 @@ name = "vrcx-0-vr-overlay-backend"
 version = "0.1.0"
 dependencies = [
  "ash",
+ "bytemuck",
+ "naga",
  "openvr",
  "openvr_sys",
  "openxr",
  "serde",
+ "serde_json",
  "specta",
  "thiserror 2.0.21",
  "tracing",
  "vrcx-0-vr-overlay",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
 ]
 
 [[package]]
