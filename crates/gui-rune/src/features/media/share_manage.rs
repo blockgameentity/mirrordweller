@@ -190,7 +190,7 @@ fn history_row(k: &Kit, record: &ScreenshotShareRecord, busy: bool) -> El {
         .child(
             Button::new(display("view.tools.screenshot_share.history.retract"))
                 .icon(&icons::UNDO2)
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .disabled(busy)
                 .on_press(move |s: &mut State| share::retract(s, vec![retract.clone()], false))
@@ -302,7 +302,7 @@ fn form(s: &State, k: &Kit, layer: &mut Vec<El>, draft: &Draft) -> Vec<El> {
             .child(spacer())
             .child(
                 Button::new(display("common.actions.cancel"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .disabled(draft.saving)
                     .on_press(|s: &mut State| {
                         if let Some(manage) = &mut s.features.media.share.manage {

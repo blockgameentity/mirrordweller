@@ -89,7 +89,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         body = body.child(
             row().w_full().justify_center().child(
                 Button::new(i18n::display(label))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .control_size(ControlSize::Small)
                     .disabled(lock.submitting)
                     .on_press(move |s: &mut State| {
@@ -116,7 +116,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .children(lock.submitting.then(|| Spinner::new().build(k)))
         .child(
             Button::new(i18n::display("common.actions.cancel"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .disabled(lock.submitting)
                 .on_press(actions::close_dialog)
                 .build(k)

@@ -175,7 +175,7 @@ fn reload(k: &Kit, key: &str, again: fn(&mut State)) -> El {
 pub(super) fn feed(s: &State, k: &Kit) -> El {
     let feed = &s.features.profile.feed;
     let full = Button::new(i18n::t("ui.profile.open_feed", "Open the feed"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press_tx(|s: &mut State, tx| {
             let id = s.features.profile.id.clone();
@@ -186,7 +186,7 @@ pub(super) fn feed(s: &State, k: &Kit) -> El {
     let header = row()
         .w_full()
         .items_center()
-        .child(full.ml(-10.0))
+        .child(full)
         .child(spacer())
         .child(reload(k, "feed-refresh", fetch_feed));
     let block = col().w_full().gap(4.0).child(header);
@@ -286,7 +286,7 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
     block.child(crate::ui::flow::spread(s, 360.0, cells.collect()))
 }
 
-/// The lines of the record that hold the search, one page of them.
+/// The lines of the record that hold the search.
 pub(super) fn json_lines(user: &Value, query: &str) -> Vec<String> {
     let pretty = serde_json::to_string_pretty(user).unwrap_or_default();
     let query = query.trim().to_lowercase();
@@ -320,36 +320,11 @@ pub(super) fn json(s: &State, k: &Kit) -> El {
         .key("json-copy");
     let header = row().w_full().gap(8.0).items_center().child(search).child(copy);
     let lines = json_lines(&p.user, &p.json_search.text);
-    let pages = lines.len().div_ceil(JSON_LINES).max(1);
-    let page = p.json_page.min(pages - 1);
-    let shown: Vec<&str> =
-        lines.iter().skip(page * JSON_LINES).take(JSON_LINES).map(String::as_str).collect();
-    let mut block = col()
-        .w_full()
-        .gap(8.0)
-        .child(header)
-        .child(text(shown.join("\n")).font(k.ty.small).color(k.c.text_base).wrap());
-    if pages > 1 {
-        let step = |key: &'static str, label: String, to: usize, on: bool| {
-            Button::new(label)
-                .variant(ButtonVariant::Ghost)
-                .control_size(ControlSize::Small)
-                .disabled(!on)
-                .on_press(move |s: &mut State| s.features.profile.json_page = to)
-                .build(k)
-                .key(key)
-        };
-        let previous = i18n::display("table.pagination.previous");
-        let next = i18n::display("table.pagination.next");
-        block = block.child(
-            row()
-                .w_full()
-                .gap(8.0)
-                .items_center()
-                .child(step("json-previous", previous, page.saturating_sub(1), page > 0))
-                .child(text(format!("{}/{pages}", page + 1)).font(k.ty.small).color(k.c.text_muted))
-                .child(step("json-next", next, page + 1, page + 1 < pages)),
-        );
-    }
-    block
+    let shown = (p.json_page + 1) * JSON_LINES;
+    let parts = lines.chunks(JSON_LINES).take(p.json_page + 1).enumerate().map(|(at, part)| {
+        text(part.join("\n")).font(k.ty.small).color(k.c.text_base).wrap().key(format!("json-{at}"))
+    });
+    let more = (lines.len() > shown)
+        .then(|| crate::ui::more(k, "json-more", shown, None, |s: &mut State, _| s.features.profile.json_page += 1));
+    col().w_full().gap(8.0).child(header).child(col().w_full().children(parts)).children(more)
 }

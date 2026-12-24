@@ -214,9 +214,9 @@ fn selection_bar(s: &State, k: &Kit) -> Option<El> {
             .gap(8.0)
             .items_center()
             .child(text(status).font(k.ty.ui_medium).color(k.c.text_base).grow(1.0))
-            .child(button("log-select-all", all, ButtonVariant::Ghost).on_press(toggle_all))
+            .child(button("log-select-all", all, ButtonVariant::Neutral).on_press(toggle_all))
             .child(
-                button("log-clear", i18n::display("common.actions.clear"), ButtonVariant::Ghost)
+                button("log-clear", i18n::display("common.actions.clear"), ButtonVariant::Neutral)
                     .on_press(|s: &mut State| s.features.tools.log.selected.clear()),
             )
             .child(

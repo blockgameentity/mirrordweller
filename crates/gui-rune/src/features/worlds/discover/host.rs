@@ -12,11 +12,12 @@ use crate::backend::Host;
 use crate::features::invites::vrchat_json;
 use crate::i18n;
 use crate::searchpage::{group_request, user_request, world_request};
-use crate::searchsizes::{PageSizes, Tab};
+use crate::searchsizes::Tab;
 use crate::state::State;
 use crate::store::Load;
 
-const SIZES_KEY: &str = "VRCX_0_SearchPageSizes";
+/// How many rows one question asks for.
+const STEP: u32 = 50;
 
 pub fn open(s: &mut State, tx: &mut Tx) {
     // Text another part of the window wants searched for, such as Ctrl K's.
@@ -32,20 +33,14 @@ pub fn open(s: &mut State, tx: &mut Tx) {
     if !s.features.worlds.discover.ready {
         s.backend.blocking(
             "worlds_search_prefs",
-            |host| {
-                let sizes = host
-                    .storage_get(SIZES_KEY)
-                    .and_then(|stored| serde_json::from_str::<Value>(&stored).ok());
-                Ok::<_, String>((PageSizes::from_stored(sizes.as_ref()), providers::read(host)?))
-            },
+            providers::read,
             |s, result, tx| {
                 let page = &mut s.features.worlds.discover;
-                if let Ok((sizes, config)) = result {
-                    page.sizes = sizes;
+                if let Ok(config) = result {
                     page.providers = config;
                     page.ready = true;
                 }
-                // With the stored page size, or the default if it cannot be read.
+                // An avatar search needs its provider.
                 if std::mem::take(&mut page.search_when_ready) {
                     search(s, tx);
                 }
@@ -101,7 +96,7 @@ pub fn set_tab(s: &mut State, tab: Option<Tab>, tx: &mut Tx) {
 }
 
 /// Searches the current tab for the text in the box, from the first page.
-pub fn search(s: &mut State, tx: &mut Tx) {
+pub fn search(s: &mut State, _tx: &mut Tx) {
     let page = &s.features.worlds.discover;
     let Some(tab) = page.tab else { return };
     let typed = page.text.text.trim().to_owned();
@@ -120,7 +115,7 @@ pub fn search(s: &mut State, tx: &mut Tx) {
             return;
         }
     }
-    run(s, tab, typed, 0, tx);
+    run(s, tab, typed);
 }
 
 /// Picking a category searches straight away; typing again drops it.
@@ -132,46 +127,14 @@ pub fn set_category(s: &mut State, category: Option<usize>, tx: &mut Tx) {
     }
 }
 
-pub fn page_to(s: &mut State, forward: bool, tx: &mut Tx) {
-    let page = &s.features.worlds.discover;
-    let Some(tab) = page.tab else { return };
-    let results = page.results(tab);
-    let Some(query) = results.query.clone() else { return };
-    if results.load == Load::Loading
-        || (forward && !page.has_next(tab))
-        || (!forward && results.offset == 0)
-    {
-        return;
-    }
-    let size = page.sizes.get(tab);
-    let offset = if forward { results.offset + size } else { results.offset.saturating_sub(size) };
-    if tab == Tab::Avatar {
-        // Everything is already here.
-        s.features.worlds.discover.avatars.offset = offset;
-    } else {
-        run(s, tab, query, offset, tx);
-    }
-}
-
-pub fn set_page_size(s: &mut State, tab: Tab, size: u32, tx: &mut Tx) {
-    s.ui.open = None;
-    let page = &mut s.features.worlds.discover;
-    page.sizes.set(tab, size);
-    let stored = page.sizes.to_json().to_string();
-    let query = page.results(tab).query.clone();
-    s.backend.blocking(
-        "app__storage_set",
-        move |host| {
-            host.storage_set(SIZES_KEY.to_owned(), stored);
-            Ok::<_, String>(())
-        },
-        |_, _, _| {},
-    );
-    if tab == Tab::Avatar {
-        s.features.worlds.discover.avatars.offset = 0;
-    } else if let Some(query) = query {
-        run(s, tab, query, 0, tx);
-    }
+/// Asks for the rows after those here.
+pub fn more(s: &mut State, tab: Tab) {
+    let results = s.features.worlds.discover.results_mut(tab);
+    let Some(offset) = results.next.filter(|_| !results.adding && results.load == Load::Ready) else { return };
+    results.adding = true;
+    results.failed = None;
+    results.request["params"]["offset"] = Value::from(offset);
+    ask(s, tab);
 }
 
 pub fn clear(s: &mut State) {
@@ -216,29 +179,31 @@ fn failure(tab: Tab) -> &'static str {
     }
 }
 
-fn run(s: &mut State, tab: Tab, query: String, offset: u32, _tx: &mut Tx) {
+fn run(s: &mut State, tab: Tab, query: String) {
     let page = &mut s.features.worlds.discover;
-    let size = page.sizes.get(tab);
     let request = match tab {
-        Tab::User => user_request(&query, page.last_login, size, offset),
-        Tab::Group => group_request(&query, size, offset),
+        Tab::User => user_request(&query, page.last_login, STEP, 0),
+        Tab::Group => group_request(&query, STEP, 0),
         Tab::World => {
             let category = page.category.and_then(|at| page.categories.get(at));
-            world_request(&query, category.map(|c| &c.spec), page.labs, size, offset)
+            world_request(&query, category.map(|c| &c.spec), page.labs, STEP, 0)
         }
         Tab::Avatar => Value::Null,
     };
-    let provider = page.providers.selected.clone();
     let results = page.results_mut(tab);
-    results.seq += 1;
-    results.load = Load::Loading;
-    results.query = Some(query.clone());
-    results.offset = offset;
-    let seq = results.seq;
+    *results = Results { seq: results.seq + 1, load: Load::Loading, query: Some(query), request, ..Results::default() };
+    ask(s, tab);
+}
+
+fn ask(s: &mut State, tab: Tab) {
+    let page = &s.features.worlds.discover;
+    let results = page.results(tab);
+    let (seq, request) = (results.seq, results.request.clone());
     let land = move |s: &mut State, result: Result<Vec<Value>, String>, _tx: &mut Tx| {
         land_results(s, tab, seq, result);
     };
     if tab == Tab::Avatar {
+        let (provider, query) = (page.providers.selected.clone(), results.query.clone().unwrap_or_default());
         s.backend.call(
             "app__external_api_avatar_search_get",
             move |host| providers::search(host, provider, query),
@@ -254,19 +219,30 @@ fn run(s: &mut State, tab: Tab, query: String, offset: u32, _tx: &mut Tx) {
     }
 }
 
+/// Puts an answer after the rows that are here. The first answer finds none.
 pub fn land_results(s: &mut State, tab: Tab, seq: u64, result: Result<Vec<Value>, String>) {
     let results: &mut Results = s.features.worlds.discover.results_mut(tab);
     if results.seq != seq {
         return;
     }
+    let adding = std::mem::take(&mut results.adding);
     match result {
         Ok(rows) => {
-            results.rows = model::unique(rows);
+            let (had, came) = (results.rows.len(), rows.len());
+            let mut all = std::mem::take(&mut results.rows);
+            all.extend(rows);
+            results.rows = model::unique(all);
             results.load = Load::Ready;
+            // A short answer is the last one, and so is one with nothing new in it.
+            let go_on = tab != Tab::Avatar && came >= STEP as usize && results.rows.len() > had;
+            results.next = go_on.then(|| results.next.unwrap_or(0) + STEP);
         }
         Err(error) => {
-            results.rows.clear();
-            results.load = Load::Failed(error.clone());
+            if adding {
+                results.failed = Some(error.clone());
+            } else {
+                results.load = Load::Failed(error.clone());
+            }
             s.ui.toasts.error(format!("{}: {error}", i18n::display(failure(tab))));
         }
     }

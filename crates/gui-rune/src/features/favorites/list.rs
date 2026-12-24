@@ -102,6 +102,65 @@ pub fn view(
         (true, _) => 58.0,
         (false, _) => cards::card_height(card_width, noted) + GAP,
     };
+    let items_fp = {
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+        let mut h = DefaultHasher::new();
+        items.len().hash(&mut h);
+        for it in items.iter() {
+            it.key.hash(&mut h);
+            it.title.hash(&mut h);
+            it.subtitle.hash(&mut h);
+            it.image.hash(&mut h);
+            it.rank.hash(&mut h);
+            it.loading.hash(&mut h);
+            it.unavailable.hash(&mut h);
+            it.deleted.hash(&mut h);
+            it.private.hash(&mut h);
+            it.group_label.hash(&mut h);
+        }
+        h.finish()
+    };
+    let selected_fp = {
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+        let sel = &s.features.favorites.pages[kind as usize].selected;
+        let mut xor = 0_u64;
+        for key in sel {
+            let mut h = DefaultHasher::new();
+            key.hash(&mut h);
+            xor ^= h.finish();
+        }
+        (sel.len(), xor)
+    };
+    let current_avatar = if kind == Kind::Avatar {
+        super::menus::current_avatar(s)
+    } else {
+        String::new()
+    };
+    let version = (
+        (
+            kind as u8,
+            compact,
+            across,
+            beside,
+            card_width.to_bits(),
+            noted,
+            searching,
+            headed,
+            items_fp,
+        ),
+        (
+            selected_fp,
+            current_avatar,
+            s.store.favorites.revision,
+            s.store.roster.revision,
+            s.features.now.info.revision,
+            s.ui.images.revision(),
+            s.dark,
+            s.theme_color.as_str(),
+        ),
+    );
     let (keys, keyed, count) = (Rc::clone(&lines), Rc::clone(&items), lines.len());
     let key_of = keyed_by(move |at: usize| {
         match keys.get(at) {
@@ -142,6 +201,9 @@ pub fn view(
                 .px(PAD)
                 .pb(16.0)
                 .growth(GrowthSpec::default())
-                .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(count, height, key_of, build),
+                .focus_group()
+                .virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL)
+                .virtual_rows(count, height, key_of, build)
+                .virtual_rows_version(version),
         )
 }

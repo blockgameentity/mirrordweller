@@ -13,7 +13,7 @@ use crate::auth::{
 };
 
 use super::state::{apply_realtime_connected, RuntimeStep};
-use super::{AuthenticatedRuntimeOrchestrator, TRANSPORT_MONITOR_POLL_INTERVAL};
+use super::{AuthenticatedRuntimeOrchestrator, TRANSPORT_MONITOR_IDLE_FALLBACK};
 
 impl AuthenticatedRuntimeOrchestrator {
     pub(super) async fn run_realtime_with_rebaseline(
@@ -200,11 +200,26 @@ impl AuthenticatedRuntimeOrchestrator {
         lifecycle: &mut tokio::sync::broadcast::Receiver<RealtimeTransportLifecycleEvent>,
     ) -> Option<RealtimeTransportTermination> {
         loop {
+            let state_notified = self.shared.state_wake.notified();
+            tokio::pin!(state_notified);
+            state_notified.as_mut().enable();
             if !self.is_active(run_id, scope, stop_token) {
                 return None;
             }
             self.refresh_realtime_interruption(run_id);
+            let now = tokio::time::Instant::now();
+            let sleep_for = self
+                .realtime_interruption_deadline(run_id)
+                .map_or(TRANSPORT_MONITOR_IDLE_FALLBACK, |deadline| {
+                    deadline
+                        .saturating_duration_since(now)
+                        .min(TRANSPORT_MONITOR_IDLE_FALLBACK)
+                });
             tokio::select! {
+                () = stop_token.cancelled() => {
+                    return None;
+                }
+                () = state_notified => {}
                 event = lifecycle.recv() => {
                     match event {
                         Ok(RealtimeTransportLifecycleEvent::Connected(connected))
@@ -235,7 +250,7 @@ impl AuthenticatedRuntimeOrchestrator {
                         }
                     }
                 }
-                _ = tokio::time::sleep(TRANSPORT_MONITOR_POLL_INTERVAL) => {}
+                _ = tokio::time::sleep(sleep_for) => {}
             }
         }
     }

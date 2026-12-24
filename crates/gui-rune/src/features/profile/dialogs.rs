@@ -155,7 +155,7 @@ pub(super) fn footer(
         .child(spacer())
         .child(
             Button::new(i18n::display("common.actions.cancel"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(close)
                 .build(k)
                 .key("modal-cancel"),

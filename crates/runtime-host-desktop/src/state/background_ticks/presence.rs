@@ -1,29 +1,27 @@
-use std::collections::{HashMap, HashSet};
-
 use serde_json::Value;
+use vrcx_0_application_core::BackgroundCapabilitySessionIdentity;
 use vrcx_0_application_game::{
-    build_background_presence_facts, run_background_presence_automation,
-    BackgroundPresenceAutomationState, BackgroundPresenceFactsInput,
+    run_background_presence_automation, BackgroundPresenceAutomationState, BackgroundPresenceFacts,
 };
 
 use super::{
-    background_capability_session, background_capability_session_matches, emit_background_error,
-    emit_background_info, BACKGROUND_PRESENCE_AUTOMATION_JOB, BACKGROUND_PRESENCE_CADENCE_SECONDS,
+    background_capability_session_matches, emit_background_error, emit_background_info,
+    BackgroundTickContext, BACKGROUND_PRESENCE_AUTOMATION_JOB, BACKGROUND_PRESENCE_CADENCE_SECONDS,
 };
-use super::{BackgroundTickContext, LocalGameFacts};
 
 pub(in crate::state) async fn run_background_presence_tick(
     context: &BackgroundTickContext<'_>,
     presence_state: &mut BackgroundPresenceAutomationState,
-    friend_user_ids: &HashSet<String>,
-    favorite_friend_groups_by_key: &HashMap<String, Vec<String>>,
-    favorite_world_groups_by_key: &HashMap<String, Vec<String>>,
+    shared_facts: Option<(
+        &BackgroundCapabilitySessionIdentity,
+        &Result<BackgroundPresenceFacts, String>,
+    )>,
 ) {
     context.background_jobs.mark_running(
         BACKGROUND_PRESENCE_AUTOMATION_JOB,
         "Running background presence automation.",
     );
-    let Some(session) = background_capability_session(context.session_slot) else {
+    let Some((session_identity, facts_result)) = shared_facts else {
         context.background_jobs.mark_scheduled(
             BACKGROUND_PRESENCE_AUTOMATION_JOB,
             "Background presence automation is waiting for an authenticated session.",
@@ -31,29 +29,7 @@ pub(in crate::state) async fn run_background_presence_tick(
         );
         return;
     };
-    let session_identity = session.identity();
-    let local_game = LocalGameFacts::from_context(context);
-    let game_state_store =
-        crate::game_state_store::PersistenceGameStateStore::new(std::sync::Arc::clone(context.db));
-    let background_remote = crate::background_remote::DesktopBackgroundRemoteApi::new(
-        std::sync::Arc::clone(context.web),
-        std::sync::Arc::clone(context.world_cache),
-    );
-    let facts = match build_background_presence_facts(
-        &game_state_store,
-        BackgroundPresenceFactsInput {
-            session,
-            is_game_running: local_game.is_game_running,
-            is_steamvr_running: local_game.is_steamvr_running,
-            is_game_no_vr: local_game.is_game_no_vr,
-            last_game_started_at: local_game.last_game_started_at,
-            game_log_snapshot: local_game.game_log_snapshot,
-            now_playing: local_game.now_playing,
-            friend_user_ids,
-            favorite_friend_groups_by_key,
-            favorite_world_groups_by_key,
-        },
-    ) {
+    let facts = match facts_result {
         Ok(facts) => facts,
         Err(error) => {
             tracing::warn!(error = %error, "background presence facts build failed");
@@ -64,10 +40,14 @@ pub(in crate::state) async fn run_background_presence_tick(
             );
             context
                 .background_jobs
-                .mark_failed(BACKGROUND_PRESENCE_AUTOMATION_JOB, error.to_string());
+                .mark_failed(BACKGROUND_PRESENCE_AUTOMATION_JOB, error.clone());
             return;
         }
     };
+    let background_remote = crate::background_remote::DesktopBackgroundRemoteApi::new(
+        std::sync::Arc::clone(context.web),
+        std::sync::Arc::clone(context.world_cache),
+    );
     let refresh_expectation = context
         .realtime_runtime
         .capture_current_user_refresh_expectation();
@@ -76,7 +56,7 @@ pub(in crate::state) async fn run_background_presence_tick(
         &background_remote,
         context.auth_scope,
         context.remote_mutations.as_ref(),
-        &facts,
+        facts,
         presence_state,
     )
     .await

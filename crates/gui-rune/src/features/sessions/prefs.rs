@@ -33,7 +33,6 @@ pub struct Prefs {
     pub date_from: String,
     pub date_to: String,
     pub layout: Layout,
-    pub page_sizes: Vec<usize>,
     pub max_table_size: i64,
     pub search_limit: i64,
     pub hour12: bool,
@@ -57,7 +56,6 @@ impl Default for Prefs {
             date_from: String::new(),
             date_to: String::new(),
             layout: Layout::default(),
-            page_sizes: vec![10, 15, 20, 25, 50, 100],
             max_table_size: 0,
             search_limit: 0,
             hour12: false,
@@ -109,17 +107,7 @@ pub fn read(host: &Host) -> Prefs {
     let text = |key: &str, fallback: &str| host.config_string(key, fallback);
     let flag = |key: &str| host.config_bool(key, false);
     let number = |key: &str| text(key, "").trim().parse::<i64>().unwrap_or(0).max(0);
-    let sizes: Value = serde_json::from_str(&text("tablePageSizes", "[]")).unwrap_or_default();
-    let page_sizes: Vec<usize> =
-        crate::gamelog::sanitize_page_sizes(&sizes).into_iter().map(|n| n as usize).collect();
-    let mut layout = Layout::parse(host.storage_get(TABLE_KEY).as_deref());
-    if layout.page_size == 0 {
-        layout.page_size = number("tablePageSize").try_into().unwrap_or(0);
-    }
-    if layout.page_size == 0 {
-        layout.page_size = 20;
-    }
-    layout.page_size = nearest(&page_sizes, layout.page_size);
+    let layout = Layout::parse(host.storage_get(TABLE_KEY).as_deref());
     let density = text("tableDensity", "");
     let capabilities = vrcx_0_host_desktop::host_capabilities::current_host_capabilities();
     let view = match text("gameLogViewMode", "sessions").as_str() {
@@ -139,7 +127,6 @@ pub fn read(host: &Host) -> Prefs {
         date_from: text("gameLogSessionsDateFrom", ""),
         date_to: text("gameLogSessionsDateTo", ""),
         layout,
-        page_sizes,
         max_table_size: number("maxTableSize_v2"),
         search_limit: number("searchLimit"),
         hour12: flag("dtHour12"),
@@ -151,11 +138,6 @@ pub fn read(host: &Host) -> Prefs {
         supported: capabilities.runtime_game_log_ingest.supported,
         available: capabilities.runtime_game_log_ingest.available,
     }
-}
-
-/// The offered page size closest to `wanted`.
-pub fn nearest(sizes: &[usize], wanted: usize) -> usize {
-    sizes.iter().copied().min_by_key(|size| size.abs_diff(wanted)).unwrap_or(wanted.max(1))
 }
 
 fn write(s: &State, key: &'static str, value: String) {

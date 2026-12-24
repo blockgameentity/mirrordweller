@@ -63,8 +63,56 @@ impl Favorites {
     /// Whether `user_id` is a favourite on VRChat or on this machine.
     #[must_use]
     pub fn is_friend_favorite(&self, user_id: &str) -> bool {
-        self.friend_ids.iter().any(|id| id == user_id)
-            || self.local_friends.values().flatten().any(|id| id == user_id)
+        let local_total: usize = self.local_friends.values().map(Vec::len).sum();
+        let total = self.friend_ids.len() + local_total;
+        if total == 0 {
+            return false;
+        }
+        if total <= 8 {
+            return self.friend_ids.iter().any(|id| id == user_id)
+                || self.local_friends.values().flatten().any(|id| id == user_id);
+        }
+
+        use std::cell::RefCell;
+        use std::collections::HashSet;
+        use std::collections::hash_map::DefaultHasher;
+        use std::hash::{Hash, Hasher};
+
+        struct Cache {
+            key: u64,
+            set: HashSet<String>,
+        }
+
+        thread_local! {
+            static CACHE: RefCell<Cache> = RefCell::new(Cache { key: 0, set: HashSet::new() });
+        }
+
+        let mut h = DefaultHasher::new();
+        self.revision.hash(&mut h);
+        self.run_id.hash(&mut h);
+        self.friend_ids.len().hash(&mut h);
+        self.friend_ids.first().hash(&mut h);
+        self.friend_ids.last().hash(&mut h);
+        self.local_friends.len().hash(&mut h);
+        local_total.hash(&mut h);
+        if let Some((k, v)) = self.local_friends.iter().next() {
+            k.hash(&mut h);
+            v.first().hash(&mut h);
+            v.last().hash(&mut h);
+        }
+        let key = h.finish() | 1;
+
+        CACHE.with(|cell| {
+            let mut cache = cell.borrow_mut();
+            if cache.key != key {
+                cache.set.clear();
+                cache.set.reserve(total);
+                cache.set.extend(self.friend_ids.iter().cloned());
+                cache.set.extend(self.local_friends.values().flatten().cloned());
+                cache.key = key;
+            }
+            cache.set.contains(user_id)
+        })
     }
 }
 

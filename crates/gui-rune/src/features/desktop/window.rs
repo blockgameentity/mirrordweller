@@ -120,6 +120,7 @@ pub fn save(s: &State) {
 
 pub fn toggle_sidebar(s: &mut State) {
     s.window_sidebar_mode = !s.window_sidebar_mode;
+    super::app::poke();
 }
 
 /// Reads what was stored, once, before anything compares against it.

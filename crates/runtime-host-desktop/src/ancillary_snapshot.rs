@@ -33,6 +33,43 @@ pub struct AncillaryRuntimeSnapshot {
     pub desktop_widget_state: DesktopWidgetSnapshot,
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellChromeAncillarySnapshot {
+    pub profile_backup_current_status: ProfileBackupStatus,
+    pub data_dir_migration_current_status: DataDirMigrationStatus,
+    pub mutual_graph_fetch_status: MutualGraphFetchStatus,
+    pub app_update_status: AppUpdateStatusSnapshot,
+    pub game_process_snapshot: Option<HostSessionProjection>,
+    pub now_playing: NowPlayingSnapshot,
+    pub notification_do_not_disturb_state: NotificationDoNotDisturbSnapshot,
+    pub game_isolation_state: crate::GameIsolationSnapshot,
+    pub desktop_widget_state: DesktopWidgetSnapshot,
+}
+
+pub fn shell_chrome_ancillary_snapshot(
+    state: &DesktopRuntimeHostState,
+) -> ShellChromeAncillarySnapshot {
+    let game_process_snapshot = if is_host_capability_available(HostCapability::GameProcessMonitor)
+    {
+        Some(state.host_session_projection())
+    } else {
+        None
+    };
+
+    ShellChromeAncillarySnapshot {
+        profile_backup_current_status: state.profile_backup_status(),
+        data_dir_migration_current_status: state.data_dir_migration_status(),
+        mutual_graph_fetch_status: state.mutual_graph_fetch_status(),
+        app_update_status: state.app_update_hydration_snapshot(),
+        game_process_snapshot,
+        now_playing: state.now_playing_snapshot(),
+        notification_do_not_disturb_state: state.notification_do_not_disturb_snapshot(),
+        game_isolation_state: state.game_isolation_snapshot(),
+        desktop_widget_state: state.desktop_widget().snapshot(),
+    }
+}
+
 pub async fn ancillary_runtime_snapshot(
     state: &DesktopRuntimeHostState,
 ) -> AncillaryRuntimeSnapshot {

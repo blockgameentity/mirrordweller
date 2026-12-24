@@ -29,7 +29,7 @@ fn reload_all(s: &mut State) {
 
 fn reload(k: &Kit) -> El {
     let label = i18n::display("common.actions.refresh");
-    button(k, "moderation-groups-refresh", &label, ButtonVariant::Ghost, |s, _| reload_all(s))
+    button(k, "moderation-groups-refresh", &label, ButtonVariant::Neutral, |s, _| reload_all(s))
 }
 
 fn degraded(k: &Kit) -> El {

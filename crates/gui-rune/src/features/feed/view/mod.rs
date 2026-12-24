@@ -6,7 +6,6 @@ mod dates;
 mod detail;
 mod diff;
 mod head;
-pub mod latest;
 mod list;
 mod manager;
 mod marks;
@@ -42,7 +41,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
     }
     let content = match s.features.feed.prefs.view {
         View::Sentences => list::build(s, k),
-        View::Table => table::build(s, k, layer),
+        View::Table => table::build(s, k),
         View::Columns => columns::build(s, k, layer),
     };
     let top = col()
@@ -50,7 +49,18 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
         .w_full()
         .children(s.features.feed.welcome.then(|| welcome::build(s, k)))
         .children(toolbar::build(s, k, layer));
-    Some(ui::page("feed", Some(top), content))
+    let page = ui::page("feed", Some(top), content);
+    if s.features.feed.prefs.view != View::Columns && crate::shell::page_width(s) > 1920.0 {
+        return Some(
+            col()
+                .w_full()
+                .h_full()
+                .min_h(0.0)
+                .items_center()
+                .child(page.max_w(1800.0)),
+        );
+    }
+    Some(page)
 }
 
 pub fn header_actions(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Vec<El> {

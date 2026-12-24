@@ -40,7 +40,7 @@ pub fn button(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         i18n::display_with("common.filter.label_count", &[("count", &count.to_string())])
     };
     let trigger = Button::new(label)
-        .variant(if count == 0 { ButtonVariant::Ghost } else { ButtonVariant::Neutral })
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(|s: &mut State| s.ui.toggle(FILTER))
         .build(k)
@@ -111,7 +111,7 @@ pub fn sort(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .find(|(id, _, _)| *id == current)
         .map_or_else(|| i18n::display("view.my_avatars.label.sort_by"), |it| i18n::display(it.1));
     let trigger = Button::new(label)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(|s: &mut State| s.ui.toggle(SORT))
         .build(k)

@@ -44,8 +44,17 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let search = field
         .build(k)
         .key("feed-search");
-    let one_line = crate::shell::page_width(s) >= ONE_LINE;
-    let search = if one_line { search.w(260.0) } else { search.grow(1.0).w(0.0).max_w(360.0) };
+    let width = crate::shell::page_width(s);
+    let phone = crate::shell::is_phone(s);
+    let one_line = width >= ONE_LINE;
+    let narrow = width > 0.0 && width < 540.0;
+    let search = if one_line {
+        search.w(260.0)
+    } else if narrow {
+        search.grow(1.0).w(0.0).min_w(140.0)
+    } else {
+        search.grow(1.0).w(0.0).max_w(360.0)
+    };
     let first = [search, people(s, k, layer), dates::button(s, k, layer)];
     let mut chips = Vec::new();
     if feed.scoped.is_empty() {
@@ -66,6 +75,12 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let mut out = if one_line {
         let chips = row().key("feed-chips").pl(8.0).gap(6.0).items_center().children(chips);
         vec![ui::filter_bar(first.into_iter().chain([chips])).key("feed-search-bar").pb(8.0)]
+    } else if narrow {
+        let px = if phone { 12.0 } else { 20.0 };
+        vec![
+            ui::filter_bar(first).key("feed-search-bar").px(px).flex_wrap().pb(8.0),
+            ui::filter_bar(chips).key("feed-chips").px(px).flex_wrap().pb(8.0),
+        ]
     } else {
         vec![
             ui::filter_bar(first.into_iter().chain([spacer()])).key("feed-search-bar").pb(8.0),
@@ -103,7 +118,7 @@ fn people(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let count = feed.scoped.len();
     let label = i18n::display("dialog.screenshot_metadata.people");
     let trigger = Button::new(if count == 0 { label.clone() } else { format!("{label} · {count}") })
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .icon(&icons::USERS)
         .on_press(|s: &mut State| s.ui.toggle("feed-people"))
         .build(k)

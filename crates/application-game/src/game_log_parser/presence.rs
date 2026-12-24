@@ -33,6 +33,58 @@ pub(super) fn parse_user_info(s: &str) -> ParsedUserInfo {
     }
 }
 
+pub(super) fn parse_room_or_destination(
+    out: &mut dyn GameLogParseSink,
+    fname: &str,
+    line: &str,
+    content: &str,
+    ctx: &mut LogContext,
+) -> bool {
+    match parse_room_log_event(line, content) {
+        Some(RoomLogEvent::Entering { world_name }) => {
+            ctx.recent_world_name = world_name.to_string();
+            return true;
+        }
+        Some(RoomLogEvent::Joining { location }) => {
+            let location = clean_location(location);
+            out.push_event(
+                fname,
+                line,
+                GameLogEventKind::Location {
+                    location,
+                    world_name: ctx.recent_world_name.clone(),
+                },
+            );
+            ctx.last_audio_device.clear();
+            ctx.video_errors.clear();
+            out.set_vrc_closed_gracefully(false);
+            return true;
+        }
+        Some(RoomLogEvent::Left) => {
+            out.push_event(
+                fname,
+                line,
+                GameLogEventKind::LocationDestination {
+                    location: ctx.location_destination.clone(),
+                },
+            );
+            ctx.location_destination.clear();
+            return true;
+        }
+        None => {}
+    }
+
+    if content.contains("[Behaviour] Destination fetching: ") {
+        if let Some(pos) = line.rfind("] Destination fetching: ") {
+            ctx.location_destination = clean_location(&line[pos + 24..]);
+        }
+        return true;
+    }
+
+    false
+}
+
+#[cfg(test)]
 pub(super) fn parse_location(
     out: &mut dyn GameLogParseSink,
     fname: &str,
@@ -64,6 +116,7 @@ pub(super) fn parse_location(
     }
 }
 
+#[cfg(test)]
 pub(super) fn parse_location_destination(
     out: &mut dyn GameLogParseSink,
     fname: &str,

@@ -27,7 +27,7 @@ pub fn bar(s: &State, k: &Kit, place: Place) -> Option<El> {
             ),
             el().grow(1.0),
             Button::new(i18n::t("common.actions.cancel", "Cancel"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(actions::cancel_delete)
                 .build(k)
                 .key("delete-cancel"),
@@ -39,7 +39,7 @@ pub fn bar(s: &State, k: &Kit, place: Place) -> Option<El> {
     let (ids, held) = actions::deletable(s, tab);
     let all = tiles::visible(s, place).len() == gallery.selected.len();
     let selected: Vec<String> = gallery.selected.iter().cloned().collect();
-    let button = |key: &str, label: String| Button::new(label).variant(ButtonVariant::Ghost).key_owned(key);
+    let button = |key: &str, label: String| Button::new(label).variant(ButtonVariant::Neutral).key_owned(key);
     let mut children = vec![
         text(counted("view.tools.gallery_selection.count", selected.len()))
             .font(k.ty.body_medium)

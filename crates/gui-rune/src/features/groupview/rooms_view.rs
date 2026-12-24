@@ -13,8 +13,8 @@ use crate::state::State;
 use crate::store::Friend;
 use crate::ui::icons;
 
-/// How many names one instance shows before it says "+N".
-const NAMES: usize = 12;
+/// Rooms drawn at a time.
+const STEP: usize = 20;
 
 pub fn friends<'a>(s: &'a State, location: &str) -> Vec<&'a Friend> {
     let mut friends: Vec<&Friend> = s
@@ -38,8 +38,16 @@ pub fn ordered(s: &State) -> Vec<Room> {
     rooms
 }
 
-pub fn show_all(count: usize) -> String {
-    i18n::t("ui.groups.show_all", "Show all ({count})").replace("{count}", &count.to_string())
+/// The rooms, more of them as the end comes into view: a large group has a hundred.
+pub fn list(s: &State, k: &Kit, layer: &mut Vec<El>, rooms: &[Room], join_first: bool) -> El {
+    let shown = STEP * (s.features.groupview.instances.more + 1);
+    let mut list = col().w_full().gap(8.0);
+    for (at, room) in rooms.iter().take(shown).enumerate() {
+        list = list.child(card(s, k, layer, at, room, at == 0 && join_first));
+    }
+    list.children((rooms.len() > shown).then(|| {
+        crate::ui::more(k, "rooms-more", shown, None, |s, _| s.features.groupview.instances.more += 1)
+    }))
 }
 
 /// Named people who are not friends: from the instance's own answer, and from
@@ -81,14 +89,9 @@ fn people(s: &State, k: &Kit, at: usize, room: &Room) -> Option<El> {
     if here {
         line = line.child(Badge::new(i18n::display("side_panel.you_are_here")).build(k));
     }
-    let room_for_others = NAMES.saturating_sub(friends.len());
-    let hidden = others.len().saturating_sub(room_for_others);
     line = line.children(friends.iter().map(|friend| crate::ui::person_chip(s, k, friend)));
-    for (index, (id, name)) in others.into_iter().take(room_for_others).enumerate() {
+    for (index, (id, name)) in others.into_iter().enumerate() {
         line = line.child(person(k, &format!("room-{at}-person-{index}"), id, name));
-    }
-    if hidden > 0 {
-        line = line.child(note(k, &format!("+{hidden}")));
     }
     Some(line)
 }
@@ -158,7 +161,7 @@ pub fn card(s: &State, k: &Kit, layer: &mut Vec<El>, at: usize, room: &Room, pri
         k,
         &format!("history-{at}"),
         &i18n::t("ui.groupview.history", "History"),
-        ButtonVariant::Ghost,
+        ButtonVariant::Neutral,
         move |s, _| editor::open(s, Open::Visits { location: location.clone() }),
     );
     let card = col()

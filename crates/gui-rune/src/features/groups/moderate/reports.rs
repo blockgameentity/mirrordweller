@@ -191,10 +191,8 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             other => list = list.children(ui::loading(k, other, |s, _| load(s, false))),
         }
     } else if reports.has_next {
-        let label = i18n::display("common.load_more");
-        let more = button(k, "reports-more", &label, ButtonVariant::Neutral, |s, _| load(s, true))
-            .disabled(reports.load == Load::Loading);
-        list = list.child(row().w_full().justify_center().py(8.0).child(more));
+        let have = reports.rows.len();
+        list = list.child(ui::more(k, "reports-more", have, None, |s, _| load(s, true)));
     }
     Dialog::new("moderation-reports", i18n::display("dialog.moderation_reports.header"))
         .open(true)

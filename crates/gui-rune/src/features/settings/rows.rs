@@ -15,18 +15,19 @@ use crate::ui::icons;
 #[must_use]
 pub fn line(k: &Kit, s: &State, id: &str, label: &str, detail: Option<&str>, control: El) -> El {
     let marked = s.features.settings.highlight.as_deref() == Some(id);
-    let body = row()
+    let phone = crate::shell::is_phone(s);
+    let mut body = row()
         .key(id.to_owned())
         .w_full()
-        .gap(16.0)
+        .gap(if phone { 10.0 } else { 16.0 })
         .items_center()
-        .px(12.0)
+        .px(if phone { 8.0 } else { 12.0 })
         .py(8.0)
         .radius(8.0)
         .child(
             col()
                 .grow(1.0)
-                .min_w(0.0)
+                .min_w(if phone { 160.0 } else { 0.0 })
                 .gap(2.0)
                 .child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap())
                 .children(
@@ -36,6 +37,9 @@ pub fn line(k: &Kit, s: &State, id: &str, label: &str, detail: Option<&str>, con
                 ),
         )
         .child(control);
+    if phone {
+        body = body.flex_wrap();
+    }
     if marked { body.fill(k.c.hover) } else { body }
 }
 
@@ -47,7 +51,7 @@ pub fn note(k: &Kit, words: &str) -> El {
 
 #[must_use]
 pub fn controls(items: impl IntoIterator<Item = El>) -> El {
-    row().gap(6.0).items_center().children(items)
+    row().gap(6.0).items_center().flex_wrap().children(items)
 }
 
 #[must_use]
@@ -103,7 +107,7 @@ pub fn select(
     Select::new(id.clone(), &labels)
         .label(label.to_owned())
         .appearance(SelectAppearance::Field)
-        .width(220.0)
+        .width(if crate::shell::is_phone(s) { 168.0 } else { 220.0 })
         .current(shown.as_deref())
         .open(s.ui.is_open(&id))
         .on_toggle(move |s: &mut State| s.ui.toggle(&toggle))

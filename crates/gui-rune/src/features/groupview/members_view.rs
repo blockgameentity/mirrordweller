@@ -153,7 +153,6 @@ fn member(s: &State, k: &Kit, row_value: &Value, omit: &str) -> El {
 
 fn head_line(k: &Kit, key: &str, title: &str, count: usize, open: bool, friends_only: bool) -> El {
     let scoped = format!("{friends_only}:{key}");
-    let chevron = if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
     row()
         .key(format!("bucket-{key}"))
         .role("button")
@@ -171,7 +170,7 @@ fn head_line(k: &Kit, key: &str, title: &str, count: usize, open: bool, friends_
                 toggled.insert(scoped.clone());
             }
         })
-        .child(rune::icon(chevron, 14.0).color(k.c.icon_faint))
+        .child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint))
         .child(text(format!("{title} · {count}")).font(k.ty.small_medium).color(k.c.text_muted))
 }
 
@@ -187,8 +186,8 @@ fn footer(s: &State, k: &Kit) -> El {
     }
     if data.loading_more {
         line = line.child(Spinner::new().build(k));
-    } else if data.has_more && data.search.text.trim().is_empty() {
-        line = line.child(button(k, "members-more", &i18n::display("common.load_more"), ButtonVariant::Neutral, |s, _| {
+    } else if data.has_more && !data.error.is_empty() {
+        line = line.child(button(k, "members-more", &i18n::display("device_login.retry"), ButtonVariant::Neutral, |s, _| {
             members::load_more(s);
         }));
     }
@@ -218,7 +217,7 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .on_press(|s: &mut State| members::refresh(s))
         .build(k)
         .key("member-refresh");
-    let trigger = button(k, "member-more", &i18n::display("accessibility.more"), ButtonVariant::Ghost, |s, _| {
+    let trigger = button(k, "member-more", &i18n::display("accessibility.more"), ButtonVariant::Neutral, |s, _| {
         s.ui.toggle("member-menu");
     });
     let loaded = data.rows.len().to_string();

@@ -28,7 +28,7 @@ fn link(
     let title = label.clone();
     Button::new(label)
         .icon(picture)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press_tx(move |s: &mut State, tx| crate::shell::inspect(s, kind, &id, &title, tx))
         .build(k)

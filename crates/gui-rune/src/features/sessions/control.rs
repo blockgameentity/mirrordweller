@@ -62,7 +62,6 @@ pub fn reload(s: &mut State) {
 fn restart(s: &mut State) {
     let slice = &mut s.features.sessions;
     slice.limit = PAGE;
-    slice.table_page = 0;
     slice.sessions.clear();
     slice.rows.clear();
     slice.revision += 1;
@@ -126,7 +125,7 @@ pub fn typed(s: &mut State) {
         commit_search(s, text);
         return;
     }
-    s.backend.call(
+    s.backend.call_if(
         "debounce",
         |_| async {
             tokio::time::sleep(Duration::from_millis(300)).await;
@@ -135,6 +134,9 @@ pub fn typed(s: &mut State) {
         move |s, _: Result<(), String>, _| {
             if s.features.sessions.search.text == text {
                 commit_search(s, text);
+                true
+            } else {
+                false
             }
         },
     );
@@ -249,10 +251,6 @@ pub fn flip(s: &mut State, set: fn(&mut super::Slice) -> &mut std::collections::
     slice.revision += 1;
 }
 
-pub fn turn_page(s: &mut State, page: usize) {
-    s.features.sessions.table_page = page;
-}
-
 /// Applies a change to the table's columns and keeps it.
 pub fn change_layout(s: &mut State, edit: impl FnOnce(&mut super::layout::Layout)) {
     edit(&mut s.features.sessions.prefs.layout);
@@ -263,6 +261,5 @@ pub fn set_sort(s: &mut State, column: super::layout::Col, descending: bool) {
     change_layout(s, |layout| layout.sort = (column, descending));
     let slice = &mut s.features.sessions;
     model::sort_rows(&mut slice.rows, column == super::layout::Col::Type, descending);
-    slice.table_page = 0;
     slice.revision += 1;
 }

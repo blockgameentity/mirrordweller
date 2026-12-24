@@ -1,12 +1,12 @@
 //! One line of a favorites page, built from whatever is known about an id.
 
-use std::collections::BTreeMap;
+use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
 use super::details::displayable;
 use super::model::{self, GroupView, Src};
-use crate::favorites::{self, Kind, SortValue, SortableItem};
+use crate::favorites::{self, Kind, SortValue};
 use crate::i18n;
 use crate::location::{location_text, parse_location};
 use crate::state::State;
@@ -53,9 +53,10 @@ pub fn ids_of(s: &State, kind: Kind, group: &GroupView) -> Vec<String> {
         Src::All => {
             let mut groups = model::remote_groups(s, kind);
             groups.extend(model::local_groups(s, kind));
+            let mut seen = HashSet::new();
             let mut ids: Vec<String> = Vec::new();
             for id in groups.iter().flat_map(|group| ids_of(s, kind, group)) {
-                if !ids.contains(&id) {
+                if seen.insert(id.clone()) {
                     ids.push(id);
                 }
             }
@@ -76,7 +77,11 @@ pub fn ids_of(s: &State, kind: Kind, group: &GroupView) -> Vec<String> {
                 .filter(|id| !id.is_empty())
                 .collect();
             let order = &s.features.favorites.meta.sort_order;
-            ids.sort_by_key(|id| (order.get(id).copied().unwrap_or(usize::MAX), id.clone()));
+            ids.sort_by(|left, right| {
+                let left_order = order.get(left).copied().unwrap_or(usize::MAX);
+                let right_order = order.get(right).copied().unwrap_or(usize::MAX);
+                left_order.cmp(&right_order).then_with(|| left.cmp(right))
+            });
             ids
         }
     }
@@ -88,8 +93,35 @@ pub fn of_group(s: &State, kind: Kind, group: &GroupView) -> Vec<Item> {
     if group.src == Src::All {
         return every(s, kind);
     }
+    if group.src == Src::History {
+        let rows = &s.features.favorites.history.rows;
+        let mut first_row_by_id: HashMap<&str, &Value> = HashMap::with_capacity(rows.len());
+        for row in rows {
+            if let Some(id) = row["id"].as_str() {
+                first_row_by_id.entry(id).or_insert(row);
+            }
+        }
+        return rows
+            .iter()
+            .enumerate()
+            .map(|(at, row)| {
+                let id = text(row, "id");
+                let mut item = first_row_by_id
+                    .get(id.as_str())
+                    .map_or_else(Item::default, |first| filled(first, Kind::Avatar));
+                item.key = format!("{}:{}:{id}", group.src.key(), group.key);
+                item.src = group.src;
+                item.group_key.clone_from(&group.key);
+                item.group_label.clone_from(&group.label);
+                item.order_index = Some(at as i64);
+                item.custom_index = None;
+                item.id = id;
+                item
+            })
+            .collect();
+    }
     let order = &s.features.favorites.meta.sort_order;
-    let custom: BTreeMap<&str, i64> = s.features.favorites.local[kind as usize]
+    let custom: HashMap<&str, i64> = s.features.favorites.local[kind as usize]
         .custom
         .get(&group.key)
         .filter(|_| group.src == Src::Local)
@@ -102,9 +134,8 @@ pub fn of_group(s: &State, kind: Kind, group: &GroupView) -> Vec<Item> {
         .into_iter()
         .enumerate()
         .map(|(at, id)| {
-            let mut item = match (group.src, kind) {
-                (Src::History, _) => history(s, &id),
-                (_, Kind::Friend) => friend(s, &id),
+            let mut item = match kind {
+                Kind::Friend => friend(s, &id),
                 _ => entity(s, kind, group.src, &id),
             };
             item.key = format!("{}:{}:{id}", group.src.key(), group.key);
@@ -120,32 +151,27 @@ pub fn of_group(s: &State, kind: Kind, group: &GroupView) -> Vec<Item> {
             item
         })
         .collect();
-    if group.src == Src::History {
-        return items;
-    }
     sorted(items, s.features.favorites.prefs.sort[kind as usize])
 }
 
 #[must_use]
-pub fn sorted(items: Vec<Item>, sort: SortValue) -> Vec<Item> {
-    let keys: Vec<SortableItem> = items
-        .iter()
-        .enumerate()
-        .map(|(at, item)| SortableItem {
-            // The position stands in for the id, so ties keep a stable order.
-            id: format!("{}\u{1}{at}", item.id),
-            title: item.title.clone(),
-            order_index: item.order_index,
-            custom_index: item.custom_index,
-            player_count: Some(item.players),
-        })
-        .collect();
-    let keys = favorites::sort_items(&keys, sort);
-    let mut slots: Vec<Option<Item>> = items.into_iter().map(Some).collect();
-    keys.iter()
-        .filter_map(|key| key.id.rsplit('\u{1}').next()?.parse::<usize>().ok())
-        .filter_map(|at| slots.get_mut(at)?.take())
-        .collect()
+pub fn sorted(mut items: Vec<Item>, sort: SortValue) -> Vec<Item> {
+    items.sort_by(|left, right| {
+        favorites::compare_order(
+            sort,
+            &left.id,
+            &left.title,
+            left.order_index,
+            left.custom_index,
+            Some(left.players),
+            &right.id,
+            &right.title,
+            right.order_index,
+            right.custom_index,
+            Some(right.players),
+        )
+    });
+    items
 }
 
 /// Every group's items that match the search, VRChat's groups first.
@@ -154,7 +180,7 @@ pub fn matching(s: &State, kind: Kind, query: &str) -> Vec<Item> {
     let by_tag = kind == Kind::World && s.features.favorites.pages[kind as usize].by_tag;
     let mut groups = model::remote_groups(s, kind);
     groups.extend(model::local_groups(s, kind));
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = HashSet::new();
     groups
         .iter()
         .flat_map(|group| of_group(s, kind, group))
@@ -291,11 +317,6 @@ fn entity(s: &State, kind: Kind, src: Src, id: &str) -> Item {
     item
 }
 
-fn history(s: &State, id: &str) -> Item {
-    let row = s.features.favorites.history.rows.iter().find(|row| row["id"].as_str() == Some(id));
-    row.map_or_else(Item::default, |row| filled(row, Kind::Avatar))
-}
-
 pub fn access_label(tag: &str) -> String {
     let parsed = parse_location(tag);
     crate::accesstype::AccessType::parse(&parsed.access_type_name)
@@ -306,7 +327,7 @@ pub fn access_label(tag: &str) -> String {
 fn every(s: &State, kind: Kind) -> Vec<Item> {
     let mut groups = model::remote_groups(s, kind);
     groups.extend(model::local_groups(s, kind));
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = HashSet::new();
     let items = groups
         .iter()
         .flat_map(|group| of_group(s, kind, group))

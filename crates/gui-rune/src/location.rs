@@ -9,20 +9,30 @@
 //! Everything here is pure, so the behaviour is pinned by unit tests rather
 //! than by a screenshot.
 
+use std::borrow::Cow;
+
 /// The `&shortName=` marker.
 const SHORT_NAME_QUALIFIER: &str = "&shortName=";
+
+#[inline]
+fn starts_with_ignore_ascii_case(haystack: &str, prefix: &str) -> bool {
+    haystack.get(..prefix.len()).is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+}
 
 /// `isRealInstance`: a tag that names a world and an instance.
 #[must_use]
 pub fn is_real_instance(location: &str) -> bool {
-    let normalized = location.trim().to_lowercase();
-    !normalized.is_empty()
-        && !normalized.starts_with("local")
-        && !matches!(
-            normalized.as_str(),
-            ":" | "offline" | "offline:offline" | "private" | "private:private" | "traveling"
-                | "traveling:traveling"
-        )
+    let trimmed = location.trim();
+    if trimmed.is_empty() || starts_with_ignore_ascii_case(trimmed, "local") {
+        return false;
+    }
+    !(trimmed == ":"
+        || trimmed.eq_ignore_ascii_case("offline")
+        || trimmed.eq_ignore_ascii_case("offline:offline")
+        || trimmed.eq_ignore_ascii_case("private")
+        || trimmed.eq_ignore_ascii_case("private:private")
+        || trimmed.eq_ignore_ascii_case("traveling")
+        || trimmed.eq_ignore_ascii_case("traveling:traveling"))
 }
 
 /// A parsed location, the shape of `ParsedLocation`.
@@ -54,32 +64,35 @@ pub struct ParsedLocation {
 /// `normalizeLaunchUrlTag`: rewrites the launch URLs VRChat ships into a tag.
 #[must_use]
 pub fn normalize_launch_url_tag(tag: &str) -> String {
+    normalize_launch_url_cow(tag).into_owned()
+}
+
+fn normalize_launch_url_cow(tag: &str) -> Cow<'_, str> {
     let trimmed = tag.trim();
-    let lowered = trimmed.to_lowercase();
-    if !(lowered.starts_with("https://")
-        || lowered.starts_with("http://")
-        || lowered.starts_with("vrchat://"))
+    if !(starts_with_ignore_ascii_case(trimmed, "https://")
+        || starts_with_ignore_ascii_case(trimmed, "http://")
+        || starts_with_ignore_ascii_case(trimmed, "vrchat://"))
     {
-        return tag.to_owned();
+        return Cow::Borrowed(tag);
     }
     // The two shapes the web build understands are handled with the same
     // query parsing a URL would do, kept deliberately small.
     let (scheme, rest) = match trimmed.split_once("://") {
-        Some((scheme, rest)) => (scheme.to_lowercase(), rest),
-        None => return tag.to_owned(),
+        Some((scheme, rest)) => (scheme.to_ascii_lowercase(), rest),
+        None => return Cow::Borrowed(tag),
     };
     // `vrchat://launch?id=...` has no slash at all, so the authority may carry the
     // query itself; `https://host/path?query` splits after the first slash.
     let (authority, path_and_query) = match rest.split_once('/') {
-        Some((authority, tail)) => (authority.to_lowercase(), format!("/{tail}")),
+        Some((authority, tail)) => (authority.to_ascii_lowercase(), format!("/{tail}")),
         None => match rest.split_once('?') {
-            Some((authority, query)) => (authority.to_lowercase(), format!("?{query}")),
-            None => (rest.to_lowercase(), String::new()),
+            Some((authority, query)) => (authority.to_ascii_lowercase(), format!("?{query}")),
+            None => (rest.to_ascii_lowercase(), String::new()),
         },
     };
     let (path, query) = match path_and_query.split_once('?') {
-        Some((path, query)) => (path.to_owned(), query),
-        None => (path_and_query.clone(), ""),
+        Some((path, query)) => (path, query),
+        None => (path_and_query.as_str(), ""),
     };
     let params = parse_query(query);
     let param = |name: &str| {
@@ -98,18 +111,18 @@ pub fn normalize_launch_url_tag(tag: &str) -> String {
         let world_id = param("worldId");
         let instance_id = param("instanceId");
         if !world_id.is_empty() && !instance_id.is_empty() {
-            return append_short_name(&format!("{world_id}:{instance_id}"), &short_name);
+            return Cow::Owned(append_short_name(&format!("{world_id}:{instance_id}"), &short_name));
         }
-        return if world_id.is_empty() { tag.to_owned() } else { world_id };
+        return if world_id.is_empty() { Cow::Borrowed(tag) } else { Cow::Owned(world_id) };
     }
 
     if scheme == "vrchat" && authority == "launch" {
         let launch_id = param("id");
         let with_short = append_short_name(&launch_id, &short_name);
-        return if with_short.is_empty() { tag.to_owned() } else { with_short };
+        return if with_short.is_empty() { Cow::Borrowed(tag) } else { Cow::Owned(with_short) };
     }
 
-    tag.to_owned()
+    Cow::Borrowed(tag)
 }
 
 fn append_short_name(tag: &str, short_name: &str) -> String {
@@ -168,7 +181,8 @@ fn url_decode(value: &str) -> String {
 /// `parseLocation`: parses a tag (or an already-parsed object's tag text).
 #[must_use]
 pub fn parse_location(tag: &str) -> ParsedLocation {
-    parse_tag(normalize_launch_url_tag(tag).trim())
+    let normalized = normalize_launch_url_cow(tag);
+    parse_tag(normalized.trim())
 }
 
 fn parse_tag(tag: &str) -> ParsedLocation {
@@ -212,21 +226,20 @@ fn apply_instance_tag_part(ctx: &mut ParsedLocation, part: &str, index: usize) {
     let open = part.find('(');
     let close = open.map(|_| part.rfind(')').unwrap_or(0)).unwrap_or(0);
     let (key, value) = match open {
-        Some(open) if close >= open && close > 0 => (
-            part[..open].to_owned(),
-            part.get(open + 1..close).unwrap_or("").to_owned(),
-        ),
-        Some(open) => (part[..open].to_owned(), String::new()),
-        None => (part.to_owned(), String::new()),
+        Some(open) if close >= open && close > 0 => {
+            (&part[..open], part.get(open + 1..close).unwrap_or(""))
+        }
+        Some(open) => (&part[..open], ""),
+        None => (part, ""),
     };
-    match key.as_str() {
-        "hidden" => ctx.hidden_id = Some(value),
-        "private" => ctx.private_id = Some(value),
-        "friends" => ctx.friends_id = Some(value),
+    match key {
+        "hidden" => ctx.hidden_id = Some(value.to_owned()),
+        "private" => ctx.private_id = Some(value.to_owned()),
+        "friends" => ctx.friends_id = Some(value.to_owned()),
         "canRequestInvite" => ctx.can_request_invite = true,
-        "region" => ctx.region = value,
-        "group" => ctx.group_id = Some(value),
-        "groupAccessType" => ctx.group_access_type = Some(value),
+        "region" => ctx.region = value.to_owned(),
+        "group" => ctx.group_id = Some(value.to_owned()),
+        "groupAccessType" => ctx.group_access_type = Some(value.to_owned()),
         "strict" => ctx.strict = true,
         "ageGate" => ctx.age_gate = true,
         _ => {}

@@ -259,9 +259,9 @@ pub fn summary(session: &GameLogSessionDto) -> Summary {
 }
 
 /// The friends who were in a visit, favourites first.
-pub fn friends_in(
+pub fn friends_in_by(
     session: &GameLogSessionDto,
-    favorites: &HashSet<&str>,
+    is_favorite: impl Fn(&str) -> bool,
     is_friend: impl Fn(&str) -> bool,
 ) -> Vec<Who> {
     let mut seen = HashSet::new();
@@ -271,7 +271,7 @@ pub fn friends_in(
         .flat_map(members)
         .filter(|who| is_friend(&who.user_id) && seen.insert(who.user_id.clone()))
         .collect();
-    found.sort_by_key(|who| !favorites.contains(who.user_id.as_str()));
+    found.sort_by_key(|who| !is_favorite(who.user_id.as_str()));
     found
 }
 

@@ -1,7 +1,5 @@
 //! One visit's heading: the world, when, how long, who was there.
 
-use std::collections::HashSet;
-
 use rune::{El, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
@@ -11,7 +9,6 @@ use super::menus::{self, Target};
 use super::{count, place};
 use crate::location::parse_location;
 use crate::state::State;
-use crate::ui::icons;
 use crate::{i18n, ui};
 
 const FACES: usize = 5;
@@ -62,14 +59,11 @@ fn badge(k: &Kit, label: String) -> El {
 fn faces(s: &State, k: &Kit, at: usize) -> El {
     let Some(session) = s.features.sessions.sessions.get(at) else { return el() };
     let favorites = &s.store.favorites;
-    let favorite_ids: HashSet<&str> = favorites
-        .friend_ids
-        .iter()
-        .chain(favorites.local_friends.values().flatten())
-        .map(String::as_str)
-        .collect();
-    let friends =
-        model::friends_in(session, &favorite_ids, |id| s.store.roster.friends.contains_key(id));
+    let friends = model::friends_in_by(
+        session,
+        |id| favorites.is_friend_favorite(id),
+        |id| s.store.roster.friends.contains_key(id),
+    );
     if friends.is_empty() {
         return el();
     }
@@ -92,7 +86,7 @@ fn faces(s: &State, k: &Kit, at: usize) -> El {
         let extra: Vec<Who> = friends.clone();
         line = line.child(
             Button::new(format!("+{}", friends.len() - FACES))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press_tx(move |s: &mut State, tx| {
                     menus::open_here(s, Target::Friends(extra.clone()), tx);
                 })
@@ -165,13 +159,12 @@ pub fn build(s: &State, k: &Kit, at: usize) -> El {
     if session.remote {
         line = line.child(el().w(14.0));
     } else {
-        let chevron = if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
         let toggled = key.clone();
         line = line
             .role("button")
             .hover_fill(k.c.hover)
             .on_press(move |s: &mut State| control::toggle_session(s, &toggled))
-            .child(rune::icon(chevron, 14.0).color(k.c.icon_faint));
+            .child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint));
     }
     line = line.child(col().grow(1.0).w(0.0).min_w(0.0).gap(2.0).child(first).child(second));
     if session.remote {

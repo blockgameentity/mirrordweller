@@ -70,6 +70,7 @@ fn build(dark: bool, color: &str, theme: Option<Palette>) -> Kit {
     if let Some(theme) = theme {
         paint(&mut kit, &theme, bg, fg, main);
     }
+    super::lines::draw(&mut kit, theme.is_some_and(|theme| theme.card.is_some()));
     // A knob in the text colour is lost on an accent that is nearly as bright.
     kit.c.knob_on = readable(kit.c.knob_on, main, 8.0);
     // The knob's shading would turn a dark knob grey.
@@ -112,12 +113,12 @@ fn over_picture(kit: &mut Kit, scrim: u8) {
 }
 
 /// A translucent colour as it looks over `under`.
-fn over(top: Color, under: Color) -> Color {
+pub(super) fn over(top: Color, under: Color) -> Color {
     let mix = |a: f32, b: f32| b + (a - b) * top.a;
     Color { r: mix(top.r, under.r), g: mix(top.g, under.g), b: mix(top.b, under.b), a: 1.0 }
 }
 
-fn mix(a: Color, b: Color, share: f32) -> Color {
+pub(super) fn mix(a: Color, b: Color, share: f32) -> Color {
     over(Color { a: share, ..b }, a)
 }
 

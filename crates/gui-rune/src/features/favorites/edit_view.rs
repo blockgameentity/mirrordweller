@@ -121,7 +121,7 @@ fn new_group(k: &Kit, edit: &Edit) -> El {
     if !edit.naming {
         return row().child(
             Button::new(&label)
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .icon(&icons::PLUS)
                 .on_press(|s: &mut State| {
                     if let Some(edit) = &mut s.features.favorites.edit {

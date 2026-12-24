@@ -33,7 +33,7 @@ pub fn ensure_game_log_tables(db: &DatabaseService) -> Result<(), Error> {
 /// is a strict prefix of `idx_gamelog_jl_location_id`, so SQLite never picked it.
 const RETIRED_INDEXES: [&str; 1] = ["DROP INDEX IF EXISTS idx_gamelog_jl_location"];
 
-pub(super) fn ensure_game_log_tables_on(target: &impl DbWriteTarget) -> Result<(), Error> {
+fn ensure_game_log_tables_on(target: &impl DbWriteTarget) -> Result<(), Error> {
     ensure_owner_table_on(target)?;
     for sql in create_table_sqls() {
         target.execute_non_query(&sql, &Default::default())?;

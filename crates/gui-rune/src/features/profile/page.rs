@@ -47,5 +47,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, id: &str, wide: boo
     let head = head::build(s, k, layer);
     page.child(super::backdrop::behind(s, k, head))
         .child(super::strip::build(s, k, layer, wide))
-        .child(tabs::body(s, k, layer, wide))
+        .child(crate::ui::motion::rise(
+            col().key(format!("profile-tab-{}", super::lists::current(s).key())).w_full().child(tabs::body(s, k, layer, wide)),
+        ))
 }

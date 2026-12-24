@@ -27,7 +27,7 @@ pub fn button(s: &State, k: &Kit, layer: &mut Vec<El>, bind: Bind) -> El {
     let title = i18n::display("view.friend_log.date_range");
     let (from, to) = (bind.chosen)(s);
     let label = days_label(from, to);
-    let variant = if label.is_some() { ButtonVariant::Neutral } else { ButtonVariant::Ghost };
+    let variant = ButtonVariant::Neutral;
     let (key, open) = (bind.key, bind.open);
     let trigger = Button::new(label.unwrap_or_else(|| title.clone()))
         .variant(variant)

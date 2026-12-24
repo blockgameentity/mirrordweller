@@ -30,7 +30,7 @@ pub fn person_view(s: &State, k: &Kit, id: &str, height: f32) -> El {
     if ready.is_some_and(|built| built.needs_build) && !fetching {
         out = out.child(row().child(
             Button::new(i18n::display("mutual_graph_hint.build"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press_tx(|s: &mut State, tx: &mut Tx| {
                     crate::shell::go(s, Route::ChartsMutual, tx);
                     fetch::fetch_now(s, tx);

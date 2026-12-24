@@ -164,16 +164,18 @@ fn apply(s: &mut State, deltas: Vec<(i64, Delta)>) {
 /// Tints new rows, then lets them settle.
 fn feed_fade(s: &mut State, ids: Vec<String>) {
     s.features.feed.fresh.extend(ids.iter().cloned());
-    s.backend.call(
+    s.backend.call_if(
         "feed_new_row_fade",
         |_host| async {
             tokio::time::sleep(std::time::Duration::from_millis(1600)).await;
             Ok::<_, String>(())
         },
         move |s, _result, _tx| {
+            let mut removed = false;
             for id in &ids {
-                s.features.feed.fresh.remove(id);
+                removed |= s.features.feed.fresh.remove(id);
             }
+            removed
         },
     );
 }

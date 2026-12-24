@@ -60,9 +60,15 @@ fn unfriend(s: &mut State, id: String, name: String) {
 }
 
 fn removed(s: &mut State, ids: &[String]) {
+    let mut changed = false;
     for id in ids {
-        s.store.roster.friends.remove(id);
+        if s.store.roster.friends.remove(id).is_some() {
+            changed = true;
+        }
         s.features.people.list.selected.remove(id);
+    }
+    if changed {
+        s.store.roster.touch();
     }
     crate::features::people::log::changed(s);
     super::rebuild(s);

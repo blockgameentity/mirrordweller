@@ -27,9 +27,6 @@ use vrcx_0_osc::{avatar_parameter_message, AvatarParameterValue};
 use crate::chatbox::osc_output_gate;
 use crate::game_isolation::GameIsolationRuntime;
 
-const STOP_POLL: Duration = Duration::from_secs(1);
-const IDLE_WAIT: Duration = Duration::from_secs(3600);
-
 pub struct HeartRateRuntime {
     config: Arc<dyn ConfigStore>,
     session: HostSessionRuntime,
@@ -37,7 +34,9 @@ pub struct HeartRateRuntime {
     event_bus: RuntimeEventBus,
     started: AtomicBool,
     watching: AtomicBool,
+    adapter_probe_requested: AtomicBool,
     wake: Notify,
+    output_wake: Notify,
     state: Mutex<HeartRateState>,
 }
 
@@ -80,7 +79,9 @@ impl HeartRateRuntime {
             event_bus,
             started: AtomicBool::new(false),
             watching: AtomicBool::new(false),
+            adapter_probe_requested: AtomicBool::new(false),
             wake: Notify::new(),
+            output_wake: Notify::new(),
             state: Mutex::new(HeartRateState {
                 config: stored,
                 generation: 0,
@@ -107,11 +108,13 @@ impl HeartRateRuntime {
     pub(crate) fn set_watching(&self, watching: bool) {
         if !self.watching.swap(watching, Ordering::AcqRel) && watching {
             self.wake.notify_one();
+            self.output_wake.notify_one();
         }
     }
 
     pub fn refreshed_status(&self) -> HeartRateStatus {
         if !self.lock_state().config.enabled {
+            self.adapter_probe_requested.store(true, Ordering::Release);
             self.wake.notify_one();
         }
         self.status()
@@ -137,6 +140,7 @@ impl HeartRateRuntime {
         Self::reset_link(&mut state);
         drop(state);
         self.wake.notify_one();
+        self.output_wake.notify_one();
         self.publish_status();
         Ok(self.status())
     }
@@ -153,6 +157,7 @@ impl HeartRateRuntime {
         self.persist(&next)?;
         state.config = next;
         drop(state);
+        self.output_wake.notify_one();
         self.publish_status();
         Ok(self.status())
     }
@@ -173,6 +178,7 @@ impl HeartRateRuntime {
             .map_err(|error| vrcx_0_application_core::Error::Custom(error.to_string()))?;
         self.config
             .set_string(HEART_RATE_PARAMETERS_CONFIG_KEY, &serialized)?;
+        self.output_wake.notify_one();
         Ok(parameters)
     }
 
@@ -194,15 +200,23 @@ impl HeartRateRuntime {
                 backoff.reset();
             }
             if !config.enabled {
-                let available = heart_rate_bluetooth_available().await;
-                self.update(|state| state.bluetooth_available = available);
-                let wait = if self.watching.load(Ordering::Acquire) {
-                    HEART_RATE_ADAPTER_RECHECK
+                let watching = self.watching.load(Ordering::Acquire);
+                let probe_requested = self
+                    .adapter_probe_requested
+                    .swap(false, Ordering::AcqRel);
+                if watching || probe_requested {
+                    let available = heart_rate_bluetooth_available().await;
+                    self.update(|state| state.bluetooth_available = available);
+                }
+                if watching {
+                    if self.pause(HEART_RATE_ADAPTER_RECHECK, &stop).await {
+                        return;
+                    }
                 } else {
-                    IDLE_WAIT
-                };
-                if self.pause(wait, &stop).await {
-                    return;
+                    tokio::select! {
+                        () = stop.cancelled() => return,
+                        () = self.wake.notified() => {}
+                    }
                 }
                 continue;
             }
@@ -288,7 +302,17 @@ impl HeartRateRuntime {
         let mut last_heard = Instant::now();
         let mut received = false;
         loop {
+            if stop.is_stop_requested() || !self.is_current(generation) {
+                break;
+            }
+            let silence_deadline = last_heard + HEART_RATE_RECONNECT_AFTER_SILENCE;
             tokio::select! {
+                () = stop.cancelled() => break,
+                () = self.wake.notified() => {
+                    if !self.is_current(generation) {
+                        break;
+                    }
+                }
                 event = link.next_event() => match event {
                     HeartRateBleEvent::Measurement(measurement) => {
                         last_heard = Instant::now();
@@ -304,18 +328,14 @@ impl HeartRateRuntime {
                         };
                         if accepted {
                             received = true;
+                            self.output_wake.notify_one();
                             self.publish_status();
                         }
                     }
                     HeartRateBleEvent::Disconnected => break,
                 },
-                () = tokio::time::sleep(STOP_POLL) => {
-                    if stop.is_stop_requested() || !self.is_current(generation) {
-                        break;
-                    }
-                    if last_heard.elapsed() > HEART_RATE_RECONNECT_AFTER_SILENCE {
-                        break;
-                    }
+                () = tokio::time::sleep_until(silence_deadline) => {
+                    break;
                 }
             }
         }
@@ -325,6 +345,7 @@ impl HeartRateRuntime {
                 Self::reset_link(state);
             }
         });
+        self.output_wake.notify_one();
         received
     }
 
@@ -337,10 +358,15 @@ impl HeartRateRuntime {
         while !stop.is_stop_requested() {
             let now = Instant::now();
             let chatbox_enabled = self.output_settings().chatbox_enabled;
-            let (sending, reading) = {
+            let (enabled, sending, reading) = {
                 let state = self.lock_state();
+                let enabled = state.config.enabled;
                 let sending = state.config.sends_parameters(chatbox_enabled);
-                (sending, Self::live_reading(&state, now).filter(|_| sending))
+                (
+                    enabled,
+                    sending,
+                    Self::live_reading(&state, now).filter(|_| sending),
+                )
             };
             self.publish_status();
             let ready = self.osc_output_ready();
@@ -369,12 +395,27 @@ impl HeartRateRuntime {
                     self.send_beat(&mut sender, false);
                 }
             }
+            if (!enabled || !sending || reading.is_none()) && !owes_reset && beat_release.is_none() {
+                tokio::select! {
+                    () = stop.cancelled() => break,
+                    () = self.output_wake.notified() => {
+                        next_frame = Instant::now();
+                    }
+                }
+                continue;
+            }
             let wake_at = [Some(next_frame), next_beat, beat_release]
                 .into_iter()
                 .flatten()
                 .min()
                 .unwrap_or(next_frame);
-            tokio::time::sleep_until(wake_at).await;
+            tokio::select! {
+                () = stop.cancelled() => break,
+                () = self.output_wake.notified() => {
+                    next_frame = Instant::now();
+                }
+                () = tokio::time::sleep_until(wake_at) => {}
+            }
         }
         let ready = self.osc_output_ready();
         if ready && owes_reset {
@@ -433,19 +474,13 @@ impl HeartRateRuntime {
     }
 
     async fn pause(&self, duration: Duration, stop: &TaskStopToken) -> bool {
-        let deadline = Instant::now() + duration;
-        loop {
-            if stop.is_stop_requested() {
-                return true;
-            }
-            let remaining = deadline.saturating_duration_since(Instant::now());
-            if remaining.is_zero() {
-                return false;
-            }
-            tokio::select! {
-                () = self.wake.notified() => return false,
-                () = tokio::time::sleep(remaining.min(STOP_POLL)) => {}
-            }
+        if stop.is_stop_requested() {
+            return true;
+        }
+        tokio::select! {
+            () = stop.cancelled() => true,
+            () = self.wake.notified() => false,
+            () = tokio::time::sleep(duration) => false,
         }
     }
 

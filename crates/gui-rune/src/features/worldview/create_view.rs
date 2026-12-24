@@ -331,7 +331,7 @@ fn footer(s: &State, k: &Kit, draft: &Form) -> El {
     }
     bar = bar.child(spacer()).child(
         Button::new(i18n::display("common.actions.cancel"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .on_press(create::close)
             .build(k)
             .key("create-cancel"),

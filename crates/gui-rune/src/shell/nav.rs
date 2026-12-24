@@ -23,14 +23,50 @@ use crate::ui::{icon_table, icons};
 /// Group instances listed under the pins.
 const GROUP_CARDS: usize = 8;
 
+/// The stored layout and the dashboards it may name, cached across frames.
+#[must_use]
+pub(super) fn current_rc(s: &State) -> std::rc::Rc<(Layout, Vec<Dashboard>)> {
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    struct CachedNav {
+        boards_raw: Option<String>,
+        nav_raw: Option<String>,
+        parsed: Rc<(Layout, Vec<Dashboard>)>,
+    }
+
+    thread_local! {
+        static CACHE: RefCell<Option<CachedNav>> = const { RefCell::new(None) };
+    }
+
+    slice::read(s, |sh| {
+        let boards_raw = config::get(sh, layout::DASHBOARD_KEY);
+        let nav_raw = config::get(sh, crate::nav::NAV_CONFIG_KEY);
+        CACHE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            if let Some(entry) = slot.as_ref() {
+                if entry.boards_raw.as_deref() == boards_raw
+                    && entry.nav_raw.as_deref() == nav_raw
+                {
+                    return Rc::clone(&entry.parsed);
+                }
+            }
+            let boards = layout::dashboards(boards_raw);
+            let parsed = Rc::new((Layout::parse(nav_raw, &boards), boards));
+            *slot = Some(CachedNav {
+                boards_raw: boards_raw.map(str::to_owned),
+                nav_raw: nav_raw.map(str::to_owned),
+                parsed: Rc::clone(&parsed),
+            });
+            parsed
+        })
+    })
+}
+
 /// The stored layout and the dashboards it may name.
 #[must_use]
 pub fn current(s: &State) -> (Layout, Vec<Dashboard>) {
-    slice::read(s, |sh| {
-        let boards = layout::dashboards(config::get(sh, layout::DASHBOARD_KEY));
-        let stored = config::get(sh, crate::nav::NAV_CONFIG_KEY);
-        (Layout::parse(stored, &boards), boards)
-    })
+    (*current_rc(s)).clone()
 }
 
 /// Stores a layout and lets the older pages read it too.
@@ -80,9 +116,27 @@ pub fn folder_title(name: &str, name_key: &str) -> String {
     }
 }
 
+/// Whether `key` is a standard page pin that duplicates one of the top-level
+/// `Section::ALL` entries immediately above the pins divider.
+fn duplicates_section(key: &str) -> bool {
+    if crate::nav::is_tool_nav_key(key) {
+        return false;
+    }
+    let Some(route) = crate::nav::definition(key).and_then(|d| d.route) else {
+        return false;
+    };
+    Section::ALL
+        .iter()
+        .any(|section| section.tabs().first().is_some_and(|tab| tab.route == route))
+}
+
 /// The pins the sidebar lists: the inbox lives in the top bar unless the user
-/// reads notifications as a page.
+/// reads notifications as a page, and pins that duplicate a top-level section
+/// above the divider are omitted.
 fn visible(s: &State, key: &str) -> bool {
+    if duplicates_section(key) {
+        return false;
+    }
     key != "notification"
         || slice::read(s, |sh| config::get(sh, "notificationLayout") == Some("table"))
 }
@@ -153,18 +207,15 @@ fn entry(k: &Kit, e: Entry<'_>) -> El {
         .label(e.label.to_owned())
         .w_full()
         .h(32.0)
-        
         .px(10.0)
         .gap(10.0)
         .items_center()
         .radius(8.0)
         .hover_fill(k.c.hover)
+        .children(e.on.then(|| crate::ui::motion::chosen(k, "nav").radius(8.0)))
         .child(icon(e.glyph, 16.0).color(if e.on { k.c.text_accent } else { k.c.icon_muted }));
     if e.indent && !e.slim {
         item = item.pl(24.0);
-    }
-    if e.on {
-        item = item.fill(k.c.surface_raised);
     }
     let dot = e.dot.then(|| el().size(6.0, 6.0).radius(3.0).fill(k.c.text_accent));
     if e.slim {
@@ -191,13 +242,102 @@ fn open_menu(s: &mut State, key: &str, at: PointerPress) {
 }
 
 fn is_slim(s: &State) -> bool {
+    if super::is_portrait(s) {
+        return !slice::read(s, |sh| sh.portrait_nav_expanded);
+    }
     let width = slice::read(s, |sh| sh.width);
     s.nav_collapsed || (width > 0.0 && width < super::NARROW_WINDOW)
 }
 
 /// How wide the sections are drawn.
 pub(super) fn width(s: &State) -> f32 {
-    if is_slim(s) { 52.0 } else { 184.0 }
+    if super::is_phone(s) {
+        0.0
+    } else if is_slim(s) {
+        52.0
+    } else if super::is_ultrawide(s) {
+        204.0
+    } else {
+        184.0
+    }
+}
+
+/// Compact bottom navigation bar for phone-sized viewports.
+pub(super) fn bottom_bar(s: &State, k: &Kit) -> El {
+    let section_now = Section::of(s.route);
+    let page_active = !super::panel::visible(s);
+    let mut items = Vec::with_capacity(Section::ALL.len() + 1);
+    for section in Section::ALL {
+        let on = page_active && section_now == Some(section);
+        let dot = section.tabs().iter().any(|tab| {
+            crate::nav::DEFINITIONS
+                .iter()
+                .any(|d| d.route == Some(tab.route) && unseen(s, d.key))
+        });
+        items.push(
+            bottom_entry(k, section.key(), section.icon(), &section.label(), on, dot)
+                .on_press_tx(move |s: &mut State, tx| {
+                    let route = s.ui.last_in_section.get(&section).copied();
+                    super::go(s, route.unwrap_or(section.tabs()[0].route), tx);
+                }),
+        );
+    }
+    let settings_on = page_active && matches!(s.route, Route::Settings | Route::Themes);
+    items.push(
+        bottom_entry(
+            k,
+            "nav-settings",
+            &icons::SETTINGS,
+            &crate::i18n::display("common.settings"),
+            settings_on,
+            false,
+        )
+        .on_press_tx(|s: &mut State, tx| super::go(s, Route::Settings, tx)),
+    );
+    row()
+        .key("sidebar")
+        .role("navigation")
+        .w_full()
+        .h(44.0)
+        .px(4.0)
+        .gap(2.0)
+        .items_center()
+        .fill(k.c.bg_deep)
+        .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
+        .children(items)
+}
+
+fn bottom_entry(
+    k: &Kit,
+    key: &str,
+    glyph: &'static Icon,
+    label: &str,
+    on: bool,
+    dot: bool,
+) -> El {
+    let badge = dot.then(|| {
+        el().pin(Some(4.0), None, Some(6.0), None)
+            .size(6.0, 6.0)
+            .radius(3.0)
+            .fill(k.c.text_accent)
+    });
+    let mut item = col()
+        .key(key.to_owned())
+        .role("button")
+        .label(label.to_owned())
+        .help(label.to_owned())
+        .grow(1.0)
+        .w(0.0)
+        .h(36.0)
+        .center()
+        .radius(8.0)
+        .hover_fill(k.c.hover)
+        .child(icon(glyph, 18.0).color(if on { k.c.text_accent } else { k.c.icon_muted }))
+        .children(badge);
+    if on {
+        item = item.fill(k.c.surface_raised);
+    }
+    item
 }
 
 pub(super) fn build(s: &State, k: &Kit) -> El {
@@ -258,7 +398,7 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
     )
     .on_press_tx(|s: &mut State, tx| super::go(s, Route::Settings, tx));
     let narrow = slice::read(s, |sh| sh.width > 0.0 && sh.width < super::NARROW_WINDOW);
-    let collapse = (!narrow).then(|| {
+    let collapse = (!narrow || super::is_portrait(s)).then(|| {
         let label = if slim {
             i18n::t("ui.shell.expand", "Expand")
         } else {
@@ -277,7 +417,13 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
                 indent: false,
             },
         )
-        .on_press(|s: &mut State| s.nav_collapsed = !s.nav_collapsed)
+        .on_press(|s: &mut State| {
+            if super::is_portrait(s) {
+                slice::edit(s, |sh| sh.portrait_nav_expanded = !sh.portrait_nav_expanded);
+            } else {
+                s.nav_collapsed = !s.nav_collapsed;
+            }
+        })
     });
     col()
         .key("sidebar")

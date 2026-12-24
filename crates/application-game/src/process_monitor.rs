@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -7,6 +7,8 @@ use crate::game_log_watcher::LogWatcher;
 use vrcx_0_application_core::{GameProcessEvent, GameProcessEventSink};
 
 const GAME_STOP_CONFIRMATION_POLLS: u8 = 3;
+const ACTIVE_POLL_INTERVAL: Duration = Duration::from_secs(1);
+const IDLE_POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct GameProcessStatus {
@@ -40,6 +42,29 @@ struct ProcessMonitorShared {
     started: AtomicBool,
     stop_requested: AtomicBool,
     generation: AtomicU64,
+    wake_mutex: Mutex<()>,
+    wake_condvar: Condvar,
+}
+
+impl ProcessMonitorShared {
+    fn notify_wake(&self) {
+        let _guard = self
+            .wake_mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.wake_condvar.notify_all();
+    }
+
+    fn wait_for_next_poll(&self, timeout: Duration, generation: u64) {
+        let guard = self
+            .wake_mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _ = self.wake_condvar.wait_timeout_while(guard, timeout, |_| {
+            !self.stop_requested.load(Ordering::Acquire)
+                && self.generation.load(Ordering::Acquire) == generation
+        });
+    }
 }
 
 pub struct ProcessMonitor {
@@ -57,6 +82,8 @@ impl ProcessMonitor {
                 started: AtomicBool::new(false),
                 stop_requested: AtomicBool::new(false),
                 generation: AtomicU64::new(0),
+                wake_mutex: Mutex::new(()),
+                wake_condvar: Condvar::new(),
             }),
             handle: Mutex::new(None),
         }
@@ -80,6 +107,7 @@ impl ProcessMonitor {
         }
         let generation = self.shared.generation.fetch_add(1, Ordering::AcqRel) + 1;
         self.shared.stop_requested.store(false, Ordering::Release);
+        self.shared.notify_wake();
         let shared = Arc::clone(&self.shared);
 
         let handle = std::thread::spawn(move || {
@@ -147,10 +175,13 @@ impl ProcessMonitor {
                     first_poll = false;
                 }
 
-                crate::sleep_interruptibly(Duration::from_secs(1), || {
-                    !shared.stop_requested.load(Ordering::Acquire)
-                        && shared.generation.load(Ordering::Acquire) == generation
-                });
+                let poll_interval =
+                    if game_found || steamvr_found || consecutive_game_misses > 0 {
+                        ACTIVE_POLL_INTERVAL
+                    } else {
+                        IDLE_POLL_INTERVAL
+                    };
+                shared.wait_for_next_poll(poll_interval, generation);
             }
 
             if shared.generation.load(Ordering::Acquire) == generation {
@@ -171,6 +202,7 @@ impl ProcessMonitor {
         self.shared.generation.fetch_add(1, Ordering::AcqRel);
         self.shared.stop_requested.store(true, Ordering::Release);
         self.shared.started.store(false, Ordering::Release);
+        self.shared.notify_wake();
         if let Ok(mut handle) = self.handle.lock() {
             if let Some(handle) = handle.take() {
                 let _ = handle.join();

@@ -20,19 +20,9 @@ pub enum Line {
     Header(Section, usize),
     Group(GroupRow, Option<usize>),
     Pending(GroupRow, Kind),
-    /// Shows the rest of a long list of invitations, or folds it again.
-    MorePending(usize),
 }
-
-/// Invitations shown before the rest are asked for, so your groups stay in
-/// sight: one line of them, or three where a line holds fewer.
-const FIRST_PENDING: usize = 3;
 
 const COLUMN: f32 = 460.0;
-
-fn first_pending(s: &State) -> usize {
-    ui::flow::across(crate::shell::page_width(s) - 16.0, COLUMN).max(FIRST_PENDING)
-}
 
 impl Line {
     fn key(&self) -> String {
@@ -40,7 +30,6 @@ impl Line {
             Line::Header(section, _) => format!("section-{section:?}"),
             Line::Group(group, _) => format!("group-{}", group.id),
             Line::Pending(group, kind) => format!("{}-{}", kind.status(), group.id),
-            Line::MorePending(_) => "more-pending".to_owned(),
         }
     }
 }
@@ -74,15 +63,7 @@ pub fn lines(s: &State) -> Vec<Line> {
         .into_iter()
         .flat_map(|(kind, list)| list.iter().map(move |group| Line::Pending(group.clone(), kind)))
         .collect();
-    let total = pending.len();
     add(&mut lines, Section::Pending, pending);
-    if total > first_pending(s) && mine.is_open(Section::Pending) {
-        // The section is all there is so far: its heading, then its rows.
-        if !mine.all_pending {
-            lines.truncate(1 + first_pending(s));
-        }
-        lines.push(Line::MorePending(total));
-    }
     for (section, owned) in [(Section::Own, true), (Section::Joined, false)] {
         let content = visible
             .iter()
@@ -138,19 +119,6 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     };
     out.push(button(k, "my-groups-edit", &label, ButtonVariant::Neutral, |s, _| toggle_edit(s)));
     out
-}
-
-fn more_pending(s: &State, k: &Kit, total: usize) -> El {
-    let label = if s.features.groups.mine.all_pending {
-        i18n::t("ui.groups.show_fewer", "Show fewer")
-    } else {
-        i18n::t("ui.groups.show_all", "Show all ({count})").replace("{count}", &total.to_string())
-    };
-    let toggle = button(k, "my-groups-more-pending", &label, ButtonVariant::Ghost, |s, _| {
-        let mine = &mut s.features.groups.mine;
-        mine.all_pending = !mine.all_pending;
-    });
-    row().w_full().h(rows::ROW).items_center().justify_center().child(toggle)
 }
 
 pub fn toggle_edit(s: &mut State) {
@@ -211,14 +179,14 @@ fn selection(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if mine.progress.is_some() {
         bar = bar.child(rune_kit::Spinner::new().build(k));
     }
-    bar = bar.child(button(k, "select-all", &all_label, ButtonVariant::Ghost, move |s, _| {
+    bar = bar.child(button(k, "select-all", &all_label, ButtonVariant::Neutral, move |s, _| {
         s.features.groups.mine.selected = if all { Default::default() } else { ids.iter().cloned().collect() };
     }));
     bar = bar.child(spacer());
     if selected.is_empty() || mine.progress.is_some() {
         return bar;
     }
-    bar = bar.child(button(k, "clear-selection", &i18n::display("common.actions.clear"), ButtonVariant::Ghost, |s, _| {
+    bar = bar.child(button(k, "clear-selection", &i18n::display("common.actions.clear"), ButtonVariant::Neutral, |s, _| {
         s.features.groups.mine.selected.clear();
     }));
     let trigger = button(
@@ -272,13 +240,40 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let keys = lines.clone();
     let list_lines = lines.clone();
     let heads = lines.clone();
-    let list = ui::flow(
+    let version = (
+        (
+            mine.generation,
+            &mine.groups,
+            &mine.invited,
+            &mine.requested,
+            &mine.blocked,
+            mine.search.text.as_str(),
+            mine.sort.map(|sort| sort as u8),
+            mine.open,
+            mine.editing,
+            &mine.selected,
+        ),
+        (
+            &mine.order,
+            mine.order_saving,
+            mine.drag.as_ref().map(|(id, dy)| (id.as_str(), dy.to_bits())),
+            mine.progress,
+            mine.busy_row.as_str(),
+            mine.instances.len(),
+            s.ui.open.as_deref(),
+            s.ui.images.revision(),
+            s.dark,
+            s.theme_color.as_str(),
+        ),
+    );
+    let list = ui::flow_versioned(
         s,
         "my-groups-list",
         // Moving a group up or down only makes sense in one column.
         if mine.editing { f32::MAX } else { COLUMN },
         list_lines.len(),
         rows::ROW,
+        version,
         move |at| !matches!(heads.get(at), Some(Line::Group(..) | Line::Pending(..))),
         move |_, at| Cow::Owned(keys.get(at).map_or_else(String::new, Line::key)),
         move |s, at| {
@@ -297,7 +292,6 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 }
                 Some(Line::Group(group, position)) => rows::membership(s, &kit, group, *position),
                 Some(Line::Pending(group, kind)) => rows::pending(s, &kit, group, *kind),
-                Some(Line::MorePending(total)) => more_pending(s, &kit, *total),
                 None => col(),
             }
         },

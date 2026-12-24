@@ -231,7 +231,7 @@ fn rename_body(k: &Kit, name: &TextEdit) -> El {
                 .child(spacer())
                 .child(
                     Button::new(i18n::display("common.actions.cancel"))
-                        .variant(ButtonVariant::Ghost)
+                        .variant(ButtonVariant::Neutral)
                         .on_press(close)
                         .build(k)
                         .key("visit-room-cancel"),

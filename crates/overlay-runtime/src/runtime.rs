@@ -94,6 +94,19 @@ impl RefreshWake {
         }
         *observed_sequence = *sequence;
     }
+
+    fn wait_idle(&self, observed_sequence: &mut u64) {
+        let Ok(mut sequence) = self.sequence.lock() else {
+            return;
+        };
+        while *sequence == *observed_sequence {
+            let Ok(next_sequence) = self.condvar.wait(sequence) else {
+                return;
+            };
+            sequence = next_sequence;
+        }
+        *observed_sequence = *sequence;
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -256,6 +269,7 @@ impl VrOverlayRuntime {
         if !enabled && !self.current_runtime_config().hmd.enabled {
             self.release_frame_producer();
         }
+        self.refresh_wake.notify();
     }
 
     pub fn set_test_mode(&self, test_mode: bool) {
@@ -269,6 +283,7 @@ impl VrOverlayRuntime {
         if !test_mode && !self.enabled.load(Ordering::Acquire) {
             self.release_frame_producer();
         }
+        self.refresh_wake.notify();
     }
 
     pub fn is_test_mode(&self) -> bool {
@@ -282,12 +297,18 @@ impl VrOverlayRuntime {
         let runtime = Arc::clone(self);
         tasks.spawn_cancellable_thread("vr-overlay-refresh", move |stop_token| {
             runtime.set_refresh_thread_id(thread::current().id());
+            let stop_wake = Arc::clone(&runtime.refresh_wake);
+            stop_token.on_stop(move || stop_wake.notify());
             let mut next_device_refresh = Instant::now();
             let mut refresh_wake_sequence = 0;
             while !stop_token.is_stop_requested() {
-                runtime
-                    .refresh_wake
-                    .wait_timeout(runtime.refresh_interval(), &mut refresh_wake_sequence);
+                if runtime.can_park_refresh_loop() {
+                    runtime.refresh_wake.wait_idle(&mut refresh_wake_sequence);
+                } else {
+                    runtime
+                        .refresh_wake
+                        .wait_timeout(runtime.refresh_interval(), &mut refresh_wake_sequence);
+                }
                 if stop_token.is_stop_requested() {
                     break;
                 }
@@ -301,10 +322,25 @@ impl VrOverlayRuntime {
                         next_device_refresh = now + WRIST_DEVICE_REFRESH_INTERVAL;
                     }
                 }
-                runtime.report_hmd_afk();
+                if runtime.steamvr_running.load(Ordering::Acquire)
+                    || runtime.hmd_afk.load(Ordering::Acquire)
+                {
+                    runtime.report_hmd_afk();
+                }
             }
             runtime.clear_refresh_thread_id();
         });
+    }
+
+    fn can_park_refresh_loop(&self) -> bool {
+        !self.steamvr_running.load(Ordering::Acquire)
+            && !self.running_mirror.load(Ordering::Acquire)
+            && !self.hmd_afk.load(Ordering::Acquire)
+            && !self.wrist_frame_release_requested.load(Ordering::Acquire)
+            && !self.hmd_frame_release_requested.load(Ordering::Acquire)
+            && !self.device_refresh_requested.load(Ordering::Acquire)
+            && !self.has_pending_config_change()
+            && !self.has_active_surface()
     }
 
     fn set_refresh_thread_id(&self, thread_id: ThreadId) {
@@ -432,9 +468,13 @@ impl VrOverlayRuntime {
         if previous_game_running && !game_running {
             self.avatar_bitmap_cache.clear();
         }
-        self.steamvr_running
-            .store(steamvr_running, Ordering::Release);
+        let previous_steamvr_running = self
+            .steamvr_running
+            .swap(steamvr_running, Ordering::AcqRel);
         self.reconcile(true, false);
+        if previous_steamvr_running != steamvr_running || previous_game_running != game_running {
+            self.refresh_wake.notify();
+        }
     }
 
     pub fn reconcile_current(&self) {
@@ -741,15 +781,27 @@ impl VrOverlayRuntime {
                     test_mode: self.is_test_mode(),
                 })
             }) {
-            Ok(frame) => frame,
+            Ok(Some(frame)) => frame,
+            Ok(None) => return,
             Err(error) => {
                 tracing::warn!(error = %error, "failed to render wrist overlay frame");
                 return;
             }
         };
 
-        for surface_id in wrist_surface_ids(config.hand) {
-            if let Err(error) = manager.update_surface_frame(&surface_id, frame.clone()) {
+        let surface_ids = wrist_surface_ids(config.hand);
+        let last_index = surface_ids.len().saturating_sub(1);
+        let mut frame = Some(frame);
+        for (index, surface_id) in surface_ids.into_iter().enumerate() {
+            let upload = if index == last_index {
+                frame.take().expect("last surface consumes rendered frame")
+            } else {
+                frame
+                    .as_ref()
+                    .expect("rendered frame available for clone")
+                    .clone()
+            };
+            if let Err(error) = manager.update_surface_frame(&surface_id, upload) {
                 tracing::warn!(
                     error = %error,
                     surface_id = surface_id.as_str(),

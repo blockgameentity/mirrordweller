@@ -93,14 +93,14 @@ pub fn rebuild(s: &mut App) {
 pub fn refilter(s: &mut App) {
     let favorites = &s.store.favorites;
     let list = &mut s.features.people.list;
-    let query = list.search.text.to_owned();
+    let prepared = row::PreparedQuery::new(&list.search.text, &list.scopes);
     let only = list.favorites_only && favorites.load == crate::store::Load::Ready;
     let mut shown: Vec<usize> = list
         .all
         .iter()
         .enumerate()
         .filter(|(_, row)| !only || favorites.is_friend_favorite(&row.id))
-        .filter(|(_, row)| row::matches(row, &query, &list.scopes))
+        .filter(|(_, row)| prepared.matches(row))
         .map(|(index, _)| index)
         .collect();
     let (column, dir) = list

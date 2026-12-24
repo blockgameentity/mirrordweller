@@ -158,29 +158,30 @@ fn every_search_tab_shows_its_results() {
         let row = json!({ "id": "x_1", "name": "Pug", "displayName": "Pug", "memberCount": 3 });
         let runtime = frame(searching(tab, vec![row]), Route::Search, SIZE);
         assert!(runtime.find("result-x_1").is_some(), "{tab:?}");
-        assert!(runtime.find("discover-next").is_some(), "{tab:?}");
     }
 }
 
 #[test]
-fn avatar_results_page_without_asking_again() {
+fn every_avatar_result_is_in_the_list() {
     let rows = (0..15).map(|n| json!({ "id": format!("avtr_{n}"), "name": "A" })).collect();
-    let mut runtime = frame(searching(Tab::Avatar, rows), Route::Search, SIZE);
-    press(&mut runtime, "discover-next");
-    let page = &runtime.state.features.worlds.discover;
-    assert_eq!(page.avatars.offset, 10);
-    assert_eq!(page.visible(Tab::Avatar).len(), 5);
-    assert!(!page.has_next(Tab::Avatar));
+    let runtime = frame(searching(Tab::Avatar, rows), Route::Search, SIZE);
+    assert!(runtime.find("result-avtr_14").is_some());
     assert!(runtime.state.backend.calls().is_empty());
 }
 
 #[test]
-fn a_full_page_of_people_asks_for_the_next() {
-    let rows = (0..10).map(|n| json!({ "id": format!("usr_{n}") })).collect();
-    let mut runtime = frame(searching(Tab::User, rows), Route::Search, SIZE);
-    press(&mut runtime, "discover-next");
-    assert_eq!(runtime.state.features.worlds.discover.users.offset, 10);
-    assert!(runtime.state.backend.calls().contains(&"app__vrchat_users_search"));
+fn the_end_of_the_results_asks_for_more_and_adds_them() {
+    let mut s = searching(Tab::User, Vec::new());
+    let people = |from: usize, count: usize| (from..from + count).map(|n| json!({ "id": format!("usr_{n}") })).collect();
+    super::discover::host::land_results(&mut s, Tab::User, 0, Ok(people(0, 50)));
+    assert_eq!(s.features.worlds.discover.users.next, Some(50));
+    super::discover::host::more(&mut s, Tab::User);
+    assert!(s.backend.calls().contains(&"app__vrchat_users_search"));
+    let users = &s.features.worlds.discover.users;
+    assert_eq!((users.adding, &users.request["params"]["offset"]), (true, &json!(50)));
+    super::discover::host::land_results(&mut s, Tab::User, 0, Ok(people(50, 7)));
+    let users = &s.features.worlds.discover.users;
+    assert_eq!((users.rows.len(), users.next), (57, None));
 }
 
 #[test]
@@ -323,7 +324,7 @@ fn text_from_the_command_panel_is_searched_in_worlds() {
 }
 
 #[test]
-fn a_handed_over_search_waits_for_the_stored_page_size() {
+fn a_handed_over_search_waits_for_the_stored_settings() {
     let runtime = handed_over("rooftop", false);
     assert!(runtime.state.features.worlds.discover.search_when_ready);
     assert!(!runtime.state.backend.calls().contains(&"app__vrchat_worlds_search"));

@@ -1,12 +1,12 @@
 //! The month as a list by group, and what is on in other groups.
 
 use rune::{El, ScrollSpec, col, row, spacer};
-use rune_kit::{ButtonVariant, Kit, Switch};
+use rune_kit::{Kit, Switch};
 use serde_json::Value;
 
 use super::card::{self, Place};
 use super::{load, model};
-use crate::features::groups::widgets::{button, choices, header, icon_button, picture, search, select};
+use crate::features::groups::widgets::{choices, header, icon_button, picture, search, select};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -151,12 +151,8 @@ pub fn discover(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             other => body = body.children(ui::loading(k, other, |s, _| load::discover(s, false))),
         }
     } else if !discover.cursor.is_empty() {
-        let label = i18n::display("common.load_more");
-        let more = button(k, "discover-more", &label, ButtonVariant::Neutral, |s, _| {
-            load::discover(s, true);
-        })
-        .disabled(discover.load == Load::Loading);
-        body = body.child(row().w_full().justify_center().py(8.0).child(more));
+        let more = ui::more(k, "discover-more", discover.events.len(), None, |s, _| load::discover(s, true));
+        body = body.child(more);
     }
     col().w_full().h_full().gap(8.0).child(discover_bar(s, k, layer)).child(body)
 }

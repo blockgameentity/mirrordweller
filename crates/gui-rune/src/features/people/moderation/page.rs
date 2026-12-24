@@ -66,7 +66,7 @@ fn types(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     };
     let trigger = Button::new(label)
         .icon(&icons::LIST_FILTER)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .on_press(|s: &mut State| s.ui.toggle("moderation-types"))
         .build(k)
         .key("moderation-types-button");

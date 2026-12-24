@@ -151,16 +151,17 @@ fn body(s: &State, k: &Kit) -> El {
     if log.window_before.is_some() {
         footer = footer.child(
             Button::new(i18n::t("ui.people.back_to_latest", "Back to latest"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(|s: &mut State| data::load(s, false))
                 .build(k)
                 .key("log-latest"),
         );
     }
-    if log.has_more && !log.loading_older {
+    // The last row asks for more by itself, except after it failed.
+    if log.older_failed && !log.loading_older {
         footer = footer.child(
-            Button::new(i18n::display("common.load_more"))
-                .variant(ButtonVariant::Ghost)
+            Button::new(i18n::display("device_login.retry"))
+                .variant(ButtonVariant::Neutral)
                 .on_press(data::load_older)
                 .build(k)
                 .key("log-older"),

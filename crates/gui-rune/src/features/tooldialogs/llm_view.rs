@@ -119,7 +119,7 @@ fn models(k: &Kit, data: &llm::Llm, current: &Draft) -> Vec<El> {
             k,
             "llm-select-visible",
             &words("view.tools.llm_endpoints.models_select_visible"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             !visible.is_empty(),
             move |s, _tx| {
                 if let Some(draft) = draft(s) {
@@ -131,7 +131,7 @@ fn models(k: &Kit, data: &llm::Llm, current: &Draft) -> Vec<El> {
             k,
             "llm-clear",
             &words("view.tools.llm_endpoints.models_clear"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             !current.selected.is_empty(),
             |s, _tx| {
                 if let Some(draft) = draft(s) {
@@ -339,7 +339,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                         k,
                         "llm-cancel",
                         &words("common.actions.cancel"),
-                        ButtonVariant::Ghost,
+                        ButtonVariant::Neutral,
                         |s, _tx| llm::close_editor(s),
                     ),
                     button_if(

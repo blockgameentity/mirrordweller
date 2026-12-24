@@ -81,6 +81,8 @@ impl MetadataCacheDb {
             "PRAGMA locking_mode=NORMAL;
              PRAGMA busy_timeout=5000;
              PRAGMA journal_mode=WAL;
+             PRAGMA synchronous=NORMAL;
+             PRAGMA temp_store=MEMORY;
              CREATE TABLE IF NOT EXISTS cache (
                  id INTEGER PRIMARY KEY AUTOINCREMENT,
                  file_path TEXT NOT NULL UNIQUE,
@@ -165,23 +167,21 @@ impl MetadataCacheDb {
 
     pub fn is_cached(&self, file_path: &str) -> bool {
         let conn = self.inner.conn.lock().unwrap();
-        conn.query_row(
-            "SELECT 1 FROM cache WHERE file_path = ?1 LIMIT 1",
-            [file_path],
-            |_| Ok(()),
-        )
-        .is_ok()
+        let Ok(mut stmt) = conn.prepare_cached("SELECT 1 FROM cache WHERE file_path = ?1 LIMIT 1")
+        else {
+            return false;
+        };
+        stmt.query_row([file_path], |_| Ok(())).is_ok()
     }
 
     pub fn get_metadata(&self, file_path: &str) -> Option<String> {
         let conn = self.inner.conn.lock().unwrap();
-        conn.query_row(
-            "SELECT metadata FROM cache WHERE file_path = ?1 LIMIT 1",
-            [file_path],
-            |row| row.get::<_, Option<String>>(0),
-        )
-        .ok()
-        .flatten()
+        let mut stmt = conn
+            .prepare_cached("SELECT metadata FROM cache WHERE file_path = ?1 LIMIT 1")
+            .ok()?;
+        stmt.query_row([file_path], |row| row.get::<_, Option<String>>(0))
+            .ok()
+            .flatten()
     }
 
     pub fn bulk_add(&self, entries: &[(String, Option<String>)]) -> Result<()> {
@@ -191,7 +191,7 @@ impl MetadataCacheDb {
         })?;
         {
             let mut stmt = tx
-                .prepare(
+                .prepare_cached(
                     "INSERT OR IGNORE INTO cache (file_path, metadata, cached_at) VALUES (?1, ?2, ?3)",
                 )
                 .map_err(|error| {
@@ -232,7 +232,7 @@ impl MetadataCacheDb {
 
     pub fn library_file_states(&self, root: &str) -> HashMap<String, ScreenshotLibraryCachedState> {
         let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = match conn.prepare(
+        let mut stmt = match conn.prepare_cached(
             "SELECT path, size_bytes, modified_at, index_version
              FROM screenshot_files
              WHERE scan_root = ?1",
@@ -382,7 +382,7 @@ impl MetadataCacheDb {
         let mut direct_counts: HashMap<String, usize> = HashMap::new();
         let mut latest_modified_by_folder: HashMap<String, i64> = HashMap::new();
         let mut stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT folder_path, COUNT(*), MAX(modified_at)
              FROM screenshot_files
              WHERE scan_root = ?1
@@ -512,7 +512,7 @@ impl MetadataCacheDb {
     ) -> Result<Vec<ScreenshotLibraryImage>> {
         let conn = self.inner.conn.lock().unwrap();
         let mut stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
                     width, height, world_id, world_name, captured_at, error, metadata_json,
                     captured_at_ms
@@ -616,7 +616,7 @@ impl MetadataCacheDb {
     ) -> Result<Vec<ScreenshotLibraryImage>> {
         let conn = self.inner.conn.lock().unwrap();
         let mut stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
                     width, height, world_id, world_name, captured_at, error, metadata_json,
                     captured_at_ms
@@ -640,7 +640,7 @@ impl MetadataCacheDb {
     ) -> Result<Vec<ScreenshotWindowImages>> {
         let conn = self.inner.conn.lock().unwrap();
         let mut count_stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT COUNT(*) FROM screenshot_files
              WHERE scan_root = ?1 AND captured_at_ms >= ?2 AND captured_at_ms <= ?3",
             )
@@ -648,7 +648,7 @@ impl MetadataCacheDb {
                 Error::sqlite_with_context("prepare window screenshot count", error)
             })?;
         let mut image_stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
                     width, height, world_id, world_name, captured_at, error, metadata_json,
                     captured_at_ms
@@ -699,7 +699,7 @@ impl MetadataCacheDb {
     ) {
         let conn = self.inner.conn.lock().unwrap();
         let now = now_unix_seconds();
-        let _ = conn.execute(
+        if let Ok(mut stmt) = conn.prepare_cached(
             "INSERT INTO screenshot_thumbnail_cache (
                 thumb_path, source_path, cache_key, size_bytes, modified_at, created_at, last_used_at
              )
@@ -710,13 +710,21 @@ impl MetadataCacheDb {
                 size_bytes = excluded.size_bytes,
                 modified_at = excluded.modified_at,
                 last_used_at = excluded.last_used_at",
-            rusqlite::params![thumb_path, source_path, cache_key, size_bytes, modified_at, now],
-        );
+        ) {
+            let _ = stmt.execute(rusqlite::params![
+                thumb_path,
+                source_path,
+                cache_key,
+                size_bytes,
+                modified_at,
+                now
+            ]);
+        };
     }
 
     pub fn thumbnail_cache_entries(&self) -> Vec<ScreenshotThumbnailCacheEntry> {
         let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = match conn.prepare(
+        let mut stmt = match conn.prepare_cached(
             "SELECT thumb_path, source_path, cache_key, size_bytes, modified_at, last_used_at
              FROM screenshot_thumbnail_cache",
         ) {
@@ -744,7 +752,7 @@ impl MetadataCacheDb {
         source_path: &str,
     ) -> Vec<ScreenshotThumbnailCacheEntry> {
         let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = match conn.prepare(
+        let mut stmt = match conn.prepare_cached(
             "SELECT thumb_path, source_path, cache_key, size_bytes, modified_at, last_used_at
              FROM screenshot_thumbnail_cache
              WHERE source_path = ?1",
@@ -777,10 +785,11 @@ impl MetadataCacheDb {
 
     pub fn delete_thumbnail_cache_record(&self, thumb_path: &str) {
         let conn = self.inner.conn.lock().unwrap();
-        let _ = conn.execute(
-            "DELETE FROM screenshot_thumbnail_cache WHERE thumb_path = ?1",
-            [thumb_path],
-        );
+        if let Ok(mut stmt) = conn
+            .prepare_cached("DELETE FROM screenshot_thumbnail_cache WHERE thumb_path = ?1")
+        {
+            let _ = stmt.execute([thumb_path]);
+        };
     }
 
     pub fn list_library_images_by_paths_for_root(
@@ -790,7 +799,7 @@ impl MetadataCacheDb {
     ) -> Result<Vec<ScreenshotLibraryImage>> {
         let conn = self.inner.conn.lock().unwrap();
         let mut stmt = conn
-            .prepare(
+            .prepare_cached(
                 "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
                     width, height, world_id, world_name, captured_at, error, metadata_json,
                     captured_at_ms
@@ -822,7 +831,9 @@ impl MetadataCacheDb {
     ) -> Result<Vec<String>> {
         let conn = self.inner.conn.lock().unwrap();
         let mut stmt = conn
-            .prepare("SELECT path FROM screenshot_files WHERE scan_root = ?1 AND size_bytes = ?2")
+            .prepare_cached(
+                "SELECT path FROM screenshot_files WHERE scan_root = ?1 AND size_bytes = ?2",
+            )
             .map_err(|error| {
                 Error::sqlite_with_context("prepare screenshot paths by size", error)
             })?;

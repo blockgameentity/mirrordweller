@@ -232,6 +232,10 @@ pub async fn run_background_presence_automation(
     ))
 }
 
+pub fn is_presence_automation_enabled(config: &dyn ConfigStore) -> bool {
+    load_presence_automation_config(config).is_ok_and(|loaded| loaded.enabled)
+}
+
 fn load_presence_automation_config(config: &dyn ConfigStore) -> Result<PresenceAutomationConfig> {
     let time_rules = load_stored_rules(config, "presenceAutomationTimeRules")?;
     let context_rules: Vec<Value> = load_stored_rules(config, "presenceAutomationContextRules")?

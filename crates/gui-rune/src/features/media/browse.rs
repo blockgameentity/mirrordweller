@@ -18,7 +18,7 @@ pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>) -> Vec<El> {
     vec![
         Button::new(display("common.actions.refresh"))
             .icon(&icons::REFRESH_CW)
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .disabled(scanning)
             .on_press(|s: &mut State| load::scan(s, true))
             .build(k)

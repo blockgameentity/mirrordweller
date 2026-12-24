@@ -12,19 +12,22 @@ pub enum Segment {
     Online,
     Favorite,
     SameInstance,
+    /// Open instances of my groups, whoever is in them.
+    Groups,
     Active,
     Offline,
 }
 
 impl Segment {
-    pub const ALL: [Self; 5] =
-        [Self::Online, Self::Favorite, Self::SameInstance, Self::Active, Self::Offline];
+    pub const ALL: [Self; 6] =
+        [Self::Online, Self::Favorite, Self::SameInstance, Self::Groups, Self::Active, Self::Offline];
 
     pub const fn key(self) -> &'static str {
         match self {
             Self::Online => "online",
             Self::Favorite => "favorite",
             Self::SameInstance => "same_instance",
+            Self::Groups => "groups",
             Self::Active => "active",
             Self::Offline => "offline",
         }
@@ -57,6 +60,8 @@ pub enum Spot {
 pub struct Person {
     pub id: String,
     pub name: String,
+    /// Pre-lowercased `name` for zero-alloc sorting and searching.
+    pub lower_name: String,
     pub username: String,
     pub status: String,
     pub status_text: String,
@@ -126,22 +131,28 @@ fn selected_ids(favorites: &Favorites, keys: &HashSet<String>) -> HashSet<String
         .collect()
 }
 
-pub fn matches(person: &Person, query: &str, favorite: bool) -> bool {
-    let query = query.trim().to_lowercase();
+pub(crate) fn matches_lower(person: &Person, query: &str, favorite: bool) -> bool {
     if query.is_empty() {
         return true;
     }
-    [&person.name, &person.username, &person.status_text]
-        .iter()
-        .any(|value| value.to_lowercase().contains(&query))
-        || person.place().is_some_and(|place| place.to_lowercase().contains(&query))
-        || person.place_words.contains(&query)
+    let name_hit = if !person.lower_name.is_empty() {
+        person.lower_name.contains(query)
+    } else {
+        person.name.to_lowercase().contains(query)
+    };
+    name_hit
+        || [&person.username, &person.status_text]
+            .iter()
+            .any(|value| !value.is_empty() && value.to_lowercase().contains(query))
+        || person.place().is_some_and(|place| place.to_lowercase().contains(query))
+        || person.place_words.contains(query)
         || (query == "favorite" && favorite)
 }
 
 /// The instances friends share: mine with one friend, others with two.
 pub fn shared<'a>(candidates: &[&'a Person], mine: &str) -> Vec<(String, Vec<&'a Person>)> {
     let mut groups: Vec<(String, Vec<&Person>)> = Vec::new();
+    let mut by_loc: HashMap<&str, usize> = HashMap::new();
     for person in candidates {
         let location = if person.with_me && !mine.is_empty() {
             mine
@@ -153,9 +164,11 @@ pub fn shared<'a>(candidates: &[&'a Person], mine: &str) -> Vec<(String, Vec<&'a
         } else {
             continue;
         };
-        match groups.iter_mut().find(|group| group.0 == location) {
-            Some(group) => group.1.push(person),
-            None => groups.push((location.to_owned(), vec![person])),
+        if let Some(&idx) = by_loc.get(location) {
+            groups[idx].1.push(person);
+        } else {
+            by_loc.insert(location, groups.len());
+            groups.push((location.to_owned(), vec![person]));
         }
     }
     groups.retain(|(location, friends)| friends.len() >= if location == mine { 1 } else { 2 });
@@ -232,6 +245,10 @@ impl<'a> Lists<'a> {
         list.iter().copied().filter(|person| !self.same_ids.contains(person.id.as_str())).collect()
     }
 
+    fn count_apart(&self, list: &[&'a Person]) -> usize {
+        list.iter().filter(|person| !self.same_ids.contains(person.id.as_str())).count()
+    }
+
     fn online_segment(&self, options: &Options) -> Vec<&'a Person> {
         self.online
             .iter()
@@ -248,13 +265,22 @@ impl<'a> Lists<'a> {
         match segment {
             Segment::Online => {
                 let same: usize = self.same.iter().map(|group| group.1.len()).sum();
-                self.apart(&self.online_segment(options)).len()
-                    + if options.same_instance_in_online { same } else { 0 }
+                let apart_online = self
+                    .online
+                    .iter()
+                    .filter(|person| {
+                        (options.favorites_in_online || !self.exclude.contains(&person.id))
+                            && !self.same_ids.contains(person.id.as_str())
+                    })
+                    .count();
+                apart_online + if options.same_instance_in_online { same } else { 0 }
             }
             Segment::Favorite => self.favorite.len(),
             Segment::SameInstance => self.same.iter().map(|group| group.1.len()).sum(),
-            Segment::Active => self.apart(&self.active).len(),
-            Segment::Offline => self.apart(&self.offline).len(),
+            // These are places, not people.
+            Segment::Groups => 0,
+            Segment::Active => self.count_apart(&self.active),
+            Segment::Offline => self.count_apart(&self.offline),
         }
     }
 
@@ -265,7 +291,8 @@ impl<'a> Lists<'a> {
         favorites: &Favorites,
         options: &Options,
     ) -> Vec<Section<'a>> {
-        let mut sections = if query.trim().is_empty() {
+        let query_lower = query.trim().to_lowercase();
+        let mut sections = if query_lower.is_empty() {
             self.segment_sections(segment, favorites, options)
         } else {
             let mut seen = HashSet::new();
@@ -274,7 +301,9 @@ impl<'a> Lists<'a> {
                 .flatten()
                 .copied()
                 .filter(|person| seen.insert(person.id.as_str()))
-                .filter(|person| matches(person, query, favorites.all.contains(&person.id)))
+                .filter(|person| {
+                    matches_lower(person, &query_lower, favorites.all.contains(&person.id))
+                })
                 .collect();
             vec![section("flat", Title::All, found)]
         };
@@ -296,6 +325,7 @@ impl<'a> Lists<'a> {
             Segment::SameInstance => {
                 vec![section("same", Title::Together, self.same_people())]
             }
+            Segment::Groups => Vec::new(),
             Segment::Active => vec![section("active", Title::Website, self.apart(&self.active))],
             Segment::Offline => {
                 vec![section("offline", Title::Offline, self.apart(&self.offline))]

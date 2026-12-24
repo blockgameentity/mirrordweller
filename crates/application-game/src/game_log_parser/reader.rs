@@ -13,8 +13,7 @@ use super::media::{
     parse_world_vrcx,
 };
 use super::presence::{
-    parse_location, parse_location_destination, parse_notification, parse_player_joined_or_left,
-    parse_portal_spawn,
+    parse_notification, parse_player_joined_or_left, parse_portal_spawn, parse_room_or_destination,
 };
 use super::sink::GameLogParseSink;
 use super::system::{
@@ -108,6 +107,13 @@ pub(crate) fn parse_log(
     till_date: NaiveDateTime,
 ) -> bool {
     ctx.read_failed = false;
+    if ctx.at_end && ctx.position > 0 {
+        if let Ok(meta) = std::fs::metadata(path) {
+            if meta.len() == ctx.position {
+                return false;
+            }
+        }
+    }
     match log_reader.with_file(path, |reader| {
         parse_opened_log(out, reader, file_name, ctx, till_date)
     }) {
@@ -134,31 +140,35 @@ fn parse_opened_log(
 
     let mut line = String::new();
     let initial_position = ctx.position;
+    let mut pos = ctx.position;
+    let max_future_date = Local::now().naive_local() + chrono::Duration::minutes(61);
     ctx.at_end = true;
     let mut line_count = 0;
+    const BATCH_LINE_LIMIT: usize = 2048;
     loop {
-        let line_start = reader.stream_position().unwrap_or(ctx.position);
+        let line_start = pos;
         line.clear();
-        match reader.read_line(&mut line) {
+        let bytes_read = match reader.read_line(&mut line) {
             Ok(0) => break,
+            Ok(n) => n,
             Err(error) => {
                 ctx.read_failed = true;
                 tracing::warn!("failed to read GameLog line in {file_name}: {error}");
                 break;
             }
-            _ => {}
-        }
+        };
 
         if !line.ends_with('\n') {
             let _ = reader.seek(SeekFrom::Start(line_start));
             break;
         }
         line_count += 1;
-        if line_count > 256 {
+        if line_count > BATCH_LINE_LIMIT {
             let _ = reader.seek(SeekFrom::Start(line_start));
             ctx.at_end = false;
             break;
         }
+        pos += bytes_read as u64;
         let trimmed = line.trim_end();
         if trimmed.is_empty() {
             continue;
@@ -184,15 +194,13 @@ fn parse_opened_log(
             continue;
         }
 
-        let now_local = Local::now().naive_local();
-        if line_date > now_local + chrono::Duration::minutes(61) {
+        if line_date > max_future_date {
             continue;
         }
 
         if content.starts_with('[') {
             let _ = parse_player_joined_or_left(out, file_name, trimmed, content)
-                || parse_location(out, file_name, trimmed, content, ctx)
-                || parse_location_destination(out, file_name, trimmed, content, ctx)
+                || parse_room_or_destination(out, file_name, trimmed, content, ctx)
                 || parse_portal_spawn(out, file_name, trimmed)
                 || parse_notification(out, file_name, trimmed, content)
                 || parse_api_request(out, file_name, trimmed, content)
@@ -227,6 +235,6 @@ fn parse_opened_log(
         }
     }
 
-    ctx.position = reader.stream_position().unwrap_or(ctx.position);
+    ctx.position = pos;
     ctx.position > initial_position
 }

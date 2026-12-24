@@ -77,7 +77,7 @@ fn bar(s: &State, k: &Kit) -> El {
     if !slice.search.text.is_empty() {
         bar = bar.child(
             Button::new(i18n::display("common.actions.clear"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press_tx(|s: &mut State, tx: &mut Tx| {
                     s.features.mutual.search = Default::default();
                     search_changed(s, tx);

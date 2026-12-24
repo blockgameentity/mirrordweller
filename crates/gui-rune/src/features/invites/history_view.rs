@@ -76,7 +76,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
 
 fn header(k: &Kit, history: &History, key: Sort, label: &str, id: &str) -> El {
     let button = Button::new(i18n::display(label))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .on_press(move |s: &mut State| {
             if let Some(history) = s.features.invites.history.as_mut() {
                 (history.sort, history.descending) =

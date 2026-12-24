@@ -109,7 +109,7 @@ pub(super) fn build(s: &State, k: &Kit) -> Option<El> {
             )
             .child(
                 Button::new(key("actions.hide_from_graph"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(move |s: &mut State| super::settings::toggle_excluded(s, &hide))
                     .build(k)
                     .key("mutual-card-hide"),

@@ -234,13 +234,13 @@ pub fn link_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, location: &str) {
     for (at, row) in rows.iter().enumerate() {
         let (location, event) = (location.to_owned(), super::events_model::id(row).to_owned());
         let label = format!("{} · {}", str_of(row, "title"), super::model::date(str_of(row, "startsAt")));
-        body = body.child(button(k, &format!("link-{at}"), &label, ButtonVariant::Ghost, move |s, _| {
+        body = body.child(button(k, &format!("link-{at}"), &label, ButtonVariant::Neutral, move |s, _| {
             link(s, location.clone(), Some(event.clone()));
         }));
     }
     let location = location.to_owned();
     let unlink = i18n::t("ui.groupview.unlink_event", "Remove the linked event");
-    body = body.child(button(k, "link-none", &unlink, ButtonVariant::Ghost, move |s, _| {
+    body = body.child(button(k, "link-none", &unlink, ButtonVariant::Neutral, move |s, _| {
         link(s, location.clone(), None);
     }));
     shell(k, layer, "group-instance-link", &title, "", 460.0, body);

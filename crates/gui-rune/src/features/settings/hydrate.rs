@@ -15,7 +15,7 @@ struct Loaded {
     config: HashMap<String, String>,
     storage: HashMap<String, String>,
     facts: Facts,
-    fonts: Vec<String>,
+    fonts: Option<Vec<String>>,
 }
 
 /// What this machine can do, asked once with the preferences.
@@ -39,18 +39,30 @@ pub fn hydrate(s: &mut State) {
     s.backend.blocking(
         "appConfigListValues",
         |host| {
-            let config = host
+            let config: HashMap<String, String> = host
                 .local_data()
                 .config_list_values()
                 .map_err(|error| error.to_string())?
                 .into_iter()
                 .map(|entry| (entry.key, entry.value))
                 .collect();
+            let storage = host.storage_snapshot();
+            let stored_font = config
+                .get(&super::prefs::config_key("VRCX_fontFamily"))
+                .or_else(|| storage.get("VRCX_fontFamily"))
+                .map(String::as_str)
+                .unwrap_or_default();
+            let needs_installed_fonts = !matches!(
+                stored_font,
+                "" | "geist" | "inter" | "system_ui" | "custom"
+            );
+            let fonts = needs_installed_fonts
+                .then(vrcx_0_host_desktop::system_fonts::list_installed_font_families);
             let capabilities = vrcx_0_host_desktop::host_capabilities::current_host_capabilities();
             Ok::<_, String>(Loaded {
                 config,
-                storage: host.storage_snapshot(),
-                fonts: vrcx_0_host_desktop::system_fonts::list_installed_font_families(),
+                storage,
+                fonts,
                 facts: Facts {
                     game_log: capabilities.runtime_game_log_ingest.supported,
                     desktop_widget: host.desktop_widget().snapshot().supported,
@@ -62,7 +74,10 @@ pub fn hydrate(s: &mut State) {
                 let slice = &mut s.features.settings;
                 slice.prefs = Prefs { config: loaded.config, storage: loaded.storage };
                 slice.facts = loaded.facts;
-                slice.custom.font.installed = loaded.fonts;
+                if let Some(fonts) = loaded.fonts {
+                    slice.custom.font.installed = fonts;
+                    slice.custom.font.load = Load::Ready;
+                }
                 slice.load = Load::Ready;
                 apply(s);
                 super::text::sync(s);

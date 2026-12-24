@@ -140,11 +140,18 @@ fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
     viewer::fullscreen(s, k, layer);
 }
 
+/// Drops cached screenshot thumbnails and full-size images so memory returns when hidden.
+pub fn release_pictures(s: &State) {
+    s.features.media.pictures.clear();
+}
+
 fn opened(s: &mut State, route: Route, tx: &mut Tx) {
     if route == Route::ScreenshotMetadata {
         load::opened(s, tx);
         share::load_targets(s);
         print::load_options(s);
+    } else {
+        s.features.media.pictures.clear();
     }
 }
 

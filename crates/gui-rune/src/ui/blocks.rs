@@ -86,6 +86,34 @@ pub fn rows(
         .child(col().w_full().key(format!("{key}-rows")).px(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_overscan(AHEAD, REFILL).virtual_rows(count, height, row_key, build))
 }
 
+/// Like [`rows`], but skips rebuilding visible virtual rows when `version` is unchanged.
+#[must_use]
+pub fn rows_versioned(
+    key: &str,
+    count: usize,
+    height: f32,
+    version: impl std::hash::Hash,
+    row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
+    build: impl Fn(&State, usize) -> El + 'static,
+) -> El {
+    col()
+        .key(key.to_owned())
+        .w_full()
+        .h_full()
+        .scroll(ScrollSpec::default())
+        .child(
+            col()
+                .w_full()
+                .key(format!("{key}-rows"))
+                .px(8.0)
+                .growth(rune::GrowthSpec::default())
+                .focus_group()
+                .virtual_overscan(AHEAD, REFILL)
+                .virtual_rows(count, height, row_key, build)
+                .virtual_rows_version(version),
+        )
+}
+
 /// A filter that is on or off.
 #[must_use]
 pub fn chip(
@@ -98,9 +126,9 @@ pub fn chip(
     let (fill, border, color) = if on {
         (k.c.surface_raised, k.c.border_strong, k.c.text_base)
     } else {
-        (rune::Color::TRANSPARENT, k.c.border_muted, k.c.text_muted)
+        (Color::TRANSPARENT, k.c.border_base, k.c.text_muted)
     };
-    row()
+    super::motion::press(row())
         .key(key.to_owned())
         .role("button")
         .label(label.to_owned())
@@ -179,7 +207,6 @@ pub const TAB_PAD: f32 = 7.0;
 /// A tab of a detail's strip: underlined while open, like the tabs of a page.
 #[must_use]
 pub fn tab(k: &Kit, key: &str, name: &str, on: bool, press: impl Fn(&mut State, &mut Tx) + 'static) -> El {
-    let line = if on { k.c.text_accent } else { Color::TRANSPARENT };
     col()
         .key(key.to_owned())
         .role("tab")
@@ -188,11 +215,13 @@ pub fn tab(k: &Kit, key: &str, name: &str, on: bool, press: impl Fn(&mut State, 
         .h(34.0)
         .px(TAB_PAD)
         .justify_center()
-        .border_sides([0.0, 0.0, 2.0, 0.0], line)
+        .radius(6.0)
+        .hover_fill(k.c.hover)
         .on_press_tx(press)
         .child(
             text(name.to_owned())
                 .font(if on { k.ty.ui_medium } else { k.ty.ui })
                 .color(if on { k.c.text_base } else { k.c.text_muted }),
         )
+        .children(on.then(|| super::motion::underline(k, "detail")))
 }

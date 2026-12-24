@@ -16,6 +16,13 @@ pub struct Names {
     asked: HashSet<String>,
 }
 
+impl Names {
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.known.len()
+    }
+}
+
 fn usable(name: &str, user_id: &str) -> bool {
     let name = name.trim();
     !name.is_empty() && name != user_id && name != "Unknown" && !name.starts_with("usr_")

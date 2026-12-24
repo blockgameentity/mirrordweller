@@ -4,7 +4,6 @@ use crate::ownership::{owner_id_get_or_insert, OwnerId, OwnerRowId};
 use crate::Error;
 
 use super::schema::*;
-use super::tables::ensure_game_log_tables_on;
 use super::types::{
     GameLogEventEntry, GameLogExternalEntry, GameLogJoinLeaveEntry, GameLogLocationEntry,
     GameLogLocationTimeUpdate, GameLogPortalSpawnEntry, GameLogResourceLoadEntry,
@@ -296,7 +295,6 @@ pub fn write_batch(
     }
     let owner_id = owner_id_get_or_insert(db, owner_user_id)?;
     db.write_transaction(|tx| {
-        ensure_game_log_tables_on(tx)?;
         let mut inserted = 0_u64;
         let mut location_times_updated = 0_u64;
         for entry in &batch.locations {

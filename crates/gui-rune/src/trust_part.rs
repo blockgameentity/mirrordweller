@@ -96,36 +96,25 @@ pub fn language_options_from_config(json: Option<&Value>) -> Vec<(String, String
 /// `language_*` tags.
 #[must_use]
 pub fn profile_language_rows(profile: Option<&Value>) -> Vec<(String, String)> {
-    let Some(profile) = profile.filter(|value| value.is_object()) else {
-        return Vec::new();
-    };
+    match profile.and_then(Value::as_object) {
+        Some(map) => profile_language_rows_map(map),
+        None => Vec::new(),
+    }
+}
+
+/// Same as [`profile_language_rows`], borrowing an object map directly.
+#[must_use]
+pub fn profile_language_rows_map(profile: &serde_json::Map<String, Value>) -> Vec<(String, String)> {
     let mut rows: Vec<(String, String)> = Vec::new();
     let mut seen: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
 
-    let mut add = |entry: &Value, rows: &mut Vec<(String, String)>| {
-        let (key, value) = if let Some(text) = entry.as_str() {
-            (
-                normalize_language_key(Some(&Value::String(text.to_owned()))),
-                String::new(),
-            )
-        } else if entry.is_object() {
-            let option = LanguageOption::from_json(entry);
-            let raw = [&option.key, &option.id, &option.value, &option.label, &option.name]
-                .into_iter()
-                .flatten()
-                .find(|text| !text.is_empty())
-                .cloned()
-                .unwrap_or_default();
-            (
-                normalize_language_key(Some(&Value::String(raw))),
-                option.first_text().unwrap_or("").trim().to_owned(),
-            )
-        } else {
-            (normalize_language_key(Some(entry)), String::new())
-        };
-        if key.is_empty() || seen.contains(&key) {
+    let mut push_key = |raw_key: &str, value: String, rows: &mut Vec<(String, String)>| {
+        let lowered = raw_key.trim().to_lowercase();
+        let key = lowered.strip_prefix("language_").unwrap_or(&lowered);
+        if key.is_empty() || seen.contains(key) {
             return;
         }
+        let key = key.to_owned();
         let value = if value.is_empty() {
             language_display_name(&key)
         } else {
@@ -133,6 +122,24 @@ pub fn profile_language_rows(profile: Option<&Value>) -> Vec<(String, String)> {
         };
         rows.push((key.clone(), value));
         seen.insert(key);
+    };
+
+    let mut add = |entry: &Value, rows: &mut Vec<(String, String)>| {
+        if let Some(text) = entry.as_str() {
+            push_key(text, String::new(), rows);
+        } else if entry.is_object() {
+            let option = LanguageOption::from_json(entry);
+            let raw = [&option.key, &option.id, &option.value, &option.label, &option.name]
+                .into_iter()
+                .flatten()
+                .find(|text| !text.is_empty())
+                .map(String::as_str)
+                .unwrap_or_default();
+            push_key(raw, option.first_text().unwrap_or("").trim().to_owned(), rows);
+        } else {
+            let text = normalize_language_key(Some(entry));
+            push_key(&text, String::new(), rows);
+        }
     };
 
     for field in ["$languages", "languages"] {
@@ -144,9 +151,11 @@ pub fn profile_language_rows(profile: Option<&Value>) -> Vec<(String, String)> {
     }
     if let Some(tags) = profile.get("tags").and_then(Value::as_array) {
         for tag in tags {
-            let normalized = tag.as_str().unwrap_or("").trim().to_lowercase();
-            if normalized.starts_with("language_") {
-                add(&Value::String(normalized), &mut rows);
+            if let Some(raw) = tag.as_str() {
+                let normalized = raw.trim().to_lowercase();
+                if let Some(lang) = normalized.strip_prefix("language_") {
+                    push_key(lang, String::new(), &mut rows);
+                }
             }
         }
     }

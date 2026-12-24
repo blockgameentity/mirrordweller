@@ -43,7 +43,11 @@ let
         packages: drv:
         if lib.any (p: p.name == "rune") packages then
           drv.overrideAttrs {
-            postPatch = "rm -rf spikes; find . -name Cargo.toml.orig -delete";
+            postPatch = ''
+              rm -rf spikes
+              find . -name Cargo.toml.orig -delete
+              cp ${./patches/rune-fontconfig-low-heap.rs} crates/rune-text/src/fonts/system_fonts/fontconfig.rs
+            '';
             # Its crates read each other's files (fonts, shaders) by relative path,
             # so they keep their places in the repository and are linked from there.
             # Cargo skips entries that start with a dot.
@@ -91,6 +95,7 @@ craneLib.buildPackage (
         --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget}
       cp -r LICENSE NOTICE DISCLAIMER.txt LICENSES $out/share/vrcx-0/licenses/
       wrapProgram $out/bin/vrcx-0-gui \
+        --prefix PATH : ${lib.makeBinPath [ pkgs.fontconfig.bin ]} \
         --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs} \
         --suffix LD_LIBRARY_PATH : /run/opengl-driver/lib
     '';

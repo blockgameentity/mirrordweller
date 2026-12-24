@@ -101,18 +101,24 @@ pub fn start_clock(s: &mut State) {
 }
 
 fn wait(s: &State) {
-    s.backend.call(
+    s.backend.call_if(
         "game_log_clock",
-        |_host| async {
-            tokio::time::sleep(Duration::from_secs(30)).await;
-            Ok::<_, String>(())
+        |host| async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                if host.app().is_visible() {
+                    return Ok::<_, String>(());
+                }
+            }
         },
         |s, _result, _tx| {
             if crate::features::route_on_screen(s, Route::GameLog) {
                 s.features.sessions.tick += 1;
                 wait(s);
+                true
             } else {
                 s.features.sessions.ticking = false;
+                false
             }
         },
     );

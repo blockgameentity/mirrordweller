@@ -154,7 +154,7 @@ fn more(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let p = &s.features.profile;
     let (me, friend) = (is_me(s), is_friend(s));
     let trigger = Button::new(i18n::display("accessibility.more"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .icon(&icons::ELLIPSIS)
         .on_press(|s: &mut State| {
             s.features.profile.submenu = None;

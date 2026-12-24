@@ -16,7 +16,10 @@ impl RuntimeHostActions for WindowActions {
     }
 
     fn set_tray_icon_notification(&self, notify: bool) {
-        self.0.update(move |s, _tx| s.ui.tray.unseen = notify);
+        self.0.update(move |s, _tx| {
+            s.ui.tray.unseen = notify;
+            desktop::app::refresh_tray(s);
+        });
     }
 
     fn vrchat_auth_failed(&self, failure: &RuntimeVrchatAuthFailurePayload) {
@@ -31,7 +34,10 @@ impl RuntimeHostActions for WindowActions {
     }
 
     fn refresh_tray_menu(&self) {
-        self.0.update(|s, _tx| s.ui.tray.revision += 1);
+        self.0.update(|s, _tx| {
+            s.ui.tray.revision += 1;
+            desktop::app::refresh_tray(s);
+        });
     }
 
     fn open_activity_target(&self, action: DesktopNotificationAction) {

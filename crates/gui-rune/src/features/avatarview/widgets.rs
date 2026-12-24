@@ -12,7 +12,7 @@ pub fn small(
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
     Button::new(label)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press_tx(press)
         .build(k)
@@ -60,17 +60,22 @@ pub fn value(k: &Kit, words: &str) -> El {
     text(words.to_owned()).font(k.ty.small).color(k.c.text_base).wrap().w_full()
 }
 
-/// Words that open or copy something, flush with the text around them.
+/// A name that opens what it names, flush with the text around them.
 pub fn link(
     k: &Kit,
     key: &str,
     label: String,
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
-    row()
-        .key(key.to_owned())
-        .role("button")
-        .label(label.clone())
-        .on_press_tx(press)
-        .child(text(label).font(k.ty.small_medium).color(k.c.text_accent))
+    crate::ui::text_link(k, key, &label, press)
+}
+
+/// Something to do with the avatar, framed like every button.
+pub fn action(
+    k: &Kit,
+    key: &str,
+    label: String,
+    press: impl Fn(&mut State, &mut Tx) + 'static,
+) -> El {
+    crate::ui::text_button(k, key, &label, press)
 }

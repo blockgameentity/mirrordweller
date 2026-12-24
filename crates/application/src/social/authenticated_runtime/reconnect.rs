@@ -2,15 +2,16 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use tokio::sync::Notify;
 use tokio::time::Instant;
 use vrcx_0_application_core::{sleep_until_due_or_stopped, TaskSpawnOutcome, TaskSupervisor};
 
 const RETRY_DELAYS_SECONDS: [u64; 4] = [5, 15, 30, 60];
 const RETRY_JITTER_RATIO: f64 = 0.5;
-const RETRY_SLEEP_POLL_INTERVAL: Duration = Duration::from_millis(250);
+const RETRY_SLEEP_POLL_INTERVAL: Duration = Duration::from_secs(1);
 const RESUME_SKIP_WINDOW: Duration = Duration::from_secs(60);
 pub(super) const REALTIME_INTERRUPTION_GRACE: Duration = Duration::from_secs(10);
-const SYSTEM_RESUME_TICK: Duration = Duration::from_secs(5);
+const SYSTEM_RESUME_TICK: Duration = Duration::from_secs(15);
 const SYSTEM_RESUME_GAP: Duration = Duration::from_secs(20);
 
 pub(super) fn retry_delay_seconds(attempt: u32) -> u64 {
@@ -31,6 +32,7 @@ pub(super) fn random_retry_delay(attempt: u32) -> Duration {
 #[derive(Default)]
 pub(super) struct RetryWake {
     epoch: AtomicU64,
+    notify: Notify,
     resume_skip_until: Mutex<Option<Instant>>,
 }
 
@@ -41,6 +43,7 @@ impl RetryWake {
 
     pub(super) fn wake(&self) {
         self.epoch.fetch_add(1, Ordering::AcqRel);
+        self.notify.notify_waiters();
     }
 
     pub(super) fn wake_after_resume(&self) {
@@ -70,7 +73,17 @@ impl RetryWake {
             if remaining.is_zero() {
                 break;
             }
-            tokio::time::sleep(remaining.min(RETRY_SLEEP_POLL_INTERVAL)).await;
+            let notified = self.notify.notified();
+            tokio::pin!(notified);
+            notified.as_mut().enable();
+            if self.epoch() != epoch {
+                self.lock_resume_skip().take();
+                break;
+            }
+            tokio::select! {
+                () = notified => {}
+                () = tokio::time::sleep(remaining.min(RETRY_SLEEP_POLL_INTERVAL)) => {}
+            }
         }
         keep_waiting()
     }
@@ -110,6 +123,10 @@ impl RealtimeOutage {
         self.since.is_some_and(|since| {
             now.saturating_duration_since(since) >= REALTIME_INTERRUPTION_GRACE
         })
+    }
+
+    pub(super) fn grace_deadline(&self) -> Option<Instant> {
+        self.since.map(|since| since + REALTIME_INTERRUPTION_GRACE)
     }
 }
 

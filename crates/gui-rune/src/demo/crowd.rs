@@ -44,6 +44,7 @@ pub fn fill(s: &mut State) {
     };
     s.store.roster.friends =
         (0..FRIENDS).map(friend).map(|friend| (friend.id.clone(), friend)).collect();
+    s.store.roster.touch();
     let ids: Vec<String> = s.store.roster.friends.keys().cloned().collect();
     if let Some(session) = s.store.session.as_mut() {
         session.user = json!({
@@ -54,4 +55,5 @@ pub fn fill(s: &mut State) {
         let world = World { name: format!("World number {at}"), capacity: 40, ..World::default() };
         s.features.now.info.worlds.insert(format!("wrld_{at:04}"), Lookup::Ready(world));
     }
+    s.features.now.info.touch();
 }

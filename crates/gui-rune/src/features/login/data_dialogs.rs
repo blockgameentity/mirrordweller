@@ -26,7 +26,7 @@ pub(super) fn migration(s: &State, k: &Kit, layer: &mut Vec<El>) {
             k,
             "login-migrate-cancel",
             cancel_label(),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             false,
             close_migration,
         )
@@ -210,7 +210,7 @@ pub(super) fn restore(s: &State, k: &Kit, layer: &mut Vec<El>) {
                         k,
                         "login-restore-cancel",
                         cancel_label(),
-                        ButtonVariant::Ghost,
+                        ButtonVariant::Neutral,
                         false,
                         transfer::discard_restore,
                     ),

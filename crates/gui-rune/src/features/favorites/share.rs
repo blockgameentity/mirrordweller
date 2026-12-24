@@ -261,7 +261,7 @@ fn done(k: &Kit, created: &Created) -> El {
                 k,
                 "share-manage",
                 "view.favorite.share_collection.action.open_manage",
-                ButtonVariant::Ghost,
+                ButtonVariant::Neutral,
                 |s, _| manage(s),
             ))
             .child(button(

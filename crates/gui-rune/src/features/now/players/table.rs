@@ -159,10 +159,9 @@ fn cell(s: &State, k: &Kit, player: &Row, id: &str, now_ms: i64) -> Cell {
         "rank" => {
             let class = player.trust_class.trim_start_matches("x-tag-");
             let Some(entry) = crate::trust::trust_color(class) else { return Cell::text("") };
-            let user = serde_json::json!({ "$trustClass": entry.class_name });
             let colors = s.features.now.players.colours.trust.as_ref();
             let cell = Cell::text(display(entry.label_key));
-            let chosen = crate::trust::trust_color_for(Some(&user), colors);
+            let chosen = crate::trust::trust_color_for_key(entry.key, colors);
             match crate::ui::contrast::hex_on_page(&chosen, k) {
                 Some(color) => cell.color(color),
                 None => cell,

@@ -109,7 +109,7 @@ pub fn build(s: &State, k: &Kit, width: f32) -> El {
     };
     let clear = || {
         Button::new(i18n::display("common.actions.clear"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .on_press(clear_filters)
             .build(k)
             .key("visited-clear")
@@ -143,15 +143,39 @@ pub fn build(s: &State, k: &Kit, width: f32) -> El {
     let grouped = !page.day_mode && page.sort == Sort::Date;
     let (lines, dated) = model::lines(&page.rows, &order, grouped);
     let dated = dated && !page.day_mode;
+    let version = (
+        (
+            page.generation,
+            page.rows.len(),
+            page.day_mode,
+            page.day.selected,
+            page.search.text.as_str(),
+            page.range.from,
+            page.range.to,
+            page.sort as u8,
+            page.ascending,
+        ),
+        (
+            columns,
+            dated,
+            s.features.worlds.prefs.hour12,
+            page.details.as_ref().map(|d| (d.visit.location.as_str(), d.visit.created_at.as_str())),
+            page.day.worlds.len(),
+            page.load == Load::Loading,
+            s.dark,
+            s.theme_color.as_str(),
+        ),
+    );
     let lines = Rc::new(lines);
     let keys = Rc::clone(&lines);
     let heads = Rc::clone(&lines);
-    let list = ui::flow(
+    let list = ui::flow_versioned(
         s,
         "visited-list",
         560.0,
         lines.len(),
         HEIGHT,
+        version,
         move |at| !matches!(heads.get(at), Some(Line::Visit(_))),
         move |s, at| {
             Cow::Owned(match keys.get(at) {
@@ -234,7 +258,7 @@ fn line(s: &State, k: &Kit, visit: &Visit, dated: bool, columns: bool) -> El {
     let (location, gone) = (visit.location.clone(), visit.clone());
     let id = format!("{}-{}", visit.location, visit.created_at);
     let mut line = row().w_full().h(HEIGHT).gap(2.0).items_center().child(press);
-    if parse_location(&visit.location).is_real_instance {
+    if crate::location::is_real_instance(&visit.location) {
         let more = i18n::display("dialog.previous_instances.action.more_actions");
         let room = visit.location.clone();
         line = line.child(

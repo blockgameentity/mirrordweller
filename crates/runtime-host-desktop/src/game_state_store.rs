@@ -179,6 +179,9 @@ impl FavoriteFriendGroupLookup for PersistenceGameStateStore {
         owner: &OwnerId,
         user_ids: &[String],
     ) -> vrcx_0_application_core::Result<Vec<i64>> {
+        if user_ids.is_empty() {
+            return Ok(Vec::new());
+        }
         let user_ids = user_ids
             .iter()
             .map(String::as_str)

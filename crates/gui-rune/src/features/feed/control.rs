@@ -35,9 +35,6 @@ pub fn open(s: &mut State, _tx: &mut Tx) {
         |s, result: Result<Prefs, String>, _tx| match result {
             Ok(prefs) => {
                 s.features.feed.prefs = prefs;
-                if s.features.feed.load != Load::Ready {
-                    s.features.feed.table_page = 0;
-                }
                 s.features.feed.load = Load::Ready;
                 reload(s);
             }
@@ -65,18 +62,24 @@ fn start_clock(s: &mut State) {
 }
 
 fn wait_a_minute(s: &State) {
-    s.backend.call(
+    s.backend.call_if(
         "feed_clock",
-        |_host| async {
-            tokio::time::sleep(std::time::Duration::from_secs(60)).await;
-            Ok::<_, String>(())
+        |host| async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                if host.app().is_visible() {
+                    return Ok::<_, String>(());
+                }
+            }
         },
         |s, _result, _tx| {
             if crate::features::route_on_screen(s, Route::Feed) {
                 s.features.feed.tick += 1;
                 wait_a_minute(s);
+                true
             } else {
                 s.features.feed.ticking = false;
+                false
             }
         },
     );
@@ -176,7 +179,6 @@ pub fn reload(s: &mut State) {
     s.features.feed.favorites_seen = s.store.favorites.revision;
     s.features.feed.expanded.clear();
     s.features.feed.fresh.clear();
-    s.features.feed.table_page = 0;
     if s.features.feed.prefs.view == View::Columns {
         let list = s.features.feed.prefs.columns.clone();
         s.features

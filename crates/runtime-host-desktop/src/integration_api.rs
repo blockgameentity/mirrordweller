@@ -310,38 +310,39 @@ fn enrich_room_snapshot(
         .into_iter()
         .map(|profile| (profile.user_id.clone(), profile))
         .collect::<HashMap<_, _>>();
-    let remote_notes =
-        vrcx_0_persistence::memos::memo_list_user_notes(db, owner_user_id.to_owned())
-            .unwrap_or_else(|error| {
-                tracing::debug!(error = %error, "Integration API user note enrichment failed");
-                Vec::new()
-            })
-            .into_iter()
-            .map(|note| (note.user_id, note.note))
-            .collect::<HashMap<_, _>>();
+    let remote_notes = vrcx_0_persistence::memos::memo_get_user_notes_many(
+        db,
+        owner_user_id.to_owned(),
+        &user_ids,
+    )
+    .unwrap_or_else(|error| {
+        tracing::debug!(error = %error, "Integration API user note enrichment failed");
+        Vec::new()
+    })
+    .into_iter()
+    .map(|note| (note.user_id, note.note))
+    .collect::<HashMap<_, _>>();
+    let local_memos = vrcx_0_persistence::memos::memo_get_users_many(db, &user_ids)
+        .unwrap_or_else(|error| {
+            tracing::debug!(error = %error, "Integration API local memo enrichment failed");
+            Vec::new()
+        })
+        .into_iter()
+        .map(|memo| (memo.user_id, memo.memo))
+        .collect::<HashMap<_, _>>();
     let members = snapshot
         .members
         .iter()
         .map(|member| {
             let profile = cached_profiles.get(&member.user_id);
-            let local_memo = vrcx_0_persistence::memos::memo_get_user(db, member.user_id.clone())
-                .unwrap_or_else(|error| {
-                    tracing::debug!(
-                        user_id = %member.user_id,
-                        error = %error,
-                        "Integration API local memo enrichment failed"
-                    );
-                    None
-                })
-                .map(|memo| memo.memo)
-                .unwrap_or_default();
+            let local_memo = local_memos.get(&member.user_id).map(String::as_str).unwrap_or("");
             let note = if local_memo.is_empty() {
                 remote_notes
                     .get(&member.user_id)
                     .cloned()
                     .unwrap_or_default()
             } else {
-                local_memo
+                local_memo.to_owned()
             };
             RoomMemberState {
                 is_self: !owner_user_id.is_empty() && member.user_id == owner_user_id.as_str(),

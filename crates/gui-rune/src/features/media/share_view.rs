@@ -75,7 +75,7 @@ pub fn buttons(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let names: Vec<String> = quick(s).into_iter().map(|target| target.name).collect();
     let mut send = Button::new(display("view.tools.screenshot_share.send"))
         .icon(&icons::SEND)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .disabled(share.sending)
         .on_press(send_quick);
@@ -259,7 +259,7 @@ fn send_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, send: &Send) {
             .child(spacer())
             .child(
                 Button::new(display("common.actions.cancel"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(|s: &mut State| s.features.media.share.send = None)
                     .build(k),
             )

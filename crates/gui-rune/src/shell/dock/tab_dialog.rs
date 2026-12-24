@@ -278,7 +278,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .map(|(i, item)| line(s, k, layer, item, i == 0, i + 1 == count, &sets))
         .collect();
     let add = Button::new(i18n::display("side_panel.settings.custom_tabs.add_favorite_tab"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .icon(&icons::PLUS)
         .on_press(|s: &mut State| {
             let name = i18n::display("side_panel.settings.custom_tabs.favorite_collection_default");
@@ -290,7 +290,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .build(k)
         .key("tabs-add");
     let reset = Button::new(i18n::display("common.actions.reset"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .on_press(|s: &mut State| {
             slice::edit(s, |sh| {
                 sh.renaming = None;
@@ -300,7 +300,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .build(k)
         .key("tabs-reset");
     let cancel = Button::new(i18n::display("common.actions.cancel"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .on_press(close)
         .build(k)
         .key("tabs-cancel");

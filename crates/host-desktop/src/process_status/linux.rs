@@ -5,8 +5,9 @@
 //! that are new, matched or due for another look have theirs read.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 use std::io::Read;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use super::{is_steamvr_process_name, is_vrchat_process_name, VrcProcessStatus};
 
@@ -24,6 +25,8 @@ struct Seen {
 
 pub(super) struct ProcessNames {
     root: PathBuf,
+    path_buf: String,
+    root_prefix_len: usize,
     seen: HashMap<u32, Seen>,
     scan: u32,
 }
@@ -34,8 +37,17 @@ impl ProcessNames {
     }
 
     fn at(root: impl Into<PathBuf>) -> Self {
+        let root = root.into();
+        let mut path_buf = root.to_string_lossy().into_owned();
+        if !path_buf.ends_with('/') {
+            path_buf.push('/');
+        }
+        let root_prefix_len = path_buf.len();
+        path_buf.reserve(24);
         Self {
-            root: root.into(),
+            root,
+            path_buf,
+            root_prefix_len,
             seen: HashMap::new(),
             scan: 0,
         }
@@ -65,9 +77,9 @@ impl ProcessNames {
             seen.scan = scan;
             if seen.looks < SETTLING || seen.game || seen.steamvr || scan % REREAD == 0 {
                 seen.looks = seen.looks.saturating_add(1);
-                let name = name_of(&self.root, pid).unwrap_or_default();
-                seen.game = is_vrchat_process_name(&name);
-                seen.steamvr = is_steamvr_process_name(&name);
+                let (game, steamvr) = classify_pid(&mut self.path_buf, self.root_prefix_len, pid);
+                seen.game = game;
+                seen.steamvr = steamvr;
             }
             status.is_game_running |= seen.game;
             status.is_steamvr_running |= seen.steamvr;
@@ -77,17 +89,41 @@ impl ProcessNames {
     }
 }
 
-/// The name, or `None` when the process has ended since it was listed.
-fn name_of(root: &Path, pid: u32) -> Option<String> {
+/// Reads `/proc/<pid>/comm` into a stack buffer using a reusable path buffer.
+fn classify_pid(path_buf: &mut String, root_prefix_len: usize, pid: u32) -> (bool, bool) {
+    path_buf.truncate(root_prefix_len);
+    let _ = write!(path_buf, "{pid}/comm");
     // The kernel keeps fifteen bytes of it.
-    let mut name = [0; 64];
-    let mut file = std::fs::File::open(root.join(pid.to_string()).join("comm")).ok()?;
-    let read = file.read(&mut name).ok()?;
-    Some(String::from_utf8_lossy(&name[..read]).trim_end().to_owned())
+    let mut name = [0u8; 64];
+    let Ok(mut file) = std::fs::File::open(path_buf.as_str()) else {
+        return (false, false);
+    };
+    let Ok(read) = file.read(&mut name) else {
+        return (false, false);
+    };
+    let slice = &name[..read];
+    match std::str::from_utf8(slice) {
+        Ok(text) => {
+            let trimmed = text.trim_end();
+            (
+                is_vrchat_process_name(trimmed),
+                is_steamvr_process_name(trimmed),
+            )
+        }
+        Err(_) => {
+            let lossy = String::from_utf8_lossy(slice);
+            let trimmed = lossy.trim_end();
+            (
+                is_vrchat_process_name(trimmed),
+                is_steamvr_process_name(trimmed),
+            )
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use super::*;

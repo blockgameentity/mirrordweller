@@ -1,19 +1,97 @@
+use std::collections::HashSet;
 use std::future::Future;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Mutex;
 
 use sha2::{Digest, Sha256};
 
 use crate::error::Error;
 use crate::ugc_image_files::is_windows_reserved_name;
 
+/// Run cache eviction at most once per this many new writes.
+const CLEAN_INTERVAL_WRITES: usize = 64;
+/// Upper bound on session-remembered touched image folders.
+const MAX_TOUCHED_REMEMBERED: usize = 4096;
+
 pub struct ImageCache {
     cache_dir: PathBuf,
+    touched: Mutex<HashSet<String>>,
+    writes_since_clean: AtomicUsize,
+    cleaning: AtomicBool,
 }
 
 impl ImageCache {
     pub fn new(cache_dir: PathBuf) -> Result<Self, Error> {
         std::fs::create_dir_all(&cache_dir)?;
-        Ok(Self { cache_dir })
+        Ok(Self {
+            cache_dir,
+            touched: Mutex::new(HashSet::new()),
+            writes_since_clean: AtomicUsize::new(0),
+            cleaning: AtomicBool::new(false),
+        })
+    }
+
+    /// Synchronous cache hit lookup. Touches the directory mtime at most once per
+    /// session per `file_id` so repeated renders avoid disk write/unlink churn.
+    pub fn try_get_cached(&self, file_id: &str, version: &str) -> Option<String> {
+        let file_id = safe_cache_component(file_id);
+        let version = safe_cache_component(version);
+        let dir = self.cache_dir.join(&file_id);
+        let file_path = dir.join(format!("{version}.png"));
+
+        let meta = std::fs::metadata(&file_path).ok()?;
+        if meta.len() == 0 {
+            return None;
+        }
+        let should_touch = self
+            .touched
+            .lock()
+            .ok()
+            .is_some_and(|mut set| {
+                if set.len() >= MAX_TOUCHED_REMEMBERED {
+                    set.clear();
+                }
+                set.insert(file_id)
+            });
+        if should_touch {
+            let marker = dir.join(".touch");
+            let _ = std::fs::write(&marker, b"");
+            let _ = std::fs::remove_file(&marker);
+        }
+        Some(file_path.to_string_lossy().into_owned())
+    }
+
+    /// Validates and writes a fetched image to the local cache, triggering a
+    /// throttled eviction pass periodically.
+    pub fn store_image(&self, file_id: &str, version: &str, bytes: &[u8]) -> Result<String, Error> {
+        validate_image_bytes(bytes)?;
+        let file_id = safe_cache_component(file_id);
+        let version = safe_cache_component(version);
+        let dir = self.cache_dir.join(&file_id);
+        let file_path = dir.join(format!("{version}.png"));
+
+        if dir.exists() {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        std::fs::create_dir_all(&dir)?;
+        std::fs::write(&file_path, bytes)?;
+        if let Ok(mut set) = self.touched.lock() {
+            if set.len() >= MAX_TOUCHED_REMEMBERED {
+                set.clear();
+            }
+            set.insert(file_id);
+        }
+
+        if self
+            .writes_since_clean
+            .fetch_add(1, Ordering::Relaxed)
+            .is_multiple_of(CLEAN_INTERVAL_WRITES)
+        {
+            self.clean_cache_if_needed();
+        }
+
+        Ok(file_path.to_string_lossy().into_owned())
     }
 
     pub async fn get_image_with_fetch<F, Fut, B>(
@@ -27,34 +105,12 @@ impl ImageCache {
         Fut: Future<Output = Result<B, Error>>,
         B: AsRef<[u8]>,
     {
-        let file_id = safe_cache_component(file_id);
-        let version = safe_cache_component(version);
-        let dir = self.cache_dir.join(file_id);
-        let file_path = dir.join(format!("{version}.png"));
-
-        if file_path.exists() {
-            if let Ok(meta) = std::fs::metadata(&file_path) {
-                if meta.len() > 0 {
-                    let marker = dir.join(".touch");
-                    let _ = std::fs::write(&marker, b"");
-                    let _ = std::fs::remove_file(&marker);
-                    return Ok(file_path.to_string_lossy().into_owned());
-                }
-            }
+        if let Some(cached) = self.try_get_cached(file_id, version) {
+            return Ok(cached);
         }
-
-        if dir.exists() {
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-        std::fs::create_dir_all(&dir)?;
 
         let bytes = fetch_image().await?;
-        validate_image_bytes(bytes.as_ref())?;
-        std::fs::write(&file_path, bytes.as_ref())?;
-
-        self.clean_cache_if_needed();
-
-        Ok(file_path.to_string_lossy().into_owned())
+        self.store_image(file_id, version, bytes.as_ref())
     }
 
     pub async fn save_image_to_file_with_fetch<F, Fut, B>(
@@ -76,6 +132,21 @@ impl ImageCache {
     }
 
     fn clean_cache_if_needed(&self) {
+        if self
+            .cleaning
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            return;
+        }
+        struct ResetGuard<'a>(&'a AtomicBool);
+        impl Drop for ResetGuard<'_> {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Release);
+            }
+        }
+        let _guard = ResetGuard(&self.cleaning);
+
         let entries = match std::fs::read_dir(&self.cache_dir) {
             Ok(e) => e,
             Err(_) => return,

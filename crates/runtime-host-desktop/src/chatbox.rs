@@ -44,6 +44,9 @@ pub struct ChatboxRuntime {
     event_bus: RuntimeEventBus,
     heart_rate: Arc<HeartRateRuntime>,
     previewing: AtomicBool,
+    dirty: AtomicBool,
+    wake_seq: std::sync::atomic::AtomicU64,
+    wake: Arc<tokio::sync::Notify>,
     state: Mutex<ChatboxRuntimeState>,
 }
 
@@ -81,8 +84,51 @@ impl ChatboxRuntime {
             event_bus,
             heart_rate,
             previewing: AtomicBool::new(false),
+            dirty: AtomicBool::new(true),
+            wake_seq: std::sync::atomic::AtomicU64::new(0),
+            wake: Arc::new(tokio::sync::Notify::new()),
             state: Mutex::new(ChatboxRuntimeState::default()),
         }
+    }
+
+    pub(crate) fn wake_notify(&self) -> Arc<tokio::sync::Notify> {
+        Arc::clone(&self.wake)
+    }
+
+    pub(crate) fn wake_sequence(&self) -> u64 {
+        self.wake_seq.load(Ordering::Acquire)
+    }
+
+    pub(crate) fn is_idle(&self) -> bool {
+        if self.dirty.load(Ordering::Acquire) || self.previewing.load(Ordering::Acquire) {
+            return false;
+        }
+        let is_game_running = self.session.snapshot().is_game_running;
+        let state = self.lock_state();
+        let Some(status) = state.status.as_ref() else {
+            return false;
+        };
+        let generation = self.config.write_generation();
+        let Some(settings) = state
+            .settings
+            .as_ref()
+            .filter(|settings| settings.generation == generation)
+        else {
+            return false;
+        };
+        if !settings.config.enabled {
+            return true;
+        }
+        match self.gate(&settings.config, is_game_running) {
+            ChatboxGate::Ready => false,
+            ChatboxGate::Paused(reason) => status.pause_reason == Some(reason),
+        }
+    }
+
+    fn mark_dirty_and_wake(&self) {
+        self.dirty.store(true, Ordering::Release);
+        self.wake_seq.fetch_add(1, Ordering::AcqRel);
+        self.wake.notify_waiters();
     }
 
     pub fn editor_state(&self) -> ChatboxEditorState {
@@ -146,6 +192,7 @@ impl ChatboxRuntime {
             state.scheduler.restart_rotation();
         }
         drop(state);
+        self.mark_dirty_and_wake();
         self.event_bus.emit(next.clone());
         Ok(next)
     }
@@ -157,6 +204,7 @@ impl ChatboxRuntime {
     pub fn set_previewing(&self, previewing: bool) {
         self.previewing.store(previewing, Ordering::Release);
         self.heart_rate.set_watching(previewing);
+        self.mark_dirty_and_wake();
     }
 
     pub fn send_manual(&self, text: &str) -> vrcx_0_application_core::Result<ChatboxSendOutcome> {
@@ -175,6 +223,8 @@ impl ChatboxRuntime {
         )
         .map_err(|error| vrcx_0_application_core::Error::Custom(error.to_string()))?;
         state.scheduler.commit_manual(Instant::now(), text.clone());
+        drop(state);
+        self.mark_dirty_and_wake();
         Ok(ChatboxSendOutcome::Sent { text })
     }
 
@@ -196,6 +246,7 @@ impl ChatboxRuntime {
         self.lock_state()
             .scheduler
             .set_manual_afk(Instant::now(), afk);
+        self.mark_dirty_and_wake();
     }
 
     pub fn render_samples(&self, lines: &[ChatboxLinePreviewInput]) -> Vec<String> {
@@ -252,13 +303,17 @@ impl ChatboxRuntime {
     }
 
     pub(crate) fn tick(&self) {
+        self.dirty.store(false, Ordering::Release);
         let session = self.session.snapshot();
         let mut state = self.lock_state();
         let settings = self.settings(&mut state);
         let gate = self.gate(&settings.config, session.is_game_running);
-        let needs = settings
-            .config
-            .fact_needs(self.previewing.load(Ordering::Acquire));
+        let previewing = self.previewing.load(Ordering::Acquire);
+        let needs = if matches!(gate, ChatboxGate::Ready) || previewing {
+            settings.config.fact_needs(previewing)
+        } else {
+            ChatboxFactNeeds::default()
+        };
         let facts = Self::live_facts(
             &mut state,
             needs,

@@ -23,10 +23,15 @@ pub(super) fn recount(s: &mut State) {
     let inbox = &mut s.features.inbox;
     let unseen: Vec<String> =
         inbox.rows.iter().map(Note).filter(|n| n.unseen(now)).map(Note::id).collect();
+    let prev_unseen = s.notification_unseen;
+    let prev_notified = s.notified_keys.len();
     s.notification_unseen = unseen.len();
     inbox.new_here.extend(unseen);
     if s.notification_unseen == 0 {
         s.notified_keys.retain(|key| key != "notification");
+    }
+    if s.notification_unseen != prev_unseen || s.notified_keys.len() != prev_notified {
+        crate::features::desktop::app::poke();
     }
 }
 
@@ -153,6 +158,7 @@ pub(super) fn projection(s: &mut State, payload: &Value) {
     }
     if notify && !s.notified_keys.iter().any(|key| key == "notification") {
         s.notified_keys.push("notification".into());
+        crate::features::desktop::app::poke();
     }
     recount(s);
     pictures(s);

@@ -86,7 +86,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 k,
                 "registry-name-cancel",
                 &words("common.actions.cancel"),
-                ButtonVariant::Ghost,
+                ButtonVariant::Neutral,
                 |s, _tx| s.features.maintenance.registry.naming = None,
             ),
             button(
@@ -130,14 +130,14 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             k,
             "registry-reset",
             &words("dialog.registry_backup.reset"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             registry::ask_reset,
         ),
         button(
             k,
             "registry-import",
             &words("dialog.registry_backup.restore_from_file"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             registry::ask_import,
         ),
         button(

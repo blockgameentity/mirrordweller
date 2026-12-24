@@ -41,8 +41,9 @@ pub fn start(app: AppHandle<State>) -> Result<Started, StartError> {
         .map_err(|error| StartError::DataDir(error.to_string()))?;
     logging::init(data_dir.current_dir.clone());
     let runtime = tokio::runtime::Builder::new_multi_thread()
-        .worker_threads(recommended_tokio_worker_threads())
-        .max_blocking_threads(recommended_tokio_max_blocking_threads())
+        .worker_threads(recommended_tokio_worker_threads().min(4))
+        .max_blocking_threads(recommended_tokio_max_blocking_threads().min(16))
+        .thread_keep_alive(std::time::Duration::from_secs(10))
         .thread_name("vrcx-0-async")
         .enable_all()
         .build()?;

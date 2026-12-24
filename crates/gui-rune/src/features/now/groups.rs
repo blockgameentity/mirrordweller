@@ -64,6 +64,7 @@ pub fn load(s: &mut State, id: String) {
         move |s, result, _| {
             if let Ok(json) = result {
                 s.features.now.info.groups.insert(id, Some(Group::from_json(&json)));
+                s.features.now.info.touch();
             }
         },
     );

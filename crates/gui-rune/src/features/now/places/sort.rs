@@ -25,7 +25,13 @@ fn activity(a: &str, b: &str) -> Ordering {
 fn compare_by(method: &str, a: &Person, b: &Person) -> Ordering {
     let both_online = a.bucket == Bucket::Online && b.bucket == Bucket::Online;
     match method {
-        "Sort Alphabetically" => a.name.to_lowercase().cmp(&b.name.to_lowercase()),
+        "Sort Alphabetically" => {
+            if !a.lower_name.is_empty() && !b.lower_name.is_empty() {
+                a.lower_name.cmp(&b.lower_name)
+            } else {
+                a.name.to_lowercase().cmp(&b.name.to_lowercase())
+            }
+        }
         "Sort Private to Bottom" => (a.spot == Spot::Private).cmp(&(b.spot == Spot::Private)),
         "Sort by Status" => (a.bucket == Bucket::Offline)
             .cmp(&(b.bucket == Bucket::Offline))

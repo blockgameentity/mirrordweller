@@ -124,27 +124,47 @@ pub fn latest_pill(k: &Kit, stream: &Stream, column: Option<String>, list_key: S
 /// The narrowest an entry gets before there are fewer beside each other.
 const ROW_MIN: f32 = 720.0;
 
+type FeedLayout = (Rc<Vec<Entry>>, Rc<Vec<flow::Line>>);
+
+fn layout_cached(stream: &Stream, columns: usize) -> FeedLayout {
+    thread_local! {
+        static CACHE: std::cell::RefCell<Option<((u64, usize, usize), FeedLayout)>> =
+            const { std::cell::RefCell::new(None) };
+    }
+    let key = (stream.revision, stream.rows.len(), columns);
+    CACHE.with_borrow_mut(|slot| {
+        if let Some((cached_key, (entries, lines))) = slot {
+            if *cached_key == key {
+                return (Rc::clone(entries), Rc::clone(lines));
+            }
+        }
+        let mut entries = Vec::with_capacity(stream.rows.len() + 8);
+        let mut day = String::new();
+        for (index, item) in stream.rows.iter().enumerate() {
+            let key = time::day_key(item.at_ms);
+            if key != day {
+                day = key;
+                entries.push(Entry::Day(index));
+            }
+            entries.push(Entry::Row(index));
+        }
+        entries.push(Entry::Foot);
+        let lines = Rc::new(flow::lines(entries.len(), columns, |at| !matches!(entries[at], Entry::Row(_))));
+        let entries = Rc::new(entries);
+        *slot = Some((key, (Rc::clone(&entries), Rc::clone(&lines))));
+        (entries, lines)
+    })
+}
+
 pub fn build(s: &State, k: &Kit) -> El {
     let stream = &s.features.feed.main;
     if let Some(blank) = blank(s, k, stream) {
         return blank;
     }
-    let mut entries = Vec::with_capacity(stream.rows.len() + 8);
-    let mut day = String::new();
-    for (index, item) in stream.rows.iter().enumerate() {
-        let key = time::day_key(item.at_ms);
-        if key != day {
-            day = key;
-            entries.push(Entry::Day(index));
-        }
-        entries.push(Entry::Row(index));
-    }
-    entries.push(Entry::Foot);
-    let columns = flow::across(crate::shell::page_width(s) - 24.0, ROW_MIN);
-    let lines = Rc::new(flow::lines(entries.len(), columns, |at| !matches!(entries[at], Entry::Row(_))));
+    let columns = flow::across(crate::shell::page_width(s).min(1800.0) - 24.0, ROW_MIN).min(3);
+    let (entries, lines) = layout_cached(stream, columns);
     let count = lines.len();
     let height = if s.features.feed.prefs.compact_rows { 36.0 } else { 44.0 };
-    let entries = Rc::new(entries);
     let (keys, built) = (entries.clone(), entries);
     let (key_lines, built_lines) = (lines.clone(), lines);
     let kit = k.clone();
@@ -213,19 +233,9 @@ pub fn foot(s: &State, k: &Kit) -> El {
     let stream = &s.features.feed.main;
     let limits = control::limits(s);
     let line = row().key("feed-foot").w_full().center().py(10.0).gap(8.0);
-    if stream.loading_older {
+    // The list asks for older rows by itself as this comes near.
+    if stream.loading_older || stream.wants_older(limits).is_some() {
         return line.child(Spinner::new().build(k));
-    }
-    if stream.wants_older(limits).is_some() {
-        return line.child(
-            Button::new(i18n::display("common.load_more"))
-                .variant(ButtonVariant::Ghost)
-                .on_press(|s: &mut State| {
-                    control::load_older(s, None);
-                })
-                .build(k)
-                .key("feed-load-more"),
-        );
     }
     let count = format!("{} {}", stream.rows.len(), i18n::display("view.feed.label.rows"));
     line.child(text(count).font(k.ty.small).color(k.c.text_faint))
@@ -342,8 +352,7 @@ fn entry(s: &State, k: &Kit, item: &Row) -> El {
     }
     line = line.child(words);
     if item.can_expand() {
-        let chevron = if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
-        line = line.child(rune::icon(chevron, 14.0).color(k.c.icon_faint));
+        line = line.child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint));
         let row_id = id.clone();
         line = line.role("button").on_press(move |s: &mut State| details::toggle(s, &row_id));
     }

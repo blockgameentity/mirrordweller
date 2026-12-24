@@ -47,7 +47,7 @@ fn pin(s: &State, k: &Kit, world: &World) -> El {
         "dialog.world.instances.pin_to_sidebar"
     });
     let (id, name) = (world.id.clone(), world.name.clone());
-    row().ml(-10.0).child(small(k, "world-pin", label, move |s, _| {
+    row().child(small(k, "world-pin", label, move |s, _| {
         let said = if pinned {
             unpin_world_rooms(s, &id);
             "dialog.world.instances.unpinned_from_sidebar"

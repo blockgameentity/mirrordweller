@@ -12,7 +12,7 @@ use super::{activity, tab_history};
 use crate::state::State;
 use crate::store::Load;
 
-/// Rows of a list shown before "Show more".
+/// Rows of a list shown at a time.
 pub(super) const PAGE: usize = 50;
 /// A runaway account should not be paged for ever.
 pub(super) const LIMIT: usize = 3000;

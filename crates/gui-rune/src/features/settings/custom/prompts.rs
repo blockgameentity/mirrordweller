@@ -36,7 +36,7 @@ fn ask(key: &str, title: &str, detail: &str, buttons: [El; 2]) -> Dialog {
 /// Offered when cropping is switched on: crop what was saved before, or skip.
 pub fn crop(k: &Kit, layer: &mut Vec<El>) {
     let buttons = [
-        answer(k, "crop-skip", "view.settings.modal.skip", ButtonVariant::Ghost, |_| {}),
+        answer(k, "crop-skip", "view.settings.modal.skip", ButtonVariant::Neutral, |_| {}),
         answer(
             k,
             "crop-all",

@@ -56,6 +56,21 @@ impl BackgroundDiscordPresenceState {
         self.last_payload = active.then(|| payload.clone());
         self.last_published_at = active.then(Instant::now);
     }
+
+    /// Returns `true` when another tick with the given `(is_game_running, discord_active)`
+    /// state is guaranteed to be a no-op without needing to query SQLite or clone snapshots.
+    pub fn is_idle_for(&self, is_game_running: bool, discord_active: bool) -> bool {
+        if !is_game_running {
+            !self.last_game_running
+                && self.initial_non_game_cleanup_sent
+                && self.close_attempts_remaining == 0
+                && !self.is_active
+        } else if !discord_active {
+            !self.is_active && self.disabled_cleanup_sent
+        } else {
+            false
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]

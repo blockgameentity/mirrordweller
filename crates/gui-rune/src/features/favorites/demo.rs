@@ -104,6 +104,7 @@ fn group_instance(s: &mut State) {
         before = friend.instance().map(str::to_owned);
         friend.presence = Presence::InGame(Place::Instance(tag.clone()));
     }
+    s.store.roster.touch();
     let count = before.and_then(|old| s.features.now.info.instances.remove(&old));
     if let Some(count) = count {
         s.features.now.info.instances.insert(tag, count);

@@ -1,6 +1,7 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 use serde_json::{json, Value};
@@ -8,10 +9,11 @@ use vrcx_0_contracts::vrchat_api::VrchatRequest;
 use vrcx_0_contracts::vrchat_api::VrchatScope;
 
 const MAX_ENTRIES: usize = 200;
+static WRITTEN_COUNT: AtomicUsize = AtomicUsize::new(0);
 static WRITTEN: Mutex<usize> = Mutex::new(0);
 
 pub(crate) fn request_context(input: &VrchatRequest, scope: VrchatScope) -> Option<Value> {
-    if scope != VrchatScope::Vrchat {
+    if scope != VrchatScope::Vrchat || WRITTEN_COUNT.load(Ordering::Relaxed) >= MAX_ENTRIES {
         return None;
     }
     let path = input.path.as_deref()?;
@@ -95,6 +97,9 @@ fn user_shape(user: &Value) -> Value {
 }
 
 pub(crate) async fn record(db_path: &Path, mut context: Value, status: i32, data: &str) {
+    if WRITTEN_COUNT.load(Ordering::Relaxed) >= MAX_ENTRIES {
+        return;
+    }
     let Ok(payload) = serde_json::from_str::<Value>(data) else {
         return;
     };
@@ -116,6 +121,7 @@ pub(crate) async fn record(db_path: &Path, mut context: Value, status: i32, data
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if *written >= MAX_ENTRIES {
+            WRITTEN_COUNT.store(*written, Ordering::Relaxed);
             return Ok(());
         }
         if let Some(parent) = path.parent() {
@@ -129,6 +135,7 @@ pub(crate) async fn record(db_path: &Path, mut context: Value, status: i32, data
             .open(path)?;
         writeln!(file, "{context}")?;
         *written += 1;
+        WRITTEN_COUNT.store(*written, Ordering::Relaxed);
         Ok(())
     })
     .await;

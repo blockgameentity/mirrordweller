@@ -107,12 +107,12 @@ pub fn rail(s: &State, k: &Kit) -> El {
                 .justify_center()
                 .radius(6.0)
                 .hover_fill(k.c.hover)
-                .fill(if on { k.c.surface_raised } else { rune::Color::TRANSPARENT })
                 .on_press(move |s: &mut State| select(s, &press))
                 .on_secondary_press(move |s: &mut State, at, _tx| {
                     let target = Target::Tab(menu.clone());
                     slice::edit(s, |sh| sh.context = Some(Context { target, at }));
                 })
+                .children(on.then(|| crate::ui::motion::chosen(k, "dock")))
                 .child(
                     row()
                         .gap(4.0)

@@ -228,7 +228,7 @@ pub(super) fn form(s: &State, k: &Kit, has_accounts: bool) -> El {
         body = body.child(
             row().child(
                 Button::new(i18n::display("view.login.backToSavedAccounts"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .control_size(ControlSize::Small)
                     .icon(&icons::ARROW_LEFT)
                     .on_press(accounts::back_to_accounts)

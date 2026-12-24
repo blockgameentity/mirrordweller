@@ -27,7 +27,11 @@ pub fn on_event(s: &mut State, event: &Event, _tx: &mut Tx) {
         }
         _ => {}
     }
+    let was_signed_in = s.signed_in;
     s.signed_in = s.store.session.is_some() || !s.backend.is_online() && s.signed_in;
+    if s.signed_in != was_signed_in {
+        crate::features::desktop::app::poke();
+    }
 }
 
 fn session(store: &mut Store, payload: &Value) {
@@ -54,6 +58,7 @@ fn session(store: &mut Store, payload: &Value) {
         endpoint: text(session, "endpoint"),
         websocket: text(session, "websocket"),
         user: session.get("currentUserSnapshot").cloned().unwrap_or_default(),
+        user_rev: super::next_user_rev(),
     });
 }
 
@@ -73,12 +78,17 @@ fn current_user(store: &mut Store, patch: &Value) {
         session.user = Value::Object(Default::default());
     }
     let complete = BUCKETS.iter().all(|key| patch.get(*key).is_some_and(Value::is_array));
+    let mut changed = false;
     if let Some(user) = session.user.as_object_mut() {
         for (key, value) in patch {
             if complete || !BUCKETS.contains(&key.as_str()) {
                 user.insert(key.clone(), value.clone());
+                changed = true;
             }
         }
+    }
+    if changed {
+        session.user_rev = super::next_user_rev();
     }
     let name = text(&session.user, "displayName");
     if !name.is_empty() {
@@ -115,6 +125,7 @@ fn phase(store: &mut Store, payload: &Value) {
             .collect();
         store.roster.baseline = baseline;
         store.roster.load = Load::Ready;
+        store.roster.touch();
     }
     let snapshot = payload.pointer("/favoritesBaseline/snapshot").filter(|v| v.is_object());
     if let Some(snapshot) = snapshot.filter(|_| store.favorites.run_id != run_id) {
@@ -151,10 +162,16 @@ fn friends(store: &mut Store, payload: &Value) {
         let record = patch.get("record").cloned().unwrap_or_default();
         store.roster.patch(Friend::from_values(&id, &record, patch.get("presence")));
     }
+    let mut removed = false;
     for id in payload.get("removals").and_then(Value::as_array).into_iter().flatten() {
         if let Some(id) = id.as_str() {
-            store.roster.friends.remove(id);
+            if store.roster.friends.remove(id).is_some() {
+                removed = true;
+            }
         }
+    }
+    if removed {
+        store.roster.touch();
     }
 }
 

@@ -124,13 +124,12 @@ fn bio(s: &State, k: &Kit) -> Option<El> {
     let status = crate::features::translate::translation_status(s, k, &key);
     parts.extend(status.map(|line| line.px(12.0)));
     parts.extend((!links.is_empty()).then(|| super::links::buttons(k, &links)));
-    // The buttons pad themselves, so their words line up with the text above.
-    let mut actions = row().w_full().pl(2.0).pr(12.0).gap(4.0);
+    let mut actions = row().w_full().px(12.0).gap(6.0).flex_wrap();
     if !source.is_empty() {
         let (key, source) = (key.clone(), source.clone());
         actions = actions.child(
             Button::new(i18n::display("translation.translate"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .on_press_tx(move |s: &mut State, tx| {
                     crate::features::translate::translate(s, key.clone(), source.clone(), tx);
@@ -142,7 +141,7 @@ fn bio(s: &State, k: &Kit) -> Option<El> {
     if me {
         actions = actions.child(
             Button::new(i18n::display("dialog.user.actions.edit_profile"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .on_press(|s: &mut State| s.ui.open = Some("selfprofile".to_owned()))
                 .build(k)

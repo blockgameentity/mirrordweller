@@ -37,7 +37,7 @@ fn menu(
     let open = s.ui.is_open(&id);
     let toggled = id.clone();
     let trigger = Button::new(label)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .icon(picture)
         .on_press(move |s: &mut State| s.ui.toggle(&toggled))

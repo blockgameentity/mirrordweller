@@ -73,10 +73,13 @@ impl DesktopRuntimeHostState {
     }
 
     pub fn request_discord_reconcile(&self) -> u64 {
-        self.extension
+        let generation = self
+            .extension
             .discord_reconcile_generation
             .fetch_add(1, Ordering::AcqRel)
-            .saturating_add(1)
+            .saturating_add(1);
+        self.extension.discord_reconcile_wake.notify_waiters();
+        generation
     }
 
     pub fn set_vr_overlay_enabled(&self, enabled: bool) -> Result<VrOverlayRuntimeSnapshot> {

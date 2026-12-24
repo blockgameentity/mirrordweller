@@ -1,6 +1,8 @@
 //! "Friends by place": the route's state and what it reads from the app.
 
 pub mod menu;
+mod card;
+mod group_rooms;
 mod people;
 pub mod model;
 pub mod rows;
@@ -112,6 +114,7 @@ fn person(s: &App, friend: &Friend, with_me: bool) -> Person {
     };
     Person {
         id: friend.id.clone(),
+        lower_name: friend.name.to_lowercase(),
         name: friend.name.clone(),
         username: text("username"),
         status: friend.status.clone(),

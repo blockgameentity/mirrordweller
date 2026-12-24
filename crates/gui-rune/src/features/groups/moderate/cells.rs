@@ -53,7 +53,7 @@ fn actions_cell(s: &State, k: &Kit, entry: &Value) -> El {
             continue;
         }
         let target = entry.clone();
-        let variant = if action.danger() { ButtonVariant::Danger } else { ButtonVariant::Ghost };
+        let variant = if action.danger() { ButtonVariant::Danger } else { ButtonVariant::Neutral };
         out = out.child(button(
             k,
             &format!("{action:?}-{user}"),

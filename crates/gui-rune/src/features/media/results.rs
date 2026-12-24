@@ -121,7 +121,7 @@ fn table(s: &State, k: &Kit) -> El {
     let mut head = row().w_full().px(16.0).gap(8.0).items_center().child(el().w(64.0));
     for (key, label, width) in columns(s) {
         let mut button = Button::new(display(label))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .control_size(ControlSize::Small)
             .on_press(move |s: &mut State| sort_by(s, key));
         if search.sort == key {

@@ -5,7 +5,7 @@ use rune_kit::{Dialog, Kit};
 
 use super::model::{Avatar, field};
 use super::performance::{Analysis, PLATFORMS, megabytes};
-use super::widgets::{link, note, tag, value};
+use super::widgets::{action, link, note, tag, value};
 use super::{actions, menu};
 use crate::avatarperformance::Platform;
 use crate::entitydialog::Kind;
@@ -13,8 +13,6 @@ use crate::features::avatars::{rank_colour, rank_label};
 use crate::i18n;
 use crate::state::State;
 use crate::ui::icons;
-
-const BADGES: usize = 5;
 
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, avatar: &Avatar, wide: bool) -> El {
     let facts = [
@@ -169,23 +167,12 @@ fn badge_labels(s: &State, avatar: &Avatar) -> Vec<String> {
 }
 
 fn badges(s: &State, k: &Kit, avatar: &Avatar) -> El {
-    let labels = badge_labels(s, avatar);
-    let more = labels.len().saturating_sub(BADGES);
-    let mut line = row()
+    row()
         .key("avatar-badges")
         .w_full()
         .flex_wrap()
         .gap(4.0)
-        .children(labels.iter().take(BADGES).map(|label| tag(k, label)));
-    if more > 0 {
-        let rest = labels[BADGES..].join(", ");
-        line = line.child(
-            tag(k, &format!("+{more}"))
-                .key("avatar-badges-more")
-                .help(rest),
-        );
-    }
-    line
+        .children(badge_labels(s, avatar).iter().map(|label| tag(k, label)))
 }
 
 /// Each platform it was built for, with its rank and download size.
@@ -232,9 +219,9 @@ fn platforms(s: &State, k: &Kit, avatar: &Avatar) -> El {
 fn links(k: &Kit, avatar: &Avatar) -> El {
     let id = avatar.row.id.clone();
     let url = crate::vrchatweburls::avatar_url(&id);
-    let mut line = row().key("avatar-links").w_full().flex_wrap().gap(12.0);
+    let mut line = row().key("avatar-links").w_full().flex_wrap().gap(6.0);
     let copied = id.clone();
-    line = line.child(link(
+    line = line.child(action(
         k,
         "avatar-copy-id",
         i18n::display("dialog.avatar.info.copy_id"),
@@ -243,13 +230,13 @@ fn links(k: &Kit, avatar: &Avatar) -> El {
     if !url.is_empty() {
         let open = url.clone();
         line = line
-            .child(link(
+            .child(action(
                 k,
                 "avatar-website",
                 i18n::display("common.actions.view_on_website"),
                 move |s, tx| actions::open_url(s, tx, &open),
             ))
-            .child(link(
+            .child(action(
                 k,
                 "avatar-copy-url",
                 i18n::display("dialog.avatar.info.copy_url"),
@@ -259,7 +246,7 @@ fn links(k: &Kit, avatar: &Avatar) -> El {
     if avatar.row.release_status == "public" {
         let address = crate::vrcxdeeplinks::avatar_deep_link(&id);
         line = line.child(
-            link(
+            action(
                 k,
                 "avatar-copy-vrcx",
                 i18n::display("dialog.avatar.info.copy_vrcx_url"),

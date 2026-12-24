@@ -92,17 +92,6 @@ fn an_empty_input_has_an_empty_result() {
 #[test]
 fn the_table_defaults_to_newest_first() {
     assert_eq!(SESSION_DATE_RANGE_MAX_DAYS, 7);
-    assert_eq!(DEFAULT_PAGE_SIZES[1], 15);
-}
-
-#[test]
-fn page_sizes_are_positive_bounded_deduplicated_and_sorted() {
-    let sizes = sanitize_page_sizes(&serde_json::json!([50, "10", 50, 0, -3, 1000, 1001, "x"]));
-    assert_eq!(sizes, vec![10, 50, 1000]);
-    assert!(!sanitize_page_sizes(&serde_json::json!([])).is_empty());
-    assert_eq!(sanitize_page_sizes(&serde_json::json!([])), DEFAULT_PAGE_SIZES.to_vec());
-    assert_eq!(sanitize_page_sizes(&serde_json::json!({})), DEFAULT_PAGE_SIZES.to_vec());
-    assert_eq!(sanitize_page_sizes(&serde_json::json!([0, -1])), DEFAULT_PAGE_SIZES.to_vec());
 }
 
 #[test]

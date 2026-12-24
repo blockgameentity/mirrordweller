@@ -55,14 +55,18 @@ fn local(s: &State, path: &str) -> Option<rune::Pixels> {
     }
     *slot = Some((path.to_owned(), None));
     drop(slot);
-    let (path, store) = (path.to_owned(), cache.clone());
+    let (path, store, shared_decoder) = (path.to_owned(), cache.clone(), s.ui.images.decoder());
     s.backend.blocking(
         "themes__background_backdrop",
         move |host| {
             let bytes = std::fs::read(&path).map_err(|error| error.to_string())?;
-            let app = host.app().clone();
-            let decoder = ImageCache::new(Arc::new(move || app.update(|_s, _tx| {})));
-            let image = decoder.load_scaled(bytes, 1920.0, 1.0);
+            let image = if let Some(decoder) = shared_decoder {
+                decoder.load_scaled(bytes, 1920.0, 1.0)
+            } else {
+                let app = host.app().clone();
+                let decoder = ImageCache::new(Arc::new(move || app.update(|_s, _tx| {})));
+                decoder.load_scaled(bytes, 1920.0, 1.0)
+            };
             if let Ok(mut slot) = store.0.lock() {
                 if let Some(entry) = slot.as_mut().filter(|entry| entry.0 == path) {
                     entry.1 = Some(image);
@@ -77,6 +81,14 @@ fn local(s: &State, path: &str) -> Option<rune::Pixels> {
         },
     );
     None
+}
+
+/// Drops the decoded local backdrop image so its pixel buffer is freed while hidden.
+pub fn clear(s: &State) {
+    let cache = slice::read(s, |sh| sh.backdrop.clone());
+    if let Ok(mut slot) = cache.0.lock() {
+        *slot = None;
+    };
 }
 
 /// Puts a made-up picture in place of a local file, for the offline scenes.

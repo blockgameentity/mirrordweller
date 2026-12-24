@@ -69,6 +69,7 @@ pub fn fill(s: &mut State) {
     let friends = PEOPLE.iter().enumerate().map(|(index, row)| person(index, *row));
     s.store.roster.friends = friends.map(|friend| (friend.id.clone(), friend)).collect();
     s.store.roster.load = Load::Ready;
+    s.store.roster.touch();
     s.store.favorites.load = Load::Ready;
     s.store.connection.realtime = true;
     s.store.connection.game_running = true;

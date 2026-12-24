@@ -138,8 +138,12 @@ pub fn refresh(s: &mut State, world_id: &str, opened: bool) {
             let mut groups = Vec::new();
             slice::edit(s, |sh| match world {
                 Some(world) => {
+                    const MAX_ROOMS: usize = 256;
                     sh.rooms_failed.remove(&id);
                     groups.extend(group_ids(&id, &world));
+                    if sh.rooms.len() >= MAX_ROOMS && !sh.rooms.contains_key(&id) {
+                        sh.rooms.clear();
+                    }
                     sh.rooms.insert(id, world);
                 }
                 None => {
@@ -230,7 +234,6 @@ fn faces(s: &State, k: &Kit, ids: &[String]) -> Option<El> {
         return None;
     }
     let names = friends.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", ");
-    let more = friends.len().saturating_sub(3);
     Some(
         row()
             .key(format!("faces-{names}"))
@@ -238,8 +241,8 @@ fn faces(s: &State, k: &Kit, ids: &[String]) -> Option<El> {
             .help(names)
             .gap(2.0)
             .items_center()
-            .children(friends.iter().take(3).map(|f| ui::avatar(s, k, f, 18.0)))
-            .children((more > 0).then(|| text(format!("+{more}")).font(k.ty.small).color(k.c.text_muted))),
+            .flex_wrap()
+            .children(friends.iter().map(|f| ui::avatar(s, k, f, 18.0))),
     )
 }
 
@@ -329,26 +332,80 @@ fn message(k: &Kit, words: String) -> El {
         .child(spacer())
 }
 
+struct RoomsCache {
+    version: u64,
+    world_id: String,
+    sh_rev: u64,
+    roster_rev: u64,
+    roster_len: usize,
+    query: String,
+    rooms: Rc<Vec<Room>>,
+    loaded: bool,
+    failed: bool,
+}
+
+thread_local! {
+    static ROOMS_CACHE: std::cell::RefCell<(u64, Option<RoomsCache>)> =
+        const { std::cell::RefCell::new((0, None)) };
+}
+
+fn cached_rooms(s: &State, world_id: &str) -> (u64, Rc<Vec<Room>>, bool, bool) {
+    let sh_rev = slice::read(s, |sh| sh.rev);
+    let roster_rev = s.store.roster.revision;
+    let roster_len = s.store.roster.friends.len();
+    let raw_query = s.side_panel_filter.text.as_str();
+    ROOMS_CACHE.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        if let Some(cached) = guard.1.as_ref() {
+            if cached.sh_rev == sh_rev
+                && cached.roster_rev == roster_rev
+                && cached.roster_len == roster_len
+                && cached.world_id == world_id
+                && cached.query == raw_query
+            {
+                return (cached.version, Rc::clone(&cached.rooms), cached.loaded, cached.failed);
+            }
+        }
+        guard.0 = guard.0.wrapping_add(1);
+        let version = guard.0;
+        let query = raw_query.trim().to_lowercase();
+        let (mut rooms, loaded, failed) = slice::read(s, |sh| {
+            (of(s, sh, world_id), sh.rooms.contains_key(world_id), sh.rooms_failed.contains(world_id))
+        });
+        if !query.is_empty() {
+            rooms.retain(|room| {
+                parse_location(&room.location).instance_name.to_lowercase().contains(&query)
+                    || room.friends.iter().any(|id| {
+                        s.store
+                            .roster
+                            .friends
+                            .get(id)
+                            .is_some_and(|f| f.name.to_lowercase().contains(&query))
+                    })
+            });
+        }
+        let rooms = Rc::new(rooms);
+        guard.1 = Some(RoomsCache {
+            version,
+            world_id: world_id.to_owned(),
+            sh_rev,
+            roster_rev,
+            roster_len,
+            query: raw_query.to_owned(),
+            rooms: Rc::clone(&rooms),
+            loaded,
+            failed,
+        });
+        (version, rooms, loaded, failed)
+    })
+}
+
 /// The tab of one world.
 pub fn list(s: &State, k: &Kit, world_id: &str) -> El {
-    let query = s.side_panel_filter.text.trim().to_lowercase();
-    let (mut rooms, loaded, failed) = slice::read(s, |sh| {
-        (of(s, sh, world_id), sh.rooms.contains_key(world_id), sh.rooms_failed.contains(world_id))
-    });
-    if !query.is_empty() {
-        rooms.retain(|room| {
-            parse_location(&room.location).instance_name.to_lowercase().contains(&query)
-                || room.friends.iter().any(|id| {
-                    s.store
-                        .roster
-                        .friends
-                        .get(id)
-                        .is_some_and(|f| f.name.to_lowercase().contains(&query))
-                })
-        });
-    }
+    let (rooms_ver, rooms, loaded, failed) = cached_rooms(s, world_id);
+    let has_query = !s.side_panel_filter.text.trim().is_empty();
     if rooms.is_empty() {
-        let words = if !query.is_empty() {
+        let words = if has_query {
             i18n::display("side_panel.filter_no_results")
         } else if failed && !loaded {
             i18n::display("component.world_rooms_sidebar.failed")
@@ -359,20 +416,38 @@ pub fn list(s: &State, k: &Kit, world_id: &str) -> El {
         };
         return message(k, words);
     }
-    let rooms = Rc::new(rooms);
     let (keys, built, kit, world) =
         (Rc::clone(&rooms), Rc::clone(&rooms), k.clone(), world_id.to_owned());
+    let version = (
+        rooms_ver,
+        s.ui.images.revision(),
+        s.dark,
+        s.zoom.to_bits(),
+        s.store.closed.revision,
+        i18n::language(),
+    );
     col()
         .key(format!("rooms-{world_id}"))
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key("room-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
-            rooms.len(),
-            48.0,
-            move |_: &State, i| keys.get(i).map_or_else(String::new, |r| r.location.clone()).into(),
-            move |s: &State, i| built.get(i).map_or_else(el, |room| draw(s, &kit, &world, room)),
-        ))
+        .child(
+            col()
+                .key("room-rows")
+                .w_full()
+                .px(4.0)
+                .pb(8.0)
+                .growth(rune::GrowthSpec::default())
+                .focus_group()
+                .virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL)
+                .virtual_rows(
+                    rooms.len(),
+                    48.0,
+                    move |_: &State, i| keys.get(i).map_or_else(String::new, |r| r.location.clone()).into(),
+                    move |s: &State, i| built.get(i).map_or_else(el, |room| draw(s, &kit, &world, room)),
+                )
+                .virtual_rows_version(version),
+        )
 }
 
 #[cfg(test)]

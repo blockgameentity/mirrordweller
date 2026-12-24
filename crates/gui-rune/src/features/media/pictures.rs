@@ -186,6 +186,15 @@ impl Pictures {
             }
         }
     }
+
+    /// Drops decoded screenshots and pending thumbnail loads so memory returns when hidden or away.
+    pub fn clear(&self) {
+        if let Ok(mut inner) = self.inner.lock() {
+            inner.slots.clear();
+            inner.queue.clear();
+            inner.decoder = None;
+        }
+    }
 }
 
 /// A sentence with `{count}` in it, whether the dictionary writes it as one

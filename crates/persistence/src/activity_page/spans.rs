@@ -96,6 +96,37 @@ fn read_open_instance_span(
     }))
 }
 
+/// Maximum duration of a single unclosed stay we look back before `from_ms`.
+const UNCLOSED_STAY_LOOKBACK_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
+
+fn merge_intervals(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
+    if intervals.len() <= 1 {
+        return intervals;
+    }
+    intervals.sort_unstable_by_key(|&(start, _)| start);
+    let mut merged: Vec<(i64, i64)> = Vec::with_capacity(intervals.len());
+    for (start, end) in intervals {
+        if let Some(last) = merged.last_mut() {
+            if start <= last.1 {
+                if end > last.1 {
+                    last.1 = end;
+                }
+                continue;
+            }
+        }
+        merged.push((start, end));
+    }
+    merged
+}
+
+fn overlaps_any(merged: &[(i64, i64)], start_ms: i64, end_ms: i64) -> bool {
+    // First interval whose end_ms > start_ms.
+    let idx = merged.partition_point(|&(_, closed_end)| closed_end <= start_ms);
+    merged
+        .get(idx)
+        .is_some_and(|&(closed_start, _)| closed_start < end_ms)
+}
+
 pub(super) fn read_source_rows(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
@@ -103,20 +134,18 @@ pub(super) fn read_source_rows(
     to_ms: i64,
 ) -> Result<Vec<SourceRow>, Error> {
     let mut rows = read_closed_rows(db, owner_user_id, from_ms, to_ms)?;
-    let closed = rows.iter().filter_map(row_bounds).collect::<Vec<_>>();
+    let closed = merge_intervals(rows.iter().filter_map(row_bounds).collect());
     rows.extend(
-        read_unclosed_rows(db, owner_user_id, to_ms)?
+        read_unclosed_rows(db, owner_user_id, from_ms, to_ms)?
             .into_iter()
             .filter(|row| {
                 row_bounds(row).is_some_and(|(start_ms, end_ms)| {
                     from_ms.is_none_or(|from_ms| end_ms > from_ms)
-                        && !closed.iter().any(|&(closed_start, closed_end)| {
-                            start_ms < closed_end && closed_start < end_ms
-                        })
+                        && !overlaps_any(&closed, start_ms, end_ms)
                 })
             }),
     );
-    rows.sort_by_key(|row| parse_activity_time_ms(&row.left_at));
+    rows.sort_by_cached_key(|row| parse_activity_time_ms(&row.left_at));
     Ok(rows)
 }
 
@@ -174,21 +203,29 @@ pub(super) fn unclosed_stays_sql(started_filter: &str) -> String {
 fn read_unclosed_rows(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
+    from_ms: Option<i64>,
     to_ms: i64,
 ) -> Result<Vec<SourceRow>, Error> {
     let world_id_expr = world_id_from_location_sql("location");
     let access_expr = access_bucket_sql("location");
+    let mut params = ParamsBuilder::new()
+        .set("owner_id", owner_id_for_filter(db, owner_user_id)?)
+        .set("user_id", owner_user_id.as_str())
+        .set("to_iso", crate::activity::activity_iso_from_ms(to_ms));
+    let started_filter = if let Some(from) = from_ms {
+        let lookback = from.saturating_sub(UNCLOSED_STAY_LOOKBACK_MS);
+        params = params.set("from_iso", crate::activity::activity_iso_from_ms(lookback));
+        "AND l.created_at >= @from_iso AND l.created_at <= @to_iso"
+    } else {
+        "AND l.created_at <= @to_iso"
+    };
     let rows = db.execute(
         &format!(
             "SELECT started_at, last_at, location, {world_id_expr}, world_name, {access_expr}
              FROM ({})",
-            unclosed_stays_sql("AND l.created_at <= @to_iso")
+            unclosed_stays_sql(started_filter)
         ),
-        &ParamsBuilder::new()
-            .set("owner_id", owner_id_for_filter(db, owner_user_id)?)
-            .set("user_id", owner_user_id.as_str())
-            .set("to_iso", crate::activity::activity_iso_from_ms(to_ms))
-            .build(),
+        &params.build(),
     )?;
     Ok(rows
         .into_iter()

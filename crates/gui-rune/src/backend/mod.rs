@@ -218,9 +218,12 @@ impl Backend {
         E: fmt::Display,
         Fut: Future<Output = Result<T, E>> + Send + 'static,
     {
-        self.call(name, work, |s, result, _tx| {
+        self.call_if(name, work, |s, result, _tx| {
             if let Err(error) = result {
                 s.ui.toasts.error(error);
+                true
+            } else {
+                false
             }
         });
     }

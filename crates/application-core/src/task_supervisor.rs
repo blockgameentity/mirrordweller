@@ -2,9 +2,11 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    Arc, Mutex,
+    Arc, Condvar, Mutex,
 };
 use std::time::{Duration, Instant};
+
+use tokio::sync::Notify;
 
 pub type RuntimeTask = Pin<Box<dyn Future<Output = ()> + Send + 'static>>;
 
@@ -94,14 +96,98 @@ fn wait_until_deadline(deadline: Instant, mut is_finished: impl FnMut() -> bool)
     }
 }
 
+#[derive(Default)]
+struct TaskStopState {
+    stop_requested: AtomicBool,
+    async_notify: Notify,
+    sync_mutex: Mutex<()>,
+    sync_condvar: Condvar,
+    stop_hooks: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
+}
+
+impl TaskStopState {
+    fn request_stop(&self) {
+        self.stop_requested.store(true, Ordering::Release);
+        self.async_notify.notify_waiters();
+        {
+            let _guard = self.sync_mutex.lock();
+            self.sync_condvar.notify_all();
+        }
+        let hooks = {
+            let mut hooks = match self.stop_hooks.lock() {
+                Ok(hooks) => hooks,
+                Err(poisoned) => poisoned.into_inner(),
+            };
+            std::mem::take(&mut *hooks)
+        };
+        for hook in hooks {
+            hook();
+        }
+    }
+
+    fn is_stop_requested(&self) -> bool {
+        self.stop_requested.load(Ordering::Acquire)
+    }
+}
+
 #[derive(Clone)]
 pub struct TaskStopToken {
-    stop_requested: Arc<AtomicBool>,
+    state: Arc<TaskStopState>,
 }
 
 impl TaskStopToken {
     pub fn is_stop_requested(&self) -> bool {
-        self.stop_requested.load(Ordering::Acquire)
+        self.state.is_stop_requested()
+    }
+
+    /// Registers a callback that runs immediately if stop was already requested,
+    /// or as soon as `stop_all()` fires. Useful for waking custom `Condvar`s.
+    pub fn on_stop(&self, callback: impl FnOnce() + Send + 'static) {
+        if self.is_stop_requested() {
+            callback();
+            return;
+        }
+        let mut hooks = match self.state.stop_hooks.lock() {
+            Ok(hooks) => hooks,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if self.is_stop_requested() {
+            drop(hooks);
+            callback();
+            return;
+        }
+        hooks.push(Box::new(callback));
+    }
+
+    /// Resolves immediately if stop was already requested, or as soon as `stop_all` fires.
+    pub async fn cancelled(&self) {
+        if self.is_stop_requested() {
+            return;
+        }
+        let notified = self.state.async_notify.notified();
+        tokio::pin!(notified);
+        notified.as_mut().enable();
+        if self.is_stop_requested() {
+            return;
+        }
+        notified.await;
+    }
+
+    /// Blocks a synchronous thread for up to `timeout`, waking immediately on stop.
+    /// Returns `true` if stop was requested, `false` if the timeout elapsed first.
+    pub fn wait_timeout(&self, timeout: Duration) -> bool {
+        if self.is_stop_requested() {
+            return true;
+        }
+        let guard = match self.state.sync_mutex.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let _ = self
+            .state
+            .sync_condvar
+            .wait_timeout_while(guard, timeout, |_| !self.is_stop_requested());
+        self.is_stop_requested()
     }
 }
 
@@ -110,7 +196,7 @@ struct TaskSupervisorInner {
     executor: Mutex<Option<Arc<dyn RuntimeTaskExecutor>>>,
     task_handles: Mutex<Vec<Box<dyn RuntimeTaskHandle>>>,
     fallback_threads: Mutex<Vec<std::thread::JoinHandle<()>>>,
-    stop_tokens: Mutex<Vec<Arc<AtomicBool>>>,
+    stop_tokens: Mutex<Vec<Arc<TaskStopState>>>,
 }
 
 struct TaskSupervisorLifecycle {
@@ -182,15 +268,15 @@ impl TaskSupervisor {
     fn spawn_task(
         &self,
         task: RuntimeTask,
-        stop_requested: Option<Arc<AtomicBool>>,
+        stop_state: Option<Arc<TaskStopState>>,
     ) -> TaskSpawnOutcome {
-        self.spawn_task_factory(|| task, stop_requested)
+        self.spawn_task_factory(|| task, stop_state)
     }
 
     fn spawn_task_factory(
         &self,
         make_task: impl FnOnce() -> RuntimeTask,
-        stop_requested: Option<Arc<AtomicBool>>,
+        stop_state: Option<Arc<TaskStopState>>,
     ) -> TaskSpawnOutcome {
         self.join_finished_task_handles();
         self.join_finished_fallback_tasks();
@@ -227,7 +313,7 @@ impl TaskSupervisor {
                     return TaskSpawnOutcome::Failed;
                 }
             }
-            self.track_stop_token(stop_requested);
+            self.track_stop_token(stop_state);
             return TaskSpawnOutcome::Scheduled;
         }
 
@@ -256,7 +342,7 @@ impl TaskSupervisor {
                 return TaskSpawnOutcome::Failed;
             }
         }
-        self.track_stop_token(stop_requested);
+        self.track_stop_token(stop_state);
         TaskSpawnOutcome::Scheduled
     }
 
@@ -265,15 +351,15 @@ impl TaskSupervisor {
         F: FnOnce(TaskStopToken) -> Fut + Send + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
-        let stop_requested = Arc::new(AtomicBool::new(false));
-        let stop_requested_for_task = Arc::clone(&stop_requested);
+        let stop_state = Arc::new(TaskStopState::default());
+        let stop_state_for_task = Arc::clone(&stop_state);
         self.spawn_task_factory(
             move || {
                 Box::pin(task(TaskStopToken {
-                    stop_requested: stop_requested_for_task,
+                    state: stop_state_for_task,
                 }))
             },
-            Some(stop_requested),
+            Some(stop_state),
         )
     }
 
@@ -281,16 +367,16 @@ impl TaskSupervisor {
     where
         F: FnOnce(TaskStopToken) + Send + 'static,
     {
-        let stop_requested = Arc::new(AtomicBool::new(false));
-        let stop_requested_for_task = Arc::clone(&stop_requested);
+        let stop_state = Arc::new(TaskStopState::default());
+        let stop_state_for_task = Arc::clone(&stop_state);
         self.spawn_managed_thread(
             name.into(),
             move || {
                 task(TaskStopToken {
-                    stop_requested: stop_requested_for_task,
+                    state: stop_state_for_task,
                 })
             },
-            Some(stop_requested),
+            Some(stop_state),
         )
     }
 
@@ -305,7 +391,7 @@ impl TaskSupervisor {
         &self,
         name: String,
         task: F,
-        stop_requested: Option<Arc<AtomicBool>>,
+        stop_state: Option<Arc<TaskStopState>>,
     ) -> TaskSpawnOutcome
     where
         F: FnOnce() + Send + 'static,
@@ -337,7 +423,7 @@ impl TaskSupervisor {
                 return TaskSpawnOutcome::Failed;
             }
         }
-        self.track_stop_token(stop_requested);
+        self.track_stop_token(stop_state);
         TaskSpawnOutcome::Scheduled
     }
 
@@ -357,7 +443,7 @@ impl TaskSupervisor {
         match self.inner.stop_tokens.lock() {
             Ok(tokens) => {
                 for token in tokens.iter() {
-                    token.store(true, Ordering::Release);
+                    token.request_stop();
                 }
             }
             Err(error) => tracing::warn!("failed to lock runtime task stop tokens: {error}"),
@@ -375,15 +461,14 @@ impl TaskSupervisor {
         }
     }
 
-    fn track_stop_token(&self, stop_requested: Option<Arc<AtomicBool>>) {
-        let Some(stop_requested) = stop_requested else {
+    fn track_stop_token(&self, stop_state: Option<Arc<TaskStopState>>) {
+        let Some(stop_state) = stop_state else {
             return;
         };
         match self.inner.stop_tokens.lock() {
             Ok(mut tokens) => {
-                tokens
-                    .retain(|token| Arc::strong_count(token) > 1 && !token.load(Ordering::Acquire));
-                tokens.push(stop_requested);
+                tokens.retain(|token| Arc::strong_count(token) > 1 && !token.is_stop_requested());
+                tokens.push(stop_state);
             }
             Err(error) => tracing::warn!("failed to track runtime task stop token: {error}"),
         }

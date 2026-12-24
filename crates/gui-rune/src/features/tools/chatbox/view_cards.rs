@@ -50,7 +50,6 @@ pub(super) fn fold(
     body: impl FnOnce() -> Vec<El>,
 ) -> El {
     let open = chatbox.cards.get(key).copied().unwrap_or(on);
-    let chevron = if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
     let toggle = row()
         .key(format!("chatbox-fold-{key}"))
         .role("button")
@@ -63,7 +62,7 @@ pub(super) fn fold(
         .on_press(move |s: &mut State| {
             s.features.tools.chatbox.cards.insert(key, !open);
         })
-        .child(icon(chevron, 16.0).color(k.c.icon_muted))
+        .child(crate::ui::motion::chevron(open, 16.0, k.c.icon_muted))
         .child(
             col()
                 .grow(1.0)

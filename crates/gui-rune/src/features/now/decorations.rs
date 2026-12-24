@@ -35,10 +35,12 @@ impl Decorations {
     }
 
     /// The timer of an older arrival must not cut a newer one short.
-    fn expire(&mut self, id: &str, arrival: u64) {
+    fn expire(&mut self, id: &str, arrival: u64) -> bool {
         if self.recent.get(id) == Some(&arrival) {
             self.recent.remove(id);
+            return true;
         }
+        false
     }
 }
 
@@ -112,7 +114,7 @@ pub fn feed(s: &mut State, payload: &Value) {
         .collect();
     for id in online {
         let arrival = s.features.now.decorations.arrive(id.clone());
-        s.backend.call(
+        s.backend.call_if(
             "now_recently_online",
             move |_host| async move {
                 tokio::time::sleep(RECENT).await;
@@ -183,17 +185,56 @@ pub fn nameplate(s: &State, friend: &Friend, active: bool, radius: f32) -> Optio
 
 /// [`nameplate`] whatever this page's switch says.
 pub fn plate(s: &State, friend: &Friend, active: bool, radius: f32) -> Option<El> {
+    plate_tinted(s, friend, active, radius, None)
+}
+
+/// [`plate`] feathered into `surface` on its left seam so long status and
+/// location text stays readable across bright nameplate artwork.
+pub fn plate_on(s: &State, friend: &Friend, active: bool, radius: f32, surface: Color) -> Option<El> {
+    plate_tinted(s, friend, active, radius, Some(surface))
+}
+
+fn plate_tinted(
+    s: &State,
+    friend: &Friend,
+    active: bool,
+    radius: f32,
+    surface: Option<Color>,
+) -> Option<El> {
     let item = item(s, friend, "nameplateEffect")?;
     let active = active || s.features.now.decorations.recent.contains_key(&friend.id);
-    let strength = if active { 1.0 } else { 0.5 };
-    let mut layer = el().pin(None, Some(0.0), Some(0.0), Some(0.0)).w_frac(0.66).radius(radius).opacity(strength);
+    let strength = if active { 0.9 } else { 0.42 };
+    let mut visual = el().w_full().h_full().radius(radius).opacity(strength);
     if let (Some(start), Some(end)) = (colour(item, "gradientStart"), colour(item, "gradientEnd")) {
         // Fades out to the left, under the name.
-        let stops = [(0.0, start.alpha(0.0)), (0.55, start.alpha(0.22)), (1.0, end.alpha(0.35))];
-        layer = layer.linear_gradient(90.0, stops);
+        let stops = [(0.0, start.alpha(0.0)), (0.55, start.alpha(0.20)), (1.0, end.alpha(0.32))];
+        visual = visual.linear_gradient(90.0, stops);
     }
-    if let Some(pixels) = art(s, item, 200.0) {
-        layer = layer.child(el().w_full().h_full().radius(radius).opacity(0.6).pixels_fit(&pixels, SurfaceFit::Fill));
+    let pixels = art(s, item, 200.0);
+    if let Some(ref pixels) = pixels {
+        visual = visual.child(
+            el().w_full().h_full().radius(radius).opacity(0.55).pixels_fit(pixels, SurfaceFit::Fill),
+        );
+    }
+    let mut layer = el()
+        .pin(None, Some(0.0), Some(0.0), Some(0.0))
+        .w_frac(0.66)
+        .radius(radius)
+        .clip_rounded(radius)
+        .child(visual);
+    if let Some(bg) = surface.filter(|_| pixels.is_some()) {
+        // Feather the left edge of bitmap nameplates into the dock background so
+        // there is no abrupt vertical box behind status/world text, and lightly
+        // calm the right edge where stay timers and privacy tags sit.
+        let fade = [
+            (0.0, bg.alpha(0.96)),
+            (0.26, bg.alpha(0.45)),
+            (0.62, bg.alpha(0.10)),
+            (1.0, bg.alpha(0.22)),
+        ];
+        layer = layer.child(
+            el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0)).linear_gradient(90.0, fade),
+        );
     }
     Some(layer)
 }

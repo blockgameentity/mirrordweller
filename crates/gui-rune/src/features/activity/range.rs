@@ -105,7 +105,7 @@ pub fn button(
     };
     let key = target.key();
     let trigger = Button::new(label)
-        .variant(if current.is_some() { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
+        .variant(ButtonVariant::Neutral)
         .icon(&icons::CALENDAR)
         .on_press(move |s: &mut State| {
             s.ui.toggle(key);
@@ -203,7 +203,7 @@ fn month(k: &Kit, picker: &Picker, target: Target, week_start: u8) -> El {
         .child(spacer())
         .child(
             Button::new(i18n::display("common.actions.clear"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(move |s: &mut State| apply(s, target, None))
                 .build(k)
                 .key("activity-dates-clear"),

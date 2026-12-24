@@ -1,12 +1,13 @@
 //! The Groups tab: saved collections first, then every other group with an
 //! open instance.
 
+use std::cell::RefCell;
 use std::cmp::Reverse;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use rune::{El, ScrollSpec, col, el, icon, row, spacer, text};
-use rune_kit::{IconButton, IconButtonVariant, Kit};
+use rune_kit::Kit;
 
 use super::open_instance::OpenInstance;
 use crate::entitydialog::Kind as Entity;
@@ -15,8 +16,8 @@ use crate::shell::slice::{self, Context, Shell, Target};
 use crate::state::State;
 use crate::ui::{self, icons};
 
-/// Instances of one group shown before the rest is folded away.
-const FIRST: usize = 5;
+/// How large a heading draws its group.
+const FACE: f32 = 26.0;
 /// How large a row draws its world.
 const PICTURE: (f32, f32) = (44.0, 32.0);
 
@@ -26,8 +27,6 @@ enum Row {
     Collection { id: String, name: String, count: usize },
     Header { key: String, group: String, name: String, count: usize, open: bool },
     Instance { key: String, instance: Rc<OpenInstance> },
-    /// Shows or folds the rest of a group with many instances.
-    More { key: String, group: String, total: usize, open: bool },
     Message(String),
 }
 
@@ -36,7 +35,7 @@ impl Row {
         match self {
             Self::Section { key, .. } => format!("section-{key}"),
             Self::Collection { id, .. } => format!("collection-{id}"),
-            Self::Header { key, .. } | Self::Instance { key, .. } | Self::More { key, .. } => key.clone(),
+            Self::Header { key, .. } | Self::Instance { key, .. } => key.clone(),
             Self::Message(_) => "message".to_owned(),
         }
     }
@@ -61,21 +60,27 @@ pub(super) fn name_of(sh: &Shell, group: &str, instance: Option<&Rc<OpenInstance
         .to_owned()
 }
 
-type Group<'a> = (String, Vec<&'a Rc<OpenInstance>>);
+pub(super) type Group<'a> = (String, Vec<&'a Rc<OpenInstance>>);
 
 /// Groups in the user's own order, then the rest by name; in each, the liveliest
 /// instance that still has room first.
-fn by_group(sh: &Shell) -> Vec<Group<'_>> {
+pub(super) fn by_group(sh: &Shell) -> Vec<Group<'_>> {
     let mut found: BTreeMap<&str, Vec<&Rc<OpenInstance>>> = BTreeMap::new();
     for instance in visible(sh) {
         found.entry(&instance.group).or_default().push(instance);
     }
+    let order: HashMap<&str, usize> = sh
+        .group_order
+        .iter()
+        .enumerate()
+        .map(|(i, id)| (id.as_str(), i))
+        .collect();
     let mut groups: Vec<Group<'_>> = found.into_iter().map(|(id, rows)| (id.to_owned(), rows)).collect();
     for (_, rows) in &mut groups {
         rows.sort_by_key(|it| (it.full(), Reverse(it.users)));
     }
     groups.sort_by_cached_key(|(id, rows)| {
-        let place = sh.group_order.iter().position(|it| it == id).unwrap_or(usize::MAX);
+        let place = order.get(id.as_str()).copied().unwrap_or(usize::MAX);
         let name = rows.first().map_or(id, |it| &it.group_name).to_lowercase();
         (place, name, id.clone())
     });
@@ -116,30 +121,20 @@ impl Source<'_> {
         if !open {
             return;
         }
-        let unfolded = self.sh.groups_unfolded.contains(id);
-        // Folding one row away saves nothing.
-        let many = rows.len() > FIRST + 1;
-        let shown = if many && !unfolded { FIRST } else { rows.len() };
-        out.extend(rows.iter().take(shown).enumerate().map(|(i, instance)| Row::Instance {
+        out.extend(rows.iter().enumerate().map(|(i, instance)| Row::Instance {
             key: format!("{key}-{}-{i}", instance.location),
             instance: Rc::clone(instance),
         }));
-        if many {
-            out.push(Row::More {
-                key: format!("{key}-more"),
-                group: id.to_owned(),
-                total: rows.len(),
-                open: unfolded,
-            });
-        }
     }
 
     fn rows(&self) -> Vec<Row> {
         let sh = self.sh;
         let groups = by_group(sh);
-        let found = |id: &str| {
-            groups.iter().find(|(g, _)| g == id).map_or(&[][..], |(_, rows)| rows.as_slice())
-        };
+        let by_id: HashMap<&str, &[&Rc<OpenInstance>]> = groups
+            .iter()
+            .map(|(g, rows)| (g.as_str(), rows.as_slice()))
+            .collect();
+        let found = |id: &str| by_id.get(id).copied().unwrap_or(&[]);
         let saved: HashSet<&str> =
             sh.saved_groups.iter().flat_map(|c| c.group_ids.iter().map(String::as_str)).collect();
         let collections: Vec<_> = sh
@@ -214,58 +209,54 @@ fn toggle_group(s: &mut State, id: &str) {
     crate::shell::config::set_list(s, super::prefs::COLLAPSED_GROUPS, &ids);
 }
 
-fn header(k: &Kit, key: String, group: &str, name: &str, count: usize, open: bool) -> El {
-    let label = i18n::t("ui.dock.view_group", "View group");
-    let (id, title) = (group.to_owned(), name.to_owned());
-    let view = IconButton::new(&icons::USERS_ROUND)
-        .variant(IconButtonVariant::GhostMuted)
-        .label(format!("{label}: {name}"))
-        .help(label)
-        .on_press_tx(move |s: &mut State, tx| {
-            crate::shell::inspect(s, Entity::Group, &id, &title, tx);
-        })
-        .build(k)
-        .key(format!("{key}-view"));
-    // A group with nothing open has nothing to fold, so a press shows the group.
-    let base = super::rows::header(k, key, name, Some(count), open && count > 0);
-    let (id, title) = (group.to_owned(), name.to_owned());
-    let base = if count == 0 {
-        base.on_press_tx(move |s: &mut State, tx| {
-            crate::shell::inspect(s, Entity::Group, &id, &title, tx);
-        })
-    } else {
-        base.on_press(move |s: &mut State| toggle_group(s, &id))
-    };
-    row().w_full().items_center().child(base.grow(1.0).w(0.0)).child(view)
+/// A group's own picture, as it is known everywhere else.
+fn face(s: &State, k: &Kit, group: &str) -> El {
+    let url = slice::read(s, |sh| super::groups_data::icon_of(sh, group));
+    crate::ui::group_icon(s, k, &url, FACE)
 }
 
-fn more(k: &Kit, key: String, group: &str, total: usize, open: bool) -> El {
-    let label = if open {
-        i18n::t("ui.groups.show_fewer", "Show fewer")
-    } else {
-        i18n::t("ui.groups.show_all", "Show all ({count})").replace("{count}", &total.to_string())
-    };
-    let id = group.to_owned();
-    row()
-        .key(key)
+/// A group: its picture and name open it, the arrow at the end folds its instances.
+fn header(s: &State, k: &Kit, key: &str, (group, name): (&str, &str), count: usize, open: bool) -> El {
+    let (id, title) = (group.to_owned(), name.to_owned());
+    let who = row()
+        .key(format!("{key}-view"))
         .role("button")
-        .label(label.clone())
-        .expanded(open)
-        .w_full()
-        .h(30.0)
-        // Under the names above it.
-        .pl(8.0 + PICTURE.0 + 8.0)
+        .label(name.to_owned())
+        .help(i18n::t("ui.dock.view_group", "View group"))
+        .grow(1.0)
+        .w(0.0)
+        .h(36.0)
+        .px(8.0)
+        .gap(8.0)
         .items_center()
         .radius(8.0)
         .hover_fill(k.c.hover)
-        .on_press(move |s: &mut State| {
-            slice::edit(s, |sh| {
-                if !sh.groups_unfolded.remove(&id) {
-                    sh.groups_unfolded.insert(id.clone());
-                }
-            });
+        .on_press_tx(move |s: &mut State, tx| {
+            crate::shell::inspect(s, Entity::Group, &id, &title, tx);
         })
-        .child(text(label).font(k.ty.small_medium).color(k.c.text_muted))
+        .child(face(s, k, group))
+        .child(text(name.to_owned()).font(k.ty.ui_medium).color(k.c.text_base).truncate().shrink().min_w(0.0));
+    let line = row().key(key.to_owned()).w_full().pt(4.0).items_center().child(who);
+    // A group with nothing open has nothing to fold.
+    if count == 0 {
+        return line;
+    }
+    let id = group.to_owned();
+    let fold = row()
+        .key(format!("{key}-fold"))
+        .role("button")
+        .label(format!("{name}, {count}"))
+        .expanded(open)
+        .h(28.0)
+        .px(8.0)
+        .gap(4.0)
+        .items_center()
+        .radius(8.0)
+        .hover_fill(k.c.hover)
+        .on_press(move |s: &mut State| toggle_group(s, &id))
+        .child(text(count.to_string()).font(k.ty.small_medium).color(k.c.text_muted))
+        .child(ui::motion::chevron(open, 14.0, k.c.icon_muted));
+    line.child(fold)
 }
 
 fn picture(s: &State, k: &Kit, url: &str) -> El {
@@ -335,10 +326,9 @@ fn draw(s: &State, k: &Kit, item: &Row) -> El {
             .child(spacer())
             .child(text(count.to_string()).font(k.ty.small).color(k.c.text_faint)),
         Row::Header { key, group, name, count, open } => {
-            header(k, key.clone(), group, name, *count, *open)
+            header(s, k, key, (group, name), *count, *open)
         }
         Row::Instance { key, instance } => instance_row(s, k, key.clone(), instance),
-        Row::More { key, group, total, open } => more(k, key.clone(), group, *total, *open),
         Row::Message(message) => row()
             .key("message")
             .w_full()
@@ -348,27 +338,83 @@ fn draw(s: &State, k: &Kit, item: &Row) -> El {
     }
 }
 
+struct GroupsCache {
+    version: u64,
+    sh_rev: u64,
+    query: String,
+    lang: &'static str,
+    rows: Rc<Vec<Row>>,
+}
+
+thread_local! {
+    static GROUPS_CACHE: RefCell<(u64, Option<GroupsCache>)> = const { RefCell::new((0, None)) };
+}
+
+fn cached_rows(s: &State) -> (u64, Rc<Vec<Row>>) {
+    let sh_rev = slice::read(s, |sh| sh.rev);
+    let raw_query = s.side_panel_filter.text.as_str();
+    let lang = i18n::language();
+    GROUPS_CACHE.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        if let Some(cached) = guard.1.as_ref() {
+            if cached.sh_rev == sh_rev && cached.lang == lang && cached.query == raw_query {
+                return (cached.version, Rc::clone(&cached.rows));
+            }
+        }
+        guard.0 = guard.0.wrapping_add(1);
+        let version = guard.0;
+        let query = raw_query.trim().to_lowercase();
+        let rows = Rc::new(slice::read(s, |sh| {
+            Source { sh, collapsed: &sh.collapsed, query: &query }.rows()
+        }));
+        guard.1 = Some(GroupsCache {
+            version,
+            sh_rev,
+            query: raw_query.to_owned(),
+            lang,
+            rows: Rc::clone(&rows),
+        });
+        (version, rows)
+    })
+}
+
 /// The whole tab.
 pub fn list(s: &State, k: &Kit) -> El {
-    let query = s.side_panel_filter.text.trim().to_lowercase();
-    let rows = Rc::new(slice::read(s, |sh| {
-        Source { sh, collapsed: &sh.collapsed, query: &query }.rows()
-    }));
+    let (rows_ver, rows) = cached_rows(s);
     if rows.is_empty() {
         return ui::empty(k, &icons::USERS_ROUND, "", "", None);
     }
     let (keys, built, kit) = (Rc::clone(&rows), Rc::clone(&rows), k.clone());
+    let version = (
+        rows_ver,
+        s.ui.images.revision(),
+        s.dark,
+        s.zoom.to_bits(),
+        s.store.closed.revision,
+        s.features.now.info.revision,
+    );
     col()
         .key("groups-list")
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().key("groups-rows").w_full().px(4.0).pb(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
-            rows.len(),
-            40.0,
-            move |_: &State, i| keys.get(i).map_or_else(String::new, Row::key).into(),
-            move |s: &State, i| built.get(i).map_or_else(el, |item| draw(s, &kit, item)),
-        ))
+        .child(
+            col()
+                .key("groups-rows")
+                .w_full()
+                .px(4.0)
+                .pb(8.0)
+                .growth(rune::GrowthSpec::default())
+                .focus_group()
+                .virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL)
+                .virtual_rows(
+                    rows.len(),
+                    40.0,
+                    move |_: &State, i| keys.get(i).map_or_else(String::new, Row::key).into(),
+                    move |s: &State, i| built.get(i).map_or_else(el, |item| draw(s, &kit, item)),
+                )
+                .virtual_rows_version(version),
+        )
 }
 
 #[cfg(test)]

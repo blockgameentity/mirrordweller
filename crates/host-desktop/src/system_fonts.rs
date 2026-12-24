@@ -19,7 +19,30 @@ where
     seen.into_values().collect()
 }
 
+#[cfg(target_os = "linux")]
+fn list_installed_font_families_fc_list() -> Option<Vec<String>> {
+    let output = std::process::Command::new("fc-list")
+        .args(["--format=%{family}\n"])
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let families = normalize_font_family_names(
+        stdout
+            .lines()
+            .flat_map(|line| line.split(',')),
+    );
+    (!families.is_empty()).then_some(families)
+}
+
 pub fn list_installed_font_families() -> Vec<String> {
+    #[cfg(target_os = "linux")]
+    if let Some(families) = list_installed_font_families_fc_list() {
+        return families;
+    }
+
     let mut db = Database::new();
     db.load_system_fonts();
 

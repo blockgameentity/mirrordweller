@@ -201,7 +201,7 @@ pub fn view(s: &State, k: &Kit, pad: f32) -> El {
         .gap(6.0)
         .items_center()
         .child(note(k, &i18n::display("economy.store_read_only_hint")).grow(1.0).w(0.0))
-        .child(button(k, "store-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Ghost, |s, _| {
+        .child(button(k, "store-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
             reload(s);
         }));
     let mut body = col().gap(4.0).child(bar);

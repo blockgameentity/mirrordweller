@@ -37,7 +37,7 @@ use state::{
     RuntimeStep,
 };
 
-const TRANSPORT_MONITOR_POLL_INTERVAL: Duration = Duration::from_millis(250);
+const TRANSPORT_MONITOR_IDLE_FALLBACK: Duration = Duration::from_secs(5);
 
 pub type AuthenticatedRuntimeProbeFuture<'a> = BoxFuture<'a, Result<i32>>;
 
@@ -89,6 +89,7 @@ pub struct AuthenticatedRuntimeOrchestrator {
 struct AuthenticatedRuntimeShared {
     state: Mutex<AuthenticatedRuntimeState>,
     generation: AtomicU64,
+    state_wake: tokio::sync::Notify,
     retry_wake: RetryWake,
     resume_watch: SystemResumeWatch,
     phase_observers: Mutex<Vec<AuthenticatedRuntimePhaseObserver>>,
@@ -100,6 +101,7 @@ impl AuthenticatedRuntimeOrchestrator {
             shared: Arc::new(AuthenticatedRuntimeShared {
                 state: Mutex::new(AuthenticatedRuntimeState::default()),
                 generation: AtomicU64::new(0),
+                state_wake: tokio::sync::Notify::new(),
                 retry_wake: RetryWake::default(),
                 resume_watch: SystemResumeWatch::default(),
                 phase_observers: Mutex::new(Vec::new()),
@@ -206,6 +208,7 @@ impl AuthenticatedRuntimeOrchestrator {
 
         self.realtime_runtime.stop(RealtimeStopRequest::default());
         let run_id = self.shared.generation.fetch_add(1, Ordering::AcqRel) + 1;
+        self.shared.state_wake.notify_waiters();
         let snapshot = AuthenticatedRuntimePhaseSnapshot {
             run_id,
             auth_scope_generation: scope.generation,
@@ -238,6 +241,7 @@ impl AuthenticatedRuntimeOrchestrator {
             return previous;
         }
         let run_id = self.shared.generation.fetch_add(1, Ordering::AcqRel) + 1;
+        self.shared.state_wake.notify_waiters();
         self.realtime_runtime.stop(RealtimeStopRequest::default());
         let snapshot = AuthenticatedRuntimePhaseSnapshot {
             run_id,

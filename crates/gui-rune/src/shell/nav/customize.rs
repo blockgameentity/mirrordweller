@@ -182,7 +182,7 @@ fn add_folder(s: &mut State) {
 }
 
 fn button(k: &Kit, key: &'static str, label: String, press: impl Fn(&mut State) + 'static) -> El {
-    Button::new(label).variant(ButtonVariant::Ghost).on_press(press).build(k).key(key)
+    Button::new(label).variant(ButtonVariant::Neutral).on_press(press).build(k).key(key)
 }
 
 /// Draws the dialog when it is open.

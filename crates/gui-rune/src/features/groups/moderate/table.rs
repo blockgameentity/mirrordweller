@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use rune::{Align, El, col, row, spacer, text};
-use rune_kit::{ButtonVariant, Cell, Checkbox, Kit, Table, TableColumn, TableStyle};
+use rune_kit::{ButtonVariant, Cell, Checkbox, Kit, Spinner, Table, TableColumn, TableStyle};
 use serde_json::Value;
 
 use super::cells::{cell, open_user};
@@ -136,7 +136,7 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, rows: &[Value]) -> El {
             move |s, _| load::tab(s, tab),
         ))
         .child(grid_menu::button(s, k, layer, tab))
-        .child(button(k, "moderation-export", "JSON", ButtonVariant::Ghost, |s, tx| {
+        .child(button(k, "moderation-export", "JSON", ButtonVariant::Neutral, |s, tx| {
             super::view::export_json(s, tx);
         }));
     if tab == Tab::Bans && super::can(&moderate.profile, "group-bans-manage") {
@@ -230,6 +230,18 @@ fn build(s: &State, k: &Kit, rows: Rc<Vec<Value>>) -> El {
     .cell(move |s: &State, at, id| {
         cells.get(at).map_or_else(|| Cell::text(""), |entry| Cell::el(cell(s, &kit, entry, id)))
     })
+    .row(move |s: &State, at, el| {
+        // Reaching the last member asks for the page after it.
+        let members = &s.features.groups.moderate.members;
+        if tab != Tab::Members || at + 1 != count || !members.has_more {
+            return el;
+        }
+        el.on_visible(|s: &mut State, seen, _| {
+            if seen {
+                load::members(s, true);
+            }
+        })
+    })
     .on_open(move |s: &mut State, row_id, tx| {
         let found = row_id.split('-').next().and_then(|at| at.parse::<usize>().ok()).and_then(|at| opened.get(at));
         if let Some(entry) = found {
@@ -267,11 +279,8 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .child(bar)
         .child(col().w_full().h(0.0).grow(1.0).child(body))
         .child(menu);
-    if tab == Tab::Members && moderate.members.has_more {
-        let label = i18n::display("common.load_more");
-        let more = button(k, "members-more", &label, ButtonVariant::Neutral, |s, _| load::members(s, true))
-            .disabled(moderate.members.loading_more);
-        out = out.child(row().w_full().justify_center().py(4.0).child(more));
+    if tab == Tab::Members && moderate.members.loading_more {
+        out = out.child(row().w_full().justify_center().py(4.0).child(Spinner::new().build(k)));
     }
     if selectable(tab) && !moderate.table().selected.is_empty() {
         out = out.child(super::bulk::bar(s, k, layer));

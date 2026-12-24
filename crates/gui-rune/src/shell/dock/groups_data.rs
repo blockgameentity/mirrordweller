@@ -122,6 +122,9 @@ fn land(sh: &mut slice::Shell, answer: &Value) {
         };
         if let (Some(id), Some(name)) = (text(&["groupId", "id"]), text(&["name"])) {
             sh.group_names.insert(id.to_owned(), name.to_owned());
+            if let Some(icon) = text(&["iconUrl"]) {
+                sh.group_icons.insert(id.to_owned(), icon.to_owned());
+            }
         }
     }
     sh.group_order = answer["order"]
@@ -195,11 +198,23 @@ pub fn name_groups(s: &mut State, ids: Vec<String>) {
                 let Ok(response) = result else { return };
                 let body: Value = serde_json::from_str(&response.data).unwrap_or_default();
                 if let Some(name) = body["name"].as_str() {
-                    slice::edit(s, |sh| sh.group_names.insert(id, name.to_owned()));
+                    let icon = body["iconUrl"].as_str().unwrap_or_default().to_owned();
+                    slice::edit(s, |sh| {
+                        sh.group_icons.insert(id.clone(), icon);
+                        sh.group_names.insert(id, name.to_owned());
+                    });
                 }
             },
         );
     }
+}
+
+/// The picture of `group`: from the user's own list, or as one of its instances has it.
+#[must_use]
+pub fn icon_of(sh: &slice::Shell, group: &str) -> String {
+    let known = sh.group_icons.get(group).filter(|url| !url.is_empty());
+    let told = || sh.group_instances.iter().find(|it| it.group == group && !it.icon.is_empty()).map(|it| &it.icon);
+    known.or_else(told).cloned().unwrap_or_default()
 }
 
 /// `(group id, group name, world, icon)` of the first open instances, for the
@@ -210,9 +225,36 @@ pub fn cards(s: &State, sh: &slice::Shell, limit: usize) -> Vec<(String, String,
         .take(limit)
         .map(|it| {
             let name = super::groups::name_of(sh, &it.group, Some(it));
-            (it.group.clone(), name, world_name(s, it), it.icon.clone())
+            (it.group.clone(), name, world_name(s, it), icon_of(sh, &it.group))
         })
         .collect()
+}
+
+/// An open instance of one of the user's groups, with what other pages say about it.
+#[derive(Debug, Clone)]
+pub struct GroupRoom {
+    pub open: Rc<OpenInstance>,
+    pub group: String,
+    pub icon: String,
+    pub world: String,
+}
+
+/// All of them, group by group as the Groups tab lists them.
+#[must_use]
+pub fn group_rooms(s: &State) -> Vec<GroupRoom> {
+    slice::read(s, |sh| {
+        let groups = super::groups::by_group(sh);
+        let rooms = groups.iter().flat_map(|(id, rooms)| {
+            let (name, icon) = (super::groups::name_of(sh, id, rooms.first().copied()), icon_of(sh, id));
+            rooms.iter().map(move |open| GroupRoom {
+                open: Rc::clone(open),
+                group: name.clone(),
+                icon: icon.clone(),
+                world: world_name(s, open),
+            })
+        });
+        rooms.collect()
+    })
 }
 
 /// What the instance's world is called.

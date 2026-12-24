@@ -60,7 +60,7 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, world: &World) -> El {
 
 fn more(s: &State, k: &Kit, layer: &mut Vec<El>, world: &World) -> El {
     let trigger = Button::new(i18n::display("accessibility.more"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(|s: &mut State| s.ui.toggle(MENU))
         .build(k)

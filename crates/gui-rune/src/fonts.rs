@@ -13,6 +13,15 @@ pub const GEIST: &[u8] = include_bytes!("../assets/fonts/Geist-wght.ttf");
 /// Ends every family list. The named fonts are for marks that belong to no
 /// script, such as `【】` and `！`: Rune finds other writing by its script, but
 /// draws those as boxes unless a listed font has them.
+#[cfg(target_os = "linux")]
+pub const BACKUP_FAMILIES: &str = "system-ui, sans-serif, 'Noto Sans CJK JP'";
+#[cfg(target_os = "macos")]
+pub const BACKUP_FAMILIES: &str =
+    "system-ui, sans-serif, 'Hiragino Sans', 'PingFang SC', 'Noto Sans CJK JP'";
+#[cfg(windows)]
+pub const BACKUP_FAMILIES: &str =
+    "system-ui, sans-serif, 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic'";
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 pub const BACKUP_FAMILIES: &str = "system-ui, sans-serif, 'Noto Sans CJK JP', 'Noto Sans JP', \
     'Source Han Sans', 'Yu Gothic UI', 'Microsoft YaHei UI', 'Malgun Gothic', 'Hiragino Sans', \
     'PingFang SC'";

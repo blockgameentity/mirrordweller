@@ -32,7 +32,7 @@ fn progress_line(k: &Kit, label: String, fraction: Option<f32>, stop: Button) ->
                 .items_center()
                 .child(text(label).font(k.ty.small).color(k.c.text_muted))
                 .child(spacer())
-                .child(stop.variant(ButtonVariant::Ghost).control_size(ControlSize::Small).build(k)),
+                .child(stop.variant(ButtonVariant::Neutral).control_size(ControlSize::Small).build(k)),
         )
         .child(Progress::new(fraction).build(k))
 }
@@ -96,7 +96,7 @@ pub fn selection_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     const EXPORT: &str = "media-export-menu";
     let trigger = Button::new(display("view.tools.gallery_selection.export_zip"))
         .icon(&icons::DOWNLOAD)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .disabled(busy || library.export.is_some())
         .on_press(|s: &mut State| s.ui.toggle(EXPORT))
@@ -121,7 +121,7 @@ pub fn selection_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     let small = |label: String, picture: &'static rune::Icon, key: &str, press: fn(&mut State)| {
         Button::new(label)
             .icon(picture)
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .control_size(ControlSize::Small)
             .disabled(busy)
             .on_press(press)

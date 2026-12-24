@@ -114,8 +114,10 @@ fn compare_one(sort: Sort, a: &Facts, b: &Facts) -> Ordering {
             })
         }
         Sort::Location => {
-            let place = |f: &Facts| if f.kind == Kind::Online { f.location.clone() } else { String::new() };
-            place(a).cmp(&place(b))
+            fn place(f: &Facts) -> &str {
+                if f.kind == Kind::Online { f.location.as_str() } else { "" }
+            }
+            place(a).cmp(place(b))
         }
     }
 }

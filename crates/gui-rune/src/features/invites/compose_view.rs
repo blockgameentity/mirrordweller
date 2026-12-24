@@ -55,7 +55,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             }
             None => footer.child(
                 Button::new(i18n::display("dialog.invite_message.attach_image"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .disabled(state.sending)
                     .on_press_tx(compose::attach)
                     .build(k)

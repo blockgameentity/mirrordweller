@@ -81,7 +81,7 @@ pub fn options(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     out.child(
         row().child(
             Button::new(i18n::display("dialog.gallery_icons.create_animated_emoji"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press_tx(|s: &mut State, tx| {
                     if let Err(error) = tx.open_url("https://vrcemoji.com") {
                         s.ui.toasts.error(error.to_string());

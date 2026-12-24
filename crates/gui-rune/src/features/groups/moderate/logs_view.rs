@@ -75,14 +75,14 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, shown: usize) -> El {
             logs::load(s);
         }))
         .child(grid_menu::button(s, k, layer, Tab::Logs))
-        .child(button(k, "log-json", "JSON", ButtonVariant::Ghost, |s, tx| {
+        .child(button(k, "log-json", "JSON", ButtonVariant::Neutral, |s, tx| {
             super::view::export_json(s, tx);
         }))
         .child(button(
             k,
             "log-csv",
             &i18n::display("dialog.group_member_moderation.export_logs"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             |s, _| s.features.groups.moderate.logs.export_open = true,
         ))
 }

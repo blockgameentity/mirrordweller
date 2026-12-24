@@ -1,6 +1,5 @@
 //! Game-log session duration aggregation, ported 1:1 from
 //! `src/features/game-log/gameLogSessionDurations.ts`.
-use serde_json::Value;
 
 use std::collections::BTreeMap;
 
@@ -90,41 +89,6 @@ pub fn session_player_duration(
 /// `GAME_LOG_SESSION_DATE_RANGE_MAX_DAYS`.
 pub const SESSION_DATE_RANGE_MAX_DAYS: i64 = 7;
 
-/// `GAME_LOG_DEFAULT_PAGE_SIZES`.
-pub static DEFAULT_PAGE_SIZES: [u32; 6] = [10, 15, 20, 25, 50, 100];
-
-/// `sanitizeGameLogPageSizes`: positive sizes up to a thousand, deduplicated
-/// and sorted, else the defaults.
-#[must_use]
-pub fn sanitize_page_sizes(value: &Value) -> Vec<u32> {
-    let Value::Array(items) = value else {
-        return DEFAULT_PAGE_SIZES.to_vec();
-    };
-    let mut sizes: Vec<u32> = Vec::new();
-    for item in items {
-        let parsed = match item {
-            Value::Number(number) => number.as_i64(),
-            Value::String(text) => text.trim().parse::<i64>().ok(),
-            _ => None,
-        };
-        let Some(parsed) = parsed else {
-            continue;
-        };
-        if parsed <= 0 || parsed > 1000 {
-            continue;
-        }
-        let parsed = parsed as u32;
-        if !sizes.contains(&parsed) {
-            sizes.push(parsed);
-        }
-    }
-    sizes.sort_unstable();
-    if sizes.is_empty() {
-        DEFAULT_PAGE_SIZES.to_vec()
-    } else {
-        sizes
-    }
-}
 
 /// `resolveGameLogFilterType`: the `Group` variants report as their player
 /// event, so the filter menu shows one label per event.

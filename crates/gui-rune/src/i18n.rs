@@ -36,12 +36,12 @@ static BLOCKS: &[&[(&str, &str)]] = &[i18n_data_01::ENTRIES, i18n_data_02::ENTRI
 /// The English string for `key`, if the dictionary has one.
 #[must_use]
 pub fn translate(key: &str) -> Option<&'static str> {
-    BLOCKS.iter().find_map(|block| {
-        block
-            .binary_search_by(|(candidate, _)| (*candidate).cmp(key))
-            .ok()
-            .map(|index| block[index].1)
-    })
+    let idx = BLOCKS.partition_point(|block| block.last().is_some_and(|(last, _)| *last < key));
+    let block = BLOCKS.get(idx)?;
+    block
+        .binary_search_by(|(candidate, _)| (*candidate).cmp(key))
+        .ok()
+        .map(|index| block[index].1)
 }
 
 /// The string for `key`, or the key itself when it is not a known string.

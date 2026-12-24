@@ -10,6 +10,7 @@ mod dock;
 mod keys;
 mod nav;
 mod notices;
+mod page;
 mod panel;
 mod pins;
 mod slice;
@@ -17,24 +18,33 @@ mod status;
 mod sync;
 mod topbar;
 
-use rune::{Cx, El, Tx, col, el, row, text};
+use rune::{Cx, El, Tx, col, el, row};
 use rune_kit::Kit;
 
 use crate::entitydialog::{Active, Kind};
 use crate::features::FEATURES;
-use crate::section::Section;
 use crate::state::{Route, State};
 use crate::ui;
 
-/// Below this width the dock and the sections give the page room.
-const NARROW_WINDOW: f32 = 1000.0;
-/// From this width whatever is open stands beside the friends list, not in its place.
-const WIDE_WINDOW: f32 = 1800.0;
+/// Below this width the shell switches to a phone layout: bottom navigation and
+/// a full-width dock on demand so the page is never squeezed beside it.
+const PHONE_WINDOW: f32 = 640.0;
 /// Below this, as a small window zoomed in is, whatever is open takes the whole page.
 const TINY_WINDOW: f32 = 700.0;
+/// Below this width the dock and the sections give the page room.
+const NARROW_WINDOW: f32 = 1000.0;
+/// Portrait monitors up to this width (e.g. 1080x1920) default to a slim rail.
+const PORTRAIT_MAX_WIDTH: f32 = 1280.0;
+/// From this width whatever is open stands beside the friends list, not in its place.
+const WIDE_WINDOW: f32 = 1800.0;
+/// Ultrawide monitors (2560x1080, 3440x1440+): roomier chrome and readable measures.
+const ULTRAWIDE_WINDOW: f32 = 2400.0;
+/// Narrowest full-page detail that uses the multi-column side-by-side header.
+const DETAIL_WIDE_MIN: f32 = 760.0;
 
 /// Events the shell shows itself; the features have their own.
 pub use sync::on_event;
+pub(crate) use sync::now_ms;
 /// Writes a config row, keeping the shell's copy of it current.
 pub use config::set as set_config;
 /// Pins: a world's rooms in the side panel, a tool in the sidebar.
@@ -42,6 +52,12 @@ pub use pins::{is_tool_pinned, pin_tool, pin_world_rooms, unpin_tool, unpin_worl
 pub use keys::{modifiers_changed, shift_held, window_key};
 
 pub(crate) use dock::{can_self_invite, self_invite};
+pub(crate) use dock::groups_data::{GroupRoom, group_rooms};
+
+/// Monotonic revision bumped whenever the shell slice changes.
+pub(crate) fn rev(s: &State) -> u64 {
+    slice::read(s, |sh| sh.rev)
+}
 
 /// When `user` got to `location`, if anyone saw them arrive.
 pub(crate) fn dwell_since(s: &State, user: &str, location: &str) -> Option<i64> {
@@ -76,6 +92,8 @@ pub(crate) fn window_width(s: &State) -> f32 {
 pub fn shown(s: &mut State, shown: bool) {
     s.ui.images.tidy(!shown);
     if !shown {
+        backdrop::clear(s);
+        crate::features::media::release_pictures(s);
         ahead::give_back(s);
     }
 }
@@ -85,9 +103,31 @@ pub(crate) fn window_height(s: &State) -> f32 {
     slice::read(s, |shell| shell.height)
 }
 
+/// Phone-sized viewport (e.g. 390x844).
+pub(crate) fn is_phone(s: &State) -> bool {
+    let width = window_width(s);
+    width > 0.0 && width < PHONE_WINDOW
+}
+
+/// Portrait desktop monitor (e.g. 1080x1920): tall aspect ratio with desktop width.
+pub(crate) fn is_portrait(s: &State) -> bool {
+    let (width, height) = slice::read(s, |sh| (sh.width, sh.height));
+    width >= PHONE_WINDOW && width <= PORTRAIT_MAX_WIDTH && height > width * 1.15
+}
+
+/// Ultrawide monitor (e.g. 2560x1080, 3440x1440).
+pub(crate) fn is_ultrawide(s: &State) -> bool {
+    window_width(s) >= ULTRAWIDE_WINDOW
+}
+
 /// The width an opened profile has: the whole page once expanded.
 pub(crate) fn detail_width(s: &State) -> f32 {
     if full_page(s) { page_width(s) } else { 0.0 }
+}
+
+/// Whether the opened detail has enough horizontal room for wide side-by-side layout.
+pub(crate) fn detail_is_wide(s: &State) -> bool {
+    full_page(s) && page_width(s) >= DETAIL_WIDE_MIN
 }
 
 /// The width the page itself has, beside the sections and the side columns.
@@ -95,7 +135,7 @@ pub(crate) fn page_width(s: &State) -> f32 {
     let window = window_width(s);
     // Not drawn yet: the size a new window opens with.
     let window = if window > 0.0 { window } else { crate::SIZE.0 };
-    let sides = if panel::visible(s) && !full_page(s) { dock::width(s) } else { 0.0 };
+    let sides = if panel::visible(s) && !full_page(s) && !is_phone(s) { dock::width(s) } else { 0.0 };
     (window - nav::width(s) - sides).max(0.0)
 }
 
@@ -139,6 +179,11 @@ pub fn demo_groups(s: &mut State) {
     dock::tabs::select(s, "groups");
 }
 
+/// The same groups on Now, for the offline scenes.
+pub fn demo_group_rooms(s: &mut State) {
+    dock::groups_data::demo(s);
+}
+
 /// Builds the whole window.
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     // Every pressable control is a Tab stop, takes focus when clicked and is
@@ -147,6 +192,8 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     cx.zoom(s.zoom);
     s.ui.images.begin_view(cx.env().scale * s.zoom);
     slice::read(s, |sh| sh.touched.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    crate::features::desktop::app::observe_state(s);
+    ui::motion::begin(slice::read(s, |sh| config::flag(sh, "reducedMotionAndBlur", false)));
     let k = ui::kit(s);
     let mut layer = Vec::new();
     let covered = s.privacy_lock.phase.covering();
@@ -155,7 +202,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     } else if s.signed_in {
         signed_in(s, &k, &mut layer)
     } else {
-        page_of(s, &k, &mut layer, Route::Login)
+        page::page_of(s, &k, &mut layer, Route::Login)
     };
     if !covered {
         for feature in FEATURES {
@@ -170,7 +217,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         dock::hover_overlay(s, &k, &mut layer);
         ui::overlay::build(s, &k, &mut layer);
     }
-    let mut base = col()
+    let mut base = ui::motion::hovers(col())
         .key("root")
         .w_full()
         .h_full()
@@ -180,7 +227,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .tab_index(-1)
         .no_focus_ring()
         .on_layout_tx(|s: &mut State, rect, tx: &mut Tx| {
-            slice::edit(s, |sh| (sh.width, sh.height) = (rect[2], rect[3]));
+            if slice::read(s, |sh| sh.width != rect[2] || sh.height != rect[3]) {
+                slice::edit(s, |sh| (sh.width, sh.height) = (rect[2], rect[3]));
+            }
             sync::start(s);
             // Global shortcuts need the focus somewhere inside the tree.
             if !s.focused_once {
@@ -217,11 +266,25 @@ fn signed_in(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .child(dock::full(s, k, layer).w_full().grow(1.0).min_h(0.0))
             .child(status::build(s, k, layer));
     }
-    let wide = full_page(s);
-    let main = if wide {
-        dock::detail(s, k, layer, true)
+    let full = full_page(s);
+    let wide = detail_is_wide(s);
+    if is_phone(s) {
+        let main = if full {
+            dock::detail(s, k, layer, false)
+        } else if panel::visible(s) {
+            dock::full(s, k, layer)
+        } else {
+            page::main_pane(s, k, layer, s.route)
+        };
+        return frame
+            .child(main.w_full().grow(1.0).min_h(0.0))
+            .child(nav::bottom_bar(s, k))
+            .child(status::build(s, k, layer));
+    }
+    let main = if full {
+        dock::detail(s, k, layer, wide)
     } else {
-        main_pane(s, k, layer, s.route)
+        page::main_pane(s, k, layer, s.route)
     };
     frame
         .child(
@@ -232,107 +295,9 @@ fn signed_in(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 .items_stretch()
                 .child(nav::build(s, k))
                 .child(main.grow(1.0).w(0.0))
-                .children((panel::visible(s) && !wide).then(|| dock::build(s, k, layer))),
+                .children((panel::visible(s) && !full).then(|| dock::build(s, k, layer))),
         )
         .child(status::build(s, k, layer))
-}
-
-/// The page with its title, its section's tabs and its own actions.
-fn main_pane(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> El {
-    let section = Section::of(route);
-    let title = section.map_or_else(|| crate::section::page_label(route), Section::label);
-    let mut actions = Vec::new();
-    for feature in FEATURES {
-        actions.extend((feature.actions)(s, k, layer, route));
-    }
-    // With room for it, the tabs stand beside the title instead of under it.
-    let together = page_width(s) >= ONE_LINE_HEAD;
-    // Now's columns reach up to the line under the tabs; its bar brings the space.
-    let under = if route == Route::FriendLocations { 0.0 } else { 10.0 };
-    let (beside, below) = match section.map(|section| tabs(k, section, route)) {
-        Some(tabs) if together => (Some(tabs.shrink()), None),
-        other => (None, other.map(|tabs| underlined(k, tabs.w_full().px(12.0)).mb(under))),
-    };
-    let head = row()
-        .key("page-head")
-        .w_full()
-        .min_h(if beside.is_some() { 44.0 } else { 48.0 })
-        .px(20.0)
-        .py(if beside.is_some() { 0.0 } else { 4.0 })
-        .gap(if beside.is_some() { 16.0 } else { 8.0 })
-        .items_center()
-        .child(
-            text(title.to_owned())
-                .key("page-title")
-                .font(rune::TextStyle::new(18.0, 650.0))
-                .color(k.c.text_base),
-        )
-        .children(beside)
-        // Buttons that a narrow window or a longer language cannot fit beside
-        // each other take a second line.
-        .child(
-            row()
-                .grow(1.0)
-                .w(0.0)
-                .gap(8.0)
-                .items_center()
-                .justify_end()
-                .flex_wrap()
-                .children(actions),
-        );
-    let head = if below.is_none() && section.is_some() { underlined(k, head).mb(under) } else { head };
-    col()
-        .key("content")
-        .h_full()
-        .min_h(0.0)
-        .child(head)
-        .children(below)
-        .child(page_of(s, k, layer, route).w_full().grow(1.0).min_h(0.0))
-}
-
-const TAB: f32 = 38.0;
-/// The narrowest page whose title, tabs and buttons share a line.
-const ONE_LINE_HEAD: f32 = 900.0;
-
-fn underlined(k: &Kit, line: El) -> El {
-    line.border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
-}
-
-fn tabs(k: &Kit, section: Section, route: Route) -> El {
-    row()
-        .key("tabs")
-        .role("tablist")
-        .focus_group()
-        .gap(2.0)
-        .children(section.tabs().iter().map(|tab| {
-            let (on, target) = (tab.route == route, tab.route);
-            col()
-                .key(format!("tab-{}", target.slug().as_key()))
-                .role("tab")
-                .label(tab.label())
-                .focus_selected(on)
-                .h(TAB)
-                .px(8.0)
-                .justify_center()
-                .border_sides(
-                    [0.0, 0.0, 2.0, 0.0],
-                    if on { k.c.text_accent } else { rune::Color::TRANSPARENT },
-                )
-                .on_press_tx(move |s: &mut State, tx| go(s, target, tx))
-                .child(
-                    text(tab.label())
-                        .font(if on { k.ty.ui_medium } else { k.ty.ui })
-                        .color(if on { k.c.text_base } else { k.c.text_muted }),
-                )
-        }))
-}
-
-/// The feature that owns `route`.
-fn page_of(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> El {
-    FEATURES
-        .iter()
-        .find_map(|feature| (feature.page)(s, k, layer, route))
-        .unwrap_or_else(col)
 }
 
 /// Reads the dashboards' names and icons again, for the sidebar. Call it once a
@@ -347,6 +312,10 @@ pub fn go(s: &mut State, route: Route, tx: &mut Tx) {
     s.ui.detail_wide = false;
     s.ui.open = None;
     let route = s.visible_route();
+    if is_phone(s) {
+        close_detail(s);
+        slice::edit(s, |sh| sh.phone_dock = false);
+    }
     if !panel::is_settings(route) {
         slice::edit(s, |sh| sh.settings_dock = false);
     }

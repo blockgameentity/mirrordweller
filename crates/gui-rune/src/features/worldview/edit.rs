@@ -110,7 +110,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     };
     let mut footer = row().w_full().gap(8.0).child(spacer()).child(
         Button::new(i18n::display("common.actions.cancel"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .on_press(close)
             .build(k)
             .key("world-edit-cancel"),

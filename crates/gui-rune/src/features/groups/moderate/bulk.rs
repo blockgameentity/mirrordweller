@@ -91,7 +91,7 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         head = head.child(Spinner::new().build(k));
     }
     head = head.child(spacer()).child(
-        button(k, "bulk-clear", &i18n::display("common.actions.clear"), ButtonVariant::Ghost, |s, _| {
+        button(k, "bulk-clear", &i18n::display("common.actions.clear"), ButtonVariant::Neutral, |s, _| {
             s.features.groups.moderate.table_mut().selected.clear();
         })
         .disabled(running),

@@ -2,11 +2,12 @@
 
 use std::borrow::Cow;
 
-use rune::{El, TextStyle, col, el, row, text};
+use rune::{El, TextStyle, col, row, text};
 use rune_kit::Kit;
 use serde_json::Value;
 
 use super::super::util;
+use super::host;
 use super::model::{self, number, text as field};
 use crate::entitydialog::Kind;
 use crate::i18n;
@@ -180,28 +181,33 @@ fn target(tab: Tab, value: &Value) -> Target {
 }
 
 fn visible(s: &State, tab: Tab) -> &[Value] {
-    s.features.worlds.discover.visible(tab)
+    &s.features.worlds.discover.results(tab).rows
+}
+
+/// The last line, while there may be more: seeing it asks for them.
+fn foot(s: &State, k: &Kit, tab: Tab) -> El {
+    let results = s.features.worlds.discover.results(tab);
+    ui::more(k, "discover-more", results.rows.len(), results.failed.as_deref(), move |s, _| host::more(s, tab))
 }
 
 pub fn list(s: &State, tab: Tab) -> El {
-    let count = visible(s, tab).len();
-    let seq = s.features.worlds.discover.results(tab).seq;
-    let offset = s.features.worlds.discover.results(tab).offset;
-    // A new page starts at its top.
-    let key = format!("discover-{}-{seq}-{offset}", tab.key());
+    let results = s.features.worlds.discover.results(tab);
+    let (count, seq, foots) = (results.rows.len(), results.seq, usize::from(results.next.is_some()));
+    // A new search starts at its top.
+    let key = format!("discover-{}-{seq}", tab.key());
     if matches!(tab, Tab::User | Tab::Group) {
         return ui::rows(
             &key,
-            count,
+            count + foots,
             ROW,
             move |s, at| {
-                Cow::Owned(visible(s, tab).get(at).map_or_else(String::new, |v| {
+                Cow::Owned(visible(s, tab).get(at).map_or_else(|| "foot".to_owned(), |v| {
                     format!("{}-{at}", field(v, "id"))
                 }))
             },
             move |s, at| {
                 let k = ui::kit(s);
-                let Some(value) = visible(s, tab).get(at) else { return el() };
+                let Some(value) = visible(s, tab).get(at) else { return foot(s, &k, tab) };
                 let body = if tab == Tab::User { person(s, &k, value) } else { group(s, &k, value) };
                 let id = field(value, "id");
                 // The list names its rows itself, so the pressable one sits inside.
@@ -210,13 +216,17 @@ pub fn list(s: &State, tab: Tab) -> El {
         );
     }
     let (per_row, width, image) = columns(s.features.worlds.discover.width);
+    let lines = count.div_ceil(per_row);
     ui::rows(
         &key,
-        count.div_ceil(per_row),
+        lines + foots,
         image + CAPTION + GAP,
-        |_, at| Cow::Owned(format!("cards-{at}")),
+        move |_, at| Cow::Owned(if at < lines { format!("cards-{at}") } else { "foot".to_owned() }),
         move |s, at| {
             let k = ui::kit(s);
+            if at >= lines {
+                return foot(s, &k, tab);
+            }
             let mut line = row().w_full().h(image + CAPTION + GAP).px(12.0).gap(GAP).items_start();
             for value in visible(s, tab).iter().skip(at * per_row).take(per_row) {
                 let body = media(s, &k, tab, value, width, image);

@@ -38,7 +38,7 @@ pub(super) fn link(
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
     Button::new(label)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press_tx(press)
         .build(k)
@@ -172,7 +172,7 @@ pub(super) fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .child(
             row().w_full().justify_center().child(
                 Button::new(i18n::display(MIGRATION_KEY))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .control_size(ControlSize::Small)
                     .icon(&icons::DATABASE)
                     .disabled(login.busy())
@@ -318,7 +318,7 @@ fn countdown(k: &Kit, left: u64) -> El {
 fn explainer(s: &State, k: &Kit) -> El {
     let open = s.features.login.explainer;
     let toggle = Button::new(i18n::display("view.login.account_explainer.title"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .icon(if open {
             &icons::CHEVRON_DOWN

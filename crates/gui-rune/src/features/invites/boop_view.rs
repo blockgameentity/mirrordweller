@@ -63,7 +63,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     }
     let mut footer = row().w_full().gap(8.0).items_center().child(
         Button::new(i18n::display("dialog.boop_dialog.emoji_manager"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .disabled(state.sending)
             .on_press_tx(|s: &mut State, tx| {
                 s.features.invites.boop = None;
@@ -80,7 +80,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         footer
             .child(
                 Button::new(i18n::display("common.actions.cancel"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(|s: &mut State| s.features.invites.boop = None)
                     .build(k)
                     .key("boop-cancel"),

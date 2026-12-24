@@ -12,11 +12,9 @@ use super::model::{Note, wants_answer};
 use super::ops_answers;
 
 pub(super) fn button(k: &Kit, id: &str, kind: &str, act: Act, busy: bool) -> El {
-    let main = matches!(act, Act::Accept | Act::SendInvite | Act::Join);
-    let variant = if main { ButtonVariant::Neutral } else { ButtonVariant::Ghost };
     let (key, label, id) = (act.key(), act.label(kind), id.to_owned());
     Button::new(label)
-        .variant(variant)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .disabled(busy)
         .on_press_tx(move |s: &mut State, tx| act.run(s, &id, tx))

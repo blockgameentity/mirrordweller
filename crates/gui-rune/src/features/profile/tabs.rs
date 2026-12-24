@@ -117,16 +117,10 @@ pub(super) fn search(s: &State, k: &Kit, tab: Tab, placeholder: &str) -> El {
         .w_full()
 }
 
-/// "Show more" below a list that was cut off.
+/// Brings the next rows as the end of a long list comes into view.
 pub(super) fn more(k: &Kit, tab: Tab, total: usize, shown: usize) -> Option<El> {
     (total > shown).then(|| {
-        let left = total - shown;
-        Button::new(format!("{} ({left})", i18n::display("dialog.group.posts.expand")))
-            .variant(ButtonVariant::Ghost)
-            .control_size(ControlSize::Small)
-            .on_press(move |s: &mut State| s.features.profile.lists.more(tab))
-            .build(k)
-            .key("show-more")
+        crate::ui::more(k, &format!("more-{}", tab.key()), shown, None, move |s, _| s.features.profile.lists.more(tab))
     })
 }
 

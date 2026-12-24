@@ -5,7 +5,7 @@ use rune_kit::{Button, ButtonVariant, Checkbox, Kit, Select, TextArea, TextInput
 
 use crate::i18n;
 use crate::state::State;
-use crate::ui::{text_actions, text_button};
+use crate::ui::text_actions;
 
 pub type Edit = fn(&mut State) -> &mut TextEdit;
 
@@ -132,7 +132,7 @@ pub fn footer(
         .items_center()
         .children(extra)
         .child(spacer())
-        .child(button(k, "dialog-cancel", &i18n::display("common.actions.cancel"), ButtonVariant::Ghost, |s, _| {
+        .child(button(k, "dialog-cancel", &i18n::display("common.actions.cancel"), ButtonVariant::Neutral, |s, _| {
             super::editor::close(s);
         }))
         .child(
@@ -145,35 +145,11 @@ pub fn footer(
         )
 }
 
-/// Long text cut to `lines`, with a way to read the rest beside its other `actions`.
-pub fn expandable(s: &State, k: &Kit, key: &str, content: &str, lines: usize, actions: Vec<El>) -> El {
-    let open = s.features.groupview.expanded.contains(key);
-    let content = crate::ui::tidy(content);
-    let long = content.lines().count() > lines || content.chars().count() > lines * 40;
-    let mut body = text(content).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
-    if !open {
-        body = body.max_lines(lines);
-    }
-    let more = long.then(|| {
-        let label = if open {
-            i18n::display("dialog.group.posts.collapse")
-        } else {
-            i18n::display("dialog.group.posts.expand")
-        };
-        let name = key.to_owned();
-        text_button(k, &format!("expand-{key}"), &label, move |s, _| toggle(s, &name))
-    });
-    let block = col().w_full().gap(2.0).child(body);
-    if more.is_none() && actions.is_empty() {
-        return block;
-    }
-    block.child(text_actions(more.into_iter().chain(actions)))
-}
-
-pub fn toggle(s: &mut State, key: &str) {
-    if !s.features.groupview.expanded.remove(key) {
-        s.features.groupview.expanded.insert(key.to_owned());
-    }
+/// Long text in full, with its `actions` under it.
+pub fn prose(k: &Kit, content: &str, actions: Vec<El>) -> El {
+    let body = text(crate::ui::tidy(content)).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
+    let block = col().w_full().gap(4.0).child(body);
+    if actions.is_empty() { block } else { block.child(text_actions(actions)) }
 }
 
 /// Adds `value`, or takes it out when it is there.

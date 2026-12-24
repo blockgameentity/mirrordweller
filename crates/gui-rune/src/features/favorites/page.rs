@@ -71,7 +71,16 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
             page.clear_selection();
             true
         });
-    frame(&format!("favorites-{}", kind.key()), Some(bar::toolbar(s, k, layer, kind)), body)
+    let page = frame(&format!("favorites-{}", kind.key()), Some(bar::toolbar(s, k, layer, kind)), body);
+    if crate::shell::page_width(s) > 2240.0 {
+        return col()
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .items_center()
+            .child(page.max_w(2200.0));
+    }
+    page
 }
 
 /// The spinner or the failure, while there is no group at all to show.
@@ -173,7 +182,7 @@ fn header(
         };
         head = head.child(
             Button::new(i18n::display(label))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press_tx(move |s: &mut State, tx| order::toggle(s, kind, tx))
                 .build(k)
                 .key("favorites-order")
@@ -308,7 +317,7 @@ fn coachmark(k: &Kit) -> El {
         )
         .child(
             Button::new(words("dismiss"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(super::prefs::dismiss_coachmark)
                 .build(k)
                 .key("favorites-coachmark-dismiss")

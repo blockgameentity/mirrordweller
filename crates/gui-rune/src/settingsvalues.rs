@@ -1,11 +1,6 @@
 //! Settings value parsing, ported 1:1 from
 //! `src/features/settings/settingsValues.ts`.
 
-/// `TABLE_PAGE_SIZE_SUGGESTIONS`.
-pub const TABLE_PAGE_SIZE_SUGGESTIONS: [u32; 14] =
-    [5, 10, 15, 20, 25, 30, 50, 75, 100, 150, 200, 250, 500, 1000];
-/// `TABLE_PAGE_SIZE_DEFAULTS`.
-pub const TABLE_PAGE_SIZE_DEFAULTS: [u32; 6] = [10, 15, 20, 25, 50, 100];
 /// `MAX_CUSTOM_FONT_FAMILY_LENGTH`.
 pub const MAX_CUSTOM_FONT_FAMILY_LENGTH: usize = 200;
 
@@ -25,53 +20,6 @@ pub static CSS_GENERIC_FONT_FAMILIES: &[&str] = &[
     "math",
     "fangsong",
 ];
-
-/// `normalizeTablePageSizes`: positive integers up to 1000, deduplicated and
-/// sorted; an empty result falls back to the defaults.
-///
-/// Non-array input uses the defaults, as `Array.isArray` does in the web build.
-#[must_use]
-pub fn normalize_table_page_sizes(input: Option<&[i64]>) -> Vec<u32> {
-    let Some(input) = input else {
-        return TABLE_PAGE_SIZE_DEFAULTS.to_vec();
-    };
-    let mut values: Vec<u32> = input
-        .iter()
-        .filter(|value| **value > 0 && **value <= 1000)
-        .map(|value| *value as u32)
-        .collect();
-    values.sort_unstable();
-    values.dedup();
-    if values.is_empty() {
-        TABLE_PAGE_SIZE_DEFAULTS.to_vec()
-    } else {
-        values
-    }
-}
-
-/// `buildTablePageSizeOptions`: the suggestions plus the draft sizes.
-#[must_use]
-pub fn build_table_page_size_options(draft_sizes: &[i64]) -> Vec<u32> {
-    let mut all: Vec<i64> = TABLE_PAGE_SIZE_SUGGESTIONS.iter().map(|v| i64::from(*v)).collect();
-    all.extend_from_slice(draft_sizes);
-    normalize_table_page_sizes(Some(&all))
-}
-
-/// `parseIntegerInput`: the leading integer, or the fallback.
-#[must_use]
-pub fn parse_integer_input(value: &str, fallback: i64) -> i64 {
-    let trimmed = value.trim_start();
-    let digits: String = trimmed
-        .chars()
-        .take_while(|c| c.is_ascii_digit() || *c == '-')
-        .collect();
-    // A lone `-` is not a number.
-    digits
-        .parse::<i64>()
-        .ok()
-        .filter(|_| digits != "-")
-        .unwrap_or(fallback)
-}
 
 /// `isValidFontFamilyList`: a comma-separated list of CSS font family tokens.
 #[must_use]

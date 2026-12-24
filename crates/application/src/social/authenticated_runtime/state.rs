@@ -114,6 +114,16 @@ impl AuthenticatedRuntimeState {
         Some(finish_state_update(self))
     }
 
+    pub(super) fn realtime_interruption_deadline(
+        &self,
+        run_id: u64,
+    ) -> Option<tokio::time::Instant> {
+        if self.phase.run_id != run_id || self.phase.realtime_health.interrupted {
+            return None;
+        }
+        self.realtime_outage.grace_deadline()
+    }
+
     fn update_snapshot(
         &mut self,
         run_id: u64,
@@ -210,6 +220,13 @@ impl AuthenticatedRuntimeOrchestrator {
         if let Some(snapshot) = snapshot {
             self.emit(snapshot);
         }
+    }
+
+    pub(super) fn realtime_interruption_deadline(
+        &self,
+        run_id: u64,
+    ) -> Option<tokio::time::Instant> {
+        self.lock_state().realtime_interruption_deadline(run_id)
     }
 
     pub(super) fn update_snapshot(

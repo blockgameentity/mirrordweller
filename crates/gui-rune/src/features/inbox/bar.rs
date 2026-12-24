@@ -86,7 +86,7 @@ pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
     if filtered(s) {
         under.push(
             Button::new(i18n::display("common.actions.clear"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .on_press(clear)
                 .build(k)

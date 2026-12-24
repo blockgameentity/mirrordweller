@@ -46,7 +46,7 @@ pub fn controls(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     );
     let trigger = Button::new(label)
         .icon(&icons::CALENDAR)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .disabled(day.load == Load::Loading)
         .on_press(|s: &mut State| s.ui.toggle("visited-day"))
         .build(k)

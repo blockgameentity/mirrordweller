@@ -57,7 +57,6 @@ fn put_away(mut old: Slice) -> Shelf<Slice> {
         owner_name: old.owner_name,
         names: old.names,
         visits: old.visits,
-        expanded: old.expanded,
         ..Slice::default()
     };
     // A list still on its way is asked for again.

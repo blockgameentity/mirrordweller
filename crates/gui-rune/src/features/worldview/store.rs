@@ -186,7 +186,7 @@ pub fn view(s: &State, k: &Kit) -> El {
         .w_full()
         .gap(4.0)
         .child(note(k, &i18n::display("economy.store_read_only_hint")))
-        .child(row().ml(-10.0).child(small(k, "world-store-refresh", i18n::display("common.actions.refresh"), |s, _| reload(s))));
+        .child(row().child(small(k, "world-store-refresh", i18n::display("common.actions.refresh"), |s, _| reload(s))));
     body = match &store.load {
         Load::Idle | Load::Loading => body.child(Spinner::new().build(k)),
         Load::Failed(error) => {

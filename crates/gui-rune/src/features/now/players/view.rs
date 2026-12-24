@@ -44,7 +44,7 @@ fn mutual_controls(s: &State, k: &Kit) -> Vec<El> {
     let button = |key: &str, label: String, press: fn(&mut State)| {
         Button::new(label)
             .control_size(ControlSize::Regular)
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .on_press(press)
             .build(k)
             .key(key.to_owned())
@@ -103,7 +103,7 @@ fn mutual_notes(s: &State, k: &Kit) -> Vec<El> {
         out.push(
             Button::new(display("mutual_graph_hint.build"))
                 .control_size(ControlSize::Regular)
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press_tx(|s: &mut State, tx| {
                     mutual::stop(s);
                     crate::features::mutual::fetch_now(s, tx);
@@ -206,7 +206,7 @@ fn nothing(s: &State, k: &Kit) -> El {
 
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let now = now_ms();
-    let all = rows::all(s);
+    let all = rows::all_rc(s);
     let header = header::view(s, k, layer, all.len(), now);
     let mut body = col().w_full().h_full();
     if let Some(header) = header {
@@ -227,7 +227,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         _ if all.is_empty() => nothing(s, k),
         _ => {
             body = body.child(toolbar(s, k, layer, &all));
-            let shown = rows::shown(s, all, now);
+            let shown = rows::shown(s, &all, now);
             if shown.is_empty() {
                 ui::empty(k, &icons::SEARCH, &display("common.no_matching_records"), "", None)
                     .key("players-no-match")

@@ -1,7 +1,7 @@
 //! Where the signed-in user is, under their name: the world and, in a group's
 //! instance, the group, each a link.
 
-use rune::{El, row, text};
+use rune::{El, icon, row, text};
 use rune_kit::Kit;
 
 use crate::entitydialog::Kind as Entity;
@@ -9,10 +9,19 @@ use crate::i18n;
 use crate::location::{is_real_instance, parse_location};
 use crate::shell::slice::Shell;
 use crate::state::State;
+use crate::ui::icons;
+
+#[derive(Clone, Copy)]
+enum PlaceKind {
+    World,
+    Traveling,
+    Locked,
+}
 
 pub struct Place {
     words: String,
     world: String,
+    kind: PlaceKind,
     group: Option<(String, String)>,
 }
 
@@ -30,12 +39,19 @@ pub fn of(s: &State, sh: &Shell, location: &str, destination: &str) -> Option<Pl
     }
     let real = is_real_instance(tag);
     let parsed = parse_location(tag);
+    let kind = if traveling {
+        PlaceKind::Traveling
+    } else if location == "private" || (parsed.age_gate && !sh.prefs.show_age_gated) {
+        PlaceKind::Locked
+    } else {
+        PlaceKind::World
+    };
     let group = parsed.group_id.filter(|_| real).and_then(|id| {
         let name = sh.group_names.get(&id)?.clone();
         Some((id, name))
     });
     let world = if real { parsed.world_id } else { String::new() };
-    Some(Place { words, world, group })
+    Some(Place { words, world, kind, group })
 }
 
 fn link(k: &Kit, key: &'static str, words: String, kind: Entity, id: String) -> El {
@@ -61,6 +77,11 @@ fn link(k: &Kit, key: &'static str, words: String, kind: Entity, id: String) -> 
 
 pub fn line(k: &Kit, place: Place) -> El {
     let label = i18n::display("dialog.previous_instances.label.location");
+    let badge = match place.kind {
+        PlaceKind::World => icon(&icons::MAP_PIN, 11.0).color(k.c.icon_muted),
+        PlaceKind::Traveling => icon(&icons::ARROW_RIGHT, 11.0).color(k.c.text_accent),
+        PlaceKind::Locked => icon(&icons::LOCK, 10.0).color(k.c.icon_faint),
+    };
     let at = link(k, "self-world", place.words, Entity::World, place.world);
     let group = place
         .group
@@ -69,8 +90,9 @@ pub fn line(k: &Kit, place: Place) -> El {
         .key("self-place")
         .label(label)
         .w_full()
-        .gap(6.0)
+        .gap(4.0)
         .items_center()
+        .child(badge)
         .child(at.shrink())
         .children(group)
 }

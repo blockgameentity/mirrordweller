@@ -1,10 +1,10 @@
 //! Under the sections: pinned pages, dashboards and group instances.
 
-use rune::{El, col, el, icon, row, text};
+use rune::{El, col, el, row, text};
 use rune_kit::Kit;
 
 use super::layout::{DASHBOARD_PREFIX, Leaf, Node};
-use super::{Entry, activate, current, entry, folder_title, glyph, open_menu, title, unseen, visible};
+use super::{Entry, activate, entry, folder_title, glyph, open_menu, title, unseen, visible};
 use super::GROUP_CARDS;
 use crate::shell::{config, slice};
 use crate::i18n;
@@ -12,7 +12,8 @@ use crate::state::{Route, State};
 use crate::ui::icons;
 
 pub(super) fn pinned(s: &State, k: &Kit, slim: bool, hints: bool) -> Vec<El> {
-    let (layout, boards) = current(s);
+    let nav_state = super::current_rc(s);
+    let (layout, boards) = &*nav_state;
     let mut position = 0;
     let mut out = Vec::new();
     let pin = |leaf: &Leaf, indent: bool, position: &mut usize| {
@@ -76,8 +77,7 @@ pub(super) fn pinned(s: &State, k: &Kit, slim: bool, hints: bool) -> Vec<El> {
                     )
                     .expanded(open)
                     .children((!slim).then(|| {
-                        icon(if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT }, 12.0)
-                            .color(k.c.icon_faint)
+                        crate::ui::motion::chevron(open, 12.0, k.c.icon_faint)
                     }))
                     .on_press(move |s: &mut State| {
                         slice::edit(s, |sh| {
@@ -99,8 +99,41 @@ pub(super) fn pinned(s: &State, k: &Kit, slim: bool, hints: bool) -> Vec<El> {
     out
 }
 
-/// Open instances of the user's groups, when that setting is on.
+/// Whether open group instances are already visible elsewhere on screen.
+fn group_instances_already_shown(s: &State) -> bool {
+    if matches!(s.visible_route(), Route::MyGroups | Route::FavoriteGroups) {
+        return true;
+    }
+    if s.visible_route() == Route::FriendLocations
+        && !s.features.now.prefs.worlds_view
+        && s.features.now.places.segment == crate::features::now::places::model::Segment::Groups
+    {
+        return true;
+    }
+    if crate::shell::panel::visible(s)
+        && !crate::shell::full_page(s)
+        && (!s.dialog.is_open() || crate::shell::dock::both(s))
+        && matches!(
+            s.side_panel_layout
+                .iter()
+                .find(|item| item.id() == crate::shell::dock::tabs::active(s)),
+            Some(crate::sidepanel::TabItem::System {
+                key: crate::sidepanel::SystemTab::Groups,
+                ..
+            })
+        )
+    {
+        return true;
+    }
+    false
+}
+
+/// Open instances of the user's groups, when that setting is on and group
+/// instances are not already displayed in the main pane or dock.
 pub(super) fn group_cards(s: &State, k: &Kit) -> Option<El> {
+    if group_instances_already_shown(s) {
+        return None;
+    }
     let cards: Vec<(String, String, String, String)> = slice::read(s, |sh| {
         if !config::flag(sh, "sidebarShowGroupInstances", false) {
             return Vec::new();

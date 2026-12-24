@@ -4,47 +4,6 @@
 use super::*;
 
 #[test]
-fn page_sizes_are_sanitised_and_sorted() {
-    assert_eq!(normalize_table_page_sizes(Some(&[50, 10, 50, 0, -5, 1001, 100])), vec![10, 50, 100]);
-    assert_eq!(normalize_table_page_sizes(Some(&[1000])), vec![1000]);
-    assert_eq!(normalize_table_page_sizes(Some(&[1])), vec![1]);
-    // Everything rejected falls back to the defaults.
-    assert_eq!(
-        normalize_table_page_sizes(Some(&[0, -1, 1001])),
-        TABLE_PAGE_SIZE_DEFAULTS.to_vec()
-    );
-    // Non-array input uses the defaults.
-    assert_eq!(normalize_table_page_sizes(None), TABLE_PAGE_SIZE_DEFAULTS.to_vec());
-    assert_eq!(normalize_table_page_sizes(Some(&[])), TABLE_PAGE_SIZE_DEFAULTS.to_vec());
-}
-
-#[test]
-fn page_size_options_merge_suggestions_and_drafts() {
-    let options = build_table_page_size_options(&[3, 7, 20]);
-    assert!(options.contains(&3));
-    assert!(options.contains(&7));
-    assert!(options.contains(&1000));
-    // 20 is offered twice but appears once.
-    assert_eq!(options.iter().filter(|v| **v == 20).count(), 1);
-    // Sorted ascending.
-    let mut sorted = options.clone();
-    sorted.sort_unstable();
-    assert_eq!(options, sorted);
-}
-
-#[test]
-fn integer_input_takes_the_leading_number() {
-    assert_eq!(parse_integer_input("42", 7), 42);
-    assert_eq!(parse_integer_input("42px", 7), 42);
-    assert_eq!(parse_integer_input("  42", 7), 42);
-    assert_eq!(parse_integer_input("-3", 7), -3);
-    assert_eq!(parse_integer_input("", 7), 7);
-    assert_eq!(parse_integer_input("abc", 7), 7);
-    assert_eq!(parse_integer_input("-", 7), 7);
-    assert_eq!(parse_integer_input("--", 7), 7);
-}
-
-#[test]
 fn font_family_lists_accept_identifiers_and_quoted_names() {
     assert!(is_valid_font_family_list("Inter"));
     assert!(is_valid_font_family_list("sans-serif"));

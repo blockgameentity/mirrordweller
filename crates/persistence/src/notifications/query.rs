@@ -85,49 +85,38 @@ fn notification_expires_at_expired(value: &str, now: DateTime<Utc>) -> bool {
         .unwrap_or(false)
 }
 
-fn notification_value_text(value: &Value, key: &str) -> String {
-    value
-        .as_object()
-        .and_then(|object| object.get(key))
-        .map(value_as_string)
-        .unwrap_or_default()
+fn notification_value_matches_search(value: &Value, key: &str, search_lower: &str) -> bool {
+    let Some(entry) = value.as_object().and_then(|object| object.get(key)) else {
+        return false;
+    };
+    if let Some(text) = entry.as_str() {
+        return contains_lowercase_query_case_insensitive(text, search_lower);
+    }
+    let text = value_as_string(entry);
+    contains_lowercase_query_case_insensitive(&text, search_lower)
 }
 
-fn notification_matches_search(notification: &NotificationListItemOutput, search: &str) -> bool {
-    let search = normalize_text(search).to_lowercase();
-    if search.is_empty() {
+fn notification_matches_prepared_search(
+    notification: &NotificationListItemOutput,
+    search_lower: &str,
+) -> bool {
+    if search_lower.is_empty() {
         return true;
     }
 
-    [
-        notification.r#type.clone(),
-        notification.sender_username.clone(),
-        notification.sender_user_id.clone(),
-        notification.title.clone(),
-        notification.message.clone(),
-        notification.link_text.clone(),
-        notification.link.clone(),
-        notification_value_text(&notification.details, "worldName"),
-        notification_value_text(&notification.details, "worldId"),
-        notification_value_text(&notification.details, "inviteMessage"),
-        notification_value_text(&notification.details, "requestMessage"),
-        notification_value_text(&notification.details, "responseMessage"),
-        notification_value_text(&notification.data, "groupName"),
-    ]
-    .iter()
-    .any(|value| contains_lowercase_query_case_insensitive(value, &search))
-}
-
-fn notification_matches_filters(
-    notification: &NotificationListItemOutput,
-    filters: &[String],
-) -> bool {
-    let filters = filters
-        .iter()
-        .map(normalize_text)
-        .filter(|value| !value.is_empty())
-        .collect::<Vec<_>>();
-    filters.is_empty() || filters.iter().any(|filter| filter == &notification.r#type)
+    contains_lowercase_query_case_insensitive(&notification.r#type, search_lower)
+        || contains_lowercase_query_case_insensitive(&notification.sender_username, search_lower)
+        || contains_lowercase_query_case_insensitive(&notification.sender_user_id, search_lower)
+        || contains_lowercase_query_case_insensitive(&notification.title, search_lower)
+        || contains_lowercase_query_case_insensitive(&notification.message, search_lower)
+        || contains_lowercase_query_case_insensitive(&notification.link_text, search_lower)
+        || contains_lowercase_query_case_insensitive(&notification.link, search_lower)
+        || notification_value_matches_search(&notification.details, "worldName", search_lower)
+        || notification_value_matches_search(&notification.details, "worldId", search_lower)
+        || notification_value_matches_search(&notification.details, "inviteMessage", search_lower)
+        || notification_value_matches_search(&notification.details, "requestMessage", search_lower)
+        || notification_value_matches_search(&notification.details, "responseMessage", search_lower)
+        || notification_value_matches_search(&notification.data, "groupName", search_lower)
 }
 
 fn with_group_key(mut notification: NotificationListItemOutput) -> NotificationListItemOutput {
@@ -320,10 +309,10 @@ pub fn notification_has_unseen_action_required(
         &format!(
             "SELECT EXISTS(\
                 SELECT 1 FROM {user_prefix}_notifications \
-                WHERE type = 'friendRequest' AND COALESCE(seen, 0) = 0 AND COALESCE(expired, 0) = 0 \
+                WHERE type = 'friendRequest' AND (seen IS NULL OR seen = 0) AND (expired IS NULL OR expired = 0) \
                 UNION ALL \
                 SELECT 1 FROM {user_prefix}_notifications_v2 \
-                WHERE COALESCE(seen, 0) = 0 AND (expires_at IS NULL OR expires_at = '' OR expires_at > @now)\
+                WHERE (seen IS NULL OR seen = 0) AND (expires_at IS NULL OR expires_at = '' OR expires_at > @now)\
             )"
         ),
         &ParamsBuilder::new().set("now", now_iso()).build(),
@@ -455,17 +444,33 @@ fn query_notification_list(
         notification_push_dedup(&mut deduped, notification_v2_list_item(row, now));
     }
 
-    let mut notifications = deduped
+    let filter_set: std::collections::HashSet<String> = query
+        .filters
+        .iter()
+        .map(normalize_text)
+        .filter(|value| !value.is_empty())
+        .collect();
+    let search_lower = normalize_text(&search).to_lowercase();
+
+    let mut keyed: Vec<(i64, NotificationListItemOutput)> = deduped
         .into_values()
-        .filter(|notification| notification_matches_filters(notification, &query.filters))
-        .filter(|notification| notification_matches_search(notification, &search))
-        .collect::<Vec<_>>();
-    notifications.sort_by(|left, right| {
-        notification_date_millis(&right.created_at)
-            .cmp(&notification_date_millis(&left.created_at))
-            .then_with(|| right.id.cmp(&left.id))
+        .filter(|notification| {
+            filter_set.is_empty() || filter_set.contains(&notification.r#type)
+        })
+        .filter(|notification| notification_matches_prepared_search(notification, &search_lower))
+        .map(|notification| {
+            let millis = notification_date_millis(&notification.created_at);
+            (millis, notification)
+        })
+        .collect();
+    keyed.sort_by(|left, right| {
+        right
+            .0
+            .cmp(&left.0)
+            .then_with(|| right.1.id.cmp(&left.1.id))
     });
-    notifications.truncate(final_limit as usize);
+    keyed.truncate(final_limit as usize);
+    let notifications = keyed.into_iter().map(|(_, item)| item).collect();
     Ok(notifications)
 }
 
@@ -687,26 +692,28 @@ mod tests {
     fn matches_notification_search_and_filters_across_projected_fields() {
         let item = notification_v2_list_item(v2_row(), Utc::now());
 
-        assert!(notification_matches_search(&item, ""));
-        assert!(notification_matches_search(&item, "sender two"));
-        assert!(notification_matches_search(&item, "wrld_2"));
-        assert!(notification_matches_search(&item, "second world"));
-        assert!(notification_matches_search(&item, "group alpha"));
-        assert!(!notification_matches_search(&item, "missing text"));
+        assert!(notification_matches_prepared_search(&item, ""));
+        assert!(notification_matches_prepared_search(&item, "sender two"));
+        assert!(notification_matches_prepared_search(&item, "wrld_2"));
+        assert!(notification_matches_prepared_search(&item, "second world"));
+        assert!(notification_matches_prepared_search(&item, "group alpha"));
+        assert!(!notification_matches_prepared_search(&item, "missing text"));
 
-        assert!(notification_matches_filters(&item, &[]));
-        assert!(notification_matches_filters(
-            &item,
-            &["".into(), "invite".into()]
-        ));
-        assert!(!notification_matches_filters(
-            &item,
-            &["friendRequest".into()]
-        ));
+        let matches_filters = |filters: &[String]| {
+            let filter_set = filters
+                .iter()
+                .map(|value| value.trim())
+                .filter(|value| !value.is_empty())
+                .collect::<std::collections::HashSet<_>>();
+            filter_set.is_empty() || filter_set.contains(item.r#type.as_str())
+        };
+        assert!(matches_filters(&[]));
+        assert!(matches_filters(&["".into(), "invite".into()]));
+        assert!(!matches_filters(&["friendRequest".into()]));
     }
 
     #[test]
-    fn extracts_text_from_json_values_for_known_keys() {
+    fn matches_text_from_json_values_for_known_keys() {
         let value = json!({
             "worldName": "World",
             "count": 7,
@@ -714,13 +721,14 @@ mod tests {
             "missing": null
         });
 
-        assert_eq!(notification_value_text(&value, "worldName"), "World");
-        assert_eq!(notification_value_text(&value, "count"), "7");
-        assert_eq!(notification_value_text(&value, "enabled"), "true");
-        assert_eq!(notification_value_text(&value, "missing"), "");
-        assert_eq!(
-            notification_value_text(&json!("not-object"), "worldName"),
-            ""
-        );
+        assert!(notification_value_matches_search(&value, "worldName", "world"));
+        assert!(notification_value_matches_search(&value, "count", "7"));
+        assert!(notification_value_matches_search(&value, "enabled", "true"));
+        assert!(!notification_value_matches_search(&value, "missing", "null"));
+        assert!(!notification_value_matches_search(
+            &json!("not-object"),
+            "worldName",
+            "world"
+        ));
     }
 }

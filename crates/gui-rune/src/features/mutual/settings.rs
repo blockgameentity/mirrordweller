@@ -185,7 +185,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .child(spacer())
                 .child(
                     Button::new(key("settings.reset_defaults"))
-                        .variant(ButtonVariant::Ghost)
+                        .variant(ButtonVariant::Neutral)
                         .disabled(slice.settings == Layout::default())
                         .on_press(reset)
                         .build(k)

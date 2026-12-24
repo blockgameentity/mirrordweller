@@ -67,6 +67,8 @@ pub struct Hover {
     pub id: String,
     /// The row the card is anchored to.
     pub key: String,
+    /// Somebody else the pointer went to while the card was open: it moves there.
+    pub next: Option<(String, String)>,
     /// A later enter or leave wins over an earlier delayed one.
     pub seq: u64,
     pub open: bool,
@@ -135,10 +137,9 @@ pub struct Shell {
     pub asked_population: HashMap<String, Instant>,
 
     pub group_instances: Vec<Rc<OpenInstance>>,
-    /// Groups whose whole list of instances is shown.
-    pub groups_unfolded: HashSet<String>,
     pub group_order: Vec<String>,
     pub group_names: HashMap<String, String>,
+    pub group_icons: HashMap<String, String>,
     pub groups_loading: bool,
     pub groups_error: String,
     pub groups_loaded: bool,
@@ -167,8 +168,10 @@ pub struct Shell {
     /// The `me:player` pair last warned about, and the warning's toast.
     pub isolation_prompt: Option<(String, u64)>,
     pub self_extra: Value,
-    /// The session user when `self_extra` was taken.
-    pub self_base: Value,
+    /// `Session::user_rev` when `self_extra` was taken (0 if untagged).
+    pub self_base_rev: u64,
+    /// Monotonic revision bumped whenever `self_extra` changes.
+    pub self_extra_rev: u64,
     /// The group of the instance the user is in, once its name was asked for.
     pub self_group: String,
     /// When the realtime connection was last seen up.
@@ -199,7 +202,12 @@ pub struct Shell {
     pub zoom_toast: u64,
     /// Something was opened while on Settings.
     pub settings_dock: bool,
-
+    /// The friends dock was explicitly opened on a phone-width viewport.
+    pub phone_dock: bool,
+    /// The sidebar was explicitly expanded on a portrait monitor.
+    pub portrait_nav_expanded: bool,
+    /// Monotonic revision bumped whenever `slice::edit` mutates shell state.
+    pub rev: u64,
 }
 
 thread_local! {
@@ -213,6 +221,16 @@ pub fn read<T>(_s: &State, f: impl FnOnce(&Shell) -> T) -> T {
 
 /// Changes the shell's state.
 pub fn edit<T>(_s: &mut State, f: impl FnOnce(&mut Shell) -> T) -> T {
+    SHELL.with(|shell| {
+        let mut sh = shell.borrow_mut();
+        sh.rev = sh.rev.wrapping_add(1);
+        f(&mut sh)
+    })
+}
+
+/// Changes ephemeral UI-only shell fields (hover, context menu, prefetch seq,
+/// poll timestamps) without bumping `sh.rev`, so roster and places caches stay hot.
+pub fn edit_ui<T>(_s: &mut State, f: impl FnOnce(&mut Shell) -> T) -> T {
     SHELL.with(|shell| f(&mut shell.borrow_mut()))
 }
 

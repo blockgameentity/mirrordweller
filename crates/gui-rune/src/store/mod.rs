@@ -27,6 +27,16 @@ pub enum Load {
     Failed(String),
 }
 
+/// Monotonic counter for `Session::user_rev`, so every distinct `session.user`
+/// value gets a unique revision without deep JSON equality checks.
+static NEXT_USER_REV: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// Returns a fresh non-zero revision for `Session::user_rev`.
+#[must_use]
+pub fn next_user_rev() -> u64 {
+    NEXT_USER_REV.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The signed-in account.
 #[derive(Debug, Clone, Default)]
 pub struct Session {
@@ -39,6 +49,8 @@ pub struct Session {
     pub websocket: String,
     /// VRChat's own user object, with the fields the runtime does not type.
     pub user: serde_json::Value,
+    /// Monotonic revision bumped whenever `user` is replaced or patched.
+    pub user_rev: u64,
 }
 
 /// The connection to VRChat and to the game.

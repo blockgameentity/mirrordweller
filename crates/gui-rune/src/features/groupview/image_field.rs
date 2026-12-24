@@ -94,10 +94,10 @@ pub fn view(s: &State, k: &Kit) -> El {
     let bar = row()
         .w_full()
         .gap(6.0)
-        .child(button(k, "image-clear", &i18n::display("common.actions.clear"), ButtonVariant::Ghost, |s, _| {
+        .child(button(k, "image-clear", &i18n::display("common.actions.clear"), ButtonVariant::Neutral, |s, _| {
             s.features.groupview.forms.images.id = TextEdit::default();
         }))
-        .child(button(k, "image-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Ghost, |s, _| {
+        .child(button(k, "image-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
             refresh(s);
         }));
     let mut body = form("image-field")

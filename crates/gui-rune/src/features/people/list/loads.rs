@@ -252,7 +252,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .gap(8.0)
         .child(
             Button::new(i18n::display("nativeShell.menu.window.minimize"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(|s: &mut State| s.features.people.list.profiles.dialog = false)
                 .build(k)
                 .key("details-minimize"),

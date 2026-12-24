@@ -13,7 +13,7 @@ use serde_json::Value;
 use crate::searchpage::replace_bio_symbols;
 use crate::store::Load;
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct GroupRow {
     pub id: String,
     pub name: String,
@@ -184,8 +184,6 @@ pub struct Mine {
     pub sort: Option<Sort>,
     /// Which sections are open, by `Section as usize`.
     pub open: [bool; 4],
-    /// Every invitation is shown, not only the first few.
-    pub all_pending: bool,
     pub editing: bool,
     pub selected: BTreeSet<String>,
     /// The order of the groups in game.
@@ -214,7 +212,6 @@ impl Default for Mine {
             search: TextEdit::default(),
             sort: None,
             open: [true, true, true, false],
-            all_pending: false,
             editing: false,
             selected: BTreeSet::new(),
             order: Vec::new(),

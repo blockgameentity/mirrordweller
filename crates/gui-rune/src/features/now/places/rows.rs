@@ -1,17 +1,23 @@
 //! The list: what its rows are, in order. They share one height so that a long
 //! list only builds what is on screen.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
 
 use super::model::{self, Bucket, Lists, Person, Section, Segment, Spot, Title};
 use super::State;
 use crate::features::now::info::world_name;
 use crate::i18n;
+use crate::shell::GroupRoom;
 use crate::state::State as App;
 use crate::ui::flow::across;
 
 /// The narrowest a place and a person may get before there are fewer to a line.
 const PLACE: f32 = 420.0;
+const ULTRAWIDE_PLACE: f32 = 460.0;
 const PERSON: f32 = 220.0;
 
 /// How many places and people stand side by side.
@@ -24,7 +30,11 @@ struct Across {
 impl Across {
     fn of(s: &App) -> Self {
         let width = super::view::width(s) - 16.0;
-        Self { places: across(width, PLACE), people: across(width, PERSON) }
+        let place_min = if crate::shell::is_ultrawide(s) { ULTRAWIDE_PLACE } else { PLACE };
+        Self {
+            places: across(width, place_min).min(5),
+            people: across(width, PERSON).min(8),
+        }
     }
 }
 
@@ -36,6 +46,8 @@ pub struct Place {
     pub friends: Vec<Entry>,
     pub here: bool,
     pub in_world: bool,
+    /// Set for a group's open instance that no friend is in.
+    pub room: Option<Rc<GroupRoom>>,
 }
 
 /// A friend as a row shows them.
@@ -124,21 +136,23 @@ type Spotted = (String, Vec<Entry>, bool);
 
 /// Instances side by side.
 fn places(out: &mut Vec<Item>, prefix: &str, found: Vec<Spotted>, in_world: bool, across: usize) {
+    let row_across = across.min(found.len()).max(1);
     let mut found = found.into_iter().peekable();
     while found.peek().is_some() {
         let line: Vec<Place> = found
             .by_ref()
-            .take(across)
+            .take(row_across)
             .map(|(location, friends, here)| Place {
                 key: format!("{prefix}:{location}"),
                 location,
                 friends,
                 here,
                 in_world,
+                room: None,
             })
             .collect();
         let key = line.first().map(|place| place.key.clone()).unwrap_or_default();
-        out.push(Item::Places { key, places: line, across });
+        out.push(Item::Places { key, places: line, across: row_across });
     }
 }
 
@@ -201,13 +215,19 @@ impl Build<'_> {
             return;
         }
         let mut found: Vec<(String, Vec<Entry>)> = Vec::new();
+        let mut by_loc: HashMap<String, usize> = HashMap::new();
         let mut others = Vec::new();
         for person in section.people.iter().filter(|person| !at_top(person)) {
             match location_of(person) {
-                Some(location) => match found.iter_mut().find(|place| place.0 == location) {
-                    Some(place) => place.1.push(self.entry(person)),
-                    None => found.push((location, vec![self.entry(person)])),
-                },
+                Some(location) => {
+                    if let Some(&idx) = by_loc.get(&location) {
+                        found[idx].1.push(self.entry(person));
+                    } else {
+                        let idx = found.len();
+                        by_loc.insert(location.clone(), idx);
+                        found.push((location, vec![self.entry(person)]));
+                    }
+                }
                 None => others.push(self.entry_below(person, by_place)),
             }
         }
@@ -223,8 +243,120 @@ impl Build<'_> {
     }
 }
 
-/// Everything the list shows, in order.
-pub fn items(s: &App) -> Vec<Item> {
+#[derive(Clone)]
+struct Built {
+    version: u64,
+    items: Rc<Vec<Item>>,
+    counts: [usize; 6],
+}
+
+#[derive(PartialEq, Eq)]
+struct CacheKey {
+    sh_rev: u64,
+    roster_rev: u64,
+    roster_len: usize,
+    favorites_fp: u64,
+    live_fp: u64,
+    arrivals_rev: u64,
+    arrivals_len: usize,
+    session_fp: u64,
+    info_rev: u64,
+    info_lens: (usize, usize),
+    prefs_fp: u64,
+    collapsed_fp: u64,
+    segment: Segment,
+    across: (usize, usize),
+    lang: &'static str,
+    search: String,
+}
+
+thread_local! {
+    static PLACES_CACHE: RefCell<(u64, Option<(CacheKey, Built)>)> = const { RefCell::new((0, None)) };
+}
+
+fn fingerprint_key(s: &App, across: Across) -> CacheKey {
+    let sh_rev = crate::shell::rev(s);
+    let roster_rev = s.store.roster.revision;
+    let roster_len = s.store.roster.friends.len();
+
+    let fav = &s.store.favorites;
+    let favorites_fp = {
+        let mut h = DefaultHasher::new();
+        fav.run_id.hash(&mut h);
+        fav.revision.hash(&mut h);
+        fav.friend_ids.len().hash(&mut h);
+        fav.friend_groups.len().hash(&mut h);
+        fav.friends_by_group.len().hash(&mut h);
+        fav.local_friends.len().hash(&mut h);
+        h.finish()
+    };
+
+    let now = &s.features.now;
+    let live_fp = {
+        let mut h = DefaultHasher::new();
+        now.live.revision.hash(&mut h);
+        now.live.game_running.hash(&mut h);
+        now.live.location.hash(&mut h);
+        now.live.destination.hash(&mut h);
+        now.live.world_name.hash(&mut h);
+        now.live.log_location.hash(&mut h);
+        now.live.observed.len().hash(&mut h);
+        now.live.presence.len().hash(&mut h);
+        now.live.times.len().hash(&mut h);
+        h.finish()
+    };
+
+    let session_fp = {
+        let mut h = DefaultHasher::new();
+        if let Some(session) = &s.store.session {
+            session.user_id.hash(&mut h);
+            session.user.get("$locationTag").and_then(serde_json::Value::as_str).hash(&mut h);
+            session.user.get("location").and_then(serde_json::Value::as_str).hash(&mut h);
+            session.user.get("travelingToLocation").and_then(serde_json::Value::as_str).hash(&mut h);
+        }
+        h.finish()
+    };
+
+    let prefs_fp = {
+        let mut h = DefaultHasher::new();
+        now.prefs.worlds_view.hash(&mut h);
+        now.prefs.same_instance_in_online.hash(&mut h);
+        now.prefs.favorites_in_online.hash(&mut h);
+        now.prefs.divide_by_group.hash(&mut h);
+        now.prefs.sidebar_groups.hash(&mut h);
+        now.prefs.group_order.hash(&mut h);
+        now.prefs.sorts.hash(&mut h);
+        h.finish()
+    };
+
+    let mut collapsed_fp = (now.places.collapsed.len() as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    for key in &now.places.collapsed {
+        let mut ch = DefaultHasher::new();
+        key.hash(&mut ch);
+        collapsed_fp ^= ch.finish();
+    }
+
+    CacheKey {
+        sh_rev,
+        roster_rev,
+        roster_len,
+        favorites_fp,
+        live_fp,
+        arrivals_rev: now.arrivals.revision,
+        arrivals_len: now.arrivals.known.len(),
+        session_fp,
+        info_rev: now.info.revision,
+        info_lens: (now.info.worlds.len(), now.info.last_seen.len()),
+        prefs_fp,
+        collapsed_fp,
+        segment: now.places.segment,
+        across: (across.places, across.people),
+        lang: i18n::language(),
+        search: now.places.search.text.clone(),
+    }
+}
+
+fn build_all(s: &App, across: Across, version: u64) -> Built {
     let now = &s.features.now;
     let state = &now.places;
     let everyone = super::people(s);
@@ -233,8 +365,12 @@ pub fn items(s: &App) -> Vec<Item> {
     let here = super::here(s);
     let mine = super::mine(s);
     let lists = Lists::new(&everyone, &favorites, &options, &mine);
+    let counts = Segment::ALL.map(|segment| match segment {
+        Segment::Groups => crate::shell::group_rooms(s).len(),
+        segment => lists.count(segment, &options),
+    });
     let query = state.search.text.as_str();
-    let build = Build { state, favorites: &favorites, mine, here: here.clone(), across: Across::of(s) };
+    let build = Build { state, favorites: &favorites, mine, here: here.clone(), across };
     let mut out = Vec::new();
 
     let searching = !query.trim().is_empty();
@@ -254,11 +390,14 @@ pub fn items(s: &App) -> Vec<Item> {
     }
 
     if now.prefs.worlds_view {
+        let query_lower = query.trim().to_lowercase();
         let online: Vec<&Person> = lists
             .online
             .iter()
             .copied()
-            .filter(|person| model::matches(person, query, favorites.all.contains(&person.id)))
+            .filter(|person| {
+                model::matches_lower(person, &query_lower, favorites.all.contains(&person.id))
+            })
             .collect();
         let names: HashMap<String, String> = online
             .iter()
@@ -299,23 +438,48 @@ pub fn items(s: &App) -> Vec<Item> {
             });
             people(&mut out, "worlds-private", hidden, build.across.people);
         }
-        return out;
+        super::group_rooms::add(s, &mut out, query, build.across.places);
+        return Built { version, items: Rc::new(out), counts };
     }
 
     let plain_segment = matches!(state.segment, Segment::Active | Segment::Offline);
     for section in lists.sections(state.segment, query, &favorites, &options) {
         build.section(&mut out, &section, plain_segment && !searching, top);
     }
-    out
+    if searching || matches!(state.segment, Segment::Online | Segment::Groups) {
+        super::group_rooms::add(s, &mut out, query, build.across.places);
+    }
+    Built { version, items: Rc::new(out), counts }
 }
 
-/// The segment counts for the filter chips.
-pub fn counts(s: &App) -> [usize; 5] {
-    let people = super::people(s);
-    let favorites = super::favorites(s);
-    let options = super::options(s);
-    let lists = Lists::new(&people, &favorites, &options, &super::mine(s));
-    Segment::ALL.map(|segment| lists.count(segment, &options))
+fn cached(s: &App) -> Built {
+    let across = Across::of(s);
+    let key = fingerprint_key(s, across);
+    PLACES_CACHE.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        if let Some((prev_key, built)) = guard.1.as_ref() {
+            if *prev_key == key {
+                return built.clone();
+            }
+        }
+        guard.0 = guard.0.wrapping_add(1);
+        let version = guard.0;
+        let built = build_all(s, across, version);
+        guard.1 = Some((key, built.clone()));
+        built
+    })
+}
+
+/// Everything the list shows plus segment counts and cache version in a single lookup.
+pub fn cached_view(s: &App) -> (Rc<Vec<Item>>, [usize; 6], u64) {
+    let built = cached(s);
+    (built.items, built.counts, built.version)
+}
+
+/// Everything the list shows, in order.
+#[cfg(test)]
+pub fn items(s: &App) -> Vec<Item> {
+    (*cached(s).items).clone()
 }
 
 #[cfg(test)]

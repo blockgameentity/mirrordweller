@@ -133,7 +133,7 @@ fn actions(s: &State, k: &Kit, it: &Row) -> El {
     let worn = super::current_avatar(s) == it.id;
     let id = it.id.clone();
     let wear = Button::new(i18n::t("ui.avatars.wear", "Wear"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .disabled(worn || s.features.avatars.busy.contains(&it.id))
         .on_press(move |s: &mut State| super::actions::wear(s, &id))
@@ -203,7 +203,7 @@ pub fn view(s: &State, k: &Kit, _: &mut Vec<El>) -> El {
 pub fn columns_button(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let title = i18n::display("table.label.columns");
     let trigger = Button::new(title)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(|s: &mut State| s.ui.toggle(COLUMN_BUTTON))
         .build(k)

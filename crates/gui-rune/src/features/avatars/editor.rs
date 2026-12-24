@@ -92,7 +92,7 @@ pub fn buttons(k: &Kit, saving: bool, blocked: bool, save: fn(&mut State)) -> El
     }
     line.child(
         Button::new(i18n::display("common.actions.cancel"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .disabled(saving)
             .on_press(close)
             .build(k)

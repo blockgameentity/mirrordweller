@@ -32,6 +32,7 @@ pub struct Stats {
 pub struct Row {
     pub id: String,
     pub name: String,
+    pub name_lower: String,
     pub username: String,
     pub number: i64,
     pub icon: String,
@@ -78,8 +79,7 @@ fn number(record: &Map<String, Value>) -> i64 {
 }
 
 fn languages(record: &Map<String, Value>, tags: &[String]) -> Vec<(String, String)> {
-    let value = Value::Object(record.clone());
-    let listed = crate::friends::language_rows(Some(&value));
+    let listed = crate::friends::language_rows_map(record);
     if !listed.is_empty() {
         return listed;
     }
@@ -113,6 +113,7 @@ impl Row {
         };
         Self {
             id: friend.id.clone(),
+            name_lower: friend.name.to_lowercase(),
             name: friend.name.clone(),
             username: string(record, "username"),
             number: number(record),
@@ -174,28 +175,106 @@ pub const SCOPES: [(&str, &str); 7] = [
     ("bio", "view.friend_list.search_filters.bio"),
 ];
 
-/// `matchesFriendListSearch`. No scope chosen searches all but the username.
-pub fn matches(row: &Row, query: &str, scopes: &[&str]) -> bool {
-    let query = query.trim();
-    if query.is_empty() {
-        return true;
+fn contains_ci(haystack: &str, needle_lower: &str) -> bool {
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        let h = haystack.as_bytes();
+        let n = needle_lower.as_bytes();
+        if n.is_empty() {
+            return true;
+        }
+        if n.len() > h.len() {
+            return false;
+        }
+        return h.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n));
     }
-    let on = |id: &str| if scopes.is_empty() { id != "username" } else { scopes.contains(&id) };
-    let lower = query.to_lowercase();
-    let cleaned: String = lower.split_whitespace().collect();
-    let has = |text: &str| text.to_lowercase().contains(&lower);
-    let name = || {
-        let condensed: String = row.name.split_whitespace().collect::<String>().to_lowercase();
-        condensed.contains(&cleaned)
-            || remove_confusables(&row.name).to_lowercase().contains(&cleaned)
-    };
-    (on("displayName") && name())
-        || (on("username") && has(&row.username))
-        || (on("rank") && row.trust.to_uppercase().contains(&query.to_uppercase()))
-        || (on("status") && has(&format!("{} {} {}", row.status_text, row.status, row.section())))
-        || (on("note") && has(&row.note))
-        || (on("memo") && has(&row.memo))
-        || (on("bio") && (has(&replace_bio_symbols(&row.bio)) || row.bio_links.iter().any(|l| has(l))))
+    haystack.to_lowercase().contains(needle_lower)
+}
+
+/// Precomputed query state so filtering thousands of friends does not re-lowercase
+/// the search query on every row.
+pub struct PreparedQuery {
+    empty: bool,
+    lower: String,
+    upper: String,
+    cleaned: String,
+    display_name: bool,
+    username: bool,
+    rank: bool,
+    status: bool,
+    note: bool,
+    memo: bool,
+    bio: bool,
+}
+
+impl PreparedQuery {
+    #[must_use]
+    pub fn new(query: &str, scopes: &[&str]) -> Self {
+        let query = query.trim();
+        if query.is_empty() {
+            return Self {
+                empty: true,
+                lower: String::new(),
+                upper: String::new(),
+                cleaned: String::new(),
+                display_name: false,
+                username: false,
+                rank: false,
+                status: false,
+                note: false,
+                memo: false,
+                bio: false,
+            };
+        }
+        let on = |id: &str| if scopes.is_empty() { id != "username" } else { scopes.contains(&id) };
+        let lower = query.to_lowercase();
+        let cleaned: String = lower.split_whitespace().collect();
+        let upper = query.to_uppercase();
+        Self {
+            empty: false,
+            lower,
+            upper,
+            cleaned,
+            display_name: on("displayName"),
+            username: on("username"),
+            rank: on("rank"),
+            status: on("status"),
+            note: on("note"),
+            memo: on("memo"),
+            bio: on("bio"),
+        }
+    }
+
+    #[must_use]
+    pub fn matches(&self, row: &Row) -> bool {
+        if self.empty {
+            return true;
+        }
+        let has = |text: &str| contains_ci(text, &self.lower);
+        let name = || {
+            let lowered = if !row.name_lower.is_empty() || row.name.is_empty() {
+                std::borrow::Cow::Borrowed(row.name_lower.as_str())
+            } else {
+                std::borrow::Cow::Owned(row.name.to_lowercase())
+            };
+            let condensed: String = lowered.split_whitespace().collect();
+            condensed.contains(&self.cleaned)
+                || remove_confusables(&row.name).to_lowercase().contains(&self.cleaned)
+        };
+        (self.display_name && name())
+            || (self.username && has(&row.username))
+            || (self.rank && row.trust.to_uppercase().contains(&self.upper))
+            || (self.status
+                && (has(&row.status_text)
+                    || has(&row.status)
+                    || has(row.section())
+                    || (self.lower.contains(' ')
+                        && has(&format!("{} {} {}", row.status_text, row.status, row.section())))))
+            || (self.note && has(&row.note))
+            || (self.memo && has(&row.memo))
+            || (self.bio
+                && ((!row.bio.is_empty() && has(&replace_bio_symbols(&row.bio)))
+                    || row.bio_links.iter().any(|l| has(l))))
+    }
 }
 
 /// The columns whose header sorts.
@@ -203,6 +282,14 @@ pub const SORTABLE: [&str; 11] = [
     "friendNumber", "rank", "status", "language", "joinCount", "timeTogether", "lastSeen",
     "mutualFriends", "lastActivity", "lastLogin", "dateJoined",
 ];
+
+fn row_name_lower(row: &Row) -> std::borrow::Cow<'_, str> {
+    if !row.name_lower.is_empty() || row.name.is_empty() {
+        std::borrow::Cow::Borrowed(row.name_lower.as_str())
+    } else {
+        std::borrow::Cow::Owned(row.name.to_lowercase())
+    }
+}
 
 pub fn compare(a: &Row, b: &Row, column: &str) -> Ordering {
     let by_column = match column {
@@ -219,5 +306,5 @@ pub fn compare(a: &Row, b: &Row, column: &str) -> Ordering {
         "dateJoined" => a.date_joined.cmp(&b.date_joined),
         _ => Ordering::Equal,
     };
-    by_column.then_with(|| (a.name.to_lowercase(), &a.id).cmp(&(b.name.to_lowercase(), &b.id)))
+    by_column.then_with(|| (row_name_lower(a), &a.id).cmp(&(row_name_lower(b), &b.id)))
 }

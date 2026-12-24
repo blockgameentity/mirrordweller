@@ -16,7 +16,6 @@ const DATABASE_CHECKPOINT_JOB: &str = "databaseCheckpoint";
 const DATABASE_CHECKPOINT_INTERVAL_SECONDS: u64 = 86_400;
 const DATABASE_WAL_TRUNCATE_JOB: &str = "databaseWalTruncate";
 const DATABASE_WAL_TRUNCATE_INTERVAL_SECONDS: u64 = 30 * DATABASE_CHECKPOINT_INTERVAL_SECONDS;
-const CANCELLABLE_SLEEP_CHUNK: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DatabaseCheckpointResult {
@@ -72,16 +71,17 @@ pub trait DatabaseMaintenancePort: Send + Sync {
 }
 
 pub async fn sleep_until_due_or_stopped(total: Duration, stop_token: &TaskStopToken) -> bool {
-    let mut remaining = total;
-    while !remaining.is_zero() {
-        if stop_token.is_stop_requested() {
-            return false;
-        }
-        let chunk = remaining.min(CANCELLABLE_SLEEP_CHUNK);
-        tokio::time::sleep(chunk).await;
-        remaining = remaining.saturating_sub(chunk);
+    if stop_token.is_stop_requested() {
+        return false;
     }
-    !stop_token.is_stop_requested()
+    if total.is_zero() {
+        return true;
+    }
+    tokio::select! {
+        biased;
+        () = stop_token.cancelled() => false,
+        () = tokio::time::sleep(total) => !stop_token.is_stop_requested(),
+    }
 }
 
 fn future_iso(seconds: u64) -> String {

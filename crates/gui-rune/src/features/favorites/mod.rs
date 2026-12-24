@@ -123,13 +123,13 @@ fn actions(s: &State, k: &rune_kit::Kit, kind: Kind) -> Vec<rune::El> {
 
     let mut actions = vec![
         Button::new(display("view.favorite.import"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .icon(&icons::DOWNLOAD)
             .on_press_tx(move |s: &mut State, tx| crate::features::tools::import_favorites(s, kind, tx))
             .build(k)
             .key("favorites-import"),
         Button::new(display("view.favorite.export"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .icon(&icons::UPLOAD)
             .on_press_tx(move |s: &mut State, tx| export::open(s, kind, tx))
             .build(k)
@@ -138,7 +138,7 @@ fn actions(s: &State, k: &rune_kit::Kit, kind: Kind) -> Vec<rune::El> {
     if kind == Kind::World {
         actions.push(
             Button::new(display("view.favorite.share_collection.action.open_manage"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .icon(&icons::SHARE2)
                 .on_press(share::manage)
                 .build(k)

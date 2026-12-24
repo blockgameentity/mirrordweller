@@ -188,7 +188,7 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             k,
             "ban-import-clear",
             &i18n::display("dialog.group_member_moderation.import_bans_clear_errors"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             |s, _| {
                 if let Some(import) = &mut s.features.groups.moderate.import {
                     import.errors.clear();

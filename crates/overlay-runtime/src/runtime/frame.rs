@@ -20,7 +20,7 @@ use super::text::{elapsed_duration_text, instance_duration_text, local_time_text
 use super::VrOverlayFrameInput;
 
 pub(super) trait VrOverlayFrameProducer: Send {
-    fn next_frame(&mut self, input: VrOverlayFrameInput) -> Result<RgbaFrame, String>;
+    fn next_frame(&mut self, input: VrOverlayFrameInput) -> Result<Option<RgbaFrame>, String>;
 }
 
 pub(super) type VrOverlayFrameProducerFactory =
@@ -33,16 +33,21 @@ thread_local! {
 
 pub(super) struct RuntimeWristFrameProducer {
     services: Arc<dyn VrOverlayRuntimeServices>,
+    last_rendered: Option<(crate::config::WristOverlayHand, WristSurfaceModel)>,
 }
 
 impl RuntimeWristFrameProducer {
     pub(super) fn new(services: Arc<dyn VrOverlayRuntimeServices>) -> Self {
-        Self { services }
+        Self {
+            services,
+            last_rendered: None,
+        }
     }
 }
 
 impl VrOverlayFrameProducer for RuntimeWristFrameProducer {
-    fn next_frame(&mut self, input: VrOverlayFrameInput) -> Result<RgbaFrame, String> {
+    fn next_frame(&mut self, input: VrOverlayFrameInput) -> Result<Option<RgbaFrame>, String> {
+        let hand = input.config.hand;
         let frame_input = if input.test_mode {
             test_wrist_frame_input(
                 input.config,
@@ -59,7 +64,16 @@ impl VrOverlayFrameProducer for RuntimeWristFrameProducer {
             )
         };
         let model = build_wrist_surface_model(frame_input);
-        render_slint_wrist_frame(&model)
+        if self
+            .last_rendered
+            .as_ref()
+            .is_some_and(|(last_hand, last_model)| *last_hand == hand && *last_model == model)
+        {
+            return Ok(None);
+        }
+        let frame = render_slint_wrist_frame(&model)?;
+        self.last_rendered = Some((hand, model));
+        Ok(Some(frame))
     }
 }
 
@@ -97,8 +111,11 @@ pub(super) fn clear_slint_hmd_renderer() {
 pub(super) struct StaticWristFrameProducer;
 
 impl VrOverlayFrameProducer for StaticWristFrameProducer {
-    fn next_frame(&mut self, _input: VrOverlayFrameInput) -> Result<RgbaFrame, String> {
-        Ok(RgbaFrame::new(OverlaySize::new(16, 8), vec![0; 16 * 8 * 4]))
+    fn next_frame(&mut self, _input: VrOverlayFrameInput) -> Result<Option<RgbaFrame>, String> {
+        Ok(Some(RgbaFrame::new(
+            OverlaySize::new(16, 8),
+            vec![0; 16 * 8 * 4],
+        )))
     }
 }
 

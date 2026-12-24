@@ -139,7 +139,6 @@ pub fn header(
     open: bool,
     toggle: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
-    let chevron = if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
     row()
         .key(key.to_owned())
         .role("button")
@@ -152,7 +151,7 @@ pub fn header(
         .radius(6.0)
         .hover_fill(k.c.hover)
         .on_press_tx(toggle)
-        .child(icon(chevron, 14.0).color(k.c.icon_faint))
+        .child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint))
         .child(text(format!("{title} · {count}")).font(k.ty.small_medium).color(k.c.text_muted))
 }
 

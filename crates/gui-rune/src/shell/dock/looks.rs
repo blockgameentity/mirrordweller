@@ -10,7 +10,7 @@ use crate::features::now::decorations;
 use crate::shell::config;
 use crate::shell::slice;
 use crate::state::State;
-use crate::store::Friend;
+use crate::store::{Friend, Presence};
 use crate::ui;
 
 /// Whether frames and nameplates are switched on; both are unless turned off.
@@ -67,21 +67,19 @@ pub(super) fn fetch(s: &mut State, id: String) {
 pub fn avatar(s: &State, k: &Kit, friend: &Friend, size: f32) -> El {
     let base = ui::avatar(s, k, friend, size);
     let frame = shown(s).0.then(|| decorations::frame(s, friend, size)).flatten();
+    framed(k, friend, size, base, frame)
+}
+
+/// `base` in its frame, with the status dot again so the frame does not cover it.
+fn framed(k: &Kit, friend: &Friend, size: f32, base: El, frame: Option<El>) -> El {
     let Some(frame) = frame else { return base };
-    let dot = (size * 0.3).clamp(8.0, 14.0);
-    // The dot again, so the frame does not cover it.
-    el().size(size, size).child(base).child(frame).child(
-        el().pin(None, None, Some(-1.0), Some(-1.0))
-            .size(dot, dot)
-            .radius(dot / 2.0)
-            .fill(ui::status_color(if friend.leaving { "offline" } else { &friend.status }))
-            .border(2.0, k.c.page),
-    )
+    let framed = el().size(size, size).child(base).child(frame);
+    framed.children((!matches!(friend.presence, Presence::Offline)).then(|| ui::status_dot(k, friend, size)))
 }
 
 /// The theme behind a row; it goes first among the row's children.
-pub fn nameplate(s: &State, friend: &Friend, radius: f32) -> Option<El> {
-    shown(s).1.then(|| decorations::plate(s, friend, false, radius)).flatten()
+pub fn nameplate(s: &State, k: &Kit, friend: &Friend, radius: f32) -> Option<El> {
+    shown(s).1.then(|| decorations::plate_on(s, friend, false, radius, k.c.bg_deep)).flatten()
 }
 
 /// What the person the card is about wears; they need not be a friend.
@@ -98,10 +96,7 @@ pub(super) fn want_worn(s: &mut State, user: &Value) {
 pub(super) fn card_avatar(s: &State, k: &Kit, friend: &Friend, size: f32) -> El {
     let base = ui::avatar(s, k, friend, size);
     let on = slice::read(s, |sh| config::flag(sh, "showHoverCardAvatarFrame", true));
-    match on.then(|| decorations::frame(s, friend, size)).flatten() {
-        Some(frame) => el().size(size, size).child(base).child(frame),
-        None => base,
-    }
+    framed(k, friend, size, base, on.then(|| decorations::frame(s, friend, size)).flatten())
 }
 
 /// The theme behind the card's name, off unless asked for.

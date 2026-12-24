@@ -18,7 +18,7 @@ pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>, route: Route) -> Vec<El
     if super::shown(s).is_some() {
         out.push(
             Button::new(i18n::display("dashboard.actions.start_editing"))
-                .variant(ButtonVariant::GhostMuted)
+                .variant(ButtonVariant::Neutral)
                 .icon(&icons::PENCIL)
                 .on_press(storage::edit)
                 .build(k)
@@ -152,7 +152,7 @@ fn edit_bar(s: &State, k: &Kit, draft: &storage::Draft) -> El {
         .build(k)
         .key("dashboard-delete");
     let cancel = Button::new(i18n::display("common.actions.cancel"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .on_press_tx(storage::cancel)
         .build(k)
         .key("dashboard-cancel");

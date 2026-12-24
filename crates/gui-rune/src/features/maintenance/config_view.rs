@@ -103,7 +103,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 k,
                 "config-refresh",
                 &label("refresh"),
-                ButtonVariant::Ghost,
+                ButtonVariant::Neutral,
                 |s, _tx| config::refresh_size(s),
             ),
             button(
@@ -166,7 +166,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             k,
             "config-cancel",
             &label("cancel"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             |s, _tx| super::close(s),
         ),
     ];
@@ -210,7 +210,7 @@ fn moved(s: &State, k: &Kit, layer: &mut Vec<El>) {
         width: 460.0,
         body: Vec::new(),
         footer: vec![
-            button(k, "move-cancel", &label("cancel"), ButtonVariant::Ghost, |s, _tx| {
+            button(k, "move-cancel", &label("cancel"), ButtonVariant::Neutral, |s, _tx| {
                 s.features.maintenance.config.moving = None;
             }),
             button(k, "move-keep", &label("keep_old_cache"), ButtonVariant::Outline, |s, _tx| {

@@ -67,17 +67,24 @@ fn latest_output_log_candidate(log_dir: &Path) -> Option<LogFileCandidate> {
 
 fn scan_log_file_location_snapshot(path: &Path, file_name: &str) -> Option<LogLocationSnapshot> {
     let file = File::open(path).ok()?;
-    let reader = BufReader::with_capacity(65536, file);
+    let mut reader = BufReader::with_capacity(65536, file);
     let mut recent_world_name = String::new();
     let mut current_location: Option<LogLocationSnapshot> = None;
+    let max_future_date = Local::now().naive_local() + chrono::Duration::minutes(61);
+    let mut line = String::new();
 
-    for line in reader.lines().map_while(Result::ok) {
+    loop {
+        line.clear();
+        match reader.read_line(&mut line) {
+            Ok(0) => break,
+            Ok(_) => {}
+            Err(_) => break,
+        }
         let trimmed = line.trim_end();
         let Some((line_date, content)) = parse_log_line_header(trimmed) else {
             continue;
         };
-        let now_local = Local::now().naive_local();
-        if line_date > now_local + chrono::Duration::minutes(61) {
+        if line_date > max_future_date {
             continue;
         }
 

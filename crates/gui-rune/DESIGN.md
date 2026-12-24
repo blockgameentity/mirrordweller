@@ -24,8 +24,8 @@ the middle, friends or the open detail on the right. Refine it; do not replace i
 
 - Quiet neutral surfaces. Colour means something: the four status colours, a
   trust rank, danger, and the accent on the one thing to do next.
-- One `Contrast`/`Submit` button per view at most. Others are `Neutral` or
-  `Ghost`; destructive ones are `Danger` and ask through `s.ui.confirm`.
+- One `Contrast`/`Submit` button per view at most. Others are `Neutral`,
+  never `Ghost`: words without a frame do not look like a button. Destructive ones are `Danger` and ask through `s.ui.confirm`.
 - Only `k.c.*` colours, `k.ty.*` type and `ui::status_color`. No literals.
 - Rows, not cards, for anything people scan. Cards only for pictures (worlds,
   avatars, prints).
@@ -44,11 +44,19 @@ the middle, friends or the open detail on the right. Refine it; do not replace i
   takes the page.
 - No page stacks thin header rows: from 900 points the title, tabs and buttons share
   one line, and a page's switches, chips and search another. Now also gets a column of
-  latest activity from 1080, and draws places and people larger when they all fit.
+  latest activity from 1080, lists the open instances of your groups, and draws places and people larger when they all fit.
 - A fact in a detail is one line, label beside value.
-- An action that belongs to a text (Show more, Translate, a person's name) is
-  `ui::text_button`, which lines up with the text; several share a line in
-  `ui::text_actions`. A framed or ghost button there looks indented.
+- An action that belongs to a text (Copy ID, Translate) is `ui::text_button`, a small
+  framed button; several share a line in `ui::text_actions`. A name that opens someone
+  or something is `ui::text_link`: plain words with a small arrow.
+- Everything is shown. There is no "Show all" or "Show more": a long list goes on by
+  itself as its end comes on screen (`ui::more`), with a retry only after a failure.
+- `ui::lines` keeps outlines, faint text and hover fills strong enough to see, whatever
+  the theme says. Fix a weak line there, not in a page.
+- Motion comes from `ui::motion` (all of it obeys "reduced motion"): pages and tabs
+  `rise`, a detail `slide_in`s, the mark of the open tab glides (`underline`,
+  `chosen`), arrows turn (`chevron`), buttons give under a press. Only what the user
+  does is animated; live updates are not, so that idle stays free.
 - Text people wrote goes through `ui::tidy`, names through `ui::one_line`: both are
   often padded with spaces for VRChat's own font.
 - A row does not repeat its heading, and a number is said once.

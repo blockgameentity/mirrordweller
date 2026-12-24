@@ -85,7 +85,7 @@ pub(super) fn custom_css(s: &State, k: &Kit) -> El {
             k,
             "css-off",
             &display("view.community_themes.action.disable_override"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             |s, _tx| community::disable_override(s),
         ));
     }
@@ -120,7 +120,7 @@ pub(super) fn developer(s: &State, k: &Kit) -> El {
         .gap(8.0)
         .items_center()
         .child(heading(k, &display("view.community_themes.developer.header")).grow(1.0));
-    head = head.child(button(k, "dev-toggle", &toggle, ButtonVariant::Ghost, |s, _tx| {
+    head = head.child(button(k, "dev-toggle", &toggle, ButtonVariant::Neutral, |s, _tx| {
         s.features.themes.folder_open = !s.features.themes.folder_open;
     }));
     let block = col().key("themes-dev").w_full().gap(8.0).child(head);
@@ -140,7 +140,7 @@ pub(super) fn developer(s: &State, k: &Kit) -> El {
         local::pick,
     )];
     if !slice.folder.is_empty() {
-        actions.push(button(k, "dev-reload", &display("view.community_themes.developer.reload"), ButtonVariant::Ghost, |s, _tx| {
+        actions.push(button(k, "dev-reload", &display("view.community_themes.developer.reload"), ButtonVariant::Neutral, |s, _tx| {
             if !s.features.themes.folder_busy {
                 local::read_folder(s, false);
             }
@@ -150,10 +150,10 @@ pub(super) fn developer(s: &State, k: &Kit) -> El {
         } else {
             "view.community_themes.developer.start_watch"
         });
-        actions.push(button(k, "dev-watch", &watch, ButtonVariant::Ghost, |s, _tx| local::toggle_watch(s)));
+        actions.push(button(k, "dev-watch", &watch, ButtonVariant::Neutral, |s, _tx| local::toggle_watch(s)));
     }
     if slice.preview.is_some() {
-        actions.push(button(k, "dev-stop", &display("view.community_themes.developer.stop_preview"), ButtonVariant::Ghost, |s, _tx| {
+        actions.push(button(k, "dev-stop", &display("view.community_themes.developer.stop_preview"), ButtonVariant::Neutral, |s, _tx| {
             local::stop(s);
         }));
     }

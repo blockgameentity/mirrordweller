@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::{BufRead, BufReader, ErrorKind};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -110,8 +110,53 @@ struct LogFileCandidate {
 }
 
 struct LogFileState {
+    canonical_path: PathBuf,
     size: u64,
     modified_at: Option<String>,
+}
+
+struct CachedLogDocument {
+    path: PathBuf,
+    size: u64,
+    modified_at: Option<String>,
+    doc: std::sync::Arc<ParsedLogDocument>,
+}
+
+fn parsed_log_cache() -> &'static std::sync::Mutex<Vec<CachedLogDocument>> {
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<Vec<CachedLogDocument>>> =
+        std::sync::OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(Vec::new()))
+}
+
+fn read_cached_log_document(
+    file_state: &LogFileState,
+    file_name: &str,
+) -> Result<std::sync::Arc<ParsedLogDocument>, Error> {
+    if let Ok(cache) = parsed_log_cache().lock() {
+        if let Some(hit) = cache.iter().find(|entry| {
+            entry.path == file_state.canonical_path
+                && entry.size == file_state.size
+                && entry.modified_at == file_state.modified_at
+        }) {
+            return Ok(std::sync::Arc::clone(&hit.doc));
+        }
+    }
+    let bytes = fs::read(&file_state.canonical_path)?;
+    let content = String::from_utf8_lossy(&bytes);
+    let doc = std::sync::Arc::new(parse_log_document(file_name, &content));
+    if let Ok(mut cache) = parsed_log_cache().lock() {
+        cache.retain(|entry| entry.path != file_state.canonical_path);
+        if cache.len() >= 2 {
+            cache.remove(0);
+        }
+        cache.push(CachedLogDocument {
+            path: file_state.canonical_path.clone(),
+            size: file_state.size,
+            modified_at: file_state.modified_at.clone(),
+            doc: std::sync::Arc::clone(&doc),
+        });
+    }
+    Ok(doc)
 }
 
 pub fn files_list() -> Result<Vec<VrchatLogFileOutput>, Error> {
@@ -135,10 +180,7 @@ fn read_log_entries(
 ) -> Result<VrchatLogEntriesReadOutput, Error> {
     let file_name = validate_log_file_name(&input.file_name)?.to_string();
     let file_state = log_file_state(base_dir, &file_name)?;
-    let ParsedLogDocument {
-        entries,
-        total_lines,
-    } = read_log_document(base_dir, &file_name)?;
+    let doc = read_cached_log_document(&file_state, &file_name)?;
     let filter = LogEntryFilter::from_parts(
         LogQuery {
             text: input.query,
@@ -149,7 +191,7 @@ fn read_log_entries(
         input.categories,
     )
     .map_err(|message| Error::Custom(format!("Invalid search pattern: {message}")))?;
-    let (filtered_entries, level_counts) = filter_entries(entries, &filter);
+    let (filtered_entries, level_counts) = filter_entries_ref(&doc.entries, &filter);
     let output_offset = input.offset.unwrap_or(0);
     let offset = output_offset as usize;
     let limit = normalize_limit(input.limit);
@@ -158,6 +200,7 @@ fn read_log_entries(
         .into_iter()
         .skip(offset)
         .take(limit)
+        .cloned()
         .map(VrchatLogEntryOutput::from)
         .collect::<Vec<_>>();
     let next_offset = offset + page.len();
@@ -170,8 +213,8 @@ fn read_log_entries(
         offset: output_offset,
         next_offset: (next_offset < total_entries).then_some(output_next_offset),
         total_entries: u32::try_from(total_entries).unwrap_or(u32::MAX),
-        total_lines: u32::try_from(total_lines).unwrap_or(u32::MAX),
-        last_line_number: u32::try_from(total_lines).unwrap_or(u32::MAX),
+        total_lines: u32::try_from(doc.total_lines).unwrap_or(u32::MAX),
+        last_line_number: u32::try_from(doc.total_lines).unwrap_or(u32::MAX),
         file_size: file_state.size,
         file_modified_at: file_state.modified_at,
         reset_required: false,
@@ -209,8 +252,8 @@ fn read_log_tail(
         });
     }
 
-    let total_lines = count_log_lines(base_dir, &file_name)?;
-    let output_total_lines = u32::try_from(total_lines).unwrap_or(u32::MAX);
+    let doc = read_cached_log_document(&file_state, &file_name)?;
+    let output_total_lines = u32::try_from(doc.total_lines).unwrap_or(u32::MAX);
     if output_total_lines <= after_line_number {
         return Ok(VrchatLogEntriesReadOutput {
             file_name,
@@ -227,10 +270,6 @@ fn read_log_tail(
         });
     }
 
-    let ParsedLogDocument {
-        entries,
-        total_lines: _,
-    } = read_log_document(base_dir, &file_name)?;
     let filter = LogEntryFilter::from_parts(
         LogQuery {
             text: input.query,
@@ -241,10 +280,17 @@ fn read_log_tail(
         input.categories,
     )
     .map_err(|message| Error::Custom(format!("Invalid search pattern: {message}")))?;
-    let (mut filtered_entries, level_counts) = filter_entries(entries, &filter);
-    filtered_entries.retain(|entry| entry.end_line_number > after_line_number);
-    let total_entries = filtered_entries.len();
-    let tail_entries = filtered_entries.into_iter().take(limit).collect::<Vec<_>>();
+    let (filtered_entries, level_counts) = filter_entries_ref(&doc.entries, &filter);
+    let mut total_entries = 0usize;
+    let mut tail_entries: Vec<&LogEntry> = Vec::with_capacity(limit.min(filtered_entries.len()));
+    for entry in filtered_entries {
+        if entry.end_line_number > after_line_number {
+            total_entries += 1;
+            if tail_entries.len() < limit {
+                tail_entries.push(entry);
+            }
+        }
+    }
     let last_line_number = if tail_entries.len() >= limit {
         tail_entries
             .last()
@@ -255,6 +301,7 @@ fn read_log_tail(
     };
     let tail_entries = tail_entries
         .into_iter()
+        .cloned()
         .map(VrchatLogEntryOutput::from)
         .collect::<Vec<_>>();
 
@@ -273,20 +320,23 @@ fn read_log_tail(
     })
 }
 
-fn filter_entries(
-    mut entries: Vec<LogEntry>,
+fn filter_entries_ref<'a>(
+    entries: &'a [LogEntry],
     filter: &LogEntryFilter,
-) -> (Vec<LogEntry>, Vec<VrchatLogLevelCountOutput>) {
+) -> (Vec<&'a LogEntry>, Vec<VrchatLogLevelCountOutput>) {
     let mut counts = [0u32; LOG_LEVELS.len()];
-    entries.retain(|entry| {
+    let mut matched = Vec::new();
+    for entry in entries {
         if !filter.matches_ignoring_level(entry) {
-            return false;
+            continue;
         }
         if let Some(index) = LOG_LEVELS.iter().position(|level| *level == entry.level) {
             counts[index] = counts[index].saturating_add(1);
         }
-        filter.matches_level(entry)
-    });
+        if filter.matches_level(entry) {
+            matched.push(entry);
+        }
+    }
 
     let level_counts = LOG_LEVELS
         .iter()
@@ -296,7 +346,7 @@ fn filter_entries(
             count,
         })
         .collect();
-    (entries, level_counts)
+    (matched, level_counts)
 }
 
 fn normalize_limit(limit: Option<u32>) -> usize {
@@ -386,36 +436,14 @@ fn system_time_to_iso(time: SystemTime) -> String {
     timestamp.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
-fn read_log_document(base_dir: &Path, file_name: &str) -> Result<ParsedLogDocument, Error> {
-    let path = resolve_log_file_path(base_dir, file_name)?;
-    let bytes = fs::read(path)?;
-    let content = String::from_utf8_lossy(&bytes);
-    Ok(parse_log_document(file_name, &content))
-}
-
 fn log_file_state(base_dir: &Path, file_name: &str) -> Result<LogFileState, Error> {
     let path = resolve_log_file_path(base_dir, file_name)?;
-    let metadata = fs::metadata(path)?;
+    let metadata = fs::metadata(&path)?;
     Ok(LogFileState {
+        canonical_path: path,
         size: metadata.len(),
         modified_at: metadata.modified().ok().map(system_time_to_iso),
     })
-}
-
-fn count_log_lines(base_dir: &Path, file_name: &str) -> Result<usize, Error> {
-    let path = resolve_log_file_path(base_dir, file_name)?;
-    let file = fs::File::open(path)?;
-    let mut reader = BufReader::new(file);
-    let mut buffer = Vec::new();
-    let mut count = 0;
-    loop {
-        buffer.clear();
-        if reader.read_until(b'\n', &mut buffer)? == 0 {
-            break;
-        }
-        count += 1;
-    }
-    Ok(count)
 }
 
 fn resolve_log_file_path(base_dir: &Path, file_name: &str) -> Result<PathBuf, Error> {

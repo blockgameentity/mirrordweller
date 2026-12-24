@@ -132,7 +132,7 @@ fn dates(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     };
     let trigger = Button::new(label)
         .icon(&icons::CALENDAR)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(|s: &mut State| {
             let search = &mut s.features.media.search;
@@ -165,7 +165,7 @@ fn dates(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 .child(spacer())
                 .child(
                     Button::new(display("common.actions.clear"))
-                        .variant(ButtonVariant::Ghost)
+                        .variant(ButtonVariant::Neutral)
                         .control_size(ControlSize::Small)
                         .on_press(|s: &mut State| {
                             s.features.media.search.date_from = Default::default();
@@ -280,7 +280,7 @@ fn chips(s: &State, k: &Kit) -> Option<El> {
     }
     Some(line.child(spacer()).child(
         Button::new(display("common.actions.clear"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .control_size(ControlSize::Small)
             .on_press(clear)
             .build(k)

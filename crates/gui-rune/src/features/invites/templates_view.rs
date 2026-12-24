@@ -156,7 +156,7 @@ fn editor(
         buttons
             .child(
                 Button::new(i18n::display("common.actions.cancel"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .disabled(list.saving)
                     .on_press(move |s: &mut State| {
                         if let Some(list) = templates::list_mut(s, owner) {
@@ -225,7 +225,7 @@ fn translation(
     let owned = source.to_owned();
     picker = picker.child(
         Button::new(i18n::display("dialog.invite_message.translate.translate"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .disabled(state.busy || source.is_empty())
             .on_press(move |s: &mut State| translate::run(s, generation, owned.clone(), false))
             .build(k)
@@ -283,7 +283,7 @@ fn translation(
         actions
             .child(
                 Button::new(i18n::display("common.actions.cancel"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(move |s: &mut State| {
                         if let Some(state) = templates::translation_of(s, generation) {
                             state.result = None;

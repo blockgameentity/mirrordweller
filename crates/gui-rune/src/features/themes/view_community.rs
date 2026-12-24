@@ -27,7 +27,7 @@ pub fn block(s: &State, k: &Kit) -> El {
     let tabs = segmented(k, "community-tab", &display("view.themes.source.community"), &labels, Some(selected), |s, at, _tx| {
         s.features.themes.tab = if at == 1 { Tab::Installed } else { Tab::Browse };
     });
-    let contribute = button(k, "contribute", &display("view.community_themes.action.contribute"), ButtonVariant::Ghost, |s, tx| {
+    let contribute = button(k, "contribute", &display("view.community_themes.action.contribute"), ButtonVariant::Neutral, |s, tx| {
         if let Err(error) = tx.open_url(REPOSITORY) {
             s.ui.toasts.error(error.to_string());
         }
@@ -219,7 +219,7 @@ fn installed(s: &State, k: &Kit) -> El {
             }));
         }
         actions.push(if active {
-            button(k, &format!("off:{id}"), &display("view.community_themes.action.disable_theme"), ButtonVariant::Ghost, |s, _tx| {
+            button(k, &format!("off:{id}"), &display("view.community_themes.action.disable_theme"), ButtonVariant::Neutral, |s, _tx| {
                 community::disable(s);
             })
         } else {

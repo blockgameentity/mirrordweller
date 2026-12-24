@@ -1,6 +1,9 @@
 use vrcx_0_application_core::RuntimeOperationStatus;
 
-use crate::ancillary_snapshot::{ancillary_runtime_snapshot, AncillaryRuntimeSnapshot};
+use crate::ancillary_snapshot::{
+    ancillary_runtime_snapshot, shell_chrome_ancillary_snapshot, AncillaryRuntimeSnapshot,
+    ShellChromeAncillarySnapshot,
+};
 use vrcx_0_application_core::{GuiRuntimeMode, RuntimeEventSink};
 use vrcx_0_application_realtime::RealtimeTransportStartResult;
 use vrcx_0_composition::{BackendRuntimeCombinedSnapshot, BackendRuntimeStatusSnapshot, Result};
@@ -202,5 +205,9 @@ impl DesktopRuntimeHostState {
 
     pub async fn ancillary_runtime_snapshot(&self) -> AncillaryRuntimeSnapshot {
         ancillary_runtime_snapshot(self).await
+    }
+
+    pub fn shell_chrome_ancillary_snapshot(&self) -> ShellChromeAncillarySnapshot {
+        shell_chrome_ancillary_snapshot(self)
     }
 }

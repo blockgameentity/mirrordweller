@@ -171,22 +171,36 @@ impl RuntimeEventBus {
 
     pub fn emit<T: RuntimeEventPayload>(&self, payload: T) {
         let event = T::EVENT_NAME;
+        #[cfg(not(any(test, feature = "test-utils")))]
+        let sink = {
+            let Some(sink) = self.sink.lock().unwrap().clone() else {
+                return;
+            };
+            sink
+        };
         match serde_json::to_value(&payload) {
-            Ok(value) => self.emit_value(event, value),
+            Ok(value) => {
+                #[cfg(not(any(test, feature = "test-utils")))]
+                {
+                    sink.emit(event, value);
+                }
+                #[cfg(any(test, feature = "test-utils"))]
+                {
+                    self.emit_value(event, value);
+                }
+            }
             Err(error) => {
                 tracing::warn!(event, error = %error, "failed to serialize runtime event payload");
             }
         }
     }
 
+    #[cfg(any(test, feature = "test-utils"))]
     fn emit_value(&self, event: &str, payload: Value) {
-        #[cfg(any(test, feature = "test-utils"))]
-        {
-            self.events.lock().unwrap().push(RuntimeEventForTest {
-                name: event.to_string(),
-                payload: payload.clone().into(),
-            });
-        }
+        self.events.lock().unwrap().push(RuntimeEventForTest {
+            name: event.to_string(),
+            payload: payload.clone().into(),
+        });
 
         let sink = self.sink.lock().unwrap().clone();
         if let Some(sink) = sink {

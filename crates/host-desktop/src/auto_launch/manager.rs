@@ -1,3 +1,7 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use tokio::sync::Notify;
+
 use super::{
     launch_entry, normalize_app_launcher_entries, now_timestamp, refresh_runs, scope_matches,
     stop_close_by_vrcx_session, stop_tracked_run, AppLauncherEntry, AppLauncherRun,
@@ -6,12 +10,16 @@ use super::{
 
 pub struct AutoAppLaunchManager {
     inner: Arc<Mutex<Inner>>,
+    change_notify: Arc<Notify>,
+    change_seq: Arc<AtomicU64>,
 }
 
 impl Clone for AutoAppLaunchManager {
     fn clone(&self) -> Self {
         Self {
             inner: Arc::clone(&self.inner),
+            change_notify: Arc::clone(&self.change_notify),
+            change_seq: Arc::clone(&self.change_seq),
         }
     }
 }
@@ -36,7 +44,41 @@ impl AutoAppLaunchManager {
                 generation: 0,
                 next_id: 0,
             })),
+            change_notify: Arc::new(Notify::new()),
+            change_seq: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    fn notify_changed(&self) {
+        self.change_seq.fetch_add(1, Ordering::AcqRel);
+        self.change_notify.notify_waiters();
+    }
+
+    pub fn change_sequence(&self) -> u64 {
+        self.change_seq.load(Ordering::Acquire)
+    }
+
+    pub fn change_notify(&self) -> Arc<Notify> {
+        Arc::clone(&self.change_notify)
+    }
+
+    pub fn has_active_runs(&self) -> bool {
+        let inner = self.inner.lock().unwrap();
+        let session_active = inner.active_session.as_ref().is_some_and(|session| {
+            session.runs.iter().any(|run| {
+                matches!(
+                    run.status,
+                    AppLauncherRunStatus::Waiting | AppLauncherRunStatus::Running
+                )
+            })
+        });
+        session_active
+            || inner.test_runs.iter().any(|run| {
+                matches!(
+                    run.status,
+                    AppLauncherRunStatus::Waiting | AppLauncherRunStatus::Running
+                )
+            })
     }
 
     pub fn snapshot(&self) -> AppLauncherSnapshot {
@@ -59,6 +101,7 @@ impl AutoAppLaunchManager {
             refresh_runs(&mut inner);
             inner.snapshot()
         };
+        self.notify_changed();
         spawn_delayed_launches(delayed);
         snapshot
     }
@@ -73,6 +116,7 @@ impl AutoAppLaunchManager {
             refresh_runs(&mut inner);
             inner.snapshot()
         };
+        self.notify_changed();
         spawn_delayed_launches(delayed);
         snapshot
     }
@@ -97,6 +141,7 @@ impl AutoAppLaunchManager {
             refresh_runs(&mut inner);
             inner.snapshot()
         };
+        self.notify_changed();
         spawn_delayed_launches(delayed);
         Ok(snapshot)
     }
@@ -116,6 +161,8 @@ impl AutoAppLaunchManager {
                     started_at,
                     runs: Vec::new(),
                 });
+                drop(inner);
+                self.notify_changed();
                 return;
             }
 
@@ -147,14 +194,18 @@ impl AutoAppLaunchManager {
             }
         }
 
+        self.notify_changed();
         spawn_delayed_launches(delayed);
     }
 
     pub fn on_game_stopped(&self) {
-        let mut inner = self.inner.lock().unwrap();
-        inner.generation = inner.generation.saturating_add(1);
-        stop_close_by_vrcx_session(&mut inner);
-        inner.active_session = None;
+        {
+            let mut inner = self.inner.lock().unwrap();
+            inner.generation = inner.generation.saturating_add(1);
+            stop_close_by_vrcx_session(&mut inner);
+            inner.active_session = None;
+        }
+        self.notify_changed();
     }
 
     pub fn on_steamvr_changed(&self, is_steamvr_running: bool) {
@@ -175,50 +226,62 @@ impl AutoAppLaunchManager {
             reconcile_active_session_entries(&mut inner, self, &mut delayed);
             refresh_runs(&mut inner);
         }
+        self.notify_changed();
         spawn_delayed_launches(delayed);
     }
 
     pub fn test_entry(&self, entry_id: &str) -> Result<AppLauncherSnapshot, String> {
-        let mut inner = self.inner.lock().unwrap();
-        let Some(entry) = inner
-            .entries
-            .iter()
-            .find(|entry| entry.id == entry_id)
-            .cloned()
-        else {
-            return Err(format!("VRChat Startup Apps entry not found: {entry_id}"));
-        };
+        let snapshot = {
+            let mut inner = self.inner.lock().unwrap();
+            let Some(entry) = inner
+                .entries
+                .iter()
+                .find(|entry| entry.id == entry_id)
+                .cloned()
+            else {
+                return Err(format!("VRChat Startup Apps entry not found: {entry_id}"));
+            };
 
-        let run_id = inner.next_prefixed_id("test");
-        let mut run = new_run(&run_id, &entry, true);
-        launch_entry(&mut run, &entry);
-        inner.test_runs.push(run);
-        refresh_runs(&mut inner);
-        Ok(inner.snapshot())
+            let run_id = inner.next_prefixed_id("test");
+            let mut run = new_run(&run_id, &entry, true);
+            launch_entry(&mut run, &entry);
+            inner.test_runs.push(run);
+            refresh_runs(&mut inner);
+            inner.snapshot()
+        };
+        self.notify_changed();
+        Ok(snapshot)
     }
 
     pub fn stop_test_run(&self, run_id: &str) -> Result<AppLauncherSnapshot, String> {
-        let mut inner = self.inner.lock().unwrap();
-        let Some(run) = inner.test_runs.iter_mut().find(|run| run.id == run_id) else {
-            return Err(format!("VRChat Startup Apps test run not found: {run_id}"));
+        let snapshot = {
+            let mut inner = self.inner.lock().unwrap();
+            let Some(run) = inner.test_runs.iter_mut().find(|run| run.id == run_id) else {
+                return Err(format!("VRChat Startup Apps test run not found: {run_id}"));
+            };
+            stop_tracked_run(run);
+            refresh_runs(&mut inner);
+            inner.snapshot()
         };
-        stop_tracked_run(run);
-        refresh_runs(&mut inner);
-        Ok(inner.snapshot())
+        self.notify_changed();
+        Ok(snapshot)
     }
 
     #[cfg(test)]
     pub(super) fn set_active_run_tracking_for_test(&self, entry_id: &str, pid: u32) {
-        let mut inner = self.inner.lock().unwrap();
-        let run = inner
-            .active_session
-            .as_mut()
-            .and_then(|session| session.runs.iter_mut().find(|run| run.entry_id == entry_id))
-            .unwrap();
-        run.status = AppLauncherRunStatus::Running;
-        run.root_pid = Some(pid);
-        run.tracked_pids = vec![pid];
-        run.finished_at = None;
+        {
+            let mut inner = self.inner.lock().unwrap();
+            let run = inner
+                .active_session
+                .as_mut()
+                .and_then(|session| session.runs.iter_mut().find(|run| run.entry_id == entry_id))
+                .unwrap();
+            run.status = AppLauncherRunStatus::Running;
+            run.root_pid = Some(pid);
+            run.tracked_pids = vec![pid];
+            run.finished_at = None;
+        }
+        self.notify_changed();
     }
 
     fn launch_delayed_session_entry(
@@ -228,20 +291,23 @@ impl AutoAppLaunchManager {
         entry: AppLauncherEntry,
         generation: u64,
     ) {
-        let mut inner = self.inner.lock().unwrap();
-        if inner.generation != generation {
-            return;
+        {
+            let mut inner = self.inner.lock().unwrap();
+            if inner.generation != generation {
+                return;
+            }
+            let Some(session) = inner.active_session.as_ref() else {
+                return;
+            };
+            if session.id != session_id {
+                return;
+            }
+            let Some(run) = find_session_run_mut(&mut inner, run_id) else {
+                return;
+            };
+            launch_entry(run, &entry);
         }
-        let Some(session) = inner.active_session.as_ref() else {
-            return;
-        };
-        if session.id != session_id {
-            return;
-        }
-        let Some(run) = find_session_run_mut(&mut inner, run_id) else {
-            return;
-        };
-        launch_entry(run, &entry);
+        self.notify_changed();
     }
 }
 

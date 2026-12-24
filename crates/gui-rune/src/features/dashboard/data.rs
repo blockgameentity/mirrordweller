@@ -329,16 +329,25 @@ pub fn tick(s: &mut State) {
         return;
     }
     s.features.dashboard.ticking = true;
-    s.backend.call(
+    s.backend.call_if(
         "dashboard__tick",
-        |_host| async {
-            tokio::time::sleep(Duration::from_secs(30)).await;
-            Ok::<_, String>(())
+        |host| async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(30)).await;
+                if host.app().is_visible() {
+                    return Ok::<_, String>(());
+                }
+            }
         },
         |s, _result, _tx| {
             s.features.dashboard.ticking = false;
-            s.features.dashboard.ticks += 1;
-            tick(s);
+            let still_shown =
+                s.visible_route() == Route::Dashboard && wanted(s).contains(&Query::Players);
+            if still_shown {
+                s.features.dashboard.ticks += 1;
+                tick(s);
+            }
+            still_shown
         },
     );
 }

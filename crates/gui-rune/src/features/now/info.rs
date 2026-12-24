@@ -2,6 +2,7 @@
 //! I visited lately. Everything is looked up through the host's cache.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 use vrcx_0_contracts::game_log_query::{GameLogQuery, GameLogQueryOutput};
@@ -9,6 +10,12 @@ use vrcx_0_runtime_host_desktop::local_data::WorldGetInput;
 
 use crate::location::{is_real_instance, parse_location};
 use crate::state::State;
+
+static NEXT_INFO_REV: AtomicU64 = AtomicU64::new(1);
+
+fn next_info_rev() -> u64 {
+    NEXT_INFO_REV.fetch_add(1, Ordering::Relaxed)
+}
 
 /// How long an instance's head count is trusted.
 const INSTANCE_TTL_MS: i64 = 180_000;
@@ -66,9 +73,11 @@ pub struct Instance {
     pub asked_ms: i64,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Info {
     pub worlds: HashMap<String, Lookup>,
+    world_seen: HashMap<String, u64>,
+    world_seq: u64,
     pub instances: HashMap<String, Instance>,
     /// `None` while the group is asked for, or when it could not be read.
     pub groups: HashMap<String, Option<super::groups::Group>>,
@@ -76,14 +85,59 @@ pub struct Info {
     pub visited: HashMap<String, i64>,
     /// User id to when the log last saw them.
     pub last_seen: HashMap<String, String>,
+    /// Globally unique revision bumped whenever cached metadata updates.
+    pub revision: u64,
+}
+
+impl Default for Info {
+    fn default() -> Self {
+        Self {
+            worlds: HashMap::new(),
+            world_seen: HashMap::new(),
+            world_seq: 0,
+            instances: HashMap::new(),
+            groups: HashMap::new(),
+            visited: HashMap::new(),
+            last_seen: HashMap::new(),
+            revision: next_info_rev(),
+        }
+    }
 }
 
 impl Info {
+    pub fn touch(&mut self) {
+        self.revision = next_info_rev();
+    }
+
     pub fn world(&self, world_id: &str) -> Option<&World> {
         match self.worlds.get(world_id) {
             Some(Lookup::Ready(world)) => Some(world),
             _ => None,
         }
+    }
+
+    fn record_world(&mut self, id: String, lookup: Lookup) {
+        const MAX_WORLDS: usize = 512;
+        if self.worlds.len() >= MAX_WORLDS && !self.worlds.contains_key(&id) {
+            let mut candidates: Vec<(u64, String)> = self
+                .worlds
+                .iter()
+                .filter(|(_, v)| !matches!(v, Lookup::Pending))
+                .map(|(k, _)| (self.world_seen.get(k).copied().unwrap_or(0), k.clone()))
+                .collect();
+            let evict_count = (candidates.len() / 4).max(1);
+            if evict_count < candidates.len() {
+                candidates.select_nth_unstable_by_key(evict_count, |(seq, _)| *seq);
+            }
+            for (_, victim) in candidates.into_iter().take(evict_count) {
+                self.worlds.remove(&victim);
+                self.world_seen.remove(&victim);
+            }
+        }
+        self.world_seq = self.world_seq.wrapping_add(1);
+        let seq = self.world_seq;
+        self.world_seen.insert(id.clone(), seq);
+        self.worlds.insert(id, lookup);
     }
 }
 
@@ -126,7 +180,13 @@ pub fn want_worlds<'a>(s: &mut State, locations: impl IntoIterator<Item = &'a st
             continue;
         }
         let id = parse_location(location).world_id;
-        if id.is_empty() || s.features.now.info.worlds.contains_key(&id) {
+        if id.is_empty() {
+            continue;
+        }
+        if s.features.now.info.worlds.contains_key(&id) {
+            s.features.now.info.world_seq = s.features.now.info.world_seq.wrapping_add(1);
+            let seq = s.features.now.info.world_seq;
+            s.features.now.info.world_seen.insert(id, seq);
             continue;
         }
         load_world(s, id);
@@ -144,7 +204,8 @@ pub fn load_world_full(s: &mut State, id: String) {
 
 fn load_world_as(s: &mut State, id: String, full: bool) {
     if !matches!(s.features.now.info.worlds.get(&id), Some(Lookup::Ready(_))) {
-        s.features.now.info.worlds.insert(id.clone(), Lookup::Pending);
+        s.features.now.info.record_world(id.clone(), Lookup::Pending);
+        s.features.now.info.touch();
     }
     let requested = id.clone();
     s.backend.call(
@@ -167,7 +228,8 @@ fn load_world_as(s: &mut State, id: String, full: bool) {
                 Err(_) if s.features.now.info.world(&id).is_some() => return,
                 Err(_) => Lookup::Failed,
             };
-            s.features.now.info.worlds.insert(id, lookup);
+            s.features.now.info.record_world(id, lookup);
+            s.features.now.info.touch();
         },
     );
 }
@@ -175,6 +237,10 @@ fn load_world_as(s: &mut State, id: String, full: bool) {
 /// Asks for head counts that are missing or old.
 pub fn want_instances<'a>(s: &mut State, locations: impl IntoIterator<Item = &'a str>) {
     let now = now_ms();
+    const MAX_INSTANCES: usize = 256;
+    if s.features.now.info.instances.len() >= MAX_INSTANCES {
+        s.features.now.info.instances.retain(|_, it| now - it.asked_ms < INSTANCE_TTL_MS * 4);
+    }
     for location in locations {
         let parsed = parse_location(location);
         if !parsed.is_real_instance || parsed.world_id.is_empty() {
@@ -210,6 +276,7 @@ pub fn want_instances<'a>(s: &mut State, locations: impl IntoIterator<Item = &'a
                 if let Some(entry) = s.features.now.info.instances.get_mut(&key) {
                     entry.users = number("userCount").or_else(|| number("n_users"));
                     entry.capacity = number("capacity");
+                    s.features.now.info.touch();
                 }
             },
         );
@@ -239,6 +306,7 @@ pub fn load_visited(s: &mut State) {
                     let entry = visited.entry(row.location).or_default();
                     *entry = (*entry).max(at.timestamp_millis());
                 }
+                s.features.now.info.touch();
             }
             Ok(_) => {}
             Err(error) => s.ui.toasts.error(error),
@@ -259,6 +327,7 @@ pub fn load_last_seen(s: &mut State) {
             Ok(GameLogQueryOutput::AllUserStats(rows)) => {
                 s.features.now.info.last_seen =
                     rows.into_iter().map(|row| (row.user_id, row.last_seen)).collect();
+                s.features.now.info.touch();
             }
             Ok(_) => {}
             Err(error) => s.ui.toasts.error(error),

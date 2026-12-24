@@ -49,7 +49,7 @@ pub(super) fn qr(s: &State, k: &Kit) -> El {
         .child(
             row().child(
                 Button::new(i18n::display("view.login.qr.use_password"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .control_size(ControlSize::Small)
                     .icon(&icons::ARROW_LEFT)
                     .disabled(*state == QrView::Starting)

@@ -12,8 +12,6 @@ use crate::store::Load;
 use crate::ui::icons;
 use crate::i18n;
 
-/// Videos shown before "Show all".
-const VIDEOS_SHOWN: usize = 6;
 
 /// This few videos need no heading of their own.
 const VIDEOS_PLAIN: usize = 3;
@@ -28,7 +26,6 @@ pub enum Entry {
     Member(usize, usize),
     VideoHead(usize),
     Video(usize),
-    VideoMore(usize),
 }
 
 /// The lines inside a visit, given what is open in it.
@@ -67,12 +64,7 @@ pub fn lines(s: &State, at: usize) -> Vec<Entry> {
     } else {
         out.push(Entry::VideoHead(videos.len()));
         if !slice.videos_hidden.contains(&key) {
-            let all = slice.videos_all.contains(&key);
-            let shown = if all { videos.len() } else { VIDEOS_SHOWN };
-            out.extend(videos.iter().take(shown).map(|index| Entry::Video(*index)));
-            if videos.len() > VIDEOS_SHOWN {
-                out.push(Entry::VideoMore(videos.len()));
-            }
+            out.extend(videos.into_iter().map(Entry::Video));
         }
     }
     out
@@ -84,7 +76,6 @@ fn line(s: &State, k: &Kit, at: usize, entry: Entry) -> El {
         Entry::Member(index, member) => events::member(s, k, at, index, member),
         Entry::VideoHead(count) => events::video_head(s, k, at, count),
         Entry::Video(index) => events::video(s, k, at, index),
-        Entry::VideoMore(count) => events::video_more(s, k, at, count),
     }
 }
 
@@ -126,17 +117,9 @@ fn section(s: &State, k: &Kit, at: usize) -> El {
 /// The last line: older visits, or that there are none.
 fn foot(s: &State, k: &Kit) -> El {
     let line = row().key("sessions-foot").w_full().center().py(12.0).gap(8.0);
-    if s.features.sessions.data == Load::Loading {
+    // The list asks for older visits by itself as this comes near.
+    if s.features.sessions.data == Load::Loading || control::has_more(s) {
         return line.child(Spinner::new().build(k));
-    }
-    if control::has_more(s) {
-        return line.child(
-            Button::new(i18n::display("common.load_more"))
-                .variant(ButtonVariant::Ghost)
-                .on_press(control::load_more)
-                .build(k)
-                .key("sessions-load-more"),
-        );
     }
     line.child(text(i18n::display("common.no_more")).font(k.ty.small).color(k.c.text_faint))
 }

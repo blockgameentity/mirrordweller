@@ -145,7 +145,6 @@ fn group(s: &State, k: &Kit, at: usize, index: usize, key: &str) -> El {
     if friends > 0 {
         who = format!("{who} · {}", count("friends_count", friends));
     }
-    let chevron = if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
     let toggled = key.to_owned();
     let target = Target::Person { user_id: String::new(), name: String::new(), kind: kind.clone() };
     line(k, format!("sessions-group-{key}"))
@@ -160,7 +159,7 @@ fn group(s: &State, k: &Kit, at: usize, index: usize, key: &str) -> El {
         .child(rune::icon(&icons::USERS, 13.0).color(k.c.icon_base))
         .child(text(who).font(k.ty.ui).color(k.c.text_muted).truncate().grow(1.0).w(0.0))
         .child(text(label(&kind)).font(k.ty.small).color(k.c.text_faint).truncate())
-        .child(row().w(56.0).child(spacer()).child(rune::icon(chevron, 14.0).color(k.c.icon_faint)))
+        .child(row().w(56.0).child(spacer()).child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint)))
 }
 
 /// One person of an open group.
@@ -201,27 +200,6 @@ pub fn video_head(s: &State, k: &Kit, at: usize, count: usize) -> El {
         })
         .child(rune::icon(chevron, 14.0).color(k.c.icon_faint))
         .child(text(title).font(k.ty.small_medium).color(k.c.text_muted))
-}
-
-pub fn video_more(s: &State, k: &Kit, at: usize, count: usize) -> El {
-    let Some(session) = s.features.sessions.sessions.get(at) else { return el() };
-    let key = model::session_key(session);
-    let title = if s.features.sessions.videos_all.contains(&key) {
-        i18n::display("view.game_log.sessions.show_fewer_videos")
-    } else {
-        i18n::display_with(
-            "view.game_log.sessions.show_all_videos",
-            &[("count", &count.to_string())],
-        )
-    };
-    let toggled = key.clone();
-    line(k, format!("sessions-videos-more-{key}"))
-        .role("button")
-        .label(title.clone())
-        .on_press(move |s: &mut State| {
-            control::flip(s, |slice| &mut slice.videos_all, &toggled);
-        })
-        .child(text(title).font(k.ty.small).color(k.c.text_accent))
 }
 
 pub fn video(s: &State, k: &Kit, at: usize, index: usize) -> El {

@@ -136,7 +136,7 @@ fn restore(k: &Kit) -> El {
                 )
                 .child(
                     Button::new(i18n::display("common.actions.cancel"))
-                        .variant(ButtonVariant::Ghost)
+                        .variant(ButtonVariant::Neutral)
                         .on_press(|s: &mut State| edit(s, |draft| draft.restoring = false))
                         .build(k)
                         .key("feed-restore-cancel"),
@@ -192,7 +192,7 @@ fn names(k: &Kit, draft: &Draft) -> El {
     }
     list.child(
         Button::new(i18n::display("view.feed.columns.add"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .icon(&icons::PLUS)
             .disabled(draft.columns.len() >= MAX_COLUMNS)
             .on_press(|s: &mut State| {
@@ -204,7 +204,7 @@ fn names(k: &Kit, draft: &Draft) -> El {
     )
     .child(
         Button::new(i18n::display("view.feed.columns.restore_preset"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .icon(&icons::ROTATE_CCW)
             .on_press(|s: &mut State| edit(s, |draft| draft.restoring = true))
             .build(k)

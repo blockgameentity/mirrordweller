@@ -77,11 +77,6 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
             "interface.appearance.font-family" if cfg!(target_os = "macos") => return None,
             "interface.appearance.font-family" => fonts::controls(s, k, layer),
             "interface.appearance.zoom" => zoom(s, k),
-            "interface.tables.page-sizes" => {
-                rows::button(k, "page-sizes", &i18n::display("common.actions.configure"), |s, _tx| {
-                    tables::open_page_sizes(s);
-                })
-            }
             "interface.tables.entry-limits" => {
                 rows::button(k, "entry-limits", &i18n::display("common.actions.configure"), |s, _tx| {
                     tables::open_limits(s);

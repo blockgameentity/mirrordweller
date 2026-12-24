@@ -50,7 +50,7 @@ pub fn actions(s: &State, k: &Kit, _: &mut Vec<El>, route: Route) -> Vec<El> {
     if localtest::available() {
         out.push(
             Button::new(i18n::display("view.my_avatars.action.open_local_test_avatars"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .on_press(localtest::open)
                 .build(k)

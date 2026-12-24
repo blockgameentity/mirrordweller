@@ -26,6 +26,12 @@ pub fn avatar(s: &State, k: &Kit, friend: &Friend, size: f32) -> El {
                     .color(k.c.text_muted),
             ),
     };
+    el().size(size, size).child(face).child(status_dot(k, friend, size))
+}
+
+/// How they are, on the corner of a picture of `size`.
+#[must_use]
+pub fn status_dot(k: &Kit, friend: &Friend, size: f32) -> El {
     let dot = (size * 0.3).clamp(8.0, 14.0);
     // On the website the dot is hollow: the person is there, but not in a world.
     let (fill, ring) = match friend.presence {
@@ -34,9 +40,7 @@ pub fn avatar(s: &State, k: &Kit, friend: &Friend, size: f32) -> El {
         Presence::Website => (k.c.page, status_color(&friend.status)),
         Presence::Offline => (Color::TRANSPARENT, Color::TRANSPARENT),
     };
-    el().size(size, size).child(face).child(
-        el().pin(None, None, Some(-1.0), Some(-1.0)).size(dot, dot).radius(dot / 2.0).fill(fill).border(2.0, ring),
-    )
+    el().pin(None, None, Some(-1.0), Some(-1.0)).size(dot, dot).radius(dot / 2.0).fill(fill).border(2.0, ring)
 }
 
 /// A person as a row: who, and one line about them. A press opens the profile.
@@ -98,5 +102,18 @@ pub fn platform_name(platform: &str) -> String {
         "ios" => "iOS".to_owned(),
         "web" => String::new(),
         other => other.to_owned(),
+    }
+}
+
+/// A group's picture, or its sign while it loads or when it has none.
+#[must_use]
+pub fn group_icon(s: &State, k: &Kit, url: &str, size: f32) -> El {
+    let base = el().size(size, size).radius((size * 0.25).round());
+    match s.ui.images.get(&s.backend, url, size) {
+        Some(pixels) => base.pixels_fit(&pixels, SurfaceFit::Fill),
+        None => base
+            .fill(k.c.surface_raised)
+            .center()
+            .child(rune::icon(&super::icons::USERS_ROUND, (size * 0.55).round()).color(k.c.icon_muted)),
     }
 }

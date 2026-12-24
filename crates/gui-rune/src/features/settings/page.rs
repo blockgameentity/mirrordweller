@@ -12,8 +12,14 @@ use crate::state::State;
 use crate::ui;
 
 const CATEGORIES: f32 = 182.0;
+/// Below this width categories move from a left rail to a wrapping top strip.
+const NARROW: f32 = 680.0;
 /// The narrowest a column of settings gets.
 const CARD: f32 = 520.0;
+/// Cap ultrawide settings columns to 3 balanced columns.
+const MAX_COLUMNS_WIDTH: f32 = 1660.0;
+/// Centered workspace cap on ultrawide monitors.
+const MAX_WORKSPACE_WIDTH: f32 = 1920.0;
 
 /// What this machine and build can show.
 #[must_use]
@@ -44,35 +50,81 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if let Some(waiting) = ui::loading(k, &s.features.settings.load, |s, _tx| super::hydrate(s)) {
         return waiting;
     }
+    let page_w = crate::shell::page_width(s);
+    let phone = crate::shell::is_phone(s);
+    let narrow = page_w > 0.0 && page_w < NARROW;
     let query = s.features.settings.search.text.trim().to_owned();
     let content = if query.is_empty() {
-        tab_body(s, k, layer)
+        tab_body(s, k, layer, narrow)
     } else {
         col().w_full().max_w(760.0).child(super::search::results(s, k, &query))
     };
     let search = TextInput::new(&s.features.settings.search)
         .label(i18n::display("view.settings.search.placeholder"))
         .placeholder(i18n::display("view.settings.search.placeholder"))
-        .width(Some(320.0))
+        .width(None)
         .on_edit(|s: &mut State| &mut s.features.settings.search)
         .build(k)
         .key("settings-search");
-    let body = row()
+    let search_wrap = col().grow(1.0).w(0.0).max_w(360.0).child(search);
+    let mut bar = ui::filter_bar([search_wrap]);
+    if phone {
+        bar = bar.px(12.0).pb(8.0);
+    }
+    let scroll = col()
+        .key(format!("settings-scroll:{}", s.features.settings.tab()))
         .w_full()
-        .h_full()
+        .grow(1.0)
+        .min_w(0.0)
         .min_h(0.0)
-        .gap(8.0)
-        .child(categories(s, k))
-        .child(
-            col()
-                .key(format!("settings-scroll:{}", s.features.settings.tab()))
-                .grow(1.0)
-                .min_w(0.0)
-                .h_full()
-                .scroll(ScrollSpec::default())
-                .child(col().w_full().px(8.0).pb(24.0).child(content)),
-        );
-    ui::page("settings", Some(ui::filter_bar([search])), body)
+        .h_full()
+        .scroll(ScrollSpec::default())
+        .child(col().w_full().px(if phone { 4.0 } else { 8.0 }).pb(24.0).child(content));
+    let body = if narrow {
+        col()
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .child(categories_strip(s, k, phone))
+            .child(scroll)
+    } else {
+        row()
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .gap(8.0)
+            .child(categories(s, k))
+            .child(scroll)
+    };
+    let page = ui::page("settings", Some(bar), body);
+    if page_w > MAX_WORKSPACE_WIDTH {
+        return col()
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .items_center()
+            .child(page.max_w(MAX_WORKSPACE_WIDTH));
+    }
+    page
+}
+
+fn categories_strip(s: &State, k: &Kit, phone: bool) -> El {
+    let active = s.features.settings.tab();
+    let searching = !s.features.settings.search.text.trim().is_empty();
+    row()
+        .key("settings-categories")
+        .w_full()
+        .px(if phone { 12.0 } else { 20.0 })
+        .pb(8.0)
+        .gap(4.0)
+        .flex_wrap()
+        .items_center()
+        .children(TABS.iter().map(|(tab, key)| {
+            let tab = *tab;
+            let label = i18n::display(key);
+            let on = tab == active && !searching;
+            ui::chip(k, &format!("tab:{tab}"), &label, on, move |s, tx| open_tab(s, tab, tx))
+        }))
 }
 
 fn categories(s: &State, k: &Kit) -> El {
@@ -100,9 +152,9 @@ fn categories(s: &State, k: &Kit) -> El {
                 .px(10.0)
                 .items_center()
                 .radius(6.0)
-                .fill(if on { k.c.surface_raised } else { rune::Color::TRANSPARENT })
                 .hover_fill(k.c.hover)
                 .on_press_tx(move |s: &mut State, tx| open_tab(s, tab, tx))
+                .children(on.then(|| crate::ui::motion::chosen(k, "settings")))
                 .child(
                     text(label)
                         .font(k.ty.ui)
@@ -123,7 +175,7 @@ pub fn open_tab(s: &mut State, tab: &'static str, tx: &mut Tx) {
     custom::load_tab(s, tab, tx);
 }
 
-fn tab_body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+fn tab_body(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> El {
     let tab = s.features.settings.tab();
     let context = context(s);
     let mut body = col().w_full().gap(4.0);
@@ -159,6 +211,8 @@ fn tab_body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if let Some(extra) = custom::tab_extra(s, k, layer, tab) {
         cards.push((4.0, extra));
     }
-    let width = crate::shell::page_width(s) - CATEGORIES - 24.0;
+    let page_w = crate::shell::page_width(s).min(MAX_WORKSPACE_WIDTH);
+    let rail = if narrow { 0.0 } else { CATEGORIES };
+    let width = (page_w - rail - 24.0).clamp(0.0, MAX_COLUMNS_WIDTH);
     body.child(ui::flow::columns(width, CARD, cards))
 }

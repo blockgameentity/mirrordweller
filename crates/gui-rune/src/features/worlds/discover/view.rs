@@ -1,6 +1,6 @@
 //! The Discover page: what to search, how, and what came back.
 
-use rune::{El, Key, TextEdit, col, el, row, spacer, text};
+use rune::{El, Key, TextEdit, col, el};
 use rune_kit::{
     Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Switch, TextInput,
 };
@@ -8,7 +8,7 @@ use rune_kit::{
 use super::{host, hot, hot_view, providers, results};
 use crate::ui::ClearWhen as _;
 use crate::i18n;
-use crate::searchsizes::{PAGE_SIZE_OPTIONS, Tab};
+use crate::searchsizes::Tab;
 use crate::state::State;
 use crate::store::Load;
 use crate::ui::{self, icons};
@@ -41,7 +41,7 @@ pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>) -> Vec<El> {
     vec![
         Button::new(i18n::display("view.search.clear_results_tooltip"))
             .icon(&icons::X)
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .disabled(empty && page.category.is_none())
             .on_press(host::clear)
             .build(k)
@@ -216,64 +216,6 @@ fn options(s: &State, k: &Kit, layer: &mut Vec<El>, tab: Tab) -> Vec<El> {
     }
 }
 
-fn pager(s: &State, k: &Kit, layer: &mut Vec<El>, tab: Tab) -> El {
-    let page = &s.features.worlds.discover;
-    let results = page.results(tab);
-    let size = page.sizes.get(tab);
-    let loading = results.load == Load::Loading;
-    let turn = |picture, name: &str, key: &str, forward: bool, enabled: bool| {
-        let label = i18n::display(key);
-        IconButton::new(picture)
-            .variant(IconButtonVariant::Ghost)
-            .label(label.clone())
-            .help(label)
-            .disabled(loading || !enabled)
-            .on_press_tx(move |s: &mut State, tx| host::page_to(s, forward, tx))
-            .build(k)
-            .key(format!("discover-{name}"))
-    };
-    let title = i18n::display("table.pagination.rows_per_page");
-    let trigger = Button::new(size.to_string())
-        .variant(ButtonVariant::Ghost)
-        .on_press(|s: &mut State| s.ui.toggle("discover-size"))
-        .build(k)
-        .key("discover-size-button");
-    let mut menu = Menu::new("discover-size")
-        .trigger(trigger)
-        .open(s.ui.is_open("discover-size"))
-        .on_close(|s: &mut State| s.ui.open = None)
-        .group_label(title.clone());
-    for option in PAGE_SIZE_OPTIONS {
-        menu = menu.item(
-            MenuItem::new(option.to_string())
-                .checked(option == size)
-                .on_select_tx(move |s: &mut State, tx| host::set_page_size(s, tab, option, tx)),
-        );
-    }
-    let number = i18n::display_with(
-        "table.pagination.page_number",
-        &[("page", &(results.offset / size + 1).to_string())],
-    );
-    row()
-        .w_full()
-        .px(20.0)
-        .py(6.0)
-        .gap(8.0)
-        .items_center()
-        .child(text(title).font(k.ty.small).color(k.c.text_muted))
-        .child(menu.build(k, layer))
-        .child(spacer())
-        .child(text(number).font(k.ty.small).color(k.c.text_muted))
-        .child(turn(
-            &icons::CHEVRON_LEFT,
-            "previous",
-            "table.pagination.previous",
-            false,
-            results.offset > 0,
-        ))
-        .child(turn(&icons::CHEVRON_RIGHT, "next", "table.pagination.next", true, page.has_next(tab)))
-}
-
 fn clear_button(k: &Kit) -> El {
     Button::new(i18n::display("empty_state.clear_search"))
         .variant(ButtonVariant::Neutral)
@@ -312,7 +254,7 @@ fn body(s: &State, k: &Kit, tab: Tab) -> El {
     if let Some(state) = ui::loading(k, &results_.load, |s: &mut State, tx| host::search(s, tx)) {
         return state;
     }
-    if page.visible(tab).is_empty() {
+    if results_.rows.is_empty() {
         return ui::empty(
             k,
             &icons::SEARCH,
@@ -338,21 +280,9 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             body(s, k, tab)
         }
     };
-    let mut frame = col().w_full().h_full().min_h(0.0).child(content.grow(1.0).min_h(0.0));
-    if let Some(tab) = page.tab.filter(|tab| page.results(*tab).query.is_some()) {
-        frame = frame.child(pager(s, k, layer, tab));
-    }
+    let frame = col().w_full().h_full().min_h(0.0).child(content.grow(1.0).min_h(0.0));
     let frame = frame
-        .on_layout_tx(|s: &mut State, rect, _tx| s.features.worlds.discover.width = rect[2])
-        .on_key(|s: &mut State, event, tx| {
-            let forward = match event.key {
-                Key::Right => true,
-                Key::Left => false,
-                _ => return false,
-            };
-            host::page_to(s, forward, tx);
-            true
-        });
+        .on_layout_tx(|s: &mut State, rect, _tx| s.features.worlds.discover.width = rect[2]);
     let wide = crate::shell::page_width(s) >= ONE_LINE;
     let mut first = tabs(s, k);
     if wide {

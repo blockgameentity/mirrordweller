@@ -64,7 +64,7 @@ pub fn scopes(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     };
     let trigger = Button::new(label)
         .icon(&icons::LIST_FILTER)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .on_press(|s: &mut State| s.ui.toggle("people-scopes"))
         .build(k)
         .key("people-scopes-button");

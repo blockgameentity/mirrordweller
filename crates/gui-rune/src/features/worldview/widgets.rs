@@ -25,7 +25,7 @@ pub fn small(
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
     Button::new(label.into())
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press_tx(press)
         .build(k)

@@ -130,7 +130,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if slice.journey.range.is_some() {
         bar = bar.child(
             Button::new(i18n::display("common.actions.clear"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(|s: &mut State| control::set_journey_range(s, None))
                 .build(k)
                 .key("activity-journey-clear"),

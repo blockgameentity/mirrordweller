@@ -36,7 +36,6 @@ use crate::state::State;
 pub enum Open {
     #[default]
     None,
-    PageSizes,
     TableLimits,
     Font,
     Translation,
@@ -85,7 +84,10 @@ pub fn load_tab(s: &mut State, tab: &str, tx: &mut Tx) {
         }
         "vr" => filters::load(s),
         "ai" => ai::load(s, tx),
-        "interface" => interface::load(s),
+        "interface" => {
+            interface::load(s);
+            fonts::ensure_loaded(s, false);
+        }
         "integrations" => {
             integrations::load(s);
             api::load(s);
@@ -194,7 +196,6 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
     crate::features::desktop::tray_shortcut_dialog(s, k, layer);
     match &s.features.settings.custom.open {
         Open::None => {}
-        Open::PageSizes => tables::page_sizes(s, k, layer),
         Open::TableLimits => tables::limits(s, k, layer),
         Open::Font => fonts::overlay(s, k, layer),
         Open::Translation => integrations::translation(s, k, layer),

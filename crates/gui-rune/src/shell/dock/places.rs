@@ -58,11 +58,13 @@ fn wanted(s: &State) -> Vec<String> {
         }
     });
     // Busy rooms first: they head the list.
-    out.sort_by_cached_key(|tag| {
-        std::cmp::Reverse(
-            s.store.roster.friends.values().filter(|f| f.instance() == Some(tag.as_str())).count(),
-        )
-    });
+    let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for friend in s.store.roster.friends.values() {
+        if let Some(tag) = friend.instance() {
+            *counts.entry(tag).or_insert(0) += 1;
+        }
+    }
+    out.sort_by_key(|tag| std::cmp::Reverse(counts.get(tag.as_str()).copied().unwrap_or(0)));
     out
 }
 
@@ -101,7 +103,7 @@ fn population(s: &mut State, locations: &[String]) -> bool {
     let all = missing.len() <= PER_TICK / 2;
     missing.truncate(PER_TICK / 2);
     for tag in missing {
-        slice::edit(s, |sh| sh.asked_population.insert(tag.clone(), now));
+        slice::edit_ui(s, |sh| sh.asked_population.insert(tag.clone(), now));
         let parsed = parse_location(&tag);
         s.backend.call_if(
             "app__vrchat_instance_get",
@@ -121,9 +123,13 @@ fn population(s: &mut State, locations: &[String]) -> bool {
                     capacity: number("capacity").unwrap_or_default(),
                     closed: instance.get("closedAt").is_some_and(|v| !v.is_null()),
                 };
-                slice::edit(s, |sh| {
-                    let before = sh.population.insert(tag, population.clone());
-                    before.as_ref() != Some(&population)
+                slice::edit_ui(s, |sh| {
+                    let changed = sh.population.get(&tag) != Some(&population);
+                    if changed {
+                        sh.population.insert(tag, population);
+                        sh.rev = sh.rev.wrapping_add(1);
+                    }
+                    changed
                 })
             },
         );

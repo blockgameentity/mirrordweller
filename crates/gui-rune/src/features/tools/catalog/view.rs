@@ -41,7 +41,7 @@ fn recent_chips(k: &Kit, tools: &[&'static Tool]) -> Vec<El> {
     chips.extend(tools.iter().map(|tool| {
         let key = tool.key;
         Button::new(groups::title(tool))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .control_size(ControlSize::Small)
             .icon(icon_by_name(tool.nav_icon))
             .on_press_tx(move |s: &mut State, tx| trigger(s, key, tx))
@@ -64,7 +64,7 @@ fn quick_foot(k: &Kit, recent: &[&'static Tool], editing: bool) -> El {
     });
     let chips = if editing { Vec::new() } else { recent_chips(k, recent) };
     let toggle = Button::new(label)
-        .variant(if editing { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(move |s: &mut State| set_editing(s, !editing))
         .build(k)
@@ -173,7 +173,7 @@ fn jumps(s: &State, k: &Kit) -> Vec<El> {
         .map(|(target, label)| {
             let key = format!("tools-jump-{target}");
             Button::new(label)
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .on_press_tx(move |_: &mut State, tx| tx.scroll_key_to(target.clone(), 8.0))
                 .build(k)

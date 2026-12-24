@@ -36,7 +36,7 @@ pub fn button(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         i18n::t("ui.sessions.dates", "Dates")
     };
     let trigger = Button::new(label)
-        .variant(if ranged { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
+        .variant(ButtonVariant::Neutral)
         .icon(&icons::CALENDAR)
         .on_press_tx(|s: &mut State, tx| {
             focus_calendar(tx, "sessions-dates");

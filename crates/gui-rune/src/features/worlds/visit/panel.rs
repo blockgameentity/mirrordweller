@@ -193,7 +193,7 @@ fn facts(s: &State, k: &Kit, place: Place, details: &Details) -> El {
             let kind = if group { Kind::Group } else { Kind::User };
             let title = name.clone();
             Button::new(name)
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press_tx(move |s: &mut State, tx| open(s, tx, place, kind, &id, &title))
                 .build(k)
                 .key("visit-creator")

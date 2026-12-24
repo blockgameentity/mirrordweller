@@ -74,8 +74,9 @@ mod social_ops;
 mod telemetry;
 
 use background_ticks::{
-    run_background_discord_tick, run_background_presence_tick, BackgroundTickContext,
-    DiscordPresenceLabelCache, BACKGROUND_DISCORD_CADENCE_SECONDS, BACKGROUND_DISCORD_PRESENCE_JOB,
+    background_capability_session, run_background_discord_tick, run_background_presence_tick,
+    BackgroundTickContext, DiscordPresenceLabelCache, LocalGameFacts,
+    BACKGROUND_DISCORD_CADENCE_SECONDS, BACKGROUND_DISCORD_PRESENCE_JOB,
     BACKGROUND_PRESENCE_AUTOMATION_JOB, BACKGROUND_PRESENCE_CADENCE_SECONDS,
 };
 
@@ -83,7 +84,8 @@ const USER_GENERATED_CONTENT_PATH_CONFIG_KEY: &str = "userGeneratedContentPath";
 const REGISTRY_BACKUP_MAINTENANCE_JOB: &str = "registryBackupMaintenance";
 const REGISTRY_BACKUP_MAINTENANCE_CADENCE_SECONDS: u64 = 3 * 60 * 60;
 const REGISTRY_BACKUP_FOREGROUND_REUSE_WINDOW: Duration = Duration::from_secs(60);
-const DESKTOP_MAINTENANCE_STOP_POLL_INTERVAL: Duration = Duration::from_millis(50);
+const REGISTRY_BACKUP_STOP_CHECK_INTERVAL: Duration = Duration::from_secs(60);
+const DESKTOP_MAINTENANCE_IDLE_INTERVAL: Duration = Duration::from_secs(5);
 const SHARE_EDITOR_ORIGIN: &str = "https://worlds.vrcx-0.dev";
 
 pub(crate) fn build_desktop_runtime_services_deps(
@@ -214,6 +216,7 @@ struct DesktopRuntimeProfileExtension {
     background_image_started: AtomicBool,
     app_launcher_events_started: AtomicBool,
     discord_reconcile_generation: Arc<AtomicU64>,
+    discord_reconcile_wake: Arc<tokio::sync::Notify>,
     registry_backup_state: Arc<Mutex<RegistryBackupMaintenanceState>>,
     presence_state_path: PathBuf,
 }
@@ -725,7 +728,6 @@ impl DesktopRuntimeProfileExtension {
             "registry-backup-maintenance",
             move |stop_token| {
                 let cadence = Duration::from_secs(REGISTRY_BACKUP_MAINTENANCE_CADENCE_SECONDS);
-                let sleep_chunk = Duration::from_secs(5);
                 loop {
                     if stop_token.is_stop_requested()
                         || !is_background_registry_maintenance_active(&backend_runtime)
@@ -808,8 +810,15 @@ impl DesktopRuntimeProfileExtension {
                             );
                             return;
                         }
-                        let chunk = remaining.min(sleep_chunk);
-                        std::thread::sleep(chunk);
+                        let chunk = remaining.min(REGISTRY_BACKUP_STOP_CHECK_INTERVAL);
+                        if stop_token.wait_timeout(chunk) {
+                            running.store(false, Ordering::Release);
+                            background_jobs.mark_completed(
+                                REGISTRY_BACKUP_MAINTENANCE_JOB,
+                                "Background registry backup maintenance stopped.",
+                            );
+                            return;
+                        }
                         remaining = remaining.saturating_sub(chunk);
                     }
                 }
@@ -869,6 +878,7 @@ impl DesktopRuntimeProfileExtension {
         let desktop_services = Arc::clone(&self.desktop.services);
         let discord_rpc = Arc::clone(&self.desktop.discord_rpc);
         let discord_reconcile_generation = Arc::clone(&self.discord_reconcile_generation);
+        let discord_reconcile_wake = Arc::clone(&self.discord_reconcile_wake);
         let presence_state_path = self.presence_state_path.clone();
         state.desktop_assembly()
             .tasks()
@@ -885,11 +895,15 @@ impl DesktopRuntimeProfileExtension {
                 let mut last_discord_output: Option<String> = None;
                 let mut next_presence = Instant::now();
                 let mut next_discord = Instant::now();
-                let mut overlay_activity_config_generation = None;
+                let mut observed_config_generation = None;
+                let mut presence_enabled = false;
+                let mut discord_active = false;
                 let mut observed_discord_reconcile_generation =
                     discord_reconcile_generation.load(Ordering::Acquire);
                 let mut active_scope_key =
                     vrcx_0_application::auth::background_capability_session_scope_key(&session_slot).unwrap_or_default();
+                let chatbox = desktop_services.chatbox();
+                let chatbox_wake = chatbox.wake_notify();
                 loop {
                     if stop_token.is_stop_requested()
                         || !is_authenticated_maintenance_active_parts(
@@ -901,10 +915,11 @@ impl DesktopRuntimeProfileExtension {
                         break;
                     }
                     let now = Instant::now();
-                    if observe_discord_reconcile_request(
+                    let discord_reconcile_requested = observe_discord_reconcile_request(
                         &discord_reconcile_generation,
                         &mut observed_discord_reconcile_generation,
-                    ) {
+                    );
+                    if discord_reconcile_requested {
                         next_discord = now;
                     }
                     let scope_key =
@@ -918,42 +933,98 @@ impl DesktopRuntimeProfileExtension {
                         last_discord_output = None;
                         next_presence = now;
                         next_discord = now;
-                        overlay_activity_config_generation = None;
+                        observed_config_generation = None;
                     }
                     let config_generation = config_store.write_generation();
-                    if overlay_activity_config_generation != Some(config_generation) {
+                    if observed_config_generation != Some(config_generation) {
                         desktop_services.reload_overlay_activity_filters();
-                        overlay_activity_config_generation = Some(config_generation);
+                        let next_presence_enabled =
+                            vrcx_0_application_game::is_presence_automation_enabled(
+                                config_store.as_ref(),
+                            );
+                        let next_discord_active = config_store
+                            .get_bool("discordActive", false)
+                            .unwrap_or(false);
+                        if next_presence_enabled && !presence_enabled {
+                            next_presence = now;
+                        }
+                        if next_discord_active != discord_active {
+                            next_discord = now;
+                        }
+                        presence_enabled = next_presence_enabled;
+                        discord_active = next_discord_active;
+                        observed_config_generation = Some(config_generation);
                     }
-                    let tick_context = BackgroundTickContext {
-                        db: &db,
-                        web: &web,
-                        world_cache: &world_cache,
-                        session_slot: &session_slot,
-                        realtime_runtime: &realtime_runtime,
-                        host_session: &host_session,
-                        config_store: &config_store,
-                        auth_scope: &auth_scope,
-                        remote_mutations: &remote_mutations,
-                        event_bus: &event_bus,
-                        desktop_services: &desktop_services,
-                        backend_runtime: &backend_runtime,
-                        background_jobs: &background_jobs,
-                    };
-                    let run_presence = now >= next_presence;
-                    let run_discord = now >= next_discord;
+                    let is_game_running = !desktop_services.game_isolation().is_enabled()
+                        && host_session.snapshot().is_game_running;
+                    let discord_needed = discord_reconcile_requested
+                        || !discord_state.is_idle_for(is_game_running, discord_active);
+                    let run_presence = presence_enabled && now >= next_presence;
+                    let run_discord = discord_needed && now >= next_discord;
                     if run_presence || run_discord {
-                        let favorite_group_memberships = authenticated_runtime
-                            .favorite_group_memberships()
-                            .unwrap_or_default();
-                        let friend_user_ids = realtime_runtime.friend_user_ids_snapshot();
+                        let tick_context = BackgroundTickContext {
+                            web: &web,
+                            world_cache: &world_cache,
+                            session_slot: &session_slot,
+                            realtime_runtime: &realtime_runtime,
+                            host_session: &host_session,
+                            config_store: &config_store,
+                            auth_scope: &auth_scope,
+                            remote_mutations: &remote_mutations,
+                            event_bus: &event_bus,
+                            desktop_services: &desktop_services,
+                            backend_runtime: &backend_runtime,
+                            background_jobs: &background_jobs,
+                        };
+                        let shared_facts = if let Some(session) =
+                            background_capability_session(tick_context.session_slot)
+                        {
+                            let session_identity = session.identity();
+                            let local_game = LocalGameFacts::from_context(&tick_context);
+                            let favorite_group_memberships = authenticated_runtime
+                                .favorite_group_memberships()
+                                .unwrap_or_default();
+                            let friend_user_ids = realtime_runtime.friend_user_ids_snapshot();
+                            let db_for_facts = Arc::clone(&db);
+                            let facts_result = tokio::task::spawn_blocking(move || {
+                                let game_state_store =
+                                    crate::game_state_store::PersistenceGameStateStore::new(
+                                        db_for_facts,
+                                    );
+                                vrcx_0_application_game::build_background_presence_facts(
+                                    &game_state_store,
+                                    vrcx_0_application_game::BackgroundPresenceFactsInput {
+                                        session,
+                                        is_game_running: local_game.is_game_running,
+                                        is_steamvr_running: local_game.is_steamvr_running,
+                                        is_game_no_vr: local_game.is_game_no_vr,
+                                        last_game_started_at: local_game.last_game_started_at,
+                                        game_log_snapshot: local_game.game_log_snapshot,
+                                        now_playing: local_game.now_playing,
+                                        friend_user_ids: &friend_user_ids,
+                                        favorite_friend_groups_by_key: &favorite_group_memberships
+                                            .friend_groups_by_key,
+                                        favorite_world_groups_by_key: &favorite_group_memberships
+                                            .world_groups_by_key,
+                                    },
+                                )
+                                .map_err(|error| error.to_string())
+                            })
+                            .await
+                            .unwrap_or_else(|error| {
+                                Err(format!("presence facts task failed: {error}"))
+                            });
+                            Some((session_identity, facts_result))
+                        } else {
+                            None
+                        };
                         if run_presence {
                             run_background_presence_tick(
                                 &tick_context,
                                 &mut presence_state,
-                                &friend_user_ids,
-                                &favorite_group_memberships.friend_groups_by_key,
-                                &favorite_group_memberships.world_groups_by_key,
+                                shared_facts
+                                    .as_ref()
+                                    .map(|(identity, facts)| (identity, facts)),
                             )
                             .await;
                             presence_state.persist_cached(
@@ -971,23 +1042,54 @@ impl DesktopRuntimeProfileExtension {
                                 &mut discord_state,
                                 &mut last_discord_output,
                                 labels.as_ref(),
-                                &friend_user_ids,
-                                &favorite_group_memberships.friend_groups_by_key,
+                                shared_facts.as_ref().map(|(_, facts)| facts),
                             )
                             .await;
                             next_discord =
                                 now + Duration::from_secs(BACKGROUND_DISCORD_CADENCE_SECONDS);
                         }
                     }
-                    let chatbox = desktop_services.chatbox();
-                    if let Err(error) = tokio::task::spawn_blocking(move || {
-                        chatbox.tick();
-                    })
+                    let observed_chatbox_wake_seq = chatbox.wake_sequence();
+                    if !chatbox.is_idle() {
+                        let chatbox_tick = Arc::clone(&chatbox);
+                        if let Err(error) = tokio::task::spawn_blocking(move || {
+                            chatbox_tick.tick();
+                        })
+                        .await
+                        {
+                            tracing::warn!(error = %error, "chatbox tick task failed");
+                        }
+                    }
+                    let chatbox_active = !chatbox.is_idle();
+                    let discord_still_needed =
+                        !discord_state.is_idle_for(is_game_running, discord_active);
+                    let wait_duration = if chatbox_active {
+                        Duration::from_secs(1)
+                    } else {
+                        let after = Instant::now();
+                        let mut next_due: Option<Duration> = None;
+                        if presence_enabled {
+                            let wait = next_presence.saturating_duration_since(after);
+                            next_due = Some(next_due.map_or(wait, |cur| cur.min(wait)));
+                        }
+                        if discord_still_needed {
+                            let wait = next_discord.saturating_duration_since(after);
+                            next_due = Some(next_due.map_or(wait, |cur| cur.min(wait)));
+                        }
+                        next_due.unwrap_or(DESKTOP_MAINTENANCE_IDLE_INTERVAL)
+                    };
+                    if wait_for_desktop_maintenance_tick(
+                        &stop_token,
+                        &discord_reconcile_generation,
+                        observed_discord_reconcile_generation,
+                        &discord_reconcile_wake,
+                        &chatbox,
+                        observed_chatbox_wake_seq,
+                        &chatbox_wake,
+                        wait_duration,
+                    )
                     .await
                     {
-                        tracing::warn!(error = %error, "chatbox tick task failed");
-                    }
-                    if wait_for_desktop_maintenance_tick(&stop_token).await {
                         break;
                     }
                 }
@@ -1020,17 +1122,40 @@ impl DesktopRuntimeProfileExtension {
     }
 }
 
-async fn wait_for_desktop_maintenance_tick(stop_token: &TaskStopToken) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(1);
-    loop {
-        if stop_token.is_stop_requested() {
-            return true;
-        }
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return false;
-        }
-        tokio::time::sleep(remaining.min(DESKTOP_MAINTENANCE_STOP_POLL_INTERVAL)).await;
+#[allow(clippy::too_many_arguments)]
+async fn wait_for_desktop_maintenance_tick(
+    stop_token: &TaskStopToken,
+    discord_reconcile_generation: &AtomicU64,
+    observed_discord_reconcile_generation: u64,
+    discord_wake: &tokio::sync::Notify,
+    chatbox: &crate::chatbox::ChatboxRuntime,
+    observed_chatbox_wake_seq: u64,
+    chatbox_wake: &tokio::sync::Notify,
+    duration: Duration,
+) -> bool {
+    if stop_token.is_stop_requested() {
+        return true;
+    }
+    if duration.is_zero() {
+        return false;
+    }
+    let discord_notified = discord_wake.notified();
+    tokio::pin!(discord_notified);
+    discord_notified.as_mut().enable();
+    let chatbox_notified = chatbox_wake.notified();
+    tokio::pin!(chatbox_notified);
+    chatbox_notified.as_mut().enable();
+    if discord_reconcile_generation.load(Ordering::Acquire)
+        != observed_discord_reconcile_generation
+        || chatbox.wake_sequence() != observed_chatbox_wake_seq
+    {
+        return false;
+    }
+    tokio::select! {
+        () = stop_token.cancelled() => true,
+        () = discord_notified => false,
+        () = chatbox_notified => false,
+        () = tokio::time::sleep(duration) => false,
     }
 }
 

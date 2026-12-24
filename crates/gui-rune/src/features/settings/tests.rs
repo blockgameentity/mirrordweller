@@ -28,7 +28,6 @@ fn every_dialog_draws_before_its_data_arrives() {
     use super::custom::{Open, filters};
     let k = Kit::neutral(true);
     let dialogs = [
-        Open::PageSizes,
         Open::TableLimits,
         Open::Font,
         Open::Translation,

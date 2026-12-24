@@ -109,7 +109,7 @@ fn the_table_and_the_columns_draw() {
     s.features.feed.prefs.view = View::Table;
     let runtime = frame(s);
     assert!(runtime.find("feed-table-head").is_some());
-    assert!(runtime.find("feed-page-next").is_some());
+    assert!(runtime.find("feed-table-rows").is_some());
 
     let mut s = filled();
     s.features.feed.prefs.view = View::Columns;

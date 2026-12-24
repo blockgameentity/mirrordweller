@@ -68,7 +68,7 @@ pub(super) fn upgrade(s: &State, k: &Kit, layer: &mut Vec<El>) {
                     k,
                     "database-skip",
                     &words("message.database.migration_skip"),
-                    ButtonVariant::Ghost,
+                    ButtonVariant::Neutral,
                     database::skip_legacy,
                 ),
                 button(
@@ -186,7 +186,7 @@ fn failed(s: &State, k: &Kit, left: &serde_json::Value, fresh: impl Fn(&Kit) -> 
         k,
         "database-restart",
         &words("message.database.restart_app"),
-        ButtonVariant::Ghost,
+        ButtonVariant::Neutral,
         crate::features::login::restart,
     ));
     footer.push(button(

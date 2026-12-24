@@ -59,7 +59,6 @@ pub struct State {
     pub layout: layout::Keep,
     pub groups: groups::Roles,
     pub scan: mutual::Scan,
-    pub description_open: bool,
     pub preview: Option<String>,
     pub zoom: preview::Zoom,
 }
@@ -75,6 +74,5 @@ pub fn left_instance(s: &mut App) {
     players.query = TextEdit::default();
     players.groups.selected.clear();
     players.scan = mutual::Scan::default();
-    players.description_open = false;
     players.preview = None;
 }

@@ -87,44 +87,105 @@ pub fn in_my_room(sh: &Shell) -> HashSet<String> {
 
 /// Whether the answer to a status change still says more than the session: it
 /// does until the session user moves on from what it was then.
-fn still_newer(copy: &Value, base: &Value, session: &Value) -> bool {
-    copy.is_object() && base == session
+fn still_newer(sh: &Shell, session_user_rev: u64) -> bool {
+    sh.self_extra.is_object() && sh.self_base_rev == session_user_rev
 }
 
-fn newest<'a>(copy: &'a Value, base: &Value, session: &'a Value) -> &'a Value {
-    if still_newer(copy, base, session) { copy } else { session }
+fn newest<'a>(sh: &'a Shell, session: &'a crate::store::Session) -> (&'a Value, bool) {
+    if still_newer(sh, session.user_rev) {
+        (&sh.self_extra, true)
+    } else {
+        (&session.user, false)
+    }
 }
 
 /// Forgets the answer once a newer session update has arrived.
-pub fn expire_self_copy(sh: &mut Shell, session: &Value) {
-    if sh.self_extra.is_object() && !still_newer(&sh.self_extra, &sh.self_base, session) {
+pub fn expire_self_copy(sh: &mut Shell, session_user_rev: u64) -> bool {
+    if sh.self_extra.is_object() && !still_newer(sh, session_user_rev) {
         sh.self_extra = Value::Null;
+        sh.self_extra_rev = sh.self_extra_rev.wrapping_add(1);
+        return true;
     }
+    false
 }
 
 /// The signed-in user drawn like a friend.
 #[must_use]
 pub fn myself(s: &State, sh: &Shell) -> Option<Friend> {
-    let session = s.store.session.as_ref()?;
-    let user = newest(&sh.self_extra, &sh.self_base, &session.user);
-    let mut friend = Friend::from_values(&session.user_id, user, None);
-    if friend.name == session.user_id {
-        friend.name.clone_from(&session.display_name);
+    use std::cell::RefCell;
+
+    struct CachedMyself {
+        user_id: String,
+        display_name: String,
+        game_running: bool,
+        mine: String,
+        used_extra: bool,
+        user_rev: u64,
+        self_extra_rev: u64,
+        /// Only populated when `user_rev == 0` (synthetic test/demo sessions).
+        fallback_user: Option<Value>,
+        friend: Friend,
     }
+
+    thread_local! {
+        static CACHE: RefCell<Option<CachedMyself>> = const { RefCell::new(None) };
+    }
+
+    let session = s.store.session.as_ref()?;
+    let (user, used_extra) = newest(sh, session);
     let mine = game_location(s, sh);
-    let api = user.get("location").and_then(Value::as_str).unwrap_or_default();
-    let tag = if mine.is_empty() { api } else { &mine };
-    friend.presence = if crate::location::is_real_instance(tag) {
-        Presence::InGame(Place::Instance(tag.to_owned()))
-    } else {
-        match tag {
-            "private" => Presence::InGame(Place::Private),
-            "traveling" => Presence::InGame(Place::Traveling),
-            _ if s.store.connection.game_running => Presence::InGame(Place::Unknown),
-            _ => Presence::Website,
+    let game_running = s.store.connection.game_running;
+    let fast_rev = session.user_rev != 0;
+    CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some(entry) = slot.as_ref() {
+            let user_same = if used_extra {
+                entry.used_extra && entry.self_extra_rev == sh.self_extra_rev
+            } else if fast_rev {
+                !entry.used_extra && entry.user_rev == session.user_rev
+            } else {
+                !entry.used_extra
+                    && entry.user_rev == 0
+                    && entry.fallback_user.as_ref() == Some(user)
+            };
+            if user_same
+                && entry.user_id == session.user_id
+                && entry.display_name == session.display_name
+                && entry.game_running == game_running
+                && entry.mine == mine
+            {
+                return Some(entry.friend.clone());
+            }
         }
-    };
-    Some(friend)
+        let mut friend = Friend::from_values(&session.user_id, user, None);
+        if friend.name == session.user_id {
+            friend.name.clone_from(&session.display_name);
+        }
+        let api = user.get("location").and_then(Value::as_str).unwrap_or_default();
+        let tag = if mine.is_empty() { api } else { &mine };
+        friend.presence = if crate::location::is_real_instance(tag) {
+            Presence::InGame(Place::Instance(tag.to_owned()))
+        } else {
+            match tag {
+                "private" => Presence::InGame(Place::Private),
+                "traveling" => Presence::InGame(Place::Traveling),
+                _ if game_running => Presence::InGame(Place::Unknown),
+                _ => Presence::Website,
+            }
+        };
+        *slot = Some(CachedMyself {
+            user_id: session.user_id.clone(),
+            display_name: session.display_name.clone(),
+            game_running,
+            mine,
+            used_extra,
+            user_rev: session.user_rev,
+            self_extra_rev: sh.self_extra_rev,
+            fallback_user: (!used_extra && !fast_rev).then(|| user.clone()),
+            friend: friend.clone(),
+        });
+        Some(friend)
+    })
 }
 
 /// VRChat's favourite groups, then the local ones.
@@ -171,14 +232,28 @@ mod tests {
 
     #[test]
     fn a_newer_session_update_replaces_the_status_answer() {
-        let before = json!({ "status": "active" });
+        let before_session = crate::store::Session {
+            user: json!({ "status": "active" }),
+            user_rev: 10,
+            ..Default::default()
+        };
         let answer = json!({ "status": "busy" });
-        assert_eq!(newest(&answer, &before, &before), &answer);
-        let later = json!({ "status": "join me" });
-        assert_eq!(newest(&answer, &before, &later), &later);
+        let mut sh = Shell {
+            self_extra: answer.clone(),
+            self_base_rev: 10,
+            self_extra_rev: 1,
+            ..Shell::default()
+        };
+        assert_eq!(newest(&sh, &before_session).0, &answer);
 
-        let mut sh = Shell { self_extra: answer, self_base: before, ..Shell::default() };
-        expire_self_copy(&mut sh, &later);
+        let later_session = crate::store::Session {
+            user: json!({ "status": "join me" }),
+            user_rev: 11,
+            ..Default::default()
+        };
+        assert_eq!(newest(&sh, &later_session).0, &later_session.user);
+
+        assert!(expire_self_copy(&mut sh, later_session.user_rev));
         assert!(sh.self_extra.is_null());
     }
 }

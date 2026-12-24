@@ -291,11 +291,11 @@ pub fn pending(s: &State, k: &Kit, group: &GroupRow, kind: Kind) -> El {
     let answers: &[(Answer, &str, ButtonVariant)] = match kind {
         Kind::Invited => &[
             (Answer::Accept, "view.my_groups.accept_invite", ButtonVariant::Neutral),
-            (Answer::Decline, "view.my_groups.decline_invite", ButtonVariant::Ghost),
-            (Answer::Block, "view.my_groups.block", ButtonVariant::Ghost),
+            (Answer::Decline, "view.my_groups.decline_invite", ButtonVariant::Neutral),
+            (Answer::Block, "view.my_groups.block", ButtonVariant::Neutral),
         ],
-        Kind::Requested => &[(Answer::Withdraw, "view.my_groups.cancel_request", ButtonVariant::Ghost)],
-        Kind::Blocked => &[(Answer::Unblock, "view.my_groups.unblock", ButtonVariant::Ghost)],
+        Kind::Requested => &[(Answer::Withdraw, "view.my_groups.cancel_request", ButtonVariant::Neutral)],
+        Kind::Blocked => &[(Answer::Unblock, "view.my_groups.unblock", ButtonVariant::Neutral)],
     };
     let prefix = kind.status();
     let id = &group.id;

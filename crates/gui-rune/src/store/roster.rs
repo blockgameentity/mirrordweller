@@ -2,10 +2,17 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::{Map, Value};
 
 use super::Load;
+
+static NEXT_ROSTER_REV: AtomicU64 = AtomicU64::new(1);
+
+fn next_roster_rev() -> u64 {
+    NEXT_ROSTER_REV.fetch_add(1, Ordering::Relaxed)
+}
 
 /// Where someone is, as far as VRChat says.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -129,15 +136,33 @@ fn place_of(view: &Value) -> Place {
 }
 
 /// Every friend, by id.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Roster {
     pub load: Load,
     pub friends: HashMap<String, Friend>,
     /// The baseline applied last, as `(run id, revision)`.
     pub baseline: (u64, u64),
+    /// Globally unique monotonic revision bumped whenever `friends` changes.
+    pub revision: u64,
+}
+
+impl Default for Roster {
+    fn default() -> Self {
+        Self {
+            load: Load::default(),
+            friends: HashMap::new(),
+            baseline: (0, 0),
+            revision: next_roster_rev(),
+        }
+    }
 }
 
 impl Roster {
+    /// Marks the roster modified so view caches invalidate in O(1).
+    pub fn touch(&mut self) {
+        self.revision = next_roster_rev();
+    }
+
     /// Friends in the game or on the website.
     #[must_use]
     pub fn online_count(&self) -> usize {
@@ -156,11 +181,14 @@ impl Roster {
     #[must_use]
     pub fn by_instance(&self) -> Vec<(&str, Vec<&Friend>)> {
         let mut places: Vec<(&str, Vec<&Friend>)> = Vec::new();
+        let mut by_tag: HashMap<&str, usize> = HashMap::new();
         for friend in self.by_name() {
             let Some(tag) = friend.instance() else { continue };
-            match places.iter_mut().find(|(place, _)| *place == tag) {
-                Some((_, friends)) => friends.push(friend),
-                None => places.push((tag, vec![friend])),
+            if let Some(&idx) = by_tag.get(tag) {
+                places[idx].1.push(friend);
+            } else {
+                by_tag.insert(tag, places.len());
+                places.push((tag, vec![friend]));
             }
         }
         places.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
@@ -173,5 +201,6 @@ impl Roster {
             return;
         }
         self.friends.insert(friend.id.clone(), friend);
+        self.touch();
     }
 }

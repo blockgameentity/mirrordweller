@@ -113,6 +113,7 @@ pub fn fill(s: &mut State) {
             }
         }
     }
+    s.store.roster.touch();
     if let Some(id) = friend_id(s, "Tavi") {
         s.features.now.live.presence.entry(id).or_default().pending_offline = true;
     }

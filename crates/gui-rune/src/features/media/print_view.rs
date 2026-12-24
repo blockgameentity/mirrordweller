@@ -112,7 +112,7 @@ fn head(k: &Kit, value: String) -> El {
 
 fn small(k: &Kit, label: String, press: impl Fn(&mut State) + 'static) -> El {
     Button::new(label)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(press)
         .build(k)

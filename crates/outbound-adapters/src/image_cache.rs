@@ -93,7 +93,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 pub struct LocalImageCacheAdapter {
     web: Arc<WebClient>,
-    local_cache: LocalImageCache,
+    local_cache: Arc<LocalImageCache>,
     guards: FetchGuardTable,
 }
 
@@ -101,7 +101,7 @@ impl LocalImageCacheAdapter {
     pub fn new(cache_dir: PathBuf, web: Arc<WebClient>) -> Result<Self> {
         Ok(Self {
             web,
-            local_cache: LocalImageCache::new(cache_dir).map_err(media_error)?,
+            local_cache: Arc::new(LocalImageCache::new(cache_dir).map_err(media_error)?),
             guards: FetchGuardTable::default(),
         })
     }
@@ -119,16 +119,34 @@ impl ImageCachePort for LocalImageCacheAdapter {
         if self.guards.recently_failed(&key) {
             return Err(Error::Custom(format!("image fetch recently failed: {key}")));
         }
-        let result = self
-            .local_cache
-            .get_image_with_fetch(file_id, version, || async {
-                match tokio::time::timeout(FETCH_TIMEOUT, self.web.fetch_image(url)).await {
-                    Ok(result) => result.map_err(|error| MediaError::Custom(error.to_string())),
-                    Err(_) => Err(MediaError::Custom(format!("image fetch timed out: {url}"))),
-                }
-            })
-            .await;
-        match result {
+
+        let cache = Arc::clone(&self.local_cache);
+        let fid = file_id.to_owned();
+        let ver = version.to_owned();
+        if let Ok(Some(cached)) = tokio::task::spawn_blocking(move || cache.try_get_cached(&fid, &ver)).await {
+            return Ok(cached);
+        }
+
+        let fetched = match tokio::time::timeout(FETCH_TIMEOUT, self.web.fetch_image(url)).await {
+            Ok(result) => result.map_err(|error| MediaError::Custom(error.to_string())),
+            Err(_) => Err(MediaError::Custom(format!("image fetch timed out: {url}"))),
+        };
+        let bytes = match fetched {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                self.guards.record_failure(&key);
+                return Err(media_error(error));
+            }
+        };
+
+        let cache = Arc::clone(&self.local_cache);
+        let fid = file_id.to_owned();
+        let ver = version.to_owned();
+        let stored = tokio::task::spawn_blocking(move || cache.store_image(&fid, &ver, &bytes))
+            .await
+            .map_err(|error| MediaError::Custom(error.to_string()))
+            .and_then(|res| res);
+        match stored {
             Ok(path) => Ok(path),
             Err(error) => {
                 self.guards.record_failure(&key);
@@ -138,15 +156,22 @@ impl ImageCachePort for LocalImageCacheAdapter {
     }
 
     async fn save_image_to_file(&self, url: &str, path: &str) -> Result<()> {
-        self.local_cache
-            .save_image_to_file_with_fetch(path, || async {
-                self.web
-                    .fetch_image(url)
-                    .await
-                    .map_err(|error| MediaError::Custom(error.to_string()))
-            })
+        let bytes = self
+            .web
+            .fetch_image(url)
             .await
-            .map_err(media_error)
+            .map_err(|error| media_error(MediaError::Custom(error.to_string())))?;
+        let target = PathBuf::from(path);
+        tokio::task::spawn_blocking(move || -> std::result::Result<(), MediaError> {
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&target, &bytes)?;
+            Ok(())
+        })
+        .await
+        .map_err(|error| media_error(MediaError::Custom(error.to_string())))?
+        .map_err(media_error)
     }
 
     async fn save_ugc_image_to_file(

@@ -1,24 +1,19 @@
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-};
+use std::sync::Arc;
 
 use serde_json::json;
 use vrcx_0_application_core::ConfigStore;
 use vrcx_0_application_game::{
-    build_background_discord_presence_command, build_background_presence_facts,
-    BackgroundDiscordPresenceCommand, BackgroundDiscordPresenceState, BackgroundPresenceFactsInput,
-    DiscordPresenceLabels,
+    build_background_discord_presence_command, BackgroundDiscordPresenceCommand,
+    BackgroundDiscordPresenceState, BackgroundPresenceFacts, DiscordPresenceLabels,
 };
 use vrcx_0_host_desktop::discord_rpc::DiscordRpc;
 use vrcx_0_i18n::{text, DiscordPresenceKey};
 
 use super::{
-    background_capability_session, emit_background_error, emit_background_info_if_changed,
-    emit_background_warning, remember_background_output_if_changed,
+    emit_background_error, emit_background_info_if_changed, emit_background_warning,
+    remember_background_output_if_changed, BackgroundTickContext,
     BACKGROUND_DISCORD_CADENCE_SECONDS, BACKGROUND_DISCORD_PRESENCE_JOB,
 };
-use super::{BackgroundTickContext, LocalGameFacts};
 
 const APP_LANGUAGE_CONFIG_KEY: &str = "appLanguage";
 #[derive(Default)]
@@ -77,14 +72,13 @@ pub(in crate::state) async fn run_background_discord_tick(
     discord_state: &mut BackgroundDiscordPresenceState,
     last_discord_output: &mut Option<String>,
     labels: &DiscordPresenceLabels,
-    friend_user_ids: &HashSet<String>,
-    favorite_friend_groups_by_key: &HashMap<String, Vec<String>>,
+    shared_facts: Option<&Result<BackgroundPresenceFacts, String>>,
 ) {
     context.background_jobs.mark_running(
         BACKGROUND_DISCORD_PRESENCE_JOB,
         "Running background Discord presence.",
     );
-    let Some(session) = background_capability_session(context.session_slot) else {
+    let Some(facts_result) = shared_facts else {
         context.background_jobs.mark_scheduled(
             BACKGROUND_DISCORD_PRESENCE_JOB,
             "Background Discord presence is waiting for an authenticated session.",
@@ -92,29 +86,7 @@ pub(in crate::state) async fn run_background_discord_tick(
         );
         return;
     };
-    let local_game = LocalGameFacts::from_context(context);
-    let favorite_world_groups_by_key = HashMap::new();
-    let game_state_store =
-        crate::game_state_store::PersistenceGameStateStore::new(Arc::clone(context.db));
-    let background_remote = crate::background_remote::DesktopBackgroundRemoteApi::new(
-        Arc::clone(context.web),
-        Arc::clone(context.world_cache),
-    );
-    let facts = match build_background_presence_facts(
-        &game_state_store,
-        BackgroundPresenceFactsInput {
-            session,
-            is_game_running: local_game.is_game_running,
-            is_steamvr_running: local_game.is_steamvr_running,
-            is_game_no_vr: local_game.is_game_no_vr,
-            last_game_started_at: local_game.last_game_started_at,
-            game_log_snapshot: local_game.game_log_snapshot,
-            now_playing: local_game.now_playing,
-            friend_user_ids,
-            favorite_friend_groups_by_key,
-            favorite_world_groups_by_key: &favorite_world_groups_by_key,
-        },
-    ) {
+    let facts = match facts_result {
         Ok(facts) => facts,
         Err(error) => {
             let detail = format!("Discord presence facts failed: {error}.");
@@ -124,14 +96,18 @@ pub(in crate::state) async fn run_background_discord_tick(
             }
             context
                 .background_jobs
-                .mark_failed(BACKGROUND_DISCORD_PRESENCE_JOB, error.to_string());
+                .mark_failed(BACKGROUND_DISCORD_PRESENCE_JOB, error.clone());
             return;
         }
     };
+    let background_remote = crate::background_remote::DesktopBackgroundRemoteApi::new(
+        Arc::clone(context.web),
+        Arc::clone(context.world_cache),
+    );
     let command = match build_background_discord_presence_command(
         context.config_store.as_ref(),
         &background_remote,
-        &facts,
+        facts,
         labels,
         discord_state,
         false,

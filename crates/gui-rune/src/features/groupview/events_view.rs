@@ -26,12 +26,12 @@ fn actions(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Value) -> El {
         i18n::display("dialog.tools.label.follow_event")
     };
     let (follow_id, owner) = (event_id.clone(), group);
-    let follow_button = button(k, &format!("event-follow-{event_id}"), &label, ButtonVariant::Ghost, move |s, _| {
+    let follow_button = button(k, &format!("event-follow-{event_id}"), &label, ButtonVariant::Neutral, move |s, _| {
         follow(s, follow_id.clone(), owner.clone(), !following);
     });
     let (export, download) = (event.clone(), event.clone());
     let trigger_key = key.clone();
-    let trigger = button(k, &format!("{key}-button"), &i18n::display("accessibility.more"), ButtonVariant::Ghost, move |s, _| {
+    let trigger = button(k, &format!("{key}-button"), &i18n::display("accessibility.more"), ButtonVariant::Neutral, move |s, _| {
         s.ui.toggle(&trigger_key);
     });
     let mut list = Menu::new(key.clone())
@@ -117,7 +117,7 @@ fn entry(s: &State, k: &Kit, layer: &mut Vec<El>, series: &[&Value]) -> El {
         .child(note(k, &when));
     let description = str_of(event, "description");
     if !description.is_empty() {
-        words = words.child(super::widgets::expandable(s, k, &format!("event:{key}"), description, 2, Vec::new()));
+        words = words.child(super::widgets::prose(k, description, Vec::new()));
     }
     words = words.child(note(k, &details(event)));
     let mut body = col().key(format!("event-{key}")).w_full().py(8.0).gap(4.0).child(
@@ -127,9 +127,7 @@ fn entry(s: &State, k: &Kit, layer: &mut Vec<El>, series: &[&Value]) -> El {
     );
     if series.len() > 1 {
         let mut dates = row().w_full().gap(4.0).flex_wrap();
-        let all = s.features.groupview.expanded.contains(&format!("dates:{key}"));
-        let visible = if all { series.len() } else { series.len().min(7.max(at + 1)) };
-        for (index, other) in series.iter().enumerate().take(visible) {
+        for (index, other) in series.iter().enumerate() {
             let (series_key, other_id) = (key.clone(), model::id(other).to_owned());
             let mut label = model::day(other);
             if is_following(s, other) {
@@ -137,13 +135,6 @@ fn entry(s: &State, k: &Kit, layer: &mut Vec<El>, series: &[&Value]) -> El {
             }
             dates = dates.child(crate::ui::chip(k, &format!("date-{key}-{index}"), &label, index == at, move |s, _| {
                 s.features.groupview.events.picked.insert(series_key.clone(), other_id.clone());
-            }));
-        }
-        if visible < series.len() {
-            let name = format!("dates:{key}");
-            let label = format!("+{}", series.len() - visible);
-            dates = dates.child(button(k, &format!("dates-more-{key}"), &label, ButtonVariant::Ghost, move |s, _| {
-                super::widgets::toggle(s, &name);
             }));
         }
         body = body.child(dates);
@@ -180,7 +171,7 @@ pub fn has_summary(s: &State) -> bool {
     !events.rows.is_empty() || !matches!(events.load, Load::Ready | Load::Idle)
 }
 
-/// Up to three events, on the overview.
+/// Every event as one line, on the overview.
 pub fn summary(s: &State, k: &Kit) -> El {
     let events = &s.features.groupview.events;
     if events.rows.is_empty() {
@@ -192,7 +183,7 @@ pub fn summary(s: &State, k: &Kit) -> El {
     }
     let (upcoming, past) = model::split(&events.rows, Utc::now());
     let mut body = col().w_full().gap(2.0);
-    for event in upcoming.into_iter().chain(past).take(3) {
+    for event in upcoming.into_iter().chain(past) {
         let id = model::id(event).to_owned();
         let (when, title) = (model::range(event, true), title_of(event));
         let open = row()
@@ -236,7 +227,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
             event_form::open(s, None);
         }));
     }
-    bar = bar.child(button(k, "event-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Ghost, |s, _| {
+    bar = bar.child(button(k, "event-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
         reload(s);
         following(s);
     }));

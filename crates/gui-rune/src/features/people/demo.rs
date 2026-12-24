@@ -44,6 +44,7 @@ pub fn demo(s: &mut State) {
             std::sync::Arc::make_mut(&mut friend.extra).extend(fields);
         }
     }
+    s.store.roster.touch();
     let list = &mut s.features.people.list;
     list.owner = me.clone();
     list.extras = extras;

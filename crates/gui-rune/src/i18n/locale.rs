@@ -120,7 +120,15 @@ pub fn lookup(key: &str) -> Option<&'static str> {
 
 pub(super) fn lookup_in(language: usize, key: &str) -> Option<&'static str> {
     let added = |index: usize| dictionary(index).get(key).map(String::as_str);
-    Some(language).filter(|index| *index > 0).and_then(added).or_else(|| super::translate(key)).or_else(|| added(0))
+    if language > 0 {
+        if let Some(hit) = added(language) {
+            return Some(hit);
+        }
+    }
+    if key.as_bytes().starts_with(&[b'u', b'i', b'.']) {
+        return added(0).or_else(|| super::translate(key));
+    }
+    super::translate(key).or_else(|| added(0))
 }
 
 /// Everything a language says. English has only what this interface adds: the rest is

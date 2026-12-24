@@ -62,6 +62,8 @@ pub struct Slice {
     /// What `s.dialog` holds: a world ID, or a location in one.
     pub entity: String,
     pub id: String,
+    /// How often the end of the visits was reached.
+    pub visits_more: usize,
     /// The room the world was opened from, empty when it was opened by ID.
     pub location: String,
     /// Bumped per world shown, so late answers for another one are dropped.
@@ -78,7 +80,6 @@ pub struct Slice {
     pub shots: shots::Shots,
     /// The picture is shown large.
     pub preview: bool,
-    pub description_open: bool,
     pub domains_shown: bool,
     /// The element whose tooltip is shown.
     pub tip: Option<String>,
@@ -205,7 +206,7 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         .pb(16.0)
         .child(head::view(s, k, layer, world, wide))
         .child(row().key("world-tabs").w_full().flex_wrap().gap(2.0).children(tabs))
-        .child(content.w_full());
+        .child(crate::ui::motion::rise(col().key(format!("world-tab-body-{:?}", wv.tab)).w_full().child(content.w_full())));
     Some(body.scroll(ScrollSpec::default()).child(page))
 }
 

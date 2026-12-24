@@ -1,8 +1,13 @@
 //! The rows the table shows: the roster joined with everything known of each
 //! player, filtered and sorted.
 
+use std::cell::RefCell;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
+
 use rune_kit::SortDir;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use super::model::{self, Row, Source};
 use super::{groups, layout, mutual};
@@ -24,28 +29,10 @@ fn current_user(s: &State) -> Option<&Value> {
     s.store.session.as_ref().map(|session| &session.user)
 }
 
-fn friend_record(s: &State, id: &str) -> Option<Map<String, Value>> {
-    let friend = s.store.roster.friends.get(id)?;
-    let mut record = (*friend.extra).clone();
-    for (key, value) in [
-        ("status", &friend.status),
-        ("statusDescription", &friend.status_text),
-        ("iconUrl", &friend.icon_url),
-    ] {
-        record.insert(key.to_owned(), Value::String(value.clone()));
-    }
-    Some(record)
-}
-
 fn row(s: &State, source: &Source) -> Row {
     let players = &s.features.now.players;
     let id = source.user_id.as_str();
     let is_me = !id.is_empty() && id == s.store.me();
-    let record = if is_me {
-        current_user(s).and_then(Value::as_object).cloned()
-    } else {
-        model::merge(friend_record(s, id), players.profiles.get(id))
-    };
     let moderation = players.moderation.get(id).copied().unwrap_or_default();
     let favorites = &s.store.favorites;
     let mut row = Row {
@@ -54,37 +41,118 @@ fn row(s: &State, source: &Source) -> Row {
         name: source.name.clone(),
         is_me,
         friend: s.store.roster.friends.contains_key(id),
-        favorite: !id.is_empty()
-            && (favorites.friend_ids.iter().any(|f| f == id)
-                || favorites.local_friends.values().any(|ids| ids.iter().any(|f| f == id))),
+        favorite: favorites.is_friend_favorite(id),
         blocked: moderation.block,
         muted: moderation.mute,
         joined_ms: source.joined_ms,
         ..Row::default()
     };
-    if let Some(record) = record {
-        model::describe(&mut row, &record);
-        if row.name.is_empty() {
-            row.name = record.get("displayName").and_then(Value::as_str).unwrap_or(id).to_owned();
+    if is_me {
+        if let Some(record) = current_user(s).and_then(Value::as_object) {
+            model::describe(&mut row, record);
+            if row.name.is_empty() {
+                row.name = record.get("displayName").and_then(Value::as_str).unwrap_or(id).to_owned();
+            }
         }
+    } else {
+        let friend = s.store.roster.friends.get(id);
+        let profile = players.profiles.get(id).and_then(Value::as_object);
+        model::describe_from_sources(&mut row, friend, profile, id);
     }
     row
 }
 
-/// Everyone in the instance, unfiltered.
-pub fn all(s: &State) -> Vec<Row> {
+#[derive(PartialEq, Eq)]
+struct AllCacheKey {
+    game_running: bool,
+    location: String,
+    me: String,
+    started_ms: i64,
+    facts_known: bool,
+    players_fp: u64,
+    roster_rev: u64,
+    roster_len: usize,
+    favorites_rev: u64,
+    profiles_len: usize,
+    moderation_len: usize,
+    my_name: String,
+}
+
+thread_local! {
+    static ALL_CACHE: RefCell<Option<(AllCacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
+}
+
+/// Everyone in the instance, unfiltered, cached across frames while inputs are unchanged.
+pub fn all_rc(s: &State) -> Rc<Vec<Row>> {
     let players = &s.features.now.players;
     if !s.features.now.live.game_running || players.location.is_empty() {
-        return Vec::new();
+        return Rc::new(Vec::new());
     }
+    let me = s.store.me();
     let my_name = current_user(s)
         .and_then(|user| user.get("displayName"))
         .and_then(Value::as_str)
         .unwrap_or_default();
-    model::source_rows(&players.players, s.store.me(), my_name, players.context.facts_known, started_ms(s))
-        .iter()
-        .map(|source| row(s, source))
-        .collect()
+    let started = started_ms(s);
+    let mut h = DefaultHasher::new();
+    players.players.len().hash(&mut h);
+    for src in &players.players {
+        src.user_id.hash(&mut h);
+        src.name.hash(&mut h);
+        src.joined_ms.hash(&mut h);
+    }
+    let players_fp = h.finish();
+
+    ALL_CACHE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        if let Some((key, cached)) = slot.as_ref() {
+            if key.game_running == s.features.now.live.game_running
+                && key.started_ms == started
+                && key.facts_known == players.context.facts_known
+                && key.players_fp == players_fp
+                && key.roster_rev == s.store.roster.revision
+                && key.roster_len == s.store.roster.friends.len()
+                && key.favorites_rev == s.store.favorites.revision
+                && key.profiles_len == players.profiles.len()
+                && key.moderation_len == players.moderation.len()
+                && key.location == players.location
+                && key.me == me
+                && key.my_name == my_name
+            {
+                return Rc::clone(cached);
+            }
+        }
+        let built: Rc<Vec<Row>> = Rc::new(
+            model::source_rows(&players.players, me, my_name, players.context.facts_known, started)
+                .iter()
+                .map(|source| row(s, source))
+                .collect(),
+        );
+        *slot = Some((
+            AllCacheKey {
+                game_running: s.features.now.live.game_running,
+                location: players.location.clone(),
+                me: me.to_owned(),
+                started_ms: started,
+                facts_known: players.context.facts_known,
+                players_fp,
+                roster_rev: s.store.roster.revision,
+                roster_len: s.store.roster.friends.len(),
+                favorites_rev: s.store.favorites.revision,
+                profiles_len: players.profiles.len(),
+                moderation_len: players.moderation.len(),
+                my_name: my_name.to_owned(),
+            },
+            Rc::clone(&built),
+        ));
+        built
+    })
+}
+
+/// Everyone in the instance, unfiltered.
+#[allow(dead_code)]
+pub fn all(s: &State) -> Vec<Row> {
+    (*all_rc(s)).clone()
 }
 
 pub fn scope(s: &State) -> Scope {
@@ -92,15 +160,32 @@ pub fn scope(s: &State) -> Scope {
 }
 
 pub fn counts(rows: &[Row]) -> Counts {
-    let flat: Vec<_> = rows.iter().map(Row::filter_row).collect();
-    crate::playerlist::count_scopes(&flat)
+    let mut counts = Counts::default();
+    for row in rows {
+        counts.all += 1;
+        if row.friend {
+            counts.friend += 1;
+        }
+        if row.favorite {
+            counts.favorite += 1;
+        }
+        if row.blocked || row.muted {
+            counts.restricted += 1;
+        }
+    }
+    counts
 }
 
 /// Searched, scoped and in the table's order.
-pub fn shown(s: &State, mut rows: Vec<Row>, now_ms: i64) -> Vec<Row> {
+pub fn shown(s: &State, all: &[Row], now_ms: i64) -> Vec<Row> {
     let players = &s.features.now.players;
-    let (query, scope) = (players.query.text.as_str(), scope(s));
-    rows.retain(|row| row.matches(query, scope));
+    let normalized_query = crate::playerlist::normalized_search_text(players.query.text.as_str());
+    let active_scope = scope(s);
+    let mut rows: Vec<Row> = all
+        .iter()
+        .filter(|row| row.matches_normalized(&normalized_query, active_scope))
+        .cloned()
+        .collect();
     let (column, dir) = players.layout.table.sort().unwrap_or(("timer", SortDir::Descending));
     // The hidden mutual column cannot order the table.
     if column == layout::MUTUALS && !players.scan.shown {

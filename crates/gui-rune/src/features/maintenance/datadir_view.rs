@@ -54,7 +54,7 @@ fn finished() -> Buttons {
         (
             "dir-later",
             words("data_dir_migration.restart_later"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             |s, _tx| super::close(s),
         ),
         (
@@ -154,7 +154,7 @@ fn current(k: &Kit, dir: &DataDir) -> Vec<El> {
                 k,
                 "dir-default",
                 &words("view.settings.advanced.advanced_ui.storage.restore_default"),
-                ButtonVariant::Ghost,
+                ButtonVariant::Neutral,
                 datadir::restore_default,
             ));
         }
@@ -183,7 +183,7 @@ fn leftover(k: &Kit, pending: &Value) -> Option<El> {
             k,
             "dir-dismiss",
             &words("data_dir_migration.cleanup.dismiss"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             datadir::dismiss_cleanup,
         ));
     }
@@ -257,7 +257,7 @@ fn choice(k: &Kit, dir: &DataDir, plan: &Value) -> (Vec<El>, Buttons) {
         k,
         "dir-backup-first",
         &words("data_dir_migration.create_backup_first"),
-        ButtonVariant::Ghost,
+        ButtonVariant::Neutral,
         |s, _tx| s.ui.open = Some("maintenance:profile-backup".into()),
     )]));
     let start = match dir.mode {
@@ -268,7 +268,7 @@ fn choice(k: &Kit, dir: &DataDir, plan: &Value) -> (Vec<El>, Buttons) {
     let mut footer: Buttons = vec![(
         "dir-back",
         words("common.actions.cancel"),
-        ButtonVariant::Ghost,
+        ButtonVariant::Neutral,
         |s, _tx| s.features.maintenance.dir.plan = None,
     )];
     // Without room there is nothing to start.

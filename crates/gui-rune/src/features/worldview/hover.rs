@@ -67,7 +67,7 @@ fn change(s: &mut State, key: &str, world: &str, over: bool) {
         return;
     }
     let delay = if over { OPEN_DELAY } else { CLOSE_DELAY };
-    s.backend.call(
+    s.backend.call_if(
         "worldview_hover",
         move |_host| async move {
             tokio::time::sleep(delay).await;
@@ -76,7 +76,7 @@ fn change(s: &mut State, key: &str, world: &str, over: bool) {
         move |s, _, _| {
             let cards = &mut s.features.worldview.hover;
             if cards.seq != seq {
-                return;
+                return false;
             }
             cards.open = over;
             if !over {
@@ -84,6 +84,7 @@ fn change(s: &mut State, key: &str, world: &str, over: bool) {
             } else if let Some((_, world)) = cards.anchor.clone() {
                 fetch(s, world);
             }
+            true
         },
     );
 }

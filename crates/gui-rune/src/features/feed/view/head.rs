@@ -7,7 +7,7 @@ use rune_kit::{IconButton, IconButtonVariant, Kit};
 use super::super::layout::{Col, TableLayout};
 use super::super::prefs;
 use super::menus::{MenuAt, Target};
-use super::table::{set_sort, sized, sorting, width_of};
+use super::table::{compact_columns, set_sort, sized, sorting, width_of};
 use crate::state::State;
 use crate::ui::icons;
 use crate::i18n;
@@ -39,6 +39,7 @@ fn drop_target(layout: &TableLayout, column: Col, dx: f32) -> Option<Col> {
 }
 
 pub fn build(s: &State, k: &Kit, layout: &TableLayout) -> El {
+    let compact = compact_columns(s);
     let mut head = row()
         .key("feed-table-head")
         .w_full()
@@ -46,14 +47,14 @@ pub fn build(s: &State, k: &Kit, layout: &TableLayout) -> El {
         .items_center()
         .border(1.0, k.c.border_muted)
         .radius(6.0)
-        .child(el().w(28.0));
+        .child(el().w(if compact { 22.0 } else { 28.0 }));
     for column in layout.visible() {
-        head = head.child(sized(cell(s, k, layout, column), layout, column));
+        head = head.child(sized(cell(s, k, layout, column, compact), layout, column, compact));
     }
     head.child(el().w(28.0))
 }
 
-fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col) -> El {
+fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col, compact: bool) -> El {
     let searching = s.features.feed.main.query.is_search();
     let order = sorting(s).filter(|(sorted, _)| *sorted == column).map(|(_, desc)| desc);
     let arrow = order.map(|desc| if desc { &icons::ARROW_DOWN } else { &icons::ARROW_UP });
@@ -64,11 +65,14 @@ fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col) -> El {
         .grow(1.0)
         .w(0.0)
         .h_full()
-        .px(6.0)
+        .px(if compact { 4.0 } else { 6.0 })
         .gap(4.0)
         .items_center()
-        .hover_fill(k.c.hover)
-        .child(text(column.label()).font(k.ty.small_medium).color(k.c.text_muted).truncate())
+        .hover_fill(k.c.hover);
+    if !(compact && column == Col::Type) {
+        title = title.child(text(column.label()).font(k.ty.small_medium).color(k.c.text_muted).truncate());
+    }
+    title = title
         .children(arrow.map(|arrow| rune::icon(arrow, 12.0).color(k.c.text_accent)))
         .on_secondary_press(move |s: &mut State, at, _| {
             s.features.feed.menu = Some(MenuAt { target: Target::Header(column), at });
@@ -83,6 +87,9 @@ fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col) -> El {
             };
             set_sort(s, next);
         });
+    }
+    if compact {
+        return row().h_full().items_center().child(title);
     }
     let grip = (!layout.locked).then(|| {
         el().key(format!("feed-grip-{}", column.id()))

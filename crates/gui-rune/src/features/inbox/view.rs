@@ -224,13 +224,7 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
     };
     if older > limit {
         column = column.child(
-            el().key("more-row").w_full().pt(8.0).center().child(
-                Button::new(i18n::display("dialog.group.posts.expand"))
-                    .variant(ButtonVariant::Ghost)
-                    .on_press(|s: &mut State| s.features.inbox.more += 1)
-                    .build(k)
-                    .key("more"),
-            ),
+            ui::more(k, "more", limit, None, |s, _| s.features.inbox.more += 1),
         );
     }
     let at = inbox.scroll.0.clone();

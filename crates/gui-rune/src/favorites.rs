@@ -97,7 +97,43 @@ pub struct SortableItem {
 /// case and accents. This port compares the case-folded strings, which is the
 /// same ordering for the ASCII titles the app shows.
 fn compare_titles(left: &str, right: &str) -> std::cmp::Ordering {
-    left.to_lowercase().cmp(&right.to_lowercase())
+    left.chars()
+        .flat_map(char::to_lowercase)
+        .cmp(right.chars().flat_map(char::to_lowercase))
+}
+
+/// Compares two sortable favorites without allocating temporary keys.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn compare_order(
+    sort_value: SortValue,
+    left_id: &str,
+    left_title: &str,
+    left_order: Option<i64>,
+    left_custom: Option<i64>,
+    left_players: Option<i64>,
+    right_id: &str,
+    right_title: &str,
+    right_order: Option<i64>,
+    right_custom: Option<i64>,
+    right_players: Option<i64>,
+) -> std::cmp::Ordering {
+    if sort_value == SortValue::Players {
+        return right_players.unwrap_or(0).cmp(&left_players.unwrap_or(0));
+    }
+    if sort_value == SortValue::Custom {
+        let ord = left_custom.unwrap_or(-1).cmp(&right_custom.unwrap_or(-1));
+        if ord != std::cmp::Ordering::Equal {
+            return ord;
+        }
+    }
+    if sort_value == SortValue::Date || sort_value == SortValue::Custom {
+        let ord = left_order.unwrap_or(i64::MAX).cmp(&right_order.unwrap_or(i64::MAX));
+        if ord != std::cmp::Ordering::Equal {
+            return ord;
+        }
+    }
+    compare_titles(left_title, right_title).then_with(|| left_id.cmp(right_id))
 }
 
 /// `sortFavoriteItems`: players descending, then custom index, then order
@@ -106,32 +142,19 @@ fn compare_titles(left: &str, right: &str) -> std::cmp::Ordering {
 pub fn sort_items(items: &[SortableItem], sort_value: SortValue) -> Vec<SortableItem> {
     let mut out = items.to_vec();
     out.sort_by(|left, right| {
-        if sort_value == SortValue::Players {
-            let delta = right.player_count.unwrap_or(0) - left.player_count.unwrap_or(0);
-            if delta != 0 {
-                return delta.cmp(&0);
-            }
-            return std::cmp::Ordering::Equal;
-        }
-        if sort_value == SortValue::Custom {
-            let delta = left.custom_index.unwrap_or(-1) - right.custom_index.unwrap_or(-1);
-            if delta != 0 {
-                return delta.cmp(&0);
-            }
-        }
-        if sort_value == SortValue::Date || sort_value == SortValue::Custom {
-            let left_order = left.order_index.unwrap_or(i64::MAX);
-            let right_order = right.order_index.unwrap_or(i64::MAX);
-            let delta = left_order - right_order;
-            if delta != 0 {
-                return delta.cmp(&0);
-            }
-        }
-        let title = compare_titles(&left.title, &right.title);
-        if title != std::cmp::Ordering::Equal {
-            return title;
-        }
-        left.id.cmp(&right.id)
+        compare_order(
+            sort_value,
+            &left.id,
+            &left.title,
+            left.order_index,
+            left.custom_index,
+            left.player_count,
+            &right.id,
+            &right.title,
+            right.order_index,
+            right.custom_index,
+            right.player_count,
+        )
     });
     out
 }

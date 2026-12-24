@@ -1,7 +1,10 @@
-//! The table: a column per field, sortable while searching, resizable and paged.
+//! The table: a column per field, sortable while searching and resizable.
 
-use rune::{El, ScrollSpec, col, el, row, text};
-use rune_kit::{IconButtonVariant, Button, ButtonVariant, IconButton, Kit, Menu, Select, Spinner};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
+use rune_kit::{IconButton, IconButtonVariant, Kit, Menu};
 
 use super::super::control;
 use super::super::details;
@@ -17,9 +20,20 @@ use crate::ui::table_layout::menu as columns_menu;
 use crate::ui::icons;
 use crate::{i18n, shell};
 
-const DEFAULT_PAGE: usize = 50;
+pub(super) fn compact_columns(s: &State) -> bool {
+    let w = shell::page_width(s);
+    w > 0.0 && w < 560.0
+}
 
-fn default_width(column: Col) -> f32 {
+fn default_width(column: Col, compact: bool) -> f32 {
+    if compact {
+        return match column {
+            Col::Date => 74.0,
+            Col::Person => 78.0,
+            Col::Type => 24.0,
+            Col::Detail => 140.0,
+        };
+    }
     match column {
         Col::Date => 96.0,
         Col::Person => 130.0,
@@ -29,21 +43,16 @@ fn default_width(column: Col) -> f32 {
 }
 
 pub(super) fn width_of(layout: &TableLayout, column: Col) -> f32 {
-    layout.width(column).unwrap_or_else(|| default_width(column))
+    layout.width(column).unwrap_or_else(|| default_width(column, false))
 }
 
 /// Gives a cell its column's width; an unsized detail column takes the rest.
-pub(super) fn sized(cell: El, layout: &TableLayout, column: Col) -> El {
+pub(super) fn sized(cell: El, layout: &TableLayout, column: Col, compact: bool) -> El {
     match layout.width(column) {
         None if column == Col::Detail => cell.grow(1.0).w(0.0).min_w(0.0),
-        _ => cell.w(width_of(layout, column)).min_w(0.0),
+        Some(_) if !compact => cell.w(width_of(layout, column)).min_w(0.0),
+        _ => cell.w(default_width(column, compact)).min_w(0.0),
     }
-}
-
-fn page_size(s: &State) -> usize {
-    let prefs = &s.features.feed.prefs;
-    let wanted = if prefs.table.page_size == 0 { DEFAULT_PAGE } else { prefs.table.page_size };
-    prefs::nearest(&prefs.page_sizes, wanted).max(1)
 }
 
 /// Sorting applies to search results only; the live list stays newest first.
@@ -51,20 +60,59 @@ pub(super) fn sorting(s: &State) -> Option<(Col, bool)> {
     s.features.feed.main.query.is_search().then_some(s.features.feed.prefs.table.sort).flatten()
 }
 
-fn sorted(s: &State) -> Vec<&Row> {
-    let mut rows: Vec<&Row> = s.features.feed.main.rows.iter().collect();
-    if let Some((column, descending)) = sorting(s) {
-        match column {
-            Col::Date => rows.sort_by_key(|item| item.at_ms),
-            Col::Type => rows.sort_by_key(|item| item.kind_key()),
-            Col::Person => rows.sort_by_cached_key(|item| names::of(s, item).to_lowercase()),
-            Col::Detail => {}
+#[derive(PartialEq, Eq)]
+struct SortKey {
+    stream_rev: u64,
+    row_count: usize,
+    sort: Option<(Col, bool)>,
+    roster_rev: u64,
+    roster_len: usize,
+    names_len: usize,
+    first_id: String,
+}
+
+thread_local! {
+    static SORT_CACHE: RefCell<Option<(SortKey, Rc<Vec<usize>>)>> = const { RefCell::new(None) };
+}
+
+/// Where each line of the table is found among the rows, cached across frames.
+fn sorted(s: &State) -> Rc<Vec<usize>> {
+    let stream = &s.features.feed.main;
+    let sort = sorting(s);
+    let key = SortKey {
+        stream_rev: stream.revision,
+        row_count: stream.rows.len(),
+        sort,
+        roster_rev: s.store.roster.revision,
+        roster_len: s.store.roster.friends.len(),
+        names_len: s.features.feed.names.len(),
+        first_id: stream.rows.first().map(Row::id).unwrap_or_default(),
+    };
+    SORT_CACHE.with_borrow_mut(|slot| {
+        if let Some((prev, cached)) = slot {
+            if *prev == key {
+                return Rc::clone(cached);
+            }
         }
-        if descending {
-            rows.reverse();
-        }
-    }
-    rows
+        let order: Vec<usize> = if let Some((column, descending)) = sort {
+            let mut rows: Vec<(usize, &Row)> = stream.rows.iter().enumerate().collect();
+            match column {
+                Col::Date => rows.sort_by_key(|(_, item)| item.at_ms),
+                Col::Type => rows.sort_by_key(|(_, item)| item.kind_key()),
+                Col::Person => rows.sort_by_cached_key(|(_, item)| names::of(s, item).to_lowercase()),
+                Col::Detail => {}
+            }
+            if descending {
+                rows.reverse();
+            }
+            rows.into_iter().map(|(at, _)| at).collect()
+        } else {
+            (0..stream.rows.len()).collect()
+        };
+        let order = Rc::new(order);
+        *slot = Some((key, Rc::clone(&order)));
+        order
+    })
 }
 
 fn change(s: &mut State, edit: impl FnOnce(&mut TableLayout)) {
@@ -74,36 +122,46 @@ fn change(s: &mut State, edit: impl FnOnce(&mut TableLayout)) {
 
 pub(super) fn set_sort(s: &mut State, sort: Option<(Col, bool)>) {
     change(s, |layout| layout.sort = sort);
-    s.features.feed.table_page = 0;
 }
 
-fn turn_to(s: &mut State, page: usize) {
-    s.features.feed.table_page = page;
-    // Only the first page counts as being at the newest entries.
-    let range = if page == 0 { 0..0 } else { 2..2 };
-    control::seen(s, None, &range, 0);
-}
-
-pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+pub fn build(s: &State, k: &Kit) -> El {
     let stream = &s.features.feed.main;
     if let Some(blank) = list::blank(s, k, stream) {
         return blank;
     }
     let layout = &s.features.feed.prefs.table;
-    let rows = sorted(s);
-    let size = page_size(s);
-    let pages = rows.len().div_ceil(size).max(1);
-    let page = s.features.feed.table_page.min(pages - 1);
+    let order = sorted(s);
+    // The rows, then the foot.
+    let count = order.len() + 1;
+    let height = if s.features.feed.prefs.compact_rows { 30.0 } else { 36.0 };
+    let (keys, kit) = (order.clone(), k.clone());
     let body = col()
         .key("feed-table-rows")
         .w_full()
-        .children(rows.iter().skip(page * size).take(size).map(|item| line(s, k, item)));
+        .focus_group()
+        .virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL)
+        .virtual_rows(
+            count,
+            height,
+            move |s: &State, index| {
+                let row = keys.get(index).and_then(|at| s.features.feed.main.rows.get(*at));
+                row.map_or_else(|| "foot".to_owned(), Row::id).into()
+            },
+            move |s: &State, index| {
+                let row = order.get(index).and_then(|at| s.features.feed.main.rows.get(*at));
+                row.map_or_else(|| list::foot(s, &kit), |item| line(s, &kit, item))
+            },
+        )
+        .virtual_rows_version((stream.revision, s.features.feed.tick, s.store.closed.revision, sorting(s).map(|(column, down)| (column.id(), down))))
+        .on_visible_rows(move |s: &mut State, range| control::seen(s, None, &range, count))
+        .growth(GrowthSpec::default());
+    let compact = compact_columns(s);
     col()
         .key("feed-table")
         .w_full()
         .h_full()
         .min_h(0.0)
-        .px(12.0)
+        .px(if compact { 6.0 } else { 12.0 })
         .children(list::latest_pill(k, stream, None, "feed-table-scroll".to_owned()))
         .child(head::build(s, k, layout))
         .child(
@@ -115,13 +173,13 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 .scroll(ScrollSpec::default())
                 .child(body),
         )
-        .child(footer(s, k, layer, page, pages))
 }
 
 fn line(s: &State, k: &Kit, item: &Row) -> El {
     let id = item.id();
     let layout = &s.features.feed.prefs.table;
     let prefs = &s.features.feed.prefs;
+    let compact = compact_columns(s);
     let height = if prefs.compact_rows { 30.0 } else { 36.0 };
     let open = s.features.feed.expanded.contains(&id);
     let name = names::of(s, item);
@@ -148,7 +206,7 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
         .radius(6.0)
         .hover_fill(k.c.hover)
         .on_secondary_press(move |s: &mut State, at, _| menus::open_at(s, None, &menu_row, at))
-        .child(row().w(28.0).center().child(expander));
+        .child(row().w(if compact { 22.0 } else { 28.0 }).center().child(expander));
     if s.features.feed.fresh.contains(&id) {
         line = line.fill(k.c.surface_raised);
     }
@@ -176,19 +234,25 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
                     });
                 shell::person_hover(press, format!("feed-who-{id}"), &who)
             }
-            Col::Type => row()
-                .gap(4.0)
-                .items_center()
-                .child(rune::icon(summary::kind_icon(item.kind), 12.0).color(k.c.icon_faint))
-                .child(
-                    text(item.kind.map(|kind| kind.label()).unwrap_or_default())
-                        .font(k.ty.small)
-                        .color(k.c.text_muted)
-                        .truncate(),
-                ),
+            Col::Type => {
+                let mut cell = row()
+                    .gap(4.0)
+                    .items_center()
+                    .child(rune::icon(summary::kind_icon(item.kind), 12.0).color(k.c.icon_faint));
+                if !compact {
+                    cell = cell.child(
+                        text(item.kind.map(|kind| kind.label()).unwrap_or_default())
+                            .font(k.ty.small)
+                            .color(k.c.text_muted)
+                            .truncate(),
+                    );
+                }
+                cell
+            }
             Col::Detail => summary::build(s, k, item, "table"),
         };
-        line = line.child(sized(row().px(6.0).items_center().child(content), layout, column));
+        let cell_px = if compact { 4.0 } else { 6.0 };
+        line = line.child(sized(row().px(cell_px).items_center().child(content), layout, column, compact));
     }
     let more =
         IconButton::new(&icons::ELLIPSIS)
@@ -204,64 +268,6 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
         .w_full()
         .child(line)
         .children((open && item.can_expand()).then(|| detail::build(s, k, item)))
-}
-
-fn footer(s: &State, k: &Kit, layer: &mut Vec<El>, page: usize, pages: usize) -> El {
-    let stream = &s.features.feed.main;
-    let prefs = &s.features.feed.prefs;
-    let mut count = format!("{} {}", stream.rows.len(), i18n::display("view.feed.label.rows"));
-    if stream.query.favorites_only {
-        count.push_str(" · ");
-        count.push_str(&i18n::display("view.feed.toolbar.grouped_friends_only"));
-    }
-    let labels: Vec<String> = prefs.page_sizes.iter().map(usize::to_string).collect();
-    let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
-    let shown = page_size(s).to_string();
-    let size = Select::new("feed-page-size", &labels)
-        .label(i18n::display("table.pagination.rows_per_page"))
-        .width(80.0)
-        .current(Some(shown.as_str()))
-        .open(s.ui.is_open("feed-page-size"))
-        .on_toggle(|s: &mut State| s.ui.toggle("feed-page-size"))
-        .on_close(|s: &mut State| s.ui.open = None)
-        .on_choose(|s: &mut State, picked: &str, _tx| {
-            s.ui.open = None;
-            if let Ok(size) = picked.parse() {
-                change(s, |layout| layout.page_size = size);
-                turn_to(s, 0);
-            }
-        })
-        .build(k, layer);
-    let more = stream.wants_older(control::limits(s)).is_some();
-    let previous = Button::new(i18n::display("table.pagination.previous"))
-        .variant(ButtonVariant::Ghost)
-        .disabled(page == 0)
-        .on_press(move |s: &mut State| turn_to(s, page.saturating_sub(1)))
-        .build(k)
-        .key("feed-page-previous");
-    let next = Button::new(i18n::display("table.pagination.next"))
-        .variant(ButtonVariant::Ghost)
-        .disabled(page + 1 >= pages && !more)
-        .on_press(move |s: &mut State| {
-            if page + 1 >= pages {
-                control::load_older(s, None);
-            }
-            turn_to(s, page + 1);
-        })
-        .build(k)
-        .key("feed-page-next");
-    row()
-        .key("feed-table-foot")
-        .w_full()
-        .py(6.0)
-        .gap(8.0)
-        .items_center()
-        .child(text(count).font(k.ty.small).color(k.c.text_faint).truncate().grow(1.0).w(0.0))
-        .children(stream.loading_older.then(|| Spinner::new().build(k)))
-        .child(size)
-        .child(previous)
-        .child(text(format!("{}/{pages}", page + 1)).font(k.ty.small).color(k.c.text_muted))
-        .child(next)
 }
 
 /// The column checklist, the lock and the reset, shared by both menus.

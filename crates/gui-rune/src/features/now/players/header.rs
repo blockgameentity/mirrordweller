@@ -116,10 +116,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
     let mut middle = col().grow(1.0).w(0.0).gap(4.0).child(title).child(instance);
     if let Some(description) = world.map(|w| w.description.as_str()).filter(|d| !d.is_empty() && *d != name) {
         let body = quiet(k, description.to_owned()).key("players-description").w_full();
-        let body = if players.description_open { body.wrap() } else { body.truncate() };
-        middle = middle.child(body.role("button").focusable(true).label(description.to_owned()).on_press(|s: &mut State| {
-            s.features.now.players.description_open = !s.features.now.players.description_open;
-        }));
+        middle = middle.child(body.wrap());
     }
 
     let capacity = labels::population(s, location)

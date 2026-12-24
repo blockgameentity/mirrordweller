@@ -49,7 +49,7 @@ pub(super) fn toggle(k: &Kit, on: bool) -> El {
         i18n::t("ui.tools.chatbox.arrange", "Reorder")
     };
     Button::new(label)
-        .variant(if on { ButtonVariant::Contrast } else { ButtonVariant::Ghost })
+        .variant(if on { ButtonVariant::Contrast } else { ButtonVariant::Neutral })
         .control_size(ControlSize::Small)
         .icon(&icons::GRIP_VERTICAL)
         .on_press(move |s: &mut State| s.features.tools.chatbox.order.on = !on)

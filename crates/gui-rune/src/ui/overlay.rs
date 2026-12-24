@@ -211,7 +211,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .child(spacer())
             .children((!confirm.notice).then(|| {
                 Button::new(crate::i18n::display("common.actions.cancel"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(|s: &mut State| s.ui.confirm = None)
                     .build(k)
                     .key("confirm-cancel")

@@ -4,7 +4,6 @@ use rune::{El, Tx, col, row, spacer, text};
 use rune_kit::{Kit, Menu, MenuItem, SegmentedControl, TextInput};
 
 use super::model::Segment;
-use super::rows;
 use crate::features::now::parts::icon_button;
 use crate::features::now::prefs::{self, Density};
 use crate::i18n;
@@ -17,16 +16,20 @@ const OPTIONS: &str = "now-options";
 const ONE_LINE: f32 = 960.0;
 
 /// What is shown and how, on as few lines as fit.
-pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, width: f32) -> El {
-    let chips = chips(s, k);
+pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, width: f32, counts: [usize; 6]) -> El {
+    let phone = crate::shell::is_phone(s);
+    let narrow = width < 520.0;
+    let chips = chips(s, k, narrow, counts);
     if width >= ONE_LINE {
-        return view_bar(s, k, layer, chips);
+        return view_bar(s, k, layer, chips, false);
     }
-    let below = chips.map(|chips| chips.px(20.0).pb(8.0).clip_rounded(0.0));
-    col().w_full().child(view_bar(s, k, layer, None)).children(below)
+    let px = if phone { 12.0 } else { 20.0 };
+    let below = chips.map(|chips| chips.w_full().px(px).pb(8.0));
+    col().w_full().child(view_bar(s, k, layer, None, narrow)).children(below)
 }
 
-fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>, chips: Option<El>) -> El {
+fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>, chips: Option<El>, narrow: bool) -> El {
+    let phone = crate::shell::is_phone(s);
     let worlds = s.features.now.prefs.worlds_view;
     let views = [
         i18n::display("view.friends_locations.view_people"),
@@ -44,9 +47,22 @@ fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>, chips: Option<El>) -> El {
     let search = TextInput::new(&s.features.now.places.search)
         .placeholder(i18n::display("view.friends_locations.search_placeholder"))
         .label(i18n::display("view.friends_locations.search_placeholder"))
+        .width(None)
         .on_edit(|s: &mut State| &mut s.features.now.places.search)
         .build(k)
         .key("now-search");
+    if narrow {
+        let mut bar = ui::filter_bar([
+            view,
+            col().grow(1.0).w(0.0).min_w(110.0).child(search),
+            options(s, k, layer),
+        ])
+        .flex_wrap();
+        if phone {
+            bar = bar.px(12.0).pb(8.0);
+        }
+        return bar;
+    }
     ui::filter_bar(
         std::iter::once(view)
             .chain(chips.map(|chips| chips.pl(8.0)))
@@ -67,32 +83,36 @@ fn options(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let trigger = icon_button(k, "now-options-button", &icons::SLIDERS_HORIZONTAL, &label, |s, _| {
         s.ui.toggle(OPTIONS);
     });
-    let same = current.same_instance_in_online;
-    let favorites = current.favorites_in_online;
+    let open = s.ui.is_open(OPTIONS);
     let mut menu = Menu::new(OPTIONS)
         .trigger(trigger)
-        .open(s.ui.is_open(OPTIONS))
-        .on_close(|s: &mut State| s.ui.open = None)
-        .item(item(
-            i18n::t("ui.now.together_in_online", "Show Together in Online"),
-            same,
-            move |s| prefs::set_same_instance(s, !same),
-        ))
-        .item(item(
-            i18n::display("view.friends_locations.show_favorites_in_online"),
-            favorites,
-            move |s| prefs::set_favorites_in_online(s, !favorites),
-        ))
-        .separator()
-        .group_label(i18n::display("view.friends_locations.density"));
-    for density in Density::ALL {
-        let name = i18n::display(&format!(
-            "view.friends_locations.density_options.{}",
-            density.key()
-        ));
-        menu = menu.item(item(name, current.density == density, move |s| {
-            prefs::set_density(s, density);
-        }));
+        .open(open)
+        .on_close(|s: &mut State| s.ui.open = None);
+    if open {
+        let same = current.same_instance_in_online;
+        let favorites = current.favorites_in_online;
+        menu = menu
+            .item(item(
+                i18n::t("ui.now.together_in_online", "Show Together in Online"),
+                same,
+                move |s| prefs::set_same_instance(s, !same),
+            ))
+            .item(item(
+                i18n::display("view.friends_locations.show_favorites_in_online"),
+                favorites,
+                move |s| prefs::set_favorites_in_online(s, !favorites),
+            ))
+            .separator()
+            .group_label(i18n::display("view.friends_locations.density"));
+        for density in Density::ALL {
+            let name = i18n::display(&format!(
+                "view.friends_locations.density_options.{}",
+                density.key()
+            ));
+            menu = menu.item(item(name, current.density == density, move |s| {
+                prefs::set_density(s, density);
+            }));
+        }
     }
     menu.build(k, layer)
 }
@@ -102,15 +122,17 @@ fn segment_label(segment: Segment) -> String {
     if segment == Segment::SameInstance {
         return i18n::t("ui.now.together", "Together");
     }
+    if segment == Segment::Groups {
+        return i18n::display("side_panel.groups");
+    }
     i18n::display(&format!("view.friends_locations.{}", segment.key()))
 }
 
 /// The segments with their counts; the worlds view has none.
-fn chips(s: &State, k: &Kit) -> Option<El> {
+fn chips(s: &State, k: &Kit, wrap: bool, counts: [usize; 6]) -> Option<El> {
     if s.features.now.prefs.worlds_view {
         return None;
     }
-    let counts = rows::counts(s);
     let current = s.features.now.places.segment;
     let chips = Segment::ALL.into_iter().zip(counts).map(|(segment, count)| {
         let label = format!("{} {count}", segment_label(segment));
@@ -124,5 +146,6 @@ fn chips(s: &State, k: &Kit) -> Option<El> {
             .font(k.ty.small)
             .color(k.c.text_faint)
     });
-    Some(row().key("now-segments").gap(6.0).items_center().children(chips).children(note))
+    let bar = row().key("now-segments").gap(6.0).items_center().children(chips).children(note);
+    Some(if wrap { bar.flex_wrap() } else { bar })
 }

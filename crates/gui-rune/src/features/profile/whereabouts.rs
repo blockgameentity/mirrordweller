@@ -168,7 +168,7 @@ fn company(s: &State, k: &Kit, tag: &str) -> Option<El> {
         let (id, who) = (field(user, "id").to_owned(), field(user, "displayName").to_owned());
         let title = who.clone();
         let chip = Button::new(who)
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .control_size(ControlSize::Small)
             .on_press_tx(move |s: &mut State, tx| {
                 crate::shell::inspect(s, crate::entitydialog::Kind::User, &id, &title, tx);

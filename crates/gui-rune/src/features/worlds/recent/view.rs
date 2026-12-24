@@ -166,14 +166,24 @@ fn list(s: &State) -> El {
     let lines = std::rc::Rc::new(lines(&recent.items));
     let more = recent.cursor.is_some();
     let count = lines.len() + usize::from(more);
+    let version = (
+        recent.generation,
+        recent.items.len(),
+        more,
+        s.features.worlds.prefs.hour12,
+        s.ui.images.revision(),
+        s.dark,
+        s.theme_color.as_str(),
+    );
     let keys = std::rc::Rc::clone(&lines);
     let heads = std::rc::Rc::clone(&lines);
-    ui::flow(
+    ui::flow_versioned(
         s,
         "recent-list",
         420.0,
         count,
         HEIGHT,
+        version,
         move |at| !matches!(heads.get(at), Some(Line::Item(_))),
         move |s, at| {
             Cow::Owned(match keys.get(at) {
@@ -196,22 +206,13 @@ fn list(s: &State) -> El {
                     Some(item) => entry(s, &k, item),
                     None => el(),
                 },
-                None => end(s, &k),
+                None => end(&k),
             }
         },
     )
 }
 
-fn end(s: &State, k: &Kit) -> El {
-    let content = if s.features.worlds.recent.loading_more {
-        Spinner::new().build(k)
-    } else {
-        Button::new(i18n::display("common.load_more"))
-            .variant(ButtonVariant::Ghost)
-            .on_press(load_more)
-            .build(k)
-            .key("recent-load-more")
-    };
+fn end(k: &Kit) -> El {
     col()
         .w_full()
         .h(HEIGHT)
@@ -221,7 +222,7 @@ fn end(s: &State, k: &Kit) -> El {
                 load_more(s);
             }
         })
-        .child(content)
+        .child(Spinner::new().build(k))
 }
 
 fn entry(s: &State, k: &Kit, item: &BrowseHistoryItemOutput) -> El {

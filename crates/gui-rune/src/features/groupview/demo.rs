@@ -23,6 +23,7 @@ fn gather(s: &mut State, location: &str, names: &[&str]) {
             friend.presence = Presence::InGame(Place::Instance(location.to_owned()));
         }
     }
+    s.store.roster.touch();
 }
 
 fn friend_id(s: &State, name: &str) -> String {

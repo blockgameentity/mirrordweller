@@ -62,10 +62,8 @@ pub struct Slice {
     toggled: HashSet<String>,
     /// Groups of arrivals that are open.
     open_groups: HashSet<String>,
-    /// Visits with their video list hidden, and those showing all of it.
+    /// Visits with their video list hidden.
     videos_hidden: HashSet<String>,
-    videos_all: HashSet<String>,
-    table_page: usize,
     /// The list is scrolled to its newest entry.
     scrolled: bool,
     menu: Option<view::MenuAt>,

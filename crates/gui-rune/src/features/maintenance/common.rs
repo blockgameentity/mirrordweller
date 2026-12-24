@@ -102,7 +102,7 @@ pub(super) fn actions(items: impl IntoIterator<Item = El>) -> El {
 /// A button that opens a web page.
 pub(super) fn link(k: &Kit, key: &str, label: &str, url: impl Into<String>) -> El {
     let url = url.into();
-    button(k, key, label, ButtonVariant::Ghost, move |s, tx| open_url(s, tx, &url))
+    button(k, key, label, ButtonVariant::Neutral, move |s, tx| open_url(s, tx, &url))
 }
 
 pub(super) fn open_url(s: &mut State, tx: &mut Tx, url: &str) {

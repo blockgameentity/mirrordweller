@@ -67,7 +67,7 @@ pub fn build(s: &State, k: &Kit) -> El {
         .child(
             row().gap(8.0).pt(4.0).wrap().children(buttons).child(
                 Button::new(i18n::display("view.feed.first_run_tip.dismiss"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(dismiss)
                     .build(k)
                     .key("feed-welcome-dismiss"),

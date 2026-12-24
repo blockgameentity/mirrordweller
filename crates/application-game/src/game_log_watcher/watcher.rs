@@ -3,7 +3,7 @@ use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
+use std::sync::{Arc, Condvar, Mutex, RwLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -17,6 +17,8 @@ use super::queue;
 use super::sink::GameLogEventSink;
 
 const INACTIVE_POLL_KEEPALIVE: Duration = Duration::from_secs(120);
+const ACTIVE_LOG_POLL_INTERVAL: Duration = Duration::from_secs(1);
+const IDLE_FALLBACK_LOG_POLL_INTERVAL: Duration = Duration::from_secs(2);
 #[derive(Clone)]
 pub struct LogWatcher {
     pub(super) inner: Arc<Inner>,
@@ -62,6 +64,43 @@ pub(super) struct Inner {
     pub(super) generation: AtomicU64,
     pub(super) initial_scan_latest_file_only: AtomicBool,
     pub(super) handle: Mutex<Option<JoinHandle<()>>>,
+    wake_seq: AtomicU64,
+    wake_mutex: Mutex<()>,
+    wake_condvar: Condvar,
+}
+
+impl Inner {
+    fn notify_wake(&self) {
+        self.wake_seq.fetch_add(1, Ordering::AcqRel);
+        let _guard = self
+            .wake_mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.wake_condvar.notify_all();
+    }
+
+    fn wait_for_wake(&self, timeout: Option<Duration>, generation: u64, seen_seq: u64) {
+        let guard = self
+            .wake_mutex
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let should_keep_waiting = |_: &mut ()| {
+            !self.stop_requested.load(Ordering::Acquire)
+                && self.generation.load(Ordering::Acquire) == generation
+                && self.wake_seq.load(Ordering::Acquire) == seen_seq
+        };
+        match timeout {
+            Some(timeout) => {
+                drop(
+                    self.wake_condvar
+                        .wait_timeout_while(guard, timeout, should_keep_waiting),
+                );
+            }
+            None => {
+                drop(self.wake_condvar.wait_while(guard, should_keep_waiting));
+            }
+        }
+    }
 }
 
 impl LogWatcher {
@@ -97,6 +136,9 @@ impl LogWatcher {
                 generation: AtomicU64::new(0),
                 initial_scan_latest_file_only: AtomicBool::new(false),
                 handle: Mutex::new(None),
+                wake_seq: AtomicU64::new(0),
+                wake_mutex: Mutex::new(()),
+                wake_condvar: Condvar::new(),
             }),
         }
     }
@@ -128,6 +170,7 @@ impl LogWatcher {
         *self.inner.poll_without_process_monitor.lock().unwrap() = poll_without_process_monitor;
         *self.inner.keep_polling_until.lock().unwrap() =
             Some(Instant::now() + INACTIVE_POLL_KEEPALIVE);
+        self.inner.notify_wake();
         let inner = Arc::clone(&self.inner);
         let handle = std::thread::spawn(move || thread_loop(inner, log_dir, generation));
         if let Ok(mut current) = self.inner.handle.lock() {
@@ -144,6 +187,7 @@ impl LogWatcher {
         self.inner.generation.fetch_add(1, Ordering::AcqRel);
         self.inner.stop_requested.store(true, Ordering::Release);
         self.inner.started.store(false, Ordering::Release);
+        self.inner.notify_wake();
         if let Ok(mut handle) = self.inner.handle.lock() {
             if let Some(handle) = handle.take() {
                 let _ = handle.join();
@@ -160,6 +204,7 @@ impl LogWatcher {
         *self.inner.active.lock().unwrap() = true;
         *self.inner.keep_polling_until.lock().unwrap() =
             Some(Instant::now() + INACTIVE_POLL_KEEPALIVE);
+        self.inner.notify_wake();
     }
 
     pub fn set_initial_scan_latest_file_only(&self, enabled: bool) {
@@ -194,6 +239,7 @@ impl LogWatcher {
         *self.inner.reset_flag.lock().unwrap() = true;
         *self.inner.keep_polling_until.lock().unwrap() =
             Some(Instant::now() + INACTIVE_POLL_KEEPALIVE);
+        self.inner.notify_wake();
     }
 
     pub fn vrc_closed_gracefully(&self) -> bool {
@@ -213,6 +259,7 @@ impl LogWatcher {
             *self.inner.keep_polling_until.lock().unwrap() =
                 Some(Instant::now() + INACTIVE_POLL_KEEPALIVE);
         }
+        self.inner.notify_wake();
     }
 }
 
@@ -224,34 +271,36 @@ fn thread_loop(inner: Arc<Inner>, log_dir: PathBuf, generation: u64) {
     while !inner.stop_requested.load(Ordering::Acquire)
         && inner.generation.load(Ordering::Acquire) == generation
     {
+        let seen_seq = inner.wake_seq.load(Ordering::Acquire);
         let active = *inner.active.lock().unwrap();
+        let poll_without_process_monitor = *inner.poll_without_process_monitor.lock().unwrap();
+        let game_running = *inner.game_running.lock().unwrap();
+        let keep_polling_until = *inner.keep_polling_until.lock().unwrap();
+        let keepalive_active =
+            keep_polling_until.is_some_and(|deadline| Instant::now() <= deadline);
 
-        let should_poll = if active {
-            let poll_without_process_monitor = *inner.poll_without_process_monitor.lock().unwrap();
-            if poll_without_process_monitor {
-                true
-            } else {
-                let game_running = *inner.game_running.lock().unwrap();
-                let keep_polling_until = *inner.keep_polling_until.lock().unwrap();
-                game_running
-                    || keep_polling_until.is_some_and(|deadline| Instant::now() <= deadline)
+        let should_poll = active && (poll_without_process_monitor || game_running || keepalive_active);
+
+        let saw_new_data = if should_poll {
+            let saw = update(&inner, &log_dir, &mut reader, &mut contexts, &mut first_run);
+            if saw {
+                *inner.keep_polling_until.lock().unwrap() =
+                    Some(Instant::now() + INACTIVE_POLL_KEEPALIVE);
             }
+            saw
         } else {
             false
         };
 
-        if should_poll {
-            let saw_new_data = update(&inner, &log_dir, &mut reader, &mut contexts, &mut first_run);
-            if saw_new_data {
-                *inner.keep_polling_until.lock().unwrap() =
-                    Some(Instant::now() + INACTIVE_POLL_KEEPALIVE);
-            }
-        }
-
-        crate::sleep_interruptibly(Duration::from_secs(1), || {
-            !inner.stop_requested.load(Ordering::Acquire)
-                && inner.generation.load(Ordering::Acquire) == generation
-        });
+        let wait_timeout = if !should_poll {
+            // Park indefinitely until woken by start/stop/reset/set_date_till/set_game_running.
+            None
+        } else if game_running || keepalive_active || saw_new_data {
+            Some(ACTIVE_LOG_POLL_INTERVAL)
+        } else {
+            Some(IDLE_FALLBACK_LOG_POLL_INTERVAL)
+        };
+        inner.wait_for_wake(wait_timeout, generation, seen_seq);
     }
 
     if inner.generation.load(Ordering::Acquire) == generation {

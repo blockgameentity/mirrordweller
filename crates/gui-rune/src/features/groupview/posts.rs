@@ -142,7 +142,7 @@ fn person(s: &State, k: &Kit, key: &str, prefix: &str, id: &str, known: &str) ->
     let name = known_name(s, id, known)?;
     let (user, title) = (id.to_owned(), name.clone());
     let label = format!("{prefix} {name}");
-    Some(crate::ui::text_button(k, key, label.trim(), move |s, tx| {
+    Some(crate::ui::text_link(k, key, label.trim(), move |s, tx| {
         crate::shell::inspect(s, Kind::User, &user, &title, tx);
     }))
 }
@@ -179,11 +179,11 @@ pub fn edited(created: &str, updated: &str) -> bool {
     matches!((at(created), at(updated)), (Some(a), Some(b)) if (b - a).num_seconds() > 60)
 }
 
-fn body(s: &State, k: &Kit, key: &str, post: &Value, lines: usize) -> El {
+fn body(s: &State, k: &Kit, key: &str, post: &Value) -> El {
     let mut content = col().grow(1.0).w(0.0).gap(4.0);
     let source = str_of(post, "text");
     if !source.is_empty() {
-        content = content.child(translate::block(s, k, key, source, lines));
+        content = content.child(translate::block(s, k, key, source));
     }
     let image = str_of(post, "imageUrl");
     let title = str_of(post, "title");
@@ -203,7 +203,7 @@ pub fn announced(s: &State, k: &Kit, post: &Value) -> El {
         .w_full()
         .gap(4.0)
         .child(text(title).font(k.ty.ui_medium).color(k.c.text_base).wrap())
-        .child(body(s, k, &key, post, 2))
+        .child(body(s, k, &key, post))
         .child(byline(s, k, &key, post))
 }
 
@@ -258,10 +258,10 @@ fn card(s: &State, k: &Kit, post: &Value) -> El {
     if can_manage(s) {
         let (edit, remove) = (post.clone(), post.clone());
         head = head
-            .child(button(k, &format!("post-edit-{id}"), &i18n::display("common.actions.edit"), ButtonVariant::Ghost, move |s, _| {
+            .child(button(k, &format!("post-edit-{id}"), &i18n::display("common.actions.edit"), ButtonVariant::Neutral, move |s, _| {
                 post_form::open(s, Some(&edit));
             }))
-            .child(button(k, &format!("post-delete-{id}"), &i18n::display("common.actions.delete"), ButtonVariant::Ghost, move |s, _| {
+            .child(button(k, &format!("post-delete-{id}"), &i18n::display("common.actions.delete"), ButtonVariant::Neutral, move |s, _| {
                 delete(s, &remove);
             }));
     }
@@ -272,7 +272,7 @@ fn card(s: &State, k: &Kit, post: &Value) -> El {
         .gap(4.0)
         .child(head)
         .child(byline(s, k, &key, post))
-        .child(body(s, k, &key, post, 4))
+        .child(body(s, k, &key, post))
 }
 
 pub fn view(s: &State, k: &Kit, pad: f32) -> El {

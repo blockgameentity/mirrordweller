@@ -11,8 +11,9 @@ use crate::i18n;
 use crate::features::media::{Open, open_screenshots};
 use crate::state::State;
 use crate::store::Load;
+use crate::ui;
 
-/// The panel decodes at most this many.
+/// How many are read at a time.
 const SHOWN: usize = 60;
 
 #[derive(Clone)]
@@ -61,7 +62,6 @@ pub fn demo() -> Shots {
 }
 
 pub fn supported(s: &mut State) {
-
     let generation = s.features.worldview.generation;
     s.backend.blocking(
         "app__host_capabilities",
@@ -79,20 +79,24 @@ pub fn supported(s: &mut State) {
 
 pub fn ensure(s: &mut State) {
     if s.features.worldview.shots.load == Load::Idle {
-        reload(s, false);
+        read(s, false, 0);
     }
 }
 
-/// Scans for new pictures (all of them again when `force`) and lists this
-/// world's.
-fn reload(s: &mut State, force: bool) {
+/// Scans for new pictures (all of them again when `force`) and lists this world's,
+/// from the one at `from` on.
+fn read(s: &mut State, force: bool, from: usize) {
     let wv = &mut s.features.worldview;
-    wv.shots.load = Load::Loading;
+    if from == 0 {
+        wv.shots.load = Load::Loading;
+    }
     let (id, generation) = (wv.id.clone(), wv.generation);
     s.backend.blocking(
         "app__screenshot_library_world",
         move |host| {
-            host.start_screenshot_library_scan(force);
+            if from == 0 {
+                host.start_screenshot_library_scan(force);
+            }
             let images: Vec<ScreenshotLibraryImage> =
                 host.screenshots().world_screenshots(&id).map_err(|error| error.to_string())?;
             let scanning = host.screenshots().scan_status().running;
@@ -101,6 +105,7 @@ fn reload(s: &mut State, force: bool) {
             let cache = ImageCache::new(Arc::new(move || app.update(|_s, _tx| {})));
             let found: Vec<Shot> = images
                 .into_iter()
+                .skip(from)
                 .take(SHOWN)
                 .map(|image| Shot {
                     image: std::fs::read(&image.path).ok().map(|b| Arc::new(cache.load_scaled(b, 420.0, 2.0))),
@@ -115,9 +120,14 @@ fn reload(s: &mut State, force: bool) {
                 return;
             }
             let shots = &mut s.features.worldview.shots;
+            // Asked for twice, or the list began again meanwhile.
+            if from != 0 && shots.found.len() != from {
+                return;
+            }
             match result {
                 Ok((found, total, scanning)) => {
-                    shots.found = found;
+                    shots.found.truncate(from);
+                    shots.found.extend(found);
                     shots.total = total;
                     shots.scanning = scanning;
                     shots.load = Load::Ready;
@@ -144,8 +154,8 @@ pub fn view(s: &State, k: &Kit) -> El {
         .w_full()
         .gap(6.0)
         .child(note(k, &count))
-        .child(row().ml(-10.0).child(small(k, "world-shots-refresh", i18n::display("common.actions.refresh"), |s, _| {
-            reload(s, true);
+        .child(row().child(small(k, "world-shots-refresh", i18n::display("common.actions.refresh"), |s, _| {
+            read(s, true, 0);
         })));
     match &shots.load {
         Load::Idle | Load::Loading => return body.child(Spinner::new().build(k)),
@@ -162,7 +172,9 @@ pub fn view(s: &State, k: &Kit) -> El {
             .label(shot.name.clone())
             .on_press(move |s: &mut State| s.features.worldview.shots.preview = Some(at))
     }));
-    body.child(grid)
+    let have = shots.found.len();
+    let more = (have < shots.total).then(|| ui::more(k, "world-shots-more", have, None, move |s, _| read(s, false, have)));
+    body.child(grid).children(more)
 }
 
 pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
@@ -184,7 +196,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .gap(8.0)
                 .child(picture(k, shot, 660.0, 371.0, SurfaceFit::Fit))
                 .child(note(k, &path))
-                .child(row().ml(-10.0).child(small(k, "world-shot-page", i18n::display("dialog.screenshot_metadata.header"), move |s, tx| {
+                .child(row().child(small(k, "world-shot-page", i18n::display("dialog.screenshot_metadata.header"), move |s, tx| {
                     s.features.worldview.shots.preview = None;
                     open_screenshots(s, Open::Path(file.clone()), tx);
                 }))),

@@ -10,7 +10,7 @@ use super::widgets::{button, caption, scroller};
 use super::{Tab, actions, events_view, head, load, posts, translate};
 use crate::i18n;
 use crate::state::State;
-use crate::ui::text_button;
+use crate::ui::{text_button, text_link};
 
 fn block(k: &Kit, title: &str, action: Option<El>, body: El) -> El {
     let head = row()
@@ -35,25 +35,23 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
     // Each with roughly how tall it is.
     let mut blocks: Vec<(f32, El)> = Vec::new();
 
-    // Who is where comes first: it is what people open a group to find out.
+    // A few rooms are what people open a group to see. Many go last: they never end, and
+    // would keep everything else out of reach.
     let rooms = super::rooms_view::ordered(s);
-    if !rooms.is_empty() {
-        let label = super::rooms_view::show_all(rooms.len());
-        let all = text_button(k, "group-open-instances", &label, |s, tx| {
-            load::show(s, Tab::Instances, tx);
-        });
-        let mut list = col().w_full().gap(8.0);
+    let (few, height) = (rooms.len() <= 3, rooms.len().min(20) as f32 * 4.0);
+    let mut inside = (!rooms.is_empty()).then(|| {
         let member = str_of(&group["myMember"], "membershipStatus") == "member";
-        for (at, room) in rooms.iter().take(3).enumerate() {
-            list = list.child(super::rooms_view::card(s, k, layer, at, room, at == 0 && member));
-        }
-        let title = i18n::display("dialog.group.info.instances");
-        blocks.push((rooms.len().min(3) as f32 * 4.0, block(k, &title, (rooms.len() > 3).then_some(all), list)));
+        let list = super::rooms_view::list(s, k, layer, &rooms, member);
+        let title = format!("{} {}", i18n::display("dialog.group.info.instances"), rooms.len());
+        (height, block(k, &title, None, list))
+    });
+    if few {
+        blocks.extend(inside.take());
     }
 
     let description = str_of(group, "description");
     if !description.is_empty() {
-        let text = translate::block(s, k, &format!("group-description:{id}"), description, 4);
+        let text = translate::block(s, k, &format!("group-description:{id}"), description);
         blocks.push((4.0, block(k, &i18n::display("dialog.group.overview.description"), None, text)));
     }
 
@@ -69,7 +67,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
 
     let rules = str_of(group, "rules");
     if !rules.is_empty() {
-        let text = translate::block(s, k, &format!("group-rules:{id}"), rules, 3);
+        let text = translate::block(s, k, &format!("group-rules:{id}"), rules);
         blocks.push((4.0, block(k, &i18n::display("dialog.group.info.rules"), None, text)));
     }
 
@@ -85,6 +83,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
     }
 
     blocks.push((7.0, block(k, &i18n::display("dialog.group.overview.basics"), None, basics(s, k))));
+    blocks.extend(inside);
     let body = crate::ui::flow::columns(crate::shell::detail_width(s), 480.0, blocks);
     scroller("group-info", pad, body)
 }
@@ -93,7 +92,7 @@ fn link_row(k: &Kit, key: &str, shown: &str, full: &str, openable: bool) -> El {
     let (copy, open) = (full.to_owned(), full.to_owned());
     let mut line = row()
         .w_full()
-        .gap(16.0)
+        .gap(6.0)
         .items_center()
         .child(text(shown.to_owned()).font(k.ty.small).color(k.c.text_base).grow(1.0).w(0.0).truncate());
     if openable {
@@ -117,14 +116,14 @@ fn basics(s: &State, k: &Kit) -> El {
     }
     if let Some(last) = gv.visits.first() {
         let (id, name) = (gv.id.clone(), str_of(group, "name").to_owned());
-        let visited = text_button(k, "group-last-visited", &date(&last.at), move |s, tx| {
+        let visited = text_link(k, "group-last-visited", &date(&last.at), move |s, tx| {
             crate::features::invites::previous_instances(s, crate::entitydialog::Kind::Group, &id, &name, tx);
         });
         body = body.child(fact(k, &i18n::display("dialog.group.info.last_visited"), visited));
     }
     let roles = super::model::roles(group).len();
     if roles > 0 {
-        let open = text_button(k, "group-role-count", &roles.to_string(), |s, tx| {
+        let open = text_link(k, "group-role-count", &roles.to_string(), |s, tx| {
             load::show(s, Tab::Members, tx);
         });
         body = body.child(fact(k, &i18n::display("dialog.group.info.roles"), open));

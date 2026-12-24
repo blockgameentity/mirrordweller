@@ -1,5 +1,6 @@
 //! The shell's preferences: the same config rows React used, in its formats.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use rune::Tx;
@@ -7,6 +8,7 @@ use serde_json::Value;
 use vrcx_0_contracts::{ConfigWriteEntry, resolve_config_key};
 
 use super::slice::{self, Shell};
+use crate::sidepanel::TabItem;
 use crate::state::State;
 use crate::statusbar::{Segment, Visibility};
 
@@ -19,9 +21,30 @@ pub const STATUS_VISIBILITY: &str = "VRCX_statusBarVisibility";
 pub const STATUS_CLOCKS: &str = "VRCX_statusBarClocks";
 pub const STATUS_CLOCK_COUNT: &str = "VRCX_statusBarClockCount";
 
+thread_local! {
+    static TAB_LAYOUT_CACHE: RefCell<Option<(Option<String>, Vec<TabItem>)>> =
+        const { RefCell::new(None) };
+}
+
 /// The stored row for `key`, if there is one.
 #[must_use]
 pub fn get<'a>(sh: &'a Shell, key: &str) -> Option<&'a str> {
+    let trimmed = key.trim();
+    let (prefix, rest): (&[u8], &str) = match trimmed.strip_prefix("config:") {
+        Some(rest) => (b"config:", rest),
+        None => (b"config:vrcx_", trimmed.strip_prefix("VRCX_").unwrap_or(trimmed)),
+    };
+    let total = prefix.len() + rest.len();
+    if rest.is_ascii() && total <= 128 {
+        let mut buf = [0u8; 128];
+        buf[..prefix.len()].copy_from_slice(prefix);
+        for (dst, &b) in buf[prefix.len()..total].iter_mut().zip(rest.as_bytes()) {
+            *dst = b.to_ascii_lowercase();
+        }
+        if let Ok(resolved) = std::str::from_utf8(&buf[..total]) {
+            return sh.config.get(resolved).map(String::as_str);
+        }
+    }
     sh.config.get(&resolve_config_key(key)).map(String::as_str)
 }
 
@@ -72,10 +95,13 @@ pub fn load(s: &mut State) {
             Ok(rows) => {
                 let map: HashMap<String, String> =
                     rows.into_iter().map(|row| (row.key, row.value)).collect();
-                let changed = slice::edit(s, |sh| {
+                let changed = slice::edit_ui(s, |sh| {
                     let changed = !sh.config_loaded || sh.config != map;
-                    sh.config = map;
-                    sh.config_loaded = true;
+                    if changed {
+                        sh.config = map;
+                        sh.config_loaded = true;
+                        sh.rev = sh.rev.wrapping_add(1);
+                    }
                     changed
                 });
                 // Read again twice a minute, and mostly nobody wrote there since.
@@ -140,15 +166,25 @@ pub fn persist_window(s: &mut State) {
         return;
     }
     let (open, collapsed) = (s.side_panel_open, s.nav_collapsed);
-    let sh_open = slice::read(s, |sh| flag(sh, RIGHT_OPEN, true));
-    let sh_collapsed = slice::read(s, |sh| flag(sh, NAV_COLLAPSED, false));
-    let layout = s.side_panel_layout.clone();
-    let changed = slice::read(s, |sh| {
-        let stored = get(sh, TAB_LAYOUT).and_then(|raw| serde_json::from_str::<Value>(raw).ok());
-        crate::sidepanel::normalize_layout(&stored.unwrap_or(Value::Null)) != layout
+    let (sh_open, sh_collapsed, layout_changed) = slice::read(s, |sh| {
+        let raw = get(sh, TAB_LAYOUT);
+        let changed = TAB_LAYOUT_CACHE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            let hit = slot
+                .as_ref()
+                .is_some_and(|(cached_raw, _)| cached_raw.as_deref() == raw);
+            if !hit {
+                let stored = raw.and_then(|raw| serde_json::from_str::<Value>(raw).ok());
+                let normalized = crate::sidepanel::normalize_layout(&stored.unwrap_or(Value::Null));
+                *slot = Some((raw.map(str::to_owned), normalized));
+            }
+            slot.as_ref().is_some_and(|(_, normalized)| *normalized != s.side_panel_layout)
+        });
+        (flag(sh, RIGHT_OPEN, true), flag(sh, NAV_COLLAPSED, false), changed)
     });
-    if changed {
-        set(s, TAB_LAYOUT, crate::sidepanel::serialize_layout(&layout));
+    if layout_changed {
+        let serialized = crate::sidepanel::serialize_layout(&s.side_panel_layout);
+        set(s, TAB_LAYOUT, serialized);
     }
     if open != sh_open {
         set_flag(s, RIGHT_OPEN, open);

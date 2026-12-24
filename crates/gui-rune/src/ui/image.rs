@@ -6,6 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -16,13 +17,15 @@ use crate::backend::Backend;
 use crate::state::State;
 
 /// Decoded bytes kept for pictures no longer on screen.
-const SPARE: usize = 12 << 20;
+const SPARE: usize = 6 << 20;
 /// How long a picture that left the screen stays decoded.
-const LINGER: Duration = Duration::from_secs(45);
+const LINGER: Duration = Duration::from_secs(25);
 /// Widths pictures are decoded at, in pixels of the screen.
 const SIZES: [u16; 7] = [48, 96, 192, 384, 768, 1536, 3072];
 /// Files fetched ahead at the same time.
 const AHEAD: usize = 4;
+/// Upper bound on remembered prefetch URLs so idle heap never grows unboundedly.
+const MAX_AHEAD_REMEMBERED: usize = 512;
 
 enum Picture {
     Pending,
@@ -39,11 +42,14 @@ struct Slot {
 
 #[derive(Default)]
 struct Slots {
-    by_key: HashMap<(String, u16), Slot>,
+    /// Grouped by URL so lookups borrow `&str` with zero `String` allocations.
+    by_url: HashMap<String, Vec<(u16, Slot)>>,
     /// Counts the views drawn.
     view: u64,
     /// Pixels of the screen to a point, zoom included.
     scale: f32,
+    /// Timestamp captured once per frame in `begin_view` to avoid per-image `Instant::now()`.
+    frame_now: Option<Instant>,
     /// Addresses already fetched ahead.
     ahead: HashSet<String>,
 }
@@ -54,11 +60,17 @@ pub struct Images {
     decoder: Option<Arc<ImageCache>>,
     slots: Arc<Mutex<Slots>>,
     ahead: Arc<Semaphore>,
+    ready_rev: Arc<AtomicU64>,
 }
 
 impl Default for Images {
     fn default() -> Self {
-        Self { decoder: None, slots: Arc::default(), ahead: Arc::new(Semaphore::new(AHEAD)) }
+        Self {
+            decoder: None,
+            slots: Arc::default(),
+            ahead: Arc::new(Semaphore::new(AHEAD)),
+            ready_rev: Arc::new(AtomicU64::new(0)),
+        }
     }
 }
 
@@ -71,8 +83,25 @@ impl fmt::Debug for Images {
 impl Images {
     #[must_use]
     pub fn new(app: AppHandle<State>) -> Self {
-        let wake = Arc::new(move || app.update(|_s, _tx| {}));
-        Self { decoder: Some(Arc::new(ImageCache::new(wake))), ..Self::default() }
+        let ready_rev = Arc::new(AtomicU64::new(0));
+        let rev = Arc::clone(&ready_rev);
+        let wake = Arc::new(move || {
+            rev.fetch_add(1, Ordering::Relaxed);
+            app.update(|_s, _tx| {});
+        });
+        Self { decoder: Some(Arc::new(ImageCache::new(wake))), ready_rev, ..Self::default() }
+    }
+
+    /// Monotonic counter incremented whenever a decoded image becomes ready.
+    #[must_use]
+    pub fn revision(&self) -> u64 {
+        self.ready_rev.load(Ordering::Relaxed)
+    }
+
+    /// Shared image decoder handle, so auxiliary loaders do not spin up a new cache.
+    #[must_use]
+    pub fn decoder(&self) -> Option<Arc<ImageCache>> {
+        self.decoder.as_ref().map(Arc::clone)
     }
 
     fn slots(&self) -> MutexGuard<'_, Slots> {
@@ -85,6 +114,7 @@ impl Images {
         let mut slots = self.slots();
         slots.view += 1;
         slots.scale = scale;
+        slots.frame_now = Some(Instant::now());
     }
 
     /// The picture at `url` for an element about `points` across, or `None`
@@ -96,25 +126,40 @@ impl Images {
         let tasks = backend.runtime_handle().filter(|_| !url.is_empty())?;
         let mut slots = self.slots();
         let size = size_for(points, slots.scale);
-        let key = (url.to_owned(), size);
         let view = slots.view;
-        if let Some(slot) = slots.by_key.get_mut(&key) {
-            slot.drawn = view;
-            slot.seen = Instant::now();
-            return match &slot.picture {
-                Picture::Ready(image) if image.is_ready() => {
-                    image.error().is_none().then(|| image.pixels().clone())
-                }
-                Picture::Failed => None,
-                _ => slots.other_size(url),
-            };
+        let now = slots.frame_now.unwrap_or_else(Instant::now);
+        if let Some(variants) = slots.by_url.get_mut(url) {
+            if let Some((_, slot)) = variants.iter_mut().find(|(s, _)| *s == size) {
+                slot.drawn = view;
+                slot.seen = now;
+                return match &slot.picture {
+                    Picture::Ready(image) if image.is_ready() => {
+                        image.error().is_none().then(|| image.pixels().clone())
+                    }
+                    Picture::Failed => None,
+                    _ => other_size_in(variants),
+                };
+            }
+            variants.push((size, Slot { picture: Picture::Pending, drawn: view, seen: now }));
+            let meanwhile = other_size_in(variants);
+            drop(slots);
+            self.spawn_fetch(backend, decoder, url, size);
+            return meanwhile;
         }
-        let slot = Slot { picture: Picture::Pending, drawn: view, seen: Instant::now() };
-        slots.by_key.insert(key.clone(), slot);
-        let meanwhile = slots.other_size(url);
+        slots
+            .by_url
+            .insert(url.to_owned(), vec![(size, Slot { picture: Picture::Pending, drawn: view, seen: now })]);
         drop(slots);
+        self.spawn_fetch(backend, decoder, url, size);
+        let _ = tasks;
+        None
+    }
 
-        let Some(host) = backend.host().map(Arc::clone) else { return meanwhile };
+    fn spawn_fetch(&self, backend: &Backend, decoder: &Arc<ImageCache>, url: &str, size: u16) {
+        let (Some(host), Some(tasks)) = (backend.host().map(Arc::clone), backend.runtime_handle())
+        else {
+            return;
+        };
         let (decoder, images, url) = (Arc::clone(decoder), self.clone(), url.to_owned());
         tasks.spawn(async move {
             let picture = match host.media().cached_image(&url).await {
@@ -128,18 +173,29 @@ impl Images {
             let picture = picture.map_or(Picture::Failed, |bytes| {
                 Picture::Ready(decoder.load_scaled(bytes, f32::from(size), 1.0))
             });
-            if let Some(slot) = images.slots().by_key.get_mut(&key) {
-                slot.picture = picture;
+            let mut slots = images.slots();
+            if let Some(variants) = slots.by_url.get_mut(&url) {
+                if let Some((_, slot)) = variants.iter_mut().find(|(s, _)| *s == size) {
+                    slot.picture = picture;
+                }
             }
         });
-        meanwhile
     }
 
     /// Has the file at `url` on disk before anything draws it. Costs no memory.
     pub fn fetch_ahead(&self, backend: &Backend, url: &str) {
         let (Some(host), Some(tasks)) = (backend.host(), backend.runtime_handle()) else { return };
-        if url.is_empty() || !self.slots().ahead.insert(url.to_owned()) {
+        if url.is_empty() {
             return;
+        }
+        {
+            let mut slots = self.slots();
+            if slots.ahead.len() >= MAX_AHEAD_REMEMBERED {
+                slots.ahead.clear();
+            }
+            if !slots.ahead.insert(url.to_owned()) {
+                return;
+            }
         }
         let (host, gate, url) = (Arc::clone(host), Arc::clone(&self.ahead), url.to_owned());
         tasks.spawn(async move {
@@ -173,31 +229,43 @@ fn bytes(slot: &Slot) -> usize {
     }
 }
 
-impl Slots {
-    /// The same picture in a size that is already there, to show until the right
-    /// one is.
-    fn other_size(&self, url: &str) -> Option<Pixels> {
-        SIZES.iter().rev().find_map(|size| {
-            match &self.by_key.get(&(url.to_owned(), *size))?.picture {
-                Picture::Ready(image) if image.is_ready() && image.error().is_none() => {
-                    Some(image.pixels().clone())
-                }
-                _ => None,
+/// The largest already-decoded size for a URL, to show until the requested size arrives.
+fn other_size_in(variants: &[(u16, Slot)]) -> Option<Pixels> {
+    variants
+        .iter()
+        .filter_map(|(size, slot)| match &slot.picture {
+            Picture::Ready(image) if image.is_ready() && image.error().is_none() => {
+                Some((*size, image.pixels()))
             }
+            _ => None,
         })
-    }
+        .max_by_key(|(size, _)| *size)
+        .map(|(_, pixels)| pixels.clone())
+}
 
+impl Slots {
     fn tidy(&mut self, hidden: bool, now: Instant) {
         let view = self.view;
         let on_screen = |slot: &Slot| slot.drawn == view && !hidden;
-        self.by_key.retain(|_, slot| {
-            on_screen(slot) || (!hidden && now.duration_since(slot.seen) < LINGER)
+        if hidden {
+            self.by_url.clear();
+            self.by_url.shrink_to(32);
+            if self.ahead.len() > 128 {
+                self.ahead.clear();
+                self.ahead.shrink_to(0);
+            }
+            return;
+        }
+        self.by_url.retain(|_, variants| {
+            variants.retain(|(_, slot)| on_screen(slot) || now.duration_since(slot.seen) < LINGER);
+            !variants.is_empty()
         });
         let mut spare: Vec<(Instant, usize)> = self
-            .by_key
+            .by_url
             .values()
-            .filter(|slot| !on_screen(slot))
-            .map(|slot| (slot.seen, bytes(slot)))
+            .flatten()
+            .filter(|(_, slot)| !on_screen(slot))
+            .map(|(_, slot)| (slot.seen, bytes(slot)))
             .collect();
         spare.sort_unstable_by_key(|(seen, _)| std::cmp::Reverse(*seen));
         let mut kept = 0;
@@ -206,7 +274,13 @@ impl Slots {
             (kept > SPARE).then_some(seen)
         });
         if let Some(cut) = cut {
-            self.by_key.retain(|_, slot| on_screen(slot) || slot.seen > cut);
+            self.by_url.retain(|_, variants| {
+                variants.retain(|(_, slot)| on_screen(slot) || slot.seen > cut);
+                !variants.is_empty()
+            });
+        }
+        if self.by_url.capacity() > self.by_url.len() * 4 + 64 {
+            self.by_url.shrink_to(self.by_url.len().max(32));
         }
     }
 }
@@ -231,13 +305,13 @@ mod tests {
         let mut slots = Slots { view: 2, ..Slots::default() };
         for (url, drawn) in [("shown", 2), ("gone", 1)] {
             let slot = Slot { picture: Picture::Pending, drawn, seen: start };
-            slots.by_key.insert((url.to_owned(), 48), slot);
+            slots.by_url.insert(url.to_owned(), vec![(48, slot)]);
         }
         slots.tidy(false, start + LINGER / 2);
-        assert_eq!(slots.by_key.len(), 2);
+        assert_eq!(slots.by_url.len(), 2);
         slots.tidy(false, start + LINGER * 2);
-        assert!(slots.by_key.contains_key(&("shown".to_owned(), 48)) && slots.by_key.len() == 1);
+        assert!(slots.by_url.contains_key("shown") && slots.by_url.len() == 1);
         slots.tidy(true, start);
-        assert!(slots.by_key.is_empty());
+        assert!(slots.by_url.is_empty());
     }
 }

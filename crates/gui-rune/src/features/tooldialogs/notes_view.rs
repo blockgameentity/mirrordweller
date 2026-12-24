@@ -224,7 +224,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 k,
                 "note-cancel",
                 &words("dialog.note_export.cancel"),
-                ButtonVariant::Ghost,
+                ButtonVariant::Neutral,
                 notes::cancel,
             ))
             .child(el().grow(1.0).child(Progress::new(Some(fraction)).build(k).w_full()))
@@ -243,7 +243,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                     k,
                     "note-clear-errors",
                     &words("dialog.note_export.clear_errors"),
-                    ButtonVariant::Ghost,
+                    ButtonVariant::Neutral,
                     |s, _tx| s.features.tooldialogs.notes.error.clear(),
                 )),
         );

@@ -2,11 +2,18 @@
 //! friends got where they are, and the states between online and offline.
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 
 use crate::location::is_real_instance;
 use crate::state::State;
+
+static NEXT_LIVE_REV: AtomicU64 = AtomicU64::new(1);
+
+fn next_live_rev() -> u64 {
+    NEXT_LIVE_REV.fetch_add(1, Ordering::Relaxed)
+}
 
 /// A friend's presence details the store drops.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -39,7 +46,7 @@ pub struct Observed {
     pub name: String,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Live {
     pub game_running: bool,
     pub location: String,
@@ -56,6 +63,27 @@ pub struct Live {
     pub baseline: HashMap<String, (String, Option<i64>)>,
     /// User id to (location, since).
     pub times: HashMap<String, (String, Option<i64>)>,
+    /// Globally unique revision bumped whenever live state changes.
+    pub revision: u64,
+}
+
+impl Default for Live {
+    fn default() -> Self {
+        Self {
+            game_running: false,
+            location: String::new(),
+            destination: String::new(),
+            started_at: String::new(),
+            world_name: String::new(),
+            observed: Vec::new(),
+            log_location: String::new(),
+            log_started_at: String::new(),
+            presence: HashMap::new(),
+            baseline: HashMap::new(),
+            times: HashMap::new(),
+            revision: next_live_rev(),
+        }
+    }
 }
 
 fn text(value: &Value, key: &str) -> String {
@@ -63,6 +91,10 @@ fn text(value: &Value, key: &str) -> String {
 }
 
 impl Live {
+    pub fn touch(&mut self) {
+        self.revision = next_live_rev();
+    }
+
     /// Takes a `GameLogProjection`.
     pub fn game_log(&mut self, payload: &Value) {
         self.location = text(payload, "currentLocation");
@@ -79,6 +111,7 @@ impl Live {
                 name: text(player, "displayName"),
             })
             .collect();
+        self.touch();
     }
 
     /// Takes the friend patches of a realtime projection or a baseline.
@@ -92,21 +125,25 @@ impl Live {
                     .iter()
                     .filter_map(|(id, entry)| Some((id.clone(), Extra::from_view(entry.get("view")?))))
                     .collect();
+                self.touch();
             }
             return;
         }
+        let mut changed = false;
         for patch in payload.get("patches").and_then(Value::as_array).into_iter().flatten() {
             if let Some(view) = patch.pointer("/presence/view") {
                 self.presence.insert(text(patch, "userId"), Extra::from_view(view));
+                changed = true;
             }
         }
         for removed in payload.get("removals").and_then(Value::as_array).into_iter().flatten() {
             if let Some(id) = removed.as_str() {
-                self.presence.remove(id);
-                self.times.remove(id);
+                changed |= self.presence.remove(id).is_some();
+                changed |= self.times.remove(id).is_some();
             }
         }
         if let Some(times) = payload.get("locationTimeSnapshot").and_then(Value::as_array) {
+            changed = true;
             let first = self.baseline.is_empty();
             let mut next = HashMap::new();
             for time in times {
@@ -121,6 +158,9 @@ impl Live {
                 next.insert(user, (entry.0, entry.1.filter(|_| seen)));
             }
             self.times = next;
+        }
+        if changed {
+            self.touch();
         }
     }
 }

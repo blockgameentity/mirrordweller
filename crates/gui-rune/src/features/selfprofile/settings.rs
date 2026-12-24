@@ -185,7 +185,7 @@ fn home(s: &State, k: &Kit, user: &Value) -> El {
     if !home.is_empty() {
         line = line.child(
             Button::new(i18n::display("dialog.world.actions.reset_home"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .disabled(me.busy)
                 .on_press(|s: &mut State| set_home(s, String::new()))
@@ -250,7 +250,7 @@ fn group(s: &State, k: &Kit) -> El {
         } else {
             "dialog.group.actions.represent_tooltip"
         }))
-        .variant(if on { ButtonVariant::Neutral } else { ButtonVariant::Ghost })
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .disabled(me.busy)
         .on_press(move |s: &mut State| represent(s, id.clone(), !on))

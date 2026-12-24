@@ -44,7 +44,7 @@ fn line(s: &State, k: &Kit, role: &Value, section: &[String]) -> El {
     let name = role_name(str_of(role, "name"));
     let movable = viewer.manage && !roles_model::is_locked(role, &data.rows, &viewer) && !data.saving;
     let open = id.clone();
-    let title = button(k, &format!("role-{id}"), &name, ButtonVariant::Ghost, move |s, _| {
+    let title = button(k, &format!("role-{id}"), &name, ButtonVariant::Neutral, move |s, _| {
         roles::select(s, &open);
     });
     let mut head = row().w_full().gap(4.0).items_center().child(title).child(spacer());
@@ -190,7 +190,7 @@ fn footer_bar(s: &State, k: &Kit) -> El {
             }));
         }
     }
-    bar = bar.child(spacer()).child(button(k, "role-back", &i18n::display("common.actions.cancel"), ButtonVariant::Ghost, |s, _| {
+    bar = bar.child(spacer()).child(button(k, "role-back", &i18n::display("common.actions.cancel"), ButtonVariant::Neutral, |s, _| {
         roles::select(s, "");
     }));
     if data.saving {
@@ -213,7 +213,7 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         if roles::viewer(s).manage {
             bar = bar.child(button(k, "role-new", &t("new_role"), ButtonVariant::Neutral, |s, _| roles::select(s, NEW)));
         }
-        bar = bar.child(spacer()).child(button(k, "role-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Ghost, |s, _| {
+        bar = bar.child(spacer()).child(button(k, "role-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
             roles::reload(s);
         }));
         body = body.child(bar);

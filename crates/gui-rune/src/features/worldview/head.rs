@@ -87,11 +87,10 @@ fn names(s: &State, k: &Kit, world: &World) -> El {
         .on_press_tx(move |s: &mut State, tx| actions::copy(s, tx, &name, "common.actions.copied"));
     let (author, author_name) = (world.author_id.clone(), world.author_name.clone());
     let mut block = col().w_full().gap(2.0).items_start().child(title);
-    // Its padding would set the name in from the title above.
-    let author_button = small(k, "world-author", world.author_name.clone(), move |s, tx| {
+    let author_button = crate::ui::text_link(k, "world-author", &world.author_name, move |s, tx| {
         crate::shell::inspect(s, Kind::User, &author, &author_name, tx);
     });
-    block = block.child(author_button.ml(-10.0));
+    block = block.child(author_button);
     if let Some(memo) = Some(&s.features.worldview.personal.memo_saved).filter(|memo| !memo.is_empty()) {
         block = block.child(note(k, memo));
     }
@@ -193,26 +192,11 @@ fn description(s: &State, k: &Kit, world: &World) -> El {
     }
     let key = format!("world-description-{}", world.id);
     let translated = crate::features::translate::translation(s, &key).map(str::to_owned);
-    let open = s.features.worldview.description_open;
     let shown = crate::ui::tidy(translated.as_deref().unwrap_or(&world.description));
-    let long = shown.chars().count() > 240 || shown.lines().count() > 6;
-    let mut body = text(shown).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
-    if long && !open {
-        body = body.max_lines(6);
-    }
+    let body = text(shown).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
     block = block.child(body);
     block = block.children(crate::features::translate::translation_status(s, k, &key));
     let mut buttons = row().gap(4.0).flex_wrap();
-    if long {
-        let label = if open {
-            i18n::display("dialog.group.posts.collapse")
-        } else {
-            i18n::display("dialog.group.posts.expand")
-        };
-        buttons = buttons.child(small(k, "world-description-more", label, |s, _| {
-            s.features.worldview.description_open = !s.features.worldview.description_open;
-        }));
-    }
     let label = i18n::display(if translated.is_some() {
         "dialog.world.info.show_original_description"
     } else {
@@ -222,5 +206,5 @@ fn description(s: &State, k: &Kit, world: &World) -> El {
     buttons = buttons.child(small(k, "world-translate", label, move |s, tx| {
         crate::features::translate::translate(s, key.clone(), source.clone(), tx);
     }));
-    block.child(buttons.ml(-10.0))
+    block.child(buttons)
 }

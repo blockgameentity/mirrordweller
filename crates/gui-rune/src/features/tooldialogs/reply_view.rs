@@ -141,7 +141,7 @@ fn message(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         k,
         "reply-manage",
         &i18n::display("dialog.edit_invite_messages.header"),
-        ButtonVariant::Ghost,
+        ButtonVariant::Neutral,
         |s, tx| {
             super::close(s);
             crate::features::invites::edit_messages(s, tx);

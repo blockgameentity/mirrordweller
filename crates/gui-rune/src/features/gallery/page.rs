@@ -86,7 +86,7 @@ fn upload_buttons(s: &State, k: &Kit, target: UploadTarget) -> Vec<El> {
             .build(k)
             .key("gallery-upload"),
         Button::new(display("dialog.gallery_icons.paste_upload"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .disabled(blocked)
             .on_press(move |s: &mut State| intake::paste(s, target))
             .build(k)
@@ -121,7 +121,7 @@ fn toolbar(s: &State, k: &Kit, place: Place) -> Vec<El> {
         });
         children.push(
             Button::new(label)
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .disabled(none)
                 .on_press(move |s: &mut State| actions::use_picture(s, tab, ""))
                 .build(k)

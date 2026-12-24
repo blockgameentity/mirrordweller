@@ -156,7 +156,7 @@ fn footer(s: &State, k: &Kit) -> El {
         .gap(8.0)
         .child(
             Button::new(i18n::t("ui.selfprofile.discard", "Discard changes"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .disabled(!dirty || me.busy)
                 .on_press(discard)
                 .build(k)

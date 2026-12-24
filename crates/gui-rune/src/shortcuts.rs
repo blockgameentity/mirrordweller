@@ -11,7 +11,6 @@ use rune::{Key, KeyEvent, Mods};
 pub enum ShortcutGroup {
     General,
     Layout,
-    Pagination,
     Screenshots,
     ImageViewer,
     Selection,
@@ -25,7 +24,6 @@ impl ShortcutGroup {
         match self {
             Self::General => "shortcuts.group.general",
             Self::Layout => "shortcuts.group.layout",
-            Self::Pagination => "shortcuts.group.pagination",
             Self::Screenshots => "shortcuts.group.screenshots",
             Self::ImageViewer => "shortcuts.group.image_viewer",
             Self::Selection => "shortcuts.group.selection",
@@ -205,8 +203,6 @@ pub static GLOBAL: &[Shortcut] = &[
 
 /// Page-scoped chords, kept here so the help dialog lists the same set.
 pub static PAGE: &[Shortcut] = &[
-    page("pagination-previous", &[Token::Named("ArrowLeft")], ShortcutGroup::Pagination, "table.pagination.previous"),
-    page("pagination-next", &[Token::Named("ArrowRight")], ShortcutGroup::Pagination, "table.pagination.next"),
     page("screenshot-previous", &[Token::Named("ArrowLeft")], ShortcutGroup::Screenshots, "message.image.previous"),
     page("screenshot-next", &[Token::Named("ArrowRight")], ShortcutGroup::Screenshots, "message.image.next"),
     page("screenshot-details", &[Token::Char('i')], ShortcutGroup::Screenshots, "shortcuts.toggle_details"),
@@ -319,7 +315,6 @@ pub fn help_groups() -> Vec<HelpGroup> {
     let mut order = [
         ShortcutGroup::General,
         ShortcutGroup::Layout,
-        ShortcutGroup::Pagination,
         ShortcutGroup::Screenshots,
         ShortcutGroup::ImageViewer,
         ShortcutGroup::Selection,

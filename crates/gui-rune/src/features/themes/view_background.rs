@@ -216,7 +216,7 @@ fn current(s: &State, k: &Kit) -> El {
     if enabled && !decoration {
         let mut actions = Vec::new();
         if folder && snapshot.is_some_and(|snap| snap.image_path.is_some()) {
-            actions.push(button(k, "bg-show", &display("view.background_image.action.show_in_folder"), ButtonVariant::Ghost, |s, _tx| {
+            actions.push(button(k, "bg-show", &display("view.background_image.action.show_in_folder"), ButtonVariant::Neutral, |s, _tx| {
                 background::show_in_folder(s);
             }));
         }

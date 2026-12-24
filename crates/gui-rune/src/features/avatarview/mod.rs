@@ -177,7 +177,7 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         .pb(16.0)
         .child(head::view(s, k, layer, avatar, wide))
         .child(line().key("avatar-tabs").w_full().flex_wrap().gap(2.0).children(chips))
-        .child(content.w_full());
+        .child(crate::ui::motion::rise(col().key(format!("avatar-tab-body-{tab:?}")).w_full().child(content.w_full())));
     Some(body.scroll(ScrollSpec::default()).child(page))
 }
 

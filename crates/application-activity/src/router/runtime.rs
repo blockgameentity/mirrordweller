@@ -375,133 +375,43 @@ impl ActivityRouter {
     }
 
     pub fn ingest_activity(&self, events: Vec<ActivityEvent>) -> Vec<ActivityEntry> {
-        events
-            .into_iter()
-            .filter_map(|event| self.ingest(event))
-            .collect()
+        if events.is_empty() {
+            return Vec::new();
+        }
+        let (entries, snapshot, deliveries) = {
+            let Ok(mut state) = self.inner.state.lock() else {
+                return Vec::new();
+            };
+            let mut entries = Vec::with_capacity(events.len());
+            let mut deliveries = Vec::new();
+            let mut wrist_dirty = false;
+            for event in events {
+                if let Some((entry, wrist_updated, delivery)) = Self::ingest_locked(&mut state, event)
+                {
+                    wrist_dirty |= wrist_updated;
+                    if let Some(delivery) = delivery {
+                        deliveries.push(delivery);
+                    }
+                    entries.push(entry);
+                }
+            }
+            let snapshot = wrist_dirty.then(|| snapshot_from_state(&state));
+            (entries, snapshot, deliveries)
+        };
+        if let Some(snapshot) = snapshot {
+            self.emit_snapshot(snapshot);
+        }
+        for delivery in deliveries {
+            self.emit_delivery(delivery);
+        }
+        entries
     }
 
     pub fn ingest(&self, event: ActivityEvent) -> Option<ActivityEntry> {
         let (entry, snapshot, delivery) = {
             let mut state = self.inner.state.lock().ok()?;
-            let definition = definition(event.kind);
-
-            let source_id = normalize_source_id(&event);
-            if state.source_ids.contains(&source_id) {
-                return None;
-            }
-            clear_joined_delivery_coverage_for_departing_gps(&mut state, &event);
-            let hidden_kind = event.kind == ActivityKind::Gps
-                || (state.hide_all_feed_activity
-                    && matches!(
-                        event.kind,
-                        ActivityKind::Online
-                            | ActivityKind::Offline
-                            | ActivityKind::Status
-                            | ActivityKind::AvatarChange
-                            | ActivityKind::Bio
-                    ));
-            if hidden_kind
-                && state
-                    .feed_hidden_user_ids
-                    .contains(&normalize_id(&event.actor.user_id))
-            {
-                return None;
-            }
-
-            let notifies = !(state.hide_private_location_changes
-                && event.kind == ActivityKind::Gps
-                && parse_location(&event.facts.location).is_private)
-                && !(state.hide_video_errors
-                    && event.kind == ActivityKind::Event
-                    && event.facts.message.starts_with(VIDEO_ERROR_EVENT_PREFIX));
-            let wrist = surface_matches(&state, &event, NotificationSurface::Wrist, &definition);
-            let desktop = notifies
-                && surface_matches(&state, &event, NotificationSurface::Desktop, &definition);
-            let mut vr = notifies
-                && surface_matches(
-                    &state,
-                    &event,
-                    NotificationSurface::ExternalOverlay,
-                    &definition,
-                );
-            let mut hmd =
-                notifies && surface_matches(&state, &event, NotificationSurface::Hmd, &definition);
-            let webhook = notifies
-                && surface_matches(&state, &event, NotificationSurface::Webhook, &definition);
-            let tts =
-                notifies && surface_matches(&state, &event, NotificationSurface::Tts, &definition);
-            let widget = notifies
-                && surface_matches(
-                    &state,
-                    &event,
-                    NotificationSurface::DesktopWidget,
-                    &definition,
-                );
-            let vr_suppressed = vr
-                && suppresses_current_instance_gps(
-                    &state,
-                    &event,
-                    NotificationSurface::ExternalOverlay,
-                );
-            if vr_suppressed {
-                vr = false;
-            }
-            let hmd_suppressed =
-                hmd && suppresses_current_instance_gps(&state, &event, NotificationSurface::Hmd);
-            if hmd_suppressed {
-                hmd = false;
-            }
-            if !wrist && !desktop && !vr && !hmd && !webhook && !tts && !widget {
-                if vr_suppressed || hmd_suppressed {
-                    remember_source_id(&mut state, source_id);
-                }
-                return None;
-            }
-            remember_source_id(&mut state, source_id.clone());
-
-            let actor_user_id = normalize_id(&event.actor.user_id);
-            let actor_relation = actor_relation_for_user_id(&state, &actor_user_id);
-            let entry = ActivityEntry {
-                sequence: state.next_sequence,
-                source_id,
-                kind: event.kind,
-                category: definition.category,
-                content: build_activity_content(&event),
-                created_at: event.created_at,
-                actor_user_id,
-                actor_display_name: event.actor.display_name.trim().to_string(),
-                actor_relation,
-            };
-            state.next_sequence = state.next_sequence.saturating_add(1);
-
-            let snapshot = if wrist {
-                state.entries.push_back(entry.clone());
-                while state.entries.len() > state.capacity {
-                    state.entries.pop_front();
-                }
-                Some(snapshot_from_state(&state))
-            } else {
-                None
-            };
-
-            let delivery_is_live = (desktop || vr || hmd || webhook || tts || widget)
-                && is_live_event(&state, &entry.created_at);
-            let delivery = if delivery_is_live {
-                remember_joined_delivery(&mut state, &entry, vr, hmd);
-                Some(ActivityDelivery {
-                    entry: entry.clone(),
-                    desktop,
-                    vr,
-                    hmd,
-                    webhook,
-                    tts,
-                    widget,
-                })
-            } else {
-                None
-            };
-
+            let (entry, wrist_updated, delivery) = Self::ingest_locked(&mut state, event)?;
+            let snapshot = wrist_updated.then(|| snapshot_from_state(&state));
             (entry, snapshot, delivery)
         };
         if let Some(snapshot) = snapshot {
@@ -511,6 +421,127 @@ impl ActivityRouter {
             self.emit_delivery(delivery);
         }
         Some(entry)
+    }
+
+    fn ingest_locked(
+        state: &mut ActivityState,
+        event: ActivityEvent,
+    ) -> Option<(ActivityEntry, bool, Option<ActivityDelivery>)> {
+        let definition = definition(event.kind);
+
+        let source_id = normalize_source_id(&event);
+        if state.source_ids.contains(&source_id) {
+            return None;
+        }
+        clear_joined_delivery_coverage_for_departing_gps(state, &event);
+        let hidden_kind = event.kind == ActivityKind::Gps
+            || (state.hide_all_feed_activity
+                && matches!(
+                    event.kind,
+                    ActivityKind::Online
+                        | ActivityKind::Offline
+                        | ActivityKind::Status
+                        | ActivityKind::AvatarChange
+                        | ActivityKind::Bio
+                ));
+        if hidden_kind
+            && state
+                .feed_hidden_user_ids
+                .contains(&normalize_id(&event.actor.user_id))
+        {
+            return None;
+        }
+
+        let notifies = !(state.hide_private_location_changes
+            && event.kind == ActivityKind::Gps
+            && parse_location(&event.facts.location).is_private)
+            && !(state.hide_video_errors
+                && event.kind == ActivityKind::Event
+                && event.facts.message.starts_with(VIDEO_ERROR_EVENT_PREFIX));
+        let wrist = surface_matches(state, &event, NotificationSurface::Wrist, &definition);
+        let desktop =
+            notifies && surface_matches(state, &event, NotificationSurface::Desktop, &definition);
+        let mut vr = notifies
+            && surface_matches(
+                state,
+                &event,
+                NotificationSurface::ExternalOverlay,
+                &definition,
+            );
+        let mut hmd =
+            notifies && surface_matches(state, &event, NotificationSurface::Hmd, &definition);
+        let webhook =
+            notifies && surface_matches(state, &event, NotificationSurface::Webhook, &definition);
+        let tts = notifies && surface_matches(state, &event, NotificationSurface::Tts, &definition);
+        let widget = notifies
+            && surface_matches(
+                state,
+                &event,
+                NotificationSurface::DesktopWidget,
+                &definition,
+            );
+        let vr_suppressed = vr
+            && suppresses_current_instance_gps(
+                state,
+                &event,
+                NotificationSurface::ExternalOverlay,
+            );
+        if vr_suppressed {
+            vr = false;
+        }
+        let hmd_suppressed =
+            hmd && suppresses_current_instance_gps(state, &event, NotificationSurface::Hmd);
+        if hmd_suppressed {
+            hmd = false;
+        }
+        if !wrist && !desktop && !vr && !hmd && !webhook && !tts && !widget {
+            if vr_suppressed || hmd_suppressed {
+                remember_source_id(state, source_id);
+            }
+            return None;
+        }
+        remember_source_id(state, source_id.clone());
+
+        let actor_user_id = normalize_id(&event.actor.user_id);
+        let actor_relation = actor_relation_for_user_id(state, &actor_user_id);
+        let entry = ActivityEntry {
+            sequence: state.next_sequence,
+            source_id,
+            kind: event.kind,
+            category: definition.category,
+            content: build_activity_content(&event),
+            created_at: event.created_at,
+            actor_user_id,
+            actor_display_name: event.actor.display_name.trim().to_string(),
+            actor_relation,
+        };
+        state.next_sequence = state.next_sequence.saturating_add(1);
+
+        if wrist {
+            state.entries.push_back(entry.clone());
+            while state.entries.len() > state.capacity {
+                state.entries.pop_front();
+            }
+        }
+
+        let delivery_is_live = (desktop || vr || hmd || webhook || tts || widget)
+            && is_live_event(state, &entry.created_at);
+        let delivery = if delivery_is_live {
+            remember_joined_delivery(state, &entry, vr, hmd);
+            Some(ActivityDelivery {
+                entry: entry.clone(),
+                desktop,
+                vr,
+                hmd,
+                webhook,
+                tts,
+                widget,
+            })
+        } else {
+            None
+        };
+
+        Some((entry, wrist, delivery))
     }
 
     pub fn deliver_test_notification(&self, message: &str) {

@@ -20,6 +20,10 @@ fn enabled() -> bool {
     })
 }
 
+pub fn is_enabled() -> bool {
+    enabled()
+}
+
 pub fn resolve_path(db_path: &Path) -> Option<PathBuf> {
     if !enabled() {
         return None;

@@ -51,7 +51,7 @@ pub(super) fn flow(s: &State, k: &Kit, layer: &mut Vec<El>) {
                     k,
                     "restore-cancel",
                     &words("common.actions.cancel"),
-                    ButtonVariant::Ghost,
+                    ButtonVariant::Neutral,
                     |s, _tx| restore::cancel(s),
                 ),
                 button(

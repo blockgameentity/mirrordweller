@@ -180,3 +180,175 @@ fn opening_a_person_puts_their_hover_card_away() {
     super::inspect(&mut s, Kind::User, &id, "Juno", &mut rune::Tx::default());
     assert!(!hover(&s));
 }
+
+fn window_sized(width: f32, height: f32, route: Route) -> Runtime<State> {
+    let mut s = State::default();
+    crate::demo::fill(&mut s);
+    crate::features::selfprofile::demo(&mut s);
+    s.store.connection.game_running = false;
+    s.route = route;
+    s.side_panel_open = true;
+    slice::edit(&mut s, |sh| {
+        sh.config_loaded = true;
+    });
+    let mut window = Runtime::new(s, crate::view, (width, height), Env::new(true, 1.0));
+    window.frame(0.0);
+    window.frame(1.0);
+    window.frame(2.0);
+    window
+}
+
+#[test]
+fn phone_layout_uses_bottom_nav_full_width_pages_and_exclusive_dock() {
+    let mut window = window_sized(390.0, 844.0, Route::Feed);
+    assert!(super::is_phone(&window.state));
+    assert!(!super::is_portrait(&window.state));
+    assert!(!super::is_ultrawide(&window.state));
+    assert_eq!(super::nav::width(&window.state), 0.0);
+    assert_eq!(super::page_width(&window.state), 390.0);
+    let (nav_rect, _) = window.presented("sidebar").expect("bottom nav bar should appear on phone");
+    assert!(nav_rect[1] > 700.0 && nav_rect[2] >= 380.0, "nav should span the bottom on phone: {nav_rect:?}");
+    assert!(window.find("self-header").is_none(), "friends dock should stay closed by default on phone");
+
+    // Toggling the dock opens it full-width over the page.
+    press(&mut window, "toggle-dock");
+    assert!(window.find("self-header").is_some(), "friends dock should open when toggled on phone");
+
+    // Tapping a bottom nav destination dismisses the dock and switches pages.
+    press(&mut window, "nav-settings");
+    assert_eq!(window.state.route, Route::Settings);
+    assert!(window.find("self-header").is_none(), "navigating on phone should close the dock");
+
+    // Entity details on phone open full-page but stay compact (not wide desktop layout).
+    let id = window.state.store.roster.friends.keys().next().cloned().expect("a friend");
+    window.update(|s: &mut State, tx| super::inspect(s, Kind::User, &id, "Miru", tx));
+    window.frame(4.0);
+    window.frame(5.0);
+    assert!(super::full_page(&window.state));
+    assert!(!super::detail_is_wide(&window.state));
+}
+
+#[test]
+fn portrait_layout_auto_slims_nav_and_gives_now_full_width() {
+    let mut window = window_sized(1080.0, 1920.0, Route::Feed);
+    assert!(super::is_portrait(&window.state));
+    assert!(!super::is_phone(&window.state));
+    assert!(!super::is_ultrawide(&window.state));
+    assert_eq!(super::nav::width(&window.state), 52.0);
+    assert_eq!(super::dock::width(&window.state), 284.0);
+
+    // Users on a portrait monitor can still expand and re-collapse the left rail.
+    press(&mut window, "nav-collapse");
+    assert_eq!(super::nav::width(&window.state), 184.0);
+    press(&mut window, "nav-collapse");
+    assert_eq!(super::nav::width(&window.state), 52.0);
+
+    // On Now, latest activity is not duplicated beside or below places.
+    window.update(|s: &mut State, tx| super::go(s, Route::FriendLocations, tx));
+    window.frame(4.0);
+    window.frame(5.0);
+    let (places_rect, _) = window.presented("now-places").expect("places list");
+    assert!(window.presented("latest-scroll").is_none(), "latest activity must not duplicate timeline");
+    assert!(
+        (places_rect[2] - super::page_width(&window.state)).abs() < 2.0,
+        "places should span the full page width"
+    );
+}
+
+#[test]
+fn favorite_friends_hides_friends_dock_by_default() {
+    let mut window = window();
+    assert!(super::panel::visible(&window.state));
+    window.update(|s: &mut State, tx| super::go(s, Route::FavoriteFriends, tx));
+    window.frame(4.0);
+    window.frame(5.0);
+    assert!(
+        !super::panel::visible(&window.state),
+        "FavoriteFriends already lists friends, so the right Friends dock hides by default"
+    );
+}
+
+#[test]
+fn left_nav_group_cards_hide_when_groups_are_already_shown() {
+    let mut window = window();
+    window.update(|s: &mut State, _| {
+        config::set(s, "sidebarShowGroupInstances", "true");
+        super::dock::groups_data::demo(s);
+    });
+    window.frame(4.0);
+    assert!(window.find("nav-groups").is_some(), "group cards show on Feed when dock is on Friends");
+
+    // Switching the visible right dock to Groups hides the duplicate left-nav group cards.
+    window.update(|s: &mut State, _| {
+        s.side_panel_tab = crate::sidepanel::SystemTab::Groups.key().to_owned();
+    });
+    window.frame(5.0);
+    assert!(window.find("nav-groups").is_none(), "group cards hide when dock shows Groups");
+
+    // Switching dock back to Friends restores group cards on Feed, but MyGroups hides them.
+    window.update(|s: &mut State, tx| {
+        s.side_panel_tab = crate::sidepanel::SystemTab::Friends.key().to_owned();
+        super::go(s, Route::MyGroups, tx);
+    });
+    window.frame(6.0);
+    assert!(window.find("nav-groups").is_none(), "group cards hide on MyGroups");
+
+    // On Now -> Groups, group cards also hide.
+    window.update(|s: &mut State, tx| {
+        super::go(s, Route::FriendLocations, tx);
+        s.features.now.prefs.worlds_view = false;
+        s.features.now.places.segment = crate::features::now::places::model::Segment::Groups;
+    });
+    window.frame(7.0);
+    assert!(window.find("nav-groups").is_none(), "group cards hide on Now -> Groups");
+}
+
+#[test]
+fn left_nav_omits_primary_section_pins_below_divider() {
+    let mut window = window();
+    window.update(|s: &mut State, _| {
+        let layout = json!({
+            "version": 1,
+            "layout": [
+                { "type": "item", "key": "feed" },
+                { "type": "item", "key": "friends-locations" },
+                { "type": "item", "key": "player-list" },
+                { "type": "item", "key": "tool-screenshot-metadata" }
+            ]
+        });
+        config::set(s, crate::nav::NAV_CONFIG_KEY, layout.to_string());
+    });
+    window.frame(4.0);
+    assert!(window.find("pin-feed").is_none(), "primary section pin feed should not duplicate nav");
+    assert!(
+        window.find("pin-friends-locations").is_none(),
+        "primary section pin friends-locations should not duplicate nav"
+    );
+    assert!(
+        window.find("pin-player-list").is_some(),
+        "secondary-tab pin player-list remains available"
+    );
+    assert!(
+        window.find("pin-tool-screenshot-metadata").is_some(),
+        "explicit tool-* pin remains available"
+    );
+}
+
+#[test]
+fn ultrawide_layout_widens_chrome_and_keeps_detail_beside_friends_dock() {
+    let mut window = window_sized(3440.0, 1440.0, Route::Feed);
+    assert!(super::is_ultrawide(&window.state));
+    assert!(!super::is_phone(&window.state));
+    assert!(!super::is_portrait(&window.state));
+    assert_eq!(super::nav::width(&window.state), 204.0);
+    assert_eq!(super::dock::width(&window.state), 352.0);
+
+    let id = window.state.store.roster.friends.keys().next().cloned().expect("a friend");
+    window.update(|s: &mut State, tx| super::inspect(s, Kind::User, &id, "Miru", tx));
+    window.frame(4.0);
+    window.frame(5.0);
+    assert_eq!(super::dock::width(&window.state), 852.0, "352px friends + 500px detail side-by-side");
+    assert!(!super::full_page(&window.state));
+    assert!(!super::detail_is_wide(&window.state));
+}
+

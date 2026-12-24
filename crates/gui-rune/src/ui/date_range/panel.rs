@@ -85,7 +85,7 @@ pub fn panel(
         .child(spacer())
         .child(
             Button::new(i18n::display("common.actions.clear"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press_tx(move |s: &mut State, tx| {
                     s.ui.open = None;
                     clear(s, tx);
@@ -205,7 +205,7 @@ fn presets(k: &Kit, id: &'static str, options: Options, edit: Edit) -> El {
     row().w_full().gap(4.0).children(PRESETS.into_iter().filter(|(days, ..)| fits(*days)).map(
         |(days, key, english)| {
             Button::new(i18n::t(key, english))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(move |s: &mut State| edit(s).preset(days, Local::now().date_naive()))
                 .build(k)
                 .key(format!("{id}-preset-{days}"))

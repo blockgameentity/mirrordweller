@@ -67,7 +67,16 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if list.all.is_empty() && !roster.friends.is_empty() {
         content = content.on_layout_tx(|s: &mut State, _rect, _tx| super::rebuild(s));
     }
-    ui::page("people-friends", Some(bar), content)
+    let page = ui::page("people-friends", Some(bar), content);
+    if crate::shell::page_width(s) > 2120.0 {
+        return col()
+            .w_full()
+            .h_full()
+            .min_h(0.0)
+            .items_center()
+            .child(page.max_w(2040.0));
+    }
+    page
 }
 
 fn waiting(k: &Kit) -> El {
@@ -88,25 +97,33 @@ fn clear_filters(s: &mut State) {
     refilter(s);
 }
 
-fn search(s: &State, k: &Kit) -> El {
+fn search(s: &State, k: &Kit, compact: bool) -> El {
     let edit = &s.features.people.list.search;
     let mut input = TextInput::new(edit)
         .placeholder(i18n::display("view.friend_list.search_placeholder"))
         .label(i18n::display("view.friend_list.search_placeholder"))
         .leading_icon(&icons::SEARCH)
-        .width(Some(240.0))
+        .width(if compact { None } else { Some(240.0) })
         .on_change(|s: &mut State, _tx| refilter(s));
     if !edit.text.is_empty() {
         input = input.clear_button();
     }
-    input
+    let field = input
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.people.list.search })
         .build(k)
-        .key("friend-search")
+        .key("friend-search");
+    if compact {
+        col().grow(1.0).w(0.0).min_w(96.0).max_w(260.0).child(field)
+    } else {
+        field
+    }
 }
 
 fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let list = &s.features.people.list;
+    let width = crate::shell::page_width(s);
+    let phone = crate::shell::is_phone(s);
+    let narrow = width > 0.0 && width < 600.0;
     let mut items = Vec::new();
     if list.bulk {
         let count = list.selected.len().to_string();
@@ -129,9 +146,11 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             items.push(text(why).font(k.ty.small).color(k.c.text_faint));
         }
     }
-    items.push(search(s, k));
+    items.push(search(s, k, narrow));
     if list.bulk {
-        items.push(spacer());
+        if !narrow {
+            items.push(spacer());
+        }
         items.push(
             Button::new(i18n::display("view.friend_list.bulk_unfriend_selection"))
                 .icon(&icons::USER_MINUS)
@@ -143,7 +162,7 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         );
         items.push(
             Button::new(i18n::display("common.actions.cancel"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .disabled(list.bulk_running)
                 .on_press(|s: &mut State| menus::set_bulk(s, false))
                 .build(k)
@@ -151,10 +170,18 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         );
     } else {
         items.push(menus::scopes(s, k, layer));
-        items.push(spacer());
+        if !narrow {
+            items.push(spacer());
+        }
         items.push(grid_menu::columns(Friends, s, k, layer));
     }
-    let bar = ui::filter_bar(items);
+    let mut bar = ui::filter_bar(items);
+    if narrow {
+        bar = bar.flex_wrap();
+    }
+    if phone {
+        bar = bar.px(12.0).pb(8.0);
+    }
     if !mutual_active(s) {
         return bar;
     }
@@ -169,11 +196,12 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     col()
         .w_full()
         .child(bar)
-        .child(text(progress).key("mutual-progress").font(k.ty.small).color(k.c.text_muted).px(20.0).pb(8.0))
+        .child(text(progress).key("mutual-progress").font(k.ty.small).color(k.c.text_muted).px(if phone { 12.0 } else { 20.0 }).pb(8.0))
 }
 
 fn body(s: &State, k: &Kit) -> El {
     let list = &s.features.people.list;
+    let phone = crate::shell::is_phone(s);
     if list.shown.is_empty() {
         let hint = if list.favorites_only {
             "view.friend_list.label.try_turning_off_favorites_only_or_broadening_the_search_query"
@@ -203,11 +231,11 @@ fn body(s: &State, k: &Kit) -> El {
         .w_full()
         .h_full()
         .min_h(0.0)
-        .child(col().key("friend-table-box").w_full().grow(1.0).min_h(0.0).px(8.0).child(table(s, k)))
-        .child(row().w_full().px(20.0).py(4.0).child(text(summary).font(k.ty.small).color(k.c.text_faint)))
+        .child(col().key("friend-table-box").w_full().grow(1.0).min_h(0.0).px(if phone { 4.0 } else { 8.0 }).child(table(s, k)))
+        .child(row().w_full().px(if phone { 12.0 } else { 20.0 }).py(4.0).child(text(summary).font(k.ty.small).color(k.c.text_faint)))
 }
 
-fn column(id: &str) -> TableColumn {
+fn column(id: &str, phone: bool) -> TableColumn {
     let title = match id {
         "bulkSelect" | "avatar" | "unfriend" => String::new(),
         _ => Friends.label(id),
@@ -215,11 +243,11 @@ fn column(id: &str) -> TableColumn {
     let base = TableColumn::new(id, title);
     let sized = match id {
         "bulkSelect" => base.width(44.0).resizable(false),
-        "friendNumber" => base.width(64.0).min(50.0).align(Align::End),
-        "avatar" => base.width(56.0).resizable(false),
-        "displayName" => base.width(150.0).flex(1.0).min(120.0),
-        "rank" => base.width(kit::width_for(110.0, rank_keys(), 7.2, 24.0)).min(90.0),
-        "status" => base.width(180.0).flex(1.0).min(120.0),
+        "friendNumber" => base.width(if phone { 44.0 } else { 64.0 }).min(40.0).align(Align::End),
+        "avatar" => base.width(if phone { 38.0 } else { 56.0 }).resizable(false),
+        "displayName" => base.width(if phone { 114.0 } else { 150.0 }).flex(1.0).min(if phone { 84.0 } else { 120.0 }),
+        "rank" => base.width(if phone { 96.0 } else { kit::width_for(110.0, rank_keys(), 7.2, 24.0) }).min(84.0),
+        "status" => base.width(if phone { 124.0 } else { 180.0 }).flex(1.0).min(if phone { 84.0 } else { 120.0 }),
         "language" => base.width(110.0).min(70.0),
         "bioLink" => base.width(100.0).min(70.0),
         "joinCount" | "mutualFriends" => base.width(110.0).min(80.0).align(Align::End),
@@ -242,6 +270,7 @@ pub fn open_friend(s: &mut State, id: &str, tx: &mut rune::Tx) {
 
 fn table(s: &State, k: &Kit) -> El {
     let cells = Cells::new(k);
+    let phone = crate::shell::is_phone(s);
     let mut table = kit::table(
         Friends,
         s,
@@ -264,8 +293,11 @@ fn table(s: &State, k: &Kit) -> El {
     if !s.features.people.list.bulk {
         ids.retain(|id| *id != "bulkSelect");
     }
+    if phone {
+        ids.retain(|id| matches!(*id, "bulkSelect" | "avatar" | "displayName" | "rank" | "status"));
+    }
     for id in ids {
-        table = table.column(column(id));
+        table = table.column(column(id, phone));
     }
     table.build(s, k).grow(1.0).min_h(0.0)
 }

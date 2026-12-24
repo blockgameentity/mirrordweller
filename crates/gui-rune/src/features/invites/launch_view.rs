@@ -128,7 +128,7 @@ fn footer(
     let mut menu = Menu::new(COPY)
         .trigger(
             Button::new(i18n::display("dialog.launch.more_copy_options"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .icon(&icons::COPY)
                 .disabled(!ready)
                 .on_press(|s: &mut State| s.ui.toggle(COPY))
@@ -157,7 +157,7 @@ fn footer(
     bar = bar
         .child(
             Button::new(i18n::display("dialog.launch.invite"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .icon(&icons::USER_PLUS)
                 .disabled(!ready || busy || !common::may_invite(s, &details.location))
                 .on_press_tx(launch::invite_others)
@@ -166,7 +166,7 @@ fn footer(
         )
         .child(
             Button::new(i18n::display("dialog.launch.label.self_invite"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .icon(&icons::MAIL)
                 .disabled(!ready || busy)
                 .on_press(|s: &mut State| launch::act(s, Action::SelfInvite))
@@ -181,7 +181,7 @@ fn footer(
         );
         bar = bar.child(
             Button::new(i18n::display("dialog.launch.share"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .icon(&icons::SHARE2)
                 .help(i18n::display("dialog.launch.share_description"))
                 .on_press_tx(move |s: &mut State, tx| {
@@ -199,7 +199,7 @@ fn avatars(s: &State, k: &Kit, state: &Launch) -> El {
     let chevron = if state.switching { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
     let head = row().w_full().child(
         Button::new(i18n::display("dialog.launch.avatar_switch.toggle"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .icon(chevron)
             .help(i18n::display("dialog.launch.avatar_switch.hint"))
             .on_press(launch_avatars::toggle_avatars)

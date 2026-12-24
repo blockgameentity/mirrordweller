@@ -150,7 +150,7 @@ fn links(k: &Kit, form: &Form) -> El {
             .key(format!("profile-link-{at}"))
             .grow(1.0)
             .w(0.0);
-        let remove = button(k, &format!("profile-link-remove-{at}"), &i18n::display("dialog.group.edit.remove_link"), ButtonVariant::Ghost, move |s, _| {
+        let remove = button(k, &format!("profile-link-remove-{at}"), &i18n::display("dialog.group.edit.remove_link"), ButtonVariant::Neutral, move |s, _| {
             let links = &mut edited(s).links;
             if at < links.len() {
                 links.remove(at);

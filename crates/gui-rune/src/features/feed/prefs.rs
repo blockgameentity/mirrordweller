@@ -38,7 +38,6 @@ pub struct Prefs {
     pub grouped_groups: Vec<String>,
     pub max_rows: usize,
     pub search_limit: usize,
-    pub page_sizes: Vec<usize>,
     pub absolute_time: bool,
     pub hour12: bool,
     pub compact_rows: bool,
@@ -63,7 +62,6 @@ impl Default for Prefs {
             grouped_groups: Vec::new(),
             max_rows: 500,
             search_limit: 50_000,
-            page_sizes: vec![10, 15, 20, 25, 50, 100],
             absolute_time: false,
             hour12: false,
             compact_rows: false,
@@ -90,26 +88,6 @@ fn strings(raw: &str) -> Vec<String> {
     out
 }
 
-fn page_sizes(raw: &str) -> Vec<usize> {
-    let value: Value = serde_json::from_str(raw).unwrap_or_default();
-    let mut out: Vec<usize> = value
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|entry| {
-            entry.as_u64().or_else(|| entry.as_str().and_then(|text| text.parse().ok()))
-        })
-        .filter(|size| *size > 0 && *size <= 1000)
-        .map(|size| size as usize)
-        .collect();
-    out.sort_unstable();
-    out.dedup();
-    if out.is_empty() {
-        out = Prefs::default().page_sizes;
-    }
-    out
-}
-
 /// Reads everything from disk. Runs off the UI thread.
 pub fn read(host: &Host) -> Prefs {
     let text = |key: &str, fallback: &str| host.config_string(key, fallback);
@@ -125,12 +103,7 @@ pub fn read(host: &Host) -> Prefs {
     } else {
         View::Sentences
     };
-    let mut table = TableLayout::parse(host.storage_get(TABLE_KEY).as_deref());
-    let sizes = page_sizes(&text("tablePageSizes", "[]"));
-    if table.page_size == 0 {
-        table.page_size = number("tablePageSize", 50);
-    }
-    table.page_size = nearest(&sizes, table.page_size);
+    let table = TableLayout::parse(host.storage_get(TABLE_KEY).as_deref());
     let density = text("tableDensity", "");
     Prefs {
         kinds: kind::normalize(filters.iter().filter_map(|name| Kind::parse(name))),
@@ -145,7 +118,6 @@ pub fn read(host: &Host) -> Prefs {
         grouped_groups: strings(&text("localFavoriteFriendsGroups", "[]")),
         max_rows: number("maxTableSize_v2", 500),
         search_limit: number("searchLimit", 50_000),
-        page_sizes: sizes,
         absolute_time: text("feedTimeDisplayMode", "relative") == "absolute",
         hour12: flag("dtHour12", false),
         compact_rows: density == "compact"
@@ -154,11 +126,6 @@ pub fn read(host: &Host) -> Prefs {
         welcome_seen: flag("onboarding_welcome_seen", false),
         show_age_gated: flag("VRCX_isAgeGatedInstancesVisible", true),
     }
-}
-
-/// The offered page size closest to `wanted`.
-pub fn nearest(sizes: &[usize], wanted: usize) -> usize {
-    sizes.iter().copied().min_by_key(|size| size.abs_diff(wanted)).unwrap_or(wanted.max(1))
 }
 
 pub fn write(s: &State, key: &'static str, value: String) {
@@ -234,12 +201,5 @@ mod tests {
     fn hidden_people_are_read_from_both_stored_shapes() {
         assert_eq!(strings(r#"["usr_a",{"userId":" usr_b "},"usr_a",""]"#), ["usr_a", "usr_b"]);
         assert!(strings("junk").is_empty());
-    }
-
-    #[test]
-    fn page_sizes_fall_back_and_the_nearest_is_used() {
-        assert_eq!(page_sizes("[50,10,10,0,5000]"), [10, 50]);
-        assert_eq!(page_sizes("x"), Prefs::default().page_sizes);
-        assert_eq!(nearest(&[10, 50], 40), 50);
     }
 }

@@ -103,7 +103,7 @@ pub(super) fn others(
     let popover = format!("activity-others-{key}");
     let toggle = popover.clone();
     let trigger = Button::new(label.clone())
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .on_press(move |s: &mut State| s.ui.toggle(&toggle))
         .build(k)
         .key(format!("{popover}-button"));

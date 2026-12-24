@@ -143,14 +143,14 @@ pub fn resolve_trust_color_key(user: Option<&Value>) -> &'static str {
     if truthy("$isTroll") || truthy("$isProbableTroll") {
         return "troll";
     }
-    let class = user
-        .get("$trustClass")
-        .or_else(|| user.get("trustClass"))
-        .map(|value| match value {
-            Value::String(text) => text.clone(),
-            other => other.to_string(),
-        })
-        .unwrap_or_default();
+    let Some(raw) = user.get("$trustClass").or_else(|| user.get("trustClass")) else {
+        return "untrusted";
+    };
+    if let Value::String(text) = raw {
+        let class_key = text.strip_prefix("x-tag-").unwrap_or(text.as_str());
+        return trust_color(class_key).map_or("untrusted", |entry| entry.key);
+    }
+    let class = raw.to_string();
     let class_key = class.strip_prefix("x-tag-").unwrap_or(&class);
     trust_color(class_key).map_or("untrusted", |entry| entry.key)
 }
@@ -166,24 +166,48 @@ fn is_truthy(value: &Value) -> bool {
     }
 }
 
+fn color_from_map(map: &serde_json::Map<String, Value>, key: &str, default: &str) -> String {
+    if let Some(value) = map.get(key) {
+        if let Value::String(text) = value {
+            let trimmed = text.trim();
+            if is_hex_color(trimmed) {
+                return trimmed.to_ascii_uppercase();
+            }
+        } else {
+            let text = value.to_string();
+            let trimmed = text.trim();
+            if is_hex_color(trimmed) {
+                return trimmed.to_ascii_uppercase();
+            }
+        }
+    }
+    default.to_owned()
+}
+
+/// Resolves the trust colour directly from a known trust key without building a JSON object.
+#[must_use]
+pub fn trust_color_for_key(key: &str, colors: Option<&Value>) -> String {
+    let default = trust_color(key)
+        .or_else(|| trust_color("untrusted"))
+        .map_or("", |entry| entry.default);
+    match colors {
+        Some(Value::Object(map)) => color_from_map(map, key, default),
+        Some(Value::String(text)) if !text.trim().is_empty() => {
+            if let Some(parsed) = crate::fileutils::safe_json_parse(text) {
+                if let Some(map) = parsed.as_object() {
+                    return color_from_map(map, key, default);
+                }
+            }
+            default.to_owned()
+        }
+        _ => default.to_owned(),
+    }
+}
+
 /// `getTrustColor`.
 #[must_use]
 pub fn trust_color_for(user: Option<&Value>, colors: Option<&Value>) -> String {
-    let normalized = normalize_trust_colors(colors);
-    let key = resolve_trust_color_key(user);
-    normalized
-        .iter()
-        .find(|(entry, _)| *entry == key)
-        .map_or_else(
-            || {
-                normalized
-                    .iter()
-                    .find(|(entry, _)| *entry == "untrusted")
-                    .map(|(_, color)| color.clone())
-                    .unwrap_or_default()
-            },
-            |(_, color)| color.clone(),
-        )
+    trust_color_for_key(resolve_trust_color_key(user), colors)
 }
 
 /// `CUSTOM_THEME_COLOR_PATTERN` (`#?([0-9a-f]{6})`) and the three-digit form.

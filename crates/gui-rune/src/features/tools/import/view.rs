@@ -79,7 +79,7 @@ fn source(state: &Import, k: &Kit, beside: bool) -> El {
                 .wrap(),
         )
         .child(
-            small(i18n::t("ui.tools.import.from_file", "From file…"), ButtonVariant::Ghost)
+            small(i18n::t("ui.tools.import.from_file", "From file…"), ButtonVariant::Neutral)
                 .disabled(busy)
                 .on_press_tx(choose_file)
                 .build(k)
@@ -130,7 +130,7 @@ fn source(state: &Import, k: &Kit, beside: bool) -> El {
         );
     }
     if !state.errors.is_empty() {
-        let clear = small(word("action.clear_errors"), ButtonVariant::Ghost)
+        let clear = small(word("action.clear_errors"), ButtonVariant::Neutral)
             .on_press(|s: &mut State| s.features.tools.import.errors.clear())
             .build(k)
             .key("import-clear-errors");
@@ -328,7 +328,7 @@ fn footer(s: &State, state: &Import, k: &Kit, layer: &mut Vec<El>) -> El {
         .gap(8.0)
         .items_center()
         .child(
-            small(word("action.clear_table"), ButtonVariant::Ghost)
+            small(word("action.clear_table"), ButtonVariant::Neutral)
                 .disabled(state.rows.is_empty())
                 .on_press(|s: &mut State| s.features.tools.import.rows.clear())
                 .build(k)

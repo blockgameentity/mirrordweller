@@ -172,7 +172,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             k,
             "about-back",
             &crate::i18n::display("common.actions.back"),
-            ButtonVariant::Ghost,
+            ButtonVariant::Neutral,
             |s, _tx| s.features.maintenance.about.licences = false,
         );
         (words("dialog.open_source.header"), licences(s, k), vec![back])

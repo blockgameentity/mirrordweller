@@ -39,7 +39,7 @@ mod demo;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
+
 
 use rune::{El, Tx, col};
 use rune_kit::Kit;
@@ -73,8 +73,6 @@ pub struct Slice {
     pub profile: Value,
     pub load: Load,
     pub tab: Tab,
-    /// Keys of texts, series and member buckets the user opened.
-    pub expanded: BTreeSet<String>,
     pub posts: posts::Posts,
     pub events: events::Events,
     pub members: members::Members,
@@ -152,6 +150,6 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         .scroll(rune::ScrollSpec::default())
         .child(head::view(s, k, layer, wide, pad))
         .child(strip::build(s, k, layer, wide, pad))
-        .child(content.w_full());
+        .child(crate::ui::motion::rise(col().key(format!("group-tab-body-{:?}", gv.tab)).w_full().child(content.w_full())));
     Some(body.child(page))
 }

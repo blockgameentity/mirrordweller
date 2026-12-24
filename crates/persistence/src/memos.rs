@@ -85,6 +85,49 @@ pub fn memo_list_users_page(
         .collect())
 }
 
+pub fn memo_get_users_many(
+    db: &DatabaseService,
+    user_ids: &[String],
+) -> Result<Vec<UserMemoOutput>, Error> {
+    ensure_global_store_tables(db)?;
+    let user_ids = user_ids
+        .iter()
+        .map(normalize_text)
+        .filter(|id| !id.is_empty())
+        .collect::<Vec<_>>();
+    if user_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let mut out = Vec::new();
+    for chunk in user_ids.chunks(500) {
+        let mut params = ParamsBuilder::new();
+        let placeholders = chunk
+            .iter()
+            .enumerate()
+            .map(|(index, user_id)| {
+                let param = format!("user_id_{index}");
+                params = std::mem::take(&mut params).set(&param, user_id.clone());
+                format!("@{param}")
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        for row in db.execute(
+            &format!(
+                "SELECT user_id, edited_at, memo FROM memos WHERE user_id IN ({placeholders})"
+            ),
+            &params.build(),
+        )? {
+            out.push(UserMemoOutput {
+                user_id: row_string(&row, 0),
+                edited_at: row_string(&row, 1),
+                memo: row_string(&row, 2),
+            });
+        }
+    }
+    Ok(out)
+}
+
 pub fn memo_list_user_notes(
     db: &DatabaseService,
     owner_user_id: OwnerId,
@@ -108,6 +151,55 @@ pub fn memo_list_user_notes(
             created_at: row_string(&row, 3),
         })
         .collect())
+}
+
+pub fn memo_get_user_notes_many(
+    db: &DatabaseService,
+    owner_user_id: OwnerId,
+    user_ids: &[String],
+) -> Result<Vec<UserNoteOutput>, Error> {
+    let owner_user_id = normalize_text(owner_user_id.as_str());
+    if owner_user_id.is_empty() {
+        return Ok(Vec::new());
+    }
+    let user_ids = user_ids
+        .iter()
+        .map(normalize_text)
+        .filter(|id| !id.is_empty())
+        .collect::<Vec<_>>();
+    if user_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
+    ensure_user_store_tables(db, &user_prefix)?;
+    let mut out = Vec::new();
+    for chunk in user_ids.chunks(500) {
+        let mut params = ParamsBuilder::new();
+        let placeholders = chunk
+            .iter()
+            .enumerate()
+            .map(|(index, user_id)| {
+                let param = format!("user_id_{index}");
+                params = std::mem::take(&mut params).set(&param, user_id.clone());
+                format!("@{param}")
+            })
+            .collect::<Vec<_>>()
+            .join(", ");
+        for row in db.execute(
+            &format!(
+                "SELECT user_id, display_name, note, created_at FROM {user_prefix}_notes WHERE user_id IN ({placeholders})"
+            ),
+            &params.build(),
+        )? {
+            out.push(UserNoteOutput {
+                user_id: row_string(&row, 0),
+                display_name: row_string(&row, 1),
+                note: row_string(&row, 2),
+                created_at: row_string(&row, 3),
+            });
+        }
+    }
+    Ok(out)
 }
 
 pub fn memo_get_world(

@@ -142,7 +142,7 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
             Load::Ready => {
                 let edited = id.clone();
                 let configure = Button::new(i18n::display("view.feed.columns.manage"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(move |s: &mut State| open_manager(s, Some(edited.clone())))
                     .build(k)
                     .key(format!("feed-column-configure-{id}"));

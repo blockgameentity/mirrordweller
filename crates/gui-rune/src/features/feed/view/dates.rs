@@ -17,7 +17,7 @@ pub fn button(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let feed = &s.features.feed;
     let title = i18n::display("view.feed.date_range");
     let label = days_label(&feed.date_from, &feed.date_to);
-    let variant = if label.is_some() { ButtonVariant::Neutral } else { ButtonVariant::Ghost };
+    let variant = ButtonVariant::Neutral;
     let trigger = Button::new(label.unwrap_or_else(|| title.clone()))
         .variant(variant)
         .icon(&icons::CALENDAR)

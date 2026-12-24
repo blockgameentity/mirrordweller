@@ -13,8 +13,10 @@ use crate::shell::slice::{self, Hover, HoverProfile};
 use crate::state::State;
 use crate::store::Friend;
 
-const OPEN_DELAY: Duration = Duration::from_millis(500);
-const CLOSE_DELAY: Duration = Duration::from_millis(200);
+const OPEN_DELAY: Duration = Duration::from_millis(450);
+/// Going down the list with a card open, it follows once the pointer slows.
+const FOLLOW_DELAY: Duration = Duration::from_millis(110);
+const CLOSE_DELAY: Duration = Duration::from_millis(220);
 
 /// The pointer entered or left a friend's row.
 pub fn change(s: &mut State, id: &str, key: &str, over: bool) {
@@ -23,55 +25,81 @@ pub fn change(s: &mut State, id: &str, key: &str, over: bool) {
     if over && s.dialog.active.as_ref().is_some_and(|it| it.entity_id == id) {
         return;
     }
-    let (seq, open) = slice::edit(s, |sh| {
-        sh.hover_seq += 1;
-        let seq = sh.hover_seq;
-        let shown = sh.hover.as_ref().is_some_and(|h| h.open && h.id == id);
-        if over {
-            sh.hover = Some(Hover { id: id.to_owned(), key: key.to_owned(), seq, open: shown });
-        } else if let Some(hover) = sh.hover.as_mut().filter(|h| h.id == id) {
-            hover.seq = seq;
-        }
-        (seq, shown)
+    let wait = slice::edit_ui(s, |sh| {
+        let seq = sh.hover_seq + 1;
+        let delay = moved(&mut sh.hover, id, key, over, seq)?;
+        sh.hover_seq = seq;
+        delay.map(|delay| (seq, delay))
     });
-    if !over || !open {
-        later(s, seq, over);
+    if let Some((seq, delay)) = wait {
+        later(s, seq, over, delay);
     }
+}
+
+/// What a pointer entering or leaving `id` does to the card. `None` leaves everything
+/// as it is; otherwise what waits so far is off, and the delay before the next step.
+fn moved(hover: &mut Option<Hover>, id: &str, key: &str, over: bool, seq: u64) -> Option<Option<Duration>> {
+    let Some(card) = hover.as_mut().filter(|card| card.open) else {
+        if over {
+            *hover = Some(Hover { id: id.to_owned(), key: key.to_owned(), next: None, seq, open: false });
+            return Some(Some(OPEN_DELAY));
+        }
+        hover.take_if(|card| card.id == id)?;
+        return Some(None);
+    };
+    let going = card.next.as_ref().map(|next| next.0.as_str());
+    if over {
+        let here = card.id == id;
+        card.next = (!here).then(|| (id.to_owned(), key.to_owned()));
+        card.seq = seq;
+        return Some((!here).then_some(FOLLOW_DELAY));
+    }
+    // The row left behind has no say once the pointer is on another one.
+    if going.is_some_and(|next| next != id) || (going.is_none() && card.id != id) {
+        return None;
+    }
+    card.next = None;
+    card.seq = seq;
+    Some(Some(CLOSE_DELAY))
 }
 
 /// What the card was about has been opened: the card would only cover it.
 pub fn dismiss(s: &mut State) {
-    slice::edit(s, |sh| {
+    slice::edit_ui(s, |sh| {
         sh.hover_seq += 1;
         sh.hover = None;
     });
 }
 
-fn later(s: &mut State, seq: u64, open: bool) {
-    let delay = if open { OPEN_DELAY } else { CLOSE_DELAY };
-    s.backend.call(
+fn later(s: &mut State, seq: u64, open: bool, delay: Duration) {
+    s.backend.call_if(
         "shell_hover",
         move |_host| async move {
             tokio::time::sleep(delay).await;
             Ok::<_, String>(())
         },
-        move |s, _result, _tx| {
-            let id = slice::edit(s, |sh| {
-                let current = sh.hover.as_ref().is_some_and(|h| h.seq == seq);
-                if !current {
-                    return None;
-                }
+        move |s, _result, tx| {
+            let id = slice::edit_ui(s, |sh| {
+                let hover = sh.hover.as_mut().filter(|h| h.seq == seq)?;
                 if !open {
                     sh.hover = None;
-                    return None;
+                    return Some(None);
                 }
-                let hover = sh.hover.as_mut()?;
+                if let Some((id, key)) = hover.next.take() {
+                    (hover.id, hover.key) = (id, key);
+                }
                 hover.open = true;
-                Some(hover.id.clone())
+                Some(Some(hover.id.clone()))
             });
-            if let Some(id) = id {
+            // The pointer asked for this, only a moment ago.
+            if id.is_some() {
+                tx.animated();
+            }
+            let changed = id.is_some();
+            if let Some(id) = id.flatten() {
                 load(s, &id);
             }
+            changed
         },
     );
 }
@@ -81,7 +109,7 @@ fn load(s: &mut State, id: &str) {
     if slice::read(s, |sh| sh.profiles.contains_key(id)) {
         return;
     }
-    slice::edit(s, |sh| sh.profiles.insert(id.to_owned(), HoverProfile::default()));
+    slice::edit_ui(s, |sh| sh.profiles.insert(id.to_owned(), HoverProfile::default()));
     let (user, owner) = (id.to_owned(), s.store.me().to_owned());
     let key = id.to_owned();
     s.backend.call(
@@ -107,7 +135,7 @@ fn load(s: &mut State, id: &str) {
         },
         move |s, result, _tx| {
             let Ok((profile, memo, moderation, mutual, user)) = result else {
-                slice::edit(s, |sh| sh.profiles.remove(&key));
+                slice::edit_ui(s, |sh| sh.profiles.remove(&key));
                 return;
             };
             let moderation = moderation.unwrap_or_default();
@@ -126,7 +154,14 @@ fn load(s: &mut State, id: &str) {
                 let worn = Value::Object((*friend.extra).clone());
                 super::looks::want_worn(s, &worn);
             }
-            slice::edit(s, |sh| sh.profiles.insert(key, card));
+            slice::edit_ui(s, |sh| {
+                const MAX_HOVER_PROFILES: usize = 128;
+                if sh.profiles.len() >= MAX_HOVER_PROFILES {
+                    let active = sh.hover.as_ref().map(|h| h.id.clone());
+                    sh.profiles.retain(|k, _| active.as_deref() == Some(k.as_str()) || k == &key);
+                }
+                sh.profiles.insert(key, card);
+            });
         },
     );
 }
@@ -184,7 +219,7 @@ fn place_line(k: &Kit, place: String, stay: Option<String>, location: String) ->
             .focusable(true)
             .w_full()
             .on_press_tx(move |s: &mut State, tx| {
-                slice::edit(s, |sh| sh.hover = None);
+                slice::edit_ui(s, |sh| sh.hover = None);
                 crate::shell::inspect(s, Entity::World, &world, "", tx);
             })
             .child(line.w_full()),
@@ -241,7 +276,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .gap(12.0)
                 .items_center()
                 .on_press_tx(move |s: &mut State, tx| {
-                    slice::edit(s, |sh| sh.hover = None);
+                    slice::edit_ui(s, |sh| sh.hover = None);
                     crate::shell::inspect(s, Entity::User, &id, &name, tx);
                 })
                 .children(super::looks::card_nameplate(s, &friend))
@@ -272,10 +307,8 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
             k.c.text_faint,
         ))
         .children((mutuals > 0).then(|| {
-            let shown = card.mutuals.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
-            let more = mutuals.saturating_sub(5);
-            let extra = if more > 0 { format!(" +{more}") } else { String::new() };
-            text(format!("{}: {shown}{extra}", i18n::display("dialog.user.mutual_friends.header")))
+            let shown = card.mutuals.join(", ");
+            text(format!("{}: {shown}", i18n::display("dialog.user.mutual_friends.header")))
                 .font(k.ty.small)
                 .color(k.c.text_muted)
                 .wrap()
@@ -283,5 +316,41 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let (id, key) = (hover.id.clone(), hover.key.clone());
     let surface = popover::raised(k, body, k.radius.lg)
         .on_hover_change(move |s: &mut State, over, _tx| change(s, &id, &key, over));
+    let surface = crate::ui::motion::float(surface.key("hover-surface"));
     layer.push(surface.anchored_fit(hover.key.clone(), Side::Left, Align::Start, 6.0));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn open(id: &str) -> Option<Hover> {
+        Some(Hover { id: id.to_owned(), key: id.to_owned(), next: None, seq: 1, open: true })
+    }
+
+    #[test]
+    fn an_open_card_follows_the_pointer_whichever_row_reports_first() {
+        for leave_first in [true, false] {
+            let mut hover = open("a");
+            if leave_first {
+                assert_eq!(moved(&mut hover, "a", "a", false, 2), Some(Some(CLOSE_DELAY)));
+            }
+            assert_eq!(moved(&mut hover, "b", "b", true, 3), Some(Some(FOLLOW_DELAY)));
+            if !leave_first {
+                assert_eq!(moved(&mut hover, "a", "a", false, 4), None);
+            }
+            let card = hover.as_ref().expect("still open");
+            assert!(card.open && card.seq == 3 && card.next.as_ref().is_some_and(|next| next.0 == "b"));
+            // Off the list altogether: it closes.
+            assert_eq!(moved(&mut hover, "b", "b", false, 5), Some(Some(CLOSE_DELAY)));
+        }
+    }
+
+    #[test]
+    fn a_row_only_passed_over_shows_nothing() {
+        let mut hover = None;
+        assert_eq!(moved(&mut hover, "a", "a", true, 1), Some(Some(OPEN_DELAY)));
+        assert_eq!(moved(&mut hover, "a", "a", false, 2), Some(None));
+        assert!(hover.is_none());
+    }
 }

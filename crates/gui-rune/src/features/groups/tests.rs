@@ -293,7 +293,7 @@ fn a_third_press_on_a_header_clears_the_sort() {
 }
 
 #[test]
-fn many_invitations_fold_to_three() {
+fn every_invitation_is_listed() {
     let mut s = demo();
     let one = s.features.groups.mine.invited[0].clone();
     s.features.groups.mine.requested.clear();
@@ -303,8 +303,6 @@ fn many_invitations_fold_to_three() {
         let lines = mine::view::lines(s);
         lines.iter().filter(|line| matches!(line, mine::view::Line::Pending(_, mine::Kind::Invited))).count()
     };
-    assert_eq!(pending(&s), 3);
-    s.features.groups.mine.all_pending = true;
     assert_eq!(pending(&s), 18);
 }
 

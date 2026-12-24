@@ -66,7 +66,7 @@ pub fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .child(
             Button::new(back_label)
                 .icon(&icons::ARROW_LEFT)
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
                 .on_press(back)
                 .build(k)

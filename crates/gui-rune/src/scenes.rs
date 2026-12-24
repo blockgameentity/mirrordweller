@@ -63,6 +63,11 @@ pub const SCENES: &[(&str, Scene)] = &[
     }),
     ("light", |s| s.dark = false),
     ("demo-now", |s| demo_page(s, Route::FriendLocations)),
+    ("demo-now-groups", |s| {
+        demo_page(s, Route::FriendLocations);
+        vrcx_0_gui_rune::shell::demo_group_rooms(s);
+        features::now::demo_groups(s);
+    }),
     ("demo-activity", |s| demo_page(s, Route::Activity)),
     ("demo-journey", |s| {
         demo_page(s, Route::Activity);

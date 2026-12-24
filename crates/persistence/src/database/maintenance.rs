@@ -199,6 +199,7 @@ fn run_database_maintenance_task(
                 "SELECT id, created_at, display_name FROM gamelog_join_leave WHERE type = 'OnPlayerLeft' AND location = 'traveling'",
                 &Default::default(),
             )?;
+            let mut updates = Vec::new();
             for row in traveling.into_iter().rev() {
                 let row_id = row.first().cloned().unwrap_or(Value::Null);
                 let created_at = row.get(1).cloned().unwrap_or(Value::Null);
@@ -218,13 +219,21 @@ fn run_database_maintenance_task(
                 else {
                     continue;
                 };
-                db.execute_non_query(
-                    "UPDATE gamelog_join_leave SET location = @location WHERE id = @row_id",
-                    &ParamsBuilder::new()
-                        .set("row_id", row_id)
-                        .set("location", location.to_string())
-                        .build(),
-                )?;
+                updates.push((row_id, location.to_string()));
+            }
+            if !updates.is_empty() {
+                db.write_transaction(|tx| {
+                    for (row_id, location) in updates {
+                        tx.execute_non_query(
+                            "UPDATE gamelog_join_leave SET location = @location WHERE id = @row_id",
+                            &ParamsBuilder::new()
+                                .set("row_id", row_id)
+                                .set("location", location)
+                                .build(),
+                        )?;
+                    }
+                    Ok(())
+                })?;
             }
         }
         DatabaseMaintenanceTask::FixNegativeGPS => {
@@ -249,16 +258,25 @@ fn run_database_maintenance_task(
                 let time = row.get(1).map(value_as_i64).unwrap_or(0);
                 *instance_times.entry(location).or_default() += time;
             }
+            let mut ids_to_zero = Vec::new();
             for row in db.execute("SELECT location, time, id FROM gamelog_join_leave WHERE type = 'OnPlayerLeft' AND time > 0", &Default::default())? {
                 let location = row.first().and_then(Value::as_str).unwrap_or_default();
                 let time = row.get(1).map(value_as_i64).unwrap_or(0);
                 let id = row.get(2).cloned().unwrap_or(Value::Null);
                 if instance_times.get(location).is_some_and(|instance_time| time > *instance_time) {
-                    db.execute_non_query(
-                        "UPDATE gamelog_join_leave SET time = 0 WHERE id = @id",
-                        &ParamsBuilder::new().set("id", id).build(),
-                    )?;
+                    ids_to_zero.push(id);
                 }
+            }
+            if !ids_to_zero.is_empty() {
+                db.write_transaction(|tx| {
+                    for id in ids_to_zero {
+                        tx.execute_non_query(
+                            "UPDATE gamelog_join_leave SET time = 0 WHERE id = @id",
+                            &ParamsBuilder::new().set("id", id).build(),
+                        )?;
+                    }
+                    Ok(())
+                })?;
             }
         }
         DatabaseMaintenanceTask::FixBrokenGroupInvites => {
@@ -290,6 +308,7 @@ fn run_database_maintenance_task(
             }
         }
         DatabaseMaintenanceTask::FixBrokenGameLogDisplayNames => {
+            let mut updates = Vec::new();
             for row in db.execute(
                 "SELECT id, created_at, type, display_name FROM gamelog_join_leave WHERE display_name LIKE '% (%' ORDER BY id",
                 &Default::default(),
@@ -303,24 +322,32 @@ fn run_database_maintenance_task(
                     .next()
                     .unwrap_or_default()
                     .to_string();
-                db.execute_non_query(
-                    "UPDATE gamelog_join_leave
-                     SET display_name = @new_display_name
-                     WHERE id = @id
-                       AND NOT EXISTS (
-                           SELECT 1 FROM gamelog_join_leave
-                           WHERE id <> @id
-                             AND created_at = @created_at
-                             AND type = @type
-                             AND display_name = @new_display_name
-                       )",
-                    &ParamsBuilder::new()
-                        .set("new_display_name", new_display_name)
-                        .set("created_at", created_at)
-                        .set("type", event_type)
-                        .set("id", id)
-                        .build(),
-                )?;
+                updates.push((id, created_at, event_type, new_display_name));
+            }
+            if !updates.is_empty() {
+                db.write_transaction(|tx| {
+                    for (id, created_at, event_type, new_display_name) in updates {
+                        tx.execute_non_query(
+                            "UPDATE gamelog_join_leave
+                             SET display_name = @new_display_name
+                             WHERE id = @id
+                               AND NOT EXISTS (
+                                   SELECT 1 FROM gamelog_join_leave
+                                   WHERE id <> @id
+                                     AND created_at = @created_at
+                                     AND type = @type
+                                     AND display_name = @new_display_name
+                               )",
+                            &ParamsBuilder::new()
+                                .set("new_display_name", new_display_name)
+                                .set("created_at", created_at)
+                                .set("type", event_type)
+                                .set("id", id)
+                                .build(),
+                        )?;
+                    }
+                    Ok(())
+                })?;
             }
         }
         DatabaseMaintenanceTask::RepairZeroCopresenceDurations => {

@@ -52,10 +52,11 @@ pub fn set_status(s: &mut State, status: Option<String>, text: Option<String>, d
         move |s, result: Result<Value, String>, _tx| match result {
             Ok(body) if s.store.me() == account => {
                 if body.get("id").is_some() {
-                    let base = s.store.session.as_ref().map(|it| it.user.clone());
+                    let base_rev = s.store.session.as_ref().map_or(0, |it| it.user_rev);
                     slice::edit(s, |sh| {
                         sh.self_extra = body;
-                        sh.self_base = base.unwrap_or_default();
+                        sh.self_base_rev = base_rev;
+                        sh.self_extra_rev = sh.self_extra_rev.wrapping_add(1).max(1);
                     });
                 }
                 s.ui.toasts.success(i18n::display(done));

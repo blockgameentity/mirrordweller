@@ -50,7 +50,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         k,
         "purchase-refresh",
         &words("common.actions.refresh"),
-        ButtonVariant::Ghost,
+        ButtonVariant::Neutral,
         |s, _tx| purchases::refresh(s),
     ));
 

@@ -201,7 +201,7 @@ fn track(s: &State, k: &Kit, line: &Line) -> (El, f32) {
             "dialog.group_calendar.timeline.jump_to_event",
             &[("title", &model::title(next))],
         );
-        let jump = button(k, &format!("jump-{}", line.group), &label, ButtonVariant::Ghost, move |s, tx| {
+        let jump = button(k, &format!("jump-{}", line.group), &label, ButtonVariant::Neutral, move |s, tx| {
             go(s, date, tx);
         });
         track = track.child(jump.absolute(left + 4.0, 0.0).max_w(320.0));

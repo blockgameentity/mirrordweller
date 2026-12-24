@@ -56,7 +56,6 @@ pub struct Slice {
     preview: Option<(String, String)>,
     /// Rows that just arrived, tinted for a moment.
     fresh: HashSet<String>,
-    table_page: usize,
     names: names::Names,
     avatars: HashMap<String, avatar::Info>,
     menu: Option<view::MenuAt>,
@@ -92,8 +91,6 @@ pub fn forget_live(s: &mut State) {
         stream.revision += 1;
     }
 }
-
-pub use view::latest;
 
 fn opened(s: &mut State, route: Route, tx: &mut Tx) {
     if route == Route::Feed {

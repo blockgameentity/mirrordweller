@@ -382,7 +382,6 @@ impl RealtimeHostRuntime {
             canonical_snapshot.as_ref(),
             effects,
         );
-        drop(canonical_snapshot);
         let FriendRosterReconcileOutcome {
             changed: friend_log_changed,
             feed_entries,
@@ -396,15 +395,7 @@ impl RealtimeHostRuntime {
         );
         drop(owner);
         let final_snapshot = if result.accepted {
-            let _owner = self.lock_friend_owner();
-            let snapshot = self
-                .friends
-                .snapshot()
-                .filter(|snapshot| snapshot.generation == active.generation);
-            if let Some(snapshot) = snapshot.as_ref() {
-                self.set_activity_friend_user_ids(snapshot.friends_by_id.keys().cloned().collect());
-            }
-            snapshot
+            canonical_snapshot.filter(|snapshot| snapshot.generation == active.generation)
         } else {
             None
         };

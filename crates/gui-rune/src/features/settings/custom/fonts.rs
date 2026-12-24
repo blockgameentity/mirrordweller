@@ -16,7 +16,7 @@ use crate::settingsvalues::{
 use crate::state::State;
 use crate::store::Load;
 
-const MONO: &str = "'JetBrains Mono', ui-monospace, monospace";
+const MONO: &str = "ui-monospace, monospace";
 
 #[derive(Debug, Clone, Default)]
 pub struct Data {
@@ -25,6 +25,35 @@ pub struct Data {
     pub css: TextEdit,
     pub installed: Vec<String>,
     pub load: Load,
+}
+
+/// Loads installed font family names on demand when appearance settings or custom fonts open.
+pub fn ensure_loaded(s: &mut State, notify_empty: bool) {
+    if !s.features.settings.custom.font.installed.is_empty()
+        || matches!(s.features.settings.custom.font.load, Load::Loading)
+    {
+        return;
+    }
+    s.features.settings.custom.font.load = Load::Loading;
+    s.backend.blocking(
+        "appListSystemFonts",
+        |_host| Ok::<_, String>(vrcx_0_host_desktop::system_fonts::list_installed_font_families()),
+        move |s, result, _tx| {
+            let font = &mut s.features.settings.custom.font;
+            match result {
+                Ok(installed) => {
+                    if notify_empty && installed.is_empty() {
+                        s.ui.toasts.error(i18n::display(
+                            "view.settings.appearance.appearance.font_family_custom_detection_unavailable_toast",
+                        ));
+                    }
+                    font.installed = installed;
+                    font.load = Load::Ready;
+                }
+                Err(error) => font.load = Load::Failed(error),
+            }
+        },
+    );
 }
 
 fn label_of(key: &str) -> String {
@@ -149,28 +178,7 @@ pub fn open(s: &mut State) {
     font.secondary = TextEdit::new(draft.secondary);
     font.css = TextEdit::new(draft.override_family);
     s.features.settings.custom.open = Open::Font;
-    if s.features.settings.custom.font.installed.is_empty() {
-        s.features.settings.custom.font.load = Load::Loading;
-        s.backend.blocking(
-            "appListSystemFonts",
-            |_host| Ok::<_, String>(vrcx_0_host_desktop::system_fonts::list_installed_font_families()),
-            |s, result, _tx| {
-                let font = &mut s.features.settings.custom.font;
-                match result {
-                    Ok(installed) => {
-                        if installed.is_empty() {
-                            s.ui.toasts.error(i18n::display(
-                                "view.settings.appearance.appearance.font_family_custom_detection_unavailable_toast",
-                            ));
-                        }
-                        font.installed = installed;
-                        font.load = Load::Ready;
-                    }
-                    Err(error) => font.load = Load::Failed(error),
-                }
-            },
-        );
-    }
+    ensure_loaded(s, true);
 }
 
 fn save_custom(s: &mut State, tx: &mut Tx) {

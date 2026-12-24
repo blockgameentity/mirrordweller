@@ -78,6 +78,34 @@ pub fn flow(
     )
 }
 
+/// Like [`flow`], but skips rebuilding visible virtual rows while `version` and
+/// the computed column count are unchanged.
+#[allow(clippy::too_many_arguments)]
+#[must_use]
+pub fn flow_versioned(
+    s: &State,
+    key: &str,
+    least: f32,
+    count: usize,
+    height: f32,
+    version: impl std::hash::Hash,
+    whole: impl Fn(usize) -> bool,
+    row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
+    build: impl Fn(&State, usize) -> El + 'static,
+) -> El {
+    let columns = across(crate::shell::page_width(s) - 16.0, least);
+    let found = std::rc::Rc::new(lines(count, columns, whole));
+    let (total, keys) = (found.len(), std::rc::Rc::clone(&found));
+    super::rows_versioned(
+        key,
+        total,
+        height,
+        (columns, version),
+        move |s, at| keys.get(at).map_or(Cow::Borrowed("gone"), |line| row_key(s, line.from)),
+        move |s, at| found.get(at).map_or_else(el, |it| line(*it, columns, |item| build(s, item))),
+    )
+}
+
 /// Cells dealt left to right into as many equal columns as fit.
 #[must_use]
 pub fn tiles(width: f32, least: f32, cells: Vec<El>) -> El {
@@ -96,7 +124,7 @@ pub fn tiles(width: f32, least: f32, cells: Vec<El>) -> El {
 #[must_use]
 pub fn spread(s: &State, least: f32, cells: Vec<El>) -> El {
     let width = crate::shell::detail_width(s);
-    if width > 0.0 {
+    if width >= 720.0 {
         return tiles(width - 48.0, least, cells);
     }
     col().w_full().gap(2.0).children(cells)

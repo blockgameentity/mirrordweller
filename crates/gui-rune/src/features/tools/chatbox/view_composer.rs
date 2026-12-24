@@ -144,7 +144,7 @@ fn phrases(chatbox: &Chatbox, k: &Kit, can_save: bool) -> Option<El> {
                 .radius(6.0)
                 .fill(k.c.surface_raised)
                 .child(
-                    small(phrase.clone(), ButtonVariant::Ghost)
+                    small(phrase.clone(), ButtonVariant::Neutral)
                         .help(word("send_phrase"))
                         .on_press_tx(move |s: &mut State, tx| {
                             composer::send(s, sent.clone(), sent.clone(), tx);
@@ -165,7 +165,7 @@ fn phrases(chatbox: &Chatbox, k: &Kit, can_save: bool) -> Option<El> {
     }
     if can_save {
         line = line.child(
-            small(word("save_phrase"), ButtonVariant::Ghost)
+            small(word("save_phrase"), ButtonVariant::Neutral)
                 .icon(&icons::PLUS)
                 .on_press(composer::save_phrase)
                 .build(k)
@@ -230,7 +230,7 @@ fn translation(chatbox: &Chatbox, k: &Kit) -> Option<El> {
     let (message, source) = (translation.text.clone(), translation.source.clone());
     bar = bar
         .child(
-            small(word("cancel"), ButtonVariant::Ghost)
+            small(word("cancel"), ButtonVariant::Neutral)
                 .on_press(|s: &mut State| s.features.tools.chatbox.composer.translation = None)
                 .build(k)
                 .key("chatbox-translation-cancel"),

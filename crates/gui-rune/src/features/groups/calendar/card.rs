@@ -46,10 +46,8 @@ pub(super) fn status_line(k: &Kit, event: &Value, place: Place, now: DateTime<Lo
 
 /// The dates of a series; picking one shows it.
 fn chips(s: &State, k: &Kit, key: &str, events: &[&Value], shown: usize, now: DateTime<Local>) -> El {
-    let all = s.features.groups.calendar.expanded.contains(&format!("dates:{key}"));
-    let limit = if all { events.len() } else { 7.max(shown + 1).min(events.len()) };
     let mut line = row().key(format!("dates-{key}")).w_full().gap(4.0).flex_wrap().items_center();
-    for (at, event) in events.iter().take(limit).enumerate() {
+    for (at, event) in events.iter().enumerate() {
         let Some(start) = model::starts(event) else {
             continue;
         };
@@ -63,16 +61,6 @@ fn chips(s: &State, k: &Kit, key: &str, events: &[&Value], shown: usize, now: Da
             s.features.groups.calendar.picked.insert(series.clone(), at);
         });
         line = line.child(if ended { chip.opacity(0.55) } else { chip });
-    }
-    if limit < events.len() {
-        let name = format!("dates:{key}");
-        let label = format!("+{}", events.len() - limit);
-        line = line.child(
-            crate::ui::chip(k, &format!("more-{key}"), &label, false, move |s, _| {
-                s.features.groups.calendar.expanded.insert(name.clone());
-            })
-            .help(i18n::display("dialog.group_calendar.series.show_all_dates")),
-        );
     }
     line
 }

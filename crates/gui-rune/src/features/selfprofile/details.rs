@@ -256,7 +256,7 @@ fn links(k: &Kit, draft_now: &Details) -> El {
     });
     let add = (draft_now.links.len() < PROFILE_LIST_LIMIT).then(|| {
         Button::new(i18n::display("dialog.user.action.add_bio_link"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .control_size(ControlSize::Small)
             .icon(&icons::PLUS)
             .on_press(|s: &mut State| draft(s).links.push(Default::default()))

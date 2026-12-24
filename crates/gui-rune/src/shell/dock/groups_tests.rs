@@ -30,7 +30,7 @@ fn closed_gated_and_empty_instances_are_left_out_and_order_wins_over_name() {
 }
 
 #[test]
-fn a_busy_group_shows_its_liveliest_instances_and_folds_the_rest() {
+fn a_busy_group_lists_every_instance_liveliest_first() {
     let list: Vec<Value> = (0..9)
         .map(|users| {
             json!({
@@ -49,12 +49,5 @@ fn a_busy_group_shows_its_liveliest_instances_and_folds_the_rest() {
             })
             .collect::<Vec<_>>()
     };
-    let folded = rows(&sh);
-    assert_eq!(users(&folded), [7, 6, 5, 4, 3], "the full one comes last");
-    assert!(matches!(folded.last(), Some(Row::More { total: 9, open: false, .. })));
-
-    sh.groups_unfolded.insert("grp_a".to_owned());
-    let all = rows(&sh);
-    assert_eq!(users(&all).len(), 9);
-    assert!(matches!(all.last(), Some(Row::More { open: true, .. })));
+    assert_eq!(users(&rows(&sh)), [7, 6, 5, 4, 3, 2, 1, 0, 8], "the full one comes last");
 }

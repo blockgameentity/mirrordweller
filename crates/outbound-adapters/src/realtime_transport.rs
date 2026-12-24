@@ -156,11 +156,9 @@ async fn fetch_auth_token(
         .fetch_realtime_auth_token(&session.endpoint)
         .await?;
     if let Some(pooled_status) = fetch.rejected_pooled_status {
-        trail(
-            trail_db_path,
-            "authTokenPooledRejected",
-            serde_json::json!({ "pooledStatus": pooled_status }),
-        );
+        trail(trail_db_path, "authTokenPooledRejected", || {
+            serde_json::json!({ "pooledStatus": pooled_status })
+        });
     }
     auth_token_from_response(fetch.response.status, &fetch.response.data)
         .map_err(RealtimeConnectionError::from)
@@ -235,17 +233,16 @@ async fn run_realtime_transport_inner(
     };
     let trail_db_path = deps.database_path.clone();
     let diagnostics_web = Arc::clone(&deps.web);
-    let cookie_diagnostics = diagnostics_web.cookie_diagnostics();
-    trail(
-        &trail_db_path,
-        "connecting",
+    let cookie_diagnostics = crate::realtime_lifecycle_log::is_enabled()
+        .then(|| diagnostics_web.cookie_diagnostics());
+    trail(&trail_db_path, "connecting", || {
         serde_json::json!({
             "generation": generation,
             "sessionGeneration": session_generation,
             "clientRunId": client_run_id,
             "websocketDomain": websocket_domain,
-        }),
-    );
+        })
+    });
     match connect_once(deps, message_sink, attempt).await {
         Ok(ConnectionEnd::Stopped) => stopped_transport(
             &backend_status,
@@ -266,16 +263,14 @@ async fn run_realtime_transport_inner(
                 reason,
                 "[Realtime] websocket disconnected"
             );
-            trail(
-                &trail_db_path,
-                "disconnected",
+            trail(&trail_db_path, "disconnected", || {
                 serde_json::json!({
                     "generation": generation,
                     "connectedSecs": connected_secs,
                     "silentSecs": silent_secs,
                     "reason": reason,
-                }),
-            );
+                })
+            });
             RealtimeTransportTermination::UnexpectedExit {
                 reason,
                 connected_secs: Some(connected_secs),
@@ -291,17 +286,15 @@ async fn run_realtime_transport_inner(
                 reason,
                 "[Realtime] websocket connect rejected by auth"
             );
-            trail(
-                &trail_db_path,
-                "authRejected",
+            trail(&trail_db_path, "authRejected", || {
                 serde_json::json!({
                     "generation": generation,
                     "authCode": status_code,
                     "reason": reason,
                     "cookiesBefore": cookie_diagnostics,
                     "cookiesAfter": diagnostics_web.cookie_diagnostics(),
-                }),
-            );
+                })
+            });
             RealtimeTransportTermination::AuthExpired {
                 reason,
                 status_code,
@@ -310,14 +303,12 @@ async fn run_realtime_transport_inner(
         Err(RealtimeConnectionError::Other(error)) => {
             let reason = error.to_string();
             tracing::warn!(generation, reason, "[Realtime] websocket connect failed");
-            trail(
-                &trail_db_path,
-                "connectFailed",
+            trail(&trail_db_path, "connectFailed", || {
                 serde_json::json!({
                     "generation": generation,
                     "reason": reason,
-                }),
-            );
+                })
+            });
             RealtimeTransportTermination::UnexpectedExit {
                 reason,
                 connected_secs: None,
@@ -370,14 +361,12 @@ async fn connect_once(
         return Ok(ConnectionEnd::Stopped);
     }
 
-    trail(
-        &trail_db_path,
-        "authTokenReady",
+    trail(&trail_db_path, "authTokenReady", || {
         serde_json::json!({
             "generation": attempt.generation,
             "elapsedMs": auth_started_at.elapsed().as_millis() as u64,
-        }),
-    );
+        })
+    });
 
     let url = build_transport_url(&attempt.session.websocket, &token)
         .map_err(RealtimeConnectionError::from)?;
@@ -423,15 +412,13 @@ async fn connect_once(
     let mut last_inbound_at = connected_at;
     let mut last_alive_trail_at = connected_at;
     let mut messages_received: u64 = 0;
-    trail(
-        &trail_db_path,
-        "connected",
+    trail(&trail_db_path, "connected", || {
         serde_json::json!({
             "generation": attempt.generation,
             "handshakeMs": handshake_started_at.elapsed().as_millis() as u64,
             "websocketDomain": websocket_domain,
-        }),
-    );
+        })
+    });
     let ws_event_log_path = crate::ws_event_log::resolve_path(&deps.database_path);
     if let Some(path) = &ws_event_log_path {
         crate::ws_event_log::append_connect_marker(
@@ -459,14 +446,12 @@ async fn connect_once(
             if liveness_due {
                 liveness_requested = false;
                 liveness_deadline = Some(tokio::time::Instant::now() + LIVENESS_REPLY_TIMEOUT);
-                trail(
-                    &trail_db_path,
-                    "livenessProbe",
+                trail(&trail_db_path, "livenessProbe", || {
                     serde_json::json!({
                         "generation": attempt.generation,
                         "silentSecs": last_inbound_at.elapsed().as_secs(),
-                    }),
-                );
+                    })
+                });
             }
         }
         let mut read_timeout = liveness_deadline.map_or(HEARTBEAT_INTERVAL, |deadline| {
@@ -489,16 +474,14 @@ async fn connect_once(
             }
             frame = tokio::time::timeout(read_timeout, stream.next()) => {
                 let Ok(frame) = frame else {
-                    trail(
-                        &trail_db_path,
-                        "silent",
+                    trail(&trail_db_path, "silent", || {
                         serde_json::json!({
                             "generation": attempt.generation,
                             "connectedSecs": connected_at.elapsed().as_secs(),
                             "silentSecs": last_inbound_at.elapsed().as_secs(),
                             "messages": messages_received,
-                        }),
-                    );
+                        })
+                    });
                     continue;
                 };
                 let Some(frame) = frame else {
@@ -514,15 +497,13 @@ async fn connect_once(
                 messages_received = messages_received.saturating_add(1);
                 if last_alive_trail_at.elapsed() >= ALIVE_TRAIL_INTERVAL {
                     last_alive_trail_at = last_inbound_at;
-                    trail(
-                        &trail_db_path,
-                        "alive",
+                    trail(&trail_db_path, "alive", || {
                         serde_json::json!({
                             "generation": attempt.generation,
                             "connectedSecs": connected_at.elapsed().as_secs(),
                             "messages": messages_received,
-                        }),
-                    );
+                        })
+                    });
                 }
                 match classify_websocket_frame(frame) {
                     RealtimeFrame::Text(text) => {
@@ -571,8 +552,11 @@ async fn connect_once(
     })
 }
 
-fn trail(db_path: &std::path::Path, kind: &str, fields: Value) {
-    crate::realtime_lifecycle_log::record(db_path, kind, fields);
+fn trail(db_path: &std::path::Path, kind: &str, fields: impl FnOnce() -> Value) {
+    if !crate::realtime_lifecycle_log::is_enabled() {
+        return;
+    }
+    crate::realtime_lifecycle_log::record(db_path, kind, fields());
 }
 
 async fn wait_for_result_or_cancel<F, T, E, M>(

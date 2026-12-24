@@ -259,7 +259,7 @@ fn request_banner(s: &State, k: &Kit) -> Option<El> {
                     .flex_wrap()
                     .gap(6.0)
                     .child(answer("accept", Request::Accept, accept))
-                    .child(answer("decline", Request::Decline, ButtonVariant::Ghost)),
+                    .child(answer("decline", Request::Decline, ButtonVariant::Neutral)),
             ),
     )
 }
@@ -328,7 +328,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .gap(10.0)
         .children(request_banner(s, k));
     let card = contrast::shield(s, k, words);
-    if !crate::shell::full_page(s) {
+    if !crate::shell::detail_is_wide(s) {
         // A flat colour says as much in a strip.
         let flat = field(&p.user, "bannerType") == "color";
         return head.children(banner_block(s, k, if flat { 40.0 } else { 100.0 })).child(card);

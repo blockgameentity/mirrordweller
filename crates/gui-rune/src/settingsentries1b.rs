@@ -1,7 +1,7 @@
 use super::*;
 
 /// Manifest entries, part 1b.
-pub(crate) static PART: [Entry; 22] = [
+pub(crate) static PART: [Entry; 21] = [
 Entry {
         id: "interface.appearance.ctrl-wheel-zoom",
         tab: "interface",
@@ -221,20 +221,6 @@ Entry {
         depends_on: None,
         requires_restart: false,
         pref_key: Some("showNewDashboardButton"),
-        platforms: &[],
-        requires: None,
-        platform_label_keys: &[],
-    },
-    
-Entry {
-        id: "interface.tables.page-sizes",
-        tab: "interface",
-        card_id: "interface.tables",
-        label_key: "view.settings.appearance.appearance.table_page_sizes",
-        description_key: None,
-        depends_on: None,
-        requires_restart: false,
-        pref_key: None,
         platforms: &[],
         requires: None,
         platform_label_keys: &[],

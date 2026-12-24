@@ -65,7 +65,7 @@ fn month_nav(s: &State, k: &Kit) -> El {
             k,
             "month-today",
             &i18n::display("dialog.group_calendar.today"),
-            rune_kit::ButtonVariant::Ghost,
+            rune_kit::ButtonVariant::Neutral,
             |s, _| load::go_today(s),
         ))
 }

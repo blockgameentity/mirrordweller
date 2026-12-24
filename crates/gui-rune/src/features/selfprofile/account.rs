@@ -77,7 +77,7 @@ fn standing(s: &State, k: &Kit) -> El {
     }
     let open = editor.standing_raw;
     let toggle = Button::new(i18n::display("dialog.user.account_standing.raw_data"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .icon(if open { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT })
         .on_press(|s: &mut State| {

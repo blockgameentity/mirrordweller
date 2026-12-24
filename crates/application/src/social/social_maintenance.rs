@@ -178,6 +178,20 @@ impl SocialMaintenanceSchedule {
     fn mark_favorite_groups_initialized(&mut self) {
         self.favorite_groups_initialized = true;
     }
+
+    fn next_due(&self) -> Instant {
+        let mut next = self
+            .next_current_user
+            .min(self.next_group_instances)
+            .min(self.next_social)
+            .min(self.next_moderation)
+            .min(self.next_print_cleanup)
+            .min(self.next_profile_bio);
+        if !self.group_instance_notification_group_ids.is_empty() {
+            next = next.min(self.next_group_instance_notifications);
+        }
+        next
+    }
 }
 
 pub struct SocialMaintenanceRuntime {
@@ -264,7 +278,17 @@ impl SocialMaintenanceRuntime {
                     actions.scan_profile_bio().await;
                 }
 
-                tokio::time::sleep(SOCIAL_MAINTENANCE_SLEEP_CHUNK).await;
+                let sleep_for = schedule
+                    .next_due()
+                    .saturating_duration_since(Instant::now())
+                    .clamp(
+                        SOCIAL_MAINTENANCE_SLEEP_CHUNK,
+                        Duration::from_secs(60),
+                    );
+                tokio::select! {
+                    () = stop_token.cancelled() => break,
+                    () = tokio::time::sleep(sleep_for) => {}
+                }
             }
 
             running.store(false, Ordering::Release);

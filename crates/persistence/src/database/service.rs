@@ -22,7 +22,7 @@ use super::value::{json_to_sql, sqlite_value_to_json};
 mod tests;
 mod upgrade;
 
-const READ_CONNECTION_COUNT: usize = 2;
+const READ_CONNECTION_COUNT: usize = 4;
 const CONNECTION_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 struct UpgradeSession {
@@ -118,6 +118,23 @@ impl DatabaseService {
 
     pub(crate) fn bump_config_generation(&self) {
         self.config_generation.fetch_add(1, Ordering::AcqRel);
+    }
+
+    /// Releases unused SQLite page cache memory across open connections without blocking active queries.
+    pub fn shrink_memory(&self) {
+        let Ok(inner) = self.inner.try_read() else {
+            return;
+        };
+        if let DatabaseMode::Main(main) = &*inner {
+            if let Ok(writer) = main.writer.try_lock() {
+                let _ = writer.execute_batch("PRAGMA shrink_memory;");
+            }
+            for reader in &main.readers {
+                if let Ok(conn) = reader.try_lock() {
+                    let _ = conn.execute_batch("PRAGMA shrink_memory;");
+                }
+            }
+        }
     }
 
     pub fn db_path(&self) -> &Path {
@@ -496,8 +513,18 @@ impl MainDatabase {
             return self.execute_on_writer(sql, args);
         }
 
-        let index = self.next_reader.fetch_add(1, Ordering::Relaxed) % self.readers.len();
-        let conn = self.readers[index]
+        let start = self.next_reader.fetch_add(1, Ordering::Relaxed) % self.readers.len();
+        for offset in 0..self.readers.len() {
+            let index = (start + offset) % self.readers.len();
+            match self.readers[index].try_lock() {
+                Ok(conn) => return execute_on_connection(&conn, sql, args),
+                Err(TryLockError::WouldBlock) => {}
+                Err(TryLockError::Poisoned(error)) => {
+                    return Err(Error::Database(error.to_string()));
+                }
+            }
+        }
+        let conn = self.readers[start]
             .lock()
             .map_err(|e| Error::Database(e.to_string()))?;
         execute_on_connection(&conn, sql, args)
@@ -614,10 +641,12 @@ fn configure_connection(conn: &Connection) -> Result<(), Error> {
          PRAGMA journal_mode=WAL;
          PRAGMA synchronous=NORMAL;
          PRAGMA secure_delete=OFF;
+         PRAGMA cache_size=-16384;
+         PRAGMA mmap_size=134217728;
          PRAGMA optimize=0x10002;",
     )
     .map_err(Error::sqlite)?;
-    conn.set_prepared_statement_cache_capacity(64);
+    conn.set_prepared_statement_cache_capacity(256);
     Ok(())
 }
 
@@ -626,10 +655,12 @@ fn configure_read_connection(conn: &Connection) -> Result<(), Error> {
         .map_err(Error::sqlite)?;
     conn.execute_batch(
         "PRAGMA query_only=ON;
-         PRAGMA temp_store=MEMORY;",
+         PRAGMA temp_store=MEMORY;
+         PRAGMA cache_size=-8192;
+         PRAGMA mmap_size=134217728;",
     )
     .map_err(Error::sqlite)?;
-    conn.set_prepared_statement_cache_capacity(64);
+    conn.set_prepared_statement_cache_capacity(128);
     Ok(())
 }
 
@@ -704,6 +735,25 @@ fn execute_on_connection(
     args: &HashMap<String, serde_json::Value>,
 ) -> Result<Vec<Vec<serde_json::Value>>, Error> {
     let mut stmt = conn.prepare_cached(sql).map_err(Error::sqlite)?;
+    let col_count = stmt.column_count();
+
+    if stmt.parameter_count() == 0 {
+        let rows = stmt
+            .query_map([], |row| {
+                let mut vals = Vec::with_capacity(col_count);
+                for i in 0..col_count {
+                    let val: SqlValue = row.get(i)?;
+                    vals.push(sqlite_value_to_json(val));
+                }
+                Ok(vals)
+            })
+            .map_err(Error::sqlite)?;
+        let mut result = Vec::new();
+        for row in rows {
+            result.push(row.map_err(Error::sqlite)?);
+        }
+        return Ok(result);
+    }
 
     let param_names = statement_param_names(&stmt);
     let params = statement_param_values(&param_names, args)?;
@@ -713,8 +763,6 @@ fn execute_on_connection(
         .zip(params.iter())
         .map(|(name, val)| (name.as_str(), val as &dyn ToSql))
         .collect();
-
-    let col_count = stmt.column_count();
 
     let rows = stmt
         .query_map(&*param_refs, |row| {
@@ -805,6 +853,10 @@ fn execute_non_query_on_connection(
     args: &HashMap<String, serde_json::Value>,
 ) -> Result<i64, Error> {
     let mut stmt = conn.prepare_cached(sql).map_err(Error::sqlite)?;
+    if stmt.parameter_count() == 0 {
+        let affected = stmt.execute([]).map_err(Error::sqlite)?;
+        return Ok(affected as i64);
+    }
 
     let param_names = statement_param_names(&stmt);
     let params = statement_param_values(&param_names, args)?;

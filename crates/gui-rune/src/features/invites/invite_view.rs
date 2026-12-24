@@ -22,7 +22,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     if !me.is_empty() {
         quick = quick.child(
             Button::new(i18n::display("dialog.invite.add_self"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .disabled(busy)
                 .on_press(move |s: &mut State| invite::add(s, std::slice::from_ref(&me)))
                 .build(k)
@@ -33,7 +33,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         let here = dialog.here.clone();
         quick = quick.child(
             Button::new(i18n::display("dialog.invite.add_friends_in_instance"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .disabled(busy)
                 .on_press(move |s: &mut State| invite::add(s, &here))
                 .build(k)
@@ -44,7 +44,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         let mut menu = Menu::new(MENU)
             .trigger(
                 Button::new(i18n::display("dialog.invite.add_favorite_friends"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .disabled(busy)
                     .on_press(|s: &mut State| s.ui.toggle(MENU))
                     .build(k)
@@ -97,7 +97,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .child(spacer())
         .child(
             Button::new(i18n::display("common.actions.cancel"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(|s: &mut State| s.features.invites.invite = None)
                 .build(k)
                 .key("invite-cancel"),

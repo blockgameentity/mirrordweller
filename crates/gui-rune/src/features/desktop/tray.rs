@@ -17,9 +17,47 @@ const ICON: &[u8] = include_bytes!("../../../assets/icons/icon.png");
 #[cfg(not(windows))]
 const NOTIFY_ICON: &[u8] = include_bytes!("../../../assets/icons/icon_notify.png");
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct TrayKey {
+    config_gen: u64,
+    unseen: bool,
+    reconnecting: bool,
+    sidebar: bool,
+    background: bool,
+    locked: bool,
+    has_lock_user: bool,
+    quiet: vrcx_0_runtime_host_desktop::notification::NotificationDoNotDisturbMode,
+    isolation: bool,
+    widget_supported: bool,
+    widget_enabled: bool,
+    widget_pinned: bool,
+    widget_through: bool,
+}
+
+fn tray_key(s: &State) -> Option<TrayKey> {
+    let host = s.backend.host()?;
+    let lock = host.privacy_lock().snapshot();
+    let widget = host.desktop_widget().snapshot();
+    Some(TrayKey {
+        config_gen: host.local_data().database().config_generation(),
+        unseen: s.ui.tray.unseen,
+        reconnecting: menu::RECONNECTING.load(std::sync::atomic::Ordering::Relaxed),
+        sidebar: s.window_sidebar_mode,
+        background: mode::is_background(host),
+        locked: lock.locked,
+        has_lock_user: !lock.user_id.is_empty(),
+        quiet: host.notification_do_not_disturb_snapshot().mode,
+        isolation: host.game_isolation_snapshot().enabled,
+        widget_supported: widget.supported,
+        widget_enabled: widget.enabled,
+        widget_pinned: widget.pinned,
+        widget_through: widget.click_through,
+    })
+}
+
 thread_local! {
     /// The live icon and what it last showed. Trays belong to the UI thread.
-    static TRAY: RefCell<Option<(Tray, Model)>> = const { RefCell::new(None) };
+    static TRAY: RefCell<Option<(Tray, Model, Option<TrayKey>)>> = const { RefCell::new(None) };
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -72,6 +110,7 @@ pub fn create(s: &State, app: AppHandle<State>) {
     let Some(icon) = icon(model.unseen) else {
         return;
     };
+    let key = tray_key(s);
     let spec = TraySpec::new("vrcx-0", crate::TITLE, icon)
         .tooltip(model.tooltip.clone())
         .menu(items(&model.entries));
@@ -79,7 +118,7 @@ pub fn create(s: &State, app: AppHandle<State>) {
         app.update(move |s, tx| on_event(s, event, tx));
     });
     match tray {
-        Ok(tray) => TRAY.set(Some((tray, model))),
+        Ok(tray) => TRAY.set(Some((tray, model, key))),
         Err(error) => tracing::warn!(%error, "no tray icon"),
     }
 }
@@ -97,13 +136,23 @@ pub fn refresh(s: &State) {
     if !exists() {
         return;
     }
+    let Some(key) = tray_key(s) else {
+        return;
+    };
+    let unchanged = TRAY.with_borrow(|slot| {
+        slot.as_ref().is_some_and(|(_, _, last)| *last == Some(key))
+    });
+    if unchanged {
+        return;
+    }
     let Some(next) = model(s) else {
         return;
     };
     TRAY.with_borrow_mut(|slot| {
-        let Some((tray, shown)) = slot else {
+        let Some((tray, shown, last)) = slot else {
             return;
         };
+        *last = Some(key);
         if *shown == next {
             return;
         }

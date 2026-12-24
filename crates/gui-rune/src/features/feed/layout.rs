@@ -163,11 +163,7 @@ impl Columns for Menu {
 
     fn edit(self, s: &mut State, change: impl FnOnce(&mut Layout)) {
         let feed = &mut s.features.feed;
-        let before = feed.prefs.table.sort;
         feed.prefs.table.change(change);
-        if feed.prefs.table.sort != before {
-            feed.table_page = 0;
-        }
         super::prefs::save_table(s);
     }
 

@@ -180,7 +180,7 @@ fn preset_list(s: &State, k: &Kit) -> El {
         row().w_full().gap(6.0).flex_wrap().children(rows)
     };
     let save = Button::new(i18n::display("dialog.user.action.save_preset"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .icon(&icons::BOOKMARK)
         .on_press(presets::save)
@@ -211,7 +211,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .gap(8.0)
             .child(
                 Button::new(i18n::display("common.actions.cancel"))
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(close)
                     .build(k)
                     .key("status-cancel"),

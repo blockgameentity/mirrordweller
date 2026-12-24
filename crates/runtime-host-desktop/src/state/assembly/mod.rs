@@ -31,6 +31,7 @@ pub(super) fn build_profile_extension(
         background_image_started: AtomicBool::new(false),
         app_launcher_events_started: AtomicBool::new(false),
         discord_reconcile_generation: Arc::new(AtomicU64::new(0)),
+        discord_reconcile_wake: Arc::new(tokio::sync::Notify::new()),
         registry_backup_state: Arc::new(Mutex::new(RegistryBackupMaintenanceState::default())),
         presence_state_path: builder
             .paths()

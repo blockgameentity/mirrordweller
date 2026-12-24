@@ -38,7 +38,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
         Some(blank) => blank,
         None => match slice.prefs.view {
             View::Sessions => list::build(s, k),
-            View::Table => table::build(s, k, layer),
+            View::Table => table::build(s, k),
         },
     };
     let has_rows = !slice.sessions.is_empty() || !slice.rows.is_empty();
@@ -118,7 +118,7 @@ pub fn header_actions(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> 
             });
             out.push(
                 Button::new(label)
-                    .variant(ButtonVariant::Ghost)
+                    .variant(ButtonVariant::Neutral)
                     .on_press(move |s: &mut State| control::expand_all(s, !open))
                     .build(k)
                     .key("sessions-expand-all"),

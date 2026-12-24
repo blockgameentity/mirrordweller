@@ -44,7 +44,7 @@ fn actions(k: &Kit, selected: Option<&Value>, rights: Rights) -> El {
         }
         if rights.manage {
             let edit = it.clone();
-            bar = bar.child(button(k, "gallery-edit", &i18n::display("dialog.group.gallery.edit"), ButtonVariant::Ghost, move |s, _| {
+            bar = bar.child(button(k, "gallery-edit", &i18n::display("dialog.group.gallery.edit"), ButtonVariant::Neutral, move |s, _| {
                 gallery::open_form(s, Some(&edit));
             }));
         }
@@ -64,7 +64,7 @@ fn actions(k: &Kit, selected: Option<&Value>, rights: Rights) -> El {
             }));
         }
     }
-    bar.child(spacer()).child(button(k, "gallery-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Ghost, |s, _| {
+    bar.child(spacer()).child(button(k, "gallery-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
         gallery::reload(s);
     }))
 }
@@ -84,7 +84,7 @@ fn picture(s: &State, k: &Kit, at: usize, gallery_id: &str, image: &Value, remov
         .child(text(title).font(k.ty.small).color(k.c.text_muted).truncate().w_full());
     if removable {
         let (gallery_id, image_id) = (gallery_id.to_owned(), str_of(image, "id").to_owned());
-        tile = tile.child(row().child(button(k, &format!("remove-{at}"), &i18n::display("dialog.group.gallery.delete_image"), ButtonVariant::Ghost, move |s, _| {
+        tile = tile.child(row().child(button(k, &format!("remove-{at}"), &i18n::display("dialog.group.gallery.delete_image"), ButtonVariant::Neutral, move |s, _| {
             let (gallery_id, image_id) = (gallery_id.clone(), image_id.clone());
             s.ui.confirm = Some(
                 Confirm::new(

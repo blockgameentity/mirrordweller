@@ -65,14 +65,14 @@ fn controls(k: &Kit, editor: &Editor) -> El {
         .child(tool(k, "right", &icons::REFRESH_CW, i18n::t("ui.gallery.rotate_right", "Rotate right"), turn(90.0)))
         .child(
             Button::new(i18n::t("ui.gallery.flip_h", "Flip ↔"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(flip(true))
                 .build(k)
                 .key("crop-flip-h"),
         )
         .child(
             Button::new(i18n::t("ui.gallery.flip_v", "Flip ↕"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(flip(false))
                 .build(k)
                 .key("crop-flip-v"),
@@ -112,7 +112,7 @@ fn controls(k: &Kit, editor: &Editor) -> El {
     } else {
         "dialog.image_crop.mode_fit"
     }))
-    .variant(ButtonVariant::Ghost)
+    .variant(ButtonVariant::Neutral)
     .on_press(|s: &mut State| change(s, |e| e.crop.fit = !e.crop.fit))
     .build(k)
     .key("crop-mode");
@@ -196,7 +196,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .items_center()
         .child(
             Button::new(i18n::display("common.actions.reset"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(|s: &mut State| {
                     change(s, |e| {
                         e.crop = Default::default();
@@ -210,7 +210,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .children(editor.sending.then(|| Spinner::new().build(k)))
         .child(
             Button::new(i18n::t("common.actions.cancel", "Cancel"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(close)
                 .build(k)
                 .key("crop-cancel"),

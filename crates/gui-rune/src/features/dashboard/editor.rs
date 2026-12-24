@@ -198,7 +198,7 @@ fn side(k: &Kit, draft: &storage::Draft) -> El {
         .key("dashboard-pick");
     let clear = (!key.is_empty()).then(|| {
         Button::new(i18n::display("common.actions.clear"))
-            .variant(ButtonVariant::Ghost)
+            .variant(ButtonVariant::Neutral)
             .on_press_tx(move |s: &mut State, tx| {
                 storage::set_panel(s, address.0, address.1, Value::Null, tx);
             })

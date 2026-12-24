@@ -185,7 +185,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .w_full()
         .gap(8.0)
         .items_center()
-        .child(button("heart-reset", "common.actions.reset", ButtonVariant::Ghost, ready, reset))
+        .child(button("heart-reset", "common.actions.reset", ButtonVariant::Neutral, ready, reset))
         .child(rune::spacer())
         .child(button("heart-cancel", "common.actions.cancel", ButtonVariant::Neutral, true, close))
         .child(button("heart-save", "common.actions.save", ButtonVariant::Contrast, ready, save));

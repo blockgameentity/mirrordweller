@@ -138,8 +138,26 @@ fn view_menu(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
 }
 
 pub fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
-    let items = vec![search(s, k, kind), rune::el().grow(1.0), sort(s, k, layer, kind), view_menu(s, k, layer, kind)];
-    filter_bar(items).flex_wrap()
+    let phone = crate::shell::is_phone(s);
+    let items = if phone {
+        vec![
+            search(s, k, kind),
+            sort(s, k, layer, kind),
+            view_menu(s, k, layer, kind),
+        ]
+    } else {
+        vec![
+            search(s, k, kind),
+            rune::el().grow(1.0),
+            sort(s, k, layer, kind),
+            view_menu(s, k, layer, kind),
+        ]
+    };
+    let mut bar = filter_bar(items).flex_wrap();
+    if phone {
+        bar = bar.px(12.0).pb(8.0);
+    }
+    bar
 }
 
 fn button(
@@ -150,7 +168,7 @@ fn button(
     run: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
     Button::new(label)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .disabled(disabled)
         .on_press_tx(run)
         .build(k)
@@ -176,7 +194,7 @@ fn target_menu(
     let Targets { id, label, copy } = what;
     let targets = transfer::targets(s, kind, chosen, copy);
     let trigger = Button::new(say(label))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .disabled(disabled || targets.is_empty())
         .on_press(move |s: &mut State| s.ui.toggle(id))
         .build(k)

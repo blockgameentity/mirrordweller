@@ -209,6 +209,12 @@ impl TelemetryRuntime {
     }
 
     async fn run_loop(&self, stop_token: TaskStopToken) {
+        if !self.inner.transport.is_enabled() {
+            stop_token.cancelled().await;
+            self.shutdown_flush().await;
+            self.inner.running.store(false, Ordering::Release);
+            return;
+        }
         loop {
             if stop_token.is_stop_requested() {
                 self.shutdown_flush().await;
@@ -216,8 +222,49 @@ impl TelemetryRuntime {
                 return;
             }
             self.tick().await;
-            tokio::time::sleep(LOOP_SLEEP).await;
+            let delay = self.next_tick_delay();
+            tokio::select! {
+                () = stop_token.cancelled() => {
+                    self.shutdown_flush().await;
+                    self.inner.running.store(false, Ordering::Release);
+                    return;
+                }
+                () = tokio::time::sleep(delay) => {}
+            }
         }
+    }
+
+    fn next_tick_delay(&self) -> Duration {
+        const IDLE_POLL_CAP: Duration = Duration::from_secs(15);
+        let now = Instant::now();
+        let Ok(state) = self.inner.state.lock() else {
+            return LOOP_SLEEP;
+        };
+        let mut delay = IDLE_POLL_CAP;
+        if !state.session_start_sent {
+            let remaining = state
+                .session_start_attempted_at
+                .map_or(Duration::ZERO, |at| SEND_RETRY_BACKOFF.saturating_sub(now.saturating_duration_since(at)));
+            delay = delay.min(remaining.max(LOOP_SLEEP));
+        }
+        if !state.config_snapshot_sent {
+            let remaining = state
+                .config_snapshot_attempted_at
+                .map_or(Duration::ZERO, |at| SEND_RETRY_BACKOFF.saturating_sub(now.saturating_duration_since(at)));
+            delay = delay.min(remaining.max(LOOP_SLEEP));
+        }
+        if !state.account_config_snapshot_sent && state.signed_in_at.is_some() {
+            let remaining = state
+                .account_config_snapshot_attempted_at
+                .map_or(Duration::ZERO, |at| SEND_RETRY_BACKOFF.saturating_sub(now.saturating_duration_since(at)));
+            delay = delay.min(remaining.max(LOOP_SLEEP));
+        }
+        if let Some(last_heartbeat) = state.last_heartbeat_at {
+            let interval = heartbeat_interval(state.heartbeats_scheduled);
+            let remaining = interval.saturating_sub(now.saturating_duration_since(last_heartbeat));
+            delay = delay.min(remaining.max(LOOP_SLEEP));
+        }
+        delay
     }
 
     async fn tick(&self) {

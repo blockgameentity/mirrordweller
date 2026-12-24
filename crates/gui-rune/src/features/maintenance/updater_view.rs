@@ -82,7 +82,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 k,
                 "update-backup",
                 &words("dialog.vrcx_updater.channel.open_backup_tool"),
-                ButtonVariant::Ghost,
+                ButtonVariant::Neutral,
                 |s, _tx| s.ui.open = Some("maintenance:profile-backup".into()),
             )]));
         }

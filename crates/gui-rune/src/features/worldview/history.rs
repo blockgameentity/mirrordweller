@@ -12,8 +12,8 @@ use crate::location::parse_location;
 use crate::state::State;
 use crate::ui::Confirm;
 
-/// The panel shows this many; the full table has the rest.
-const SHOWN: usize = 100;
+/// Visits drawn at a time.
+const STEP: usize = 50;
 
 pub fn view(s: &State, k: &Kit) -> El {
     let wv = &s.features.worldview;
@@ -32,14 +32,12 @@ pub fn view(s: &State, k: &Kit) -> El {
     if visits.is_empty() {
         return body.child(note(k, &i18n::display("dialog.previous_instances.empty.no_instance_records")));
     }
-    let cells = visits.iter().take(SHOWN).enumerate().map(|(at, visit)| entry(k, at, visit));
+    let shown = STEP * (wv.visits_more + 1);
+    let cells = visits.iter().take(shown).enumerate().map(|(at, visit)| entry(k, at, visit));
     body = body.child(crate::ui::flow::spread(s, 300.0, cells.collect()));
-    if visits.len() > SHOWN {
-        let rest = i18n::t("ui.worldview.more_visits", "{n} older visits are in the full history")
-            .replace("{n}", &(visits.len() - SHOWN).to_string());
-        body = body.child(note(k, &rest));
-    }
-    body
+    body.children((visits.len() > shown).then(|| {
+        crate::ui::more(k, "world-visits-more", shown, None, |s, _| s.features.worldview.visits_more += 1)
+    }))
 }
 
 fn entry(k: &Kit, at: usize, visit: &Visit) -> El {

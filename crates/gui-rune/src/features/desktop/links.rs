@@ -26,7 +26,9 @@ pub fn arrived(s: &mut State, link: &str, tx: &mut Tx) {
     };
     PENDING.with_borrow_mut(|pending| pending.push(action));
     mode::show(s, tx);
-    drain(s, tx);
+    if !drain(s, tx) {
+        super::app::poke();
+    }
 }
 
 /// Opens what is waiting once somebody is signed in. A locked app drops it.

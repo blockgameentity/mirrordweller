@@ -160,6 +160,7 @@ pub fn apply_baseline(s: &mut State, output: &Value) {
         })
         .collect();
     s.store.roster.load = Load::Ready;
+    s.store.roster.touch();
     if output.get("friendLogChanged").and_then(Value::as_bool) == Some(true) {
         super::log::changed(s);
     }

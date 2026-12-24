@@ -80,7 +80,7 @@ fn rail(k: &Kit, saved: &Saved) -> El {
         let on = shown.as_ref() == Some(&collection.id);
         list = list.child(entry(k, collection, on));
     }
-    list = list.child(new_button(k, ButtonVariant::Ghost, "saved-new"));
+    list = list.child(new_button(k, ButtonVariant::Neutral, "saved-new"));
     col().w(210.0).h_full().min_h(0.0).shrink().scroll(ScrollSpec::default()).child(list)
 }
 
@@ -183,7 +183,7 @@ fn card(s: &State, k: &Kit, id: &str, group: &Value) -> El {
     }
     let gone = id.to_owned();
     let remove = Button::new(say("saved_group_favorites.remove"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .on_press(move |s: &mut State| saved::remove(s, &gone))
         .build(k)
         .key(format!("saved-remove-{id}"))

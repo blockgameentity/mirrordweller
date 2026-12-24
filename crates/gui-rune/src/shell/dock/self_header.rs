@@ -119,10 +119,15 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         .children(crate::features::selfprofile::standing_warning(s).map(|warning| {
             el().key("self-standing").size(6.0, 6.0).radius(3.0).fill(k.c.warning.icon).help(warning.label)
         }));
-    let name_button = super::self_menu::fill(s, Menu::new("shell-self").trigger(name_button))
-        .open(s.ui.is_open("shell-self"))
-        .on_close(super::self_menu::close)
-        .build(k, layer);
+    let self_open = s.ui.is_open("shell-self");
+    let mut self_menu = Menu::new("shell-self")
+        .trigger(name_button)
+        .open(self_open)
+        .on_close(super::self_menu::close);
+    if self_open {
+        self_menu = super::self_menu::fill(s, self_menu);
+    }
+    let name_button = self_menu.build(k, layer);
     let more = IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
         .label(i18n::display("side_panel.self_more_actions"))
@@ -133,16 +138,21 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         })
         .build(k)
         .key("self-accounts");
-    let more = super::self_menu::accounts(s, Menu::new("shell-accounts").trigger(more))
-        .open(s.ui.is_open("shell-accounts"))
-        .on_close(super::self_menu::close)
-        .build(k, layer);
+    let accounts_open = s.ui.is_open("shell-accounts");
+    let mut accounts_menu = Menu::new("shell-accounts")
+        .trigger(more)
+        .open(accounts_open)
+        .on_close(super::self_menu::close);
+    if accounts_open {
+        accounts_menu = super::self_menu::accounts(s, accounts_menu);
+    }
+    let more = accounts_menu.build(k, layer);
     let size = if compact { 28.0 } else { 36.0 };
     Some(
         row()
             .key("self-header")
             .radius(8.0)
-            .children(super::looks::nameplate(s, &me, 8.0))
+            .children(super::looks::nameplate(s, k, &me, 8.0))
             .w_full()
             .px(8.0)
             .py(6.0)
@@ -171,7 +181,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
             )
             .child(more)
             .on_secondary_press(|s: &mut State, at, _tx| {
-                slice::edit(s, |sh| sh.context = Some(Context { target: Target::Myself, at }));
+                slice::edit_ui(s, |sh| sh.context = Some(Context { target: Target::Myself, at }));
             }),
     )
 }

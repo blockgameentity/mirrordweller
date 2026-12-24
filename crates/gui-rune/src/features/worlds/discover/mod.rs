@@ -11,15 +11,21 @@ pub mod view;
 use rune::TextEdit;
 use serde_json::Value;
 
-use crate::searchsizes::{PageSizes, Tab};
+use crate::searchsizes::Tab;
 use crate::store::Load;
 
 /// One tab's answer.
 #[derive(Debug, Clone, Default)]
 pub struct Results {
-    /// The rows on screen; for avatars, everything the provider answered.
+    /// Everything answered so far. An avatar provider answers with all at once.
     pub rows: Vec<Value>,
-    pub offset: u32,
+    /// What was asked, to ask it again further on.
+    pub request: Value,
+    /// Where the next rows start, while there may be more.
+    pub next: Option<u32>,
+    pub adding: bool,
+    /// Why the next rows did not come.
+    pub failed: Option<String>,
     /// The text that was searched; `None` before the first search.
     pub query: Option<String>,
     pub load: Load,
@@ -38,7 +44,6 @@ pub struct Discover {
     /// `None` is the "hot" tab.
     pub tab: Option<Tab>,
     pub text: TextEdit,
-    pub sizes: PageSizes,
     /// Sort people by last login.
     pub last_login: bool,
     /// Include community labs worlds.
@@ -75,27 +80,6 @@ impl Discover {
             Tab::World => &mut self.worlds,
             Tab::Avatar => &mut self.avatars,
             Tab::Group => &mut self.groups,
-        }
-    }
-
-    /// The slice of rows the page shows.
-    pub fn visible(&self, tab: Tab) -> &[Value] {
-        let results = self.results(tab);
-        if tab != Tab::Avatar {
-            return &results.rows;
-        }
-        let start = (results.offset as usize).min(results.rows.len());
-        let end = (start + self.sizes.get(tab) as usize).min(results.rows.len());
-        &results.rows[start..end]
-    }
-
-    pub fn has_next(&self, tab: Tab) -> bool {
-        let results = self.results(tab);
-        let size = self.sizes.get(tab) as usize;
-        if tab == Tab::Avatar {
-            results.offset as usize + size < results.rows.len()
-        } else {
-            results.rows.len() >= size
         }
     }
 }

@@ -38,30 +38,50 @@ use crate::ui::{self, icons};
 
 pub(super) const WIDTH: f32 = 316.0;
 const NARROW_WIDTH: f32 = 264.0;
+const PORTRAIT_WIDTH: f32 = 284.0;
+const ULTRAWIDE_WIDTH: f32 = 352.0;
 
 /// The dock's width in a window `window` wide: narrow windows keep the page.
 #[must_use]
 pub(super) fn width_in(window: f32) -> f32 {
-    if window > 0.0 && window < super::NARROW_WINDOW { NARROW_WIDTH } else { WIDTH }
+    if window >= super::ULTRAWIDE_WINDOW {
+        ULTRAWIDE_WIDTH
+    } else if window > 0.0 && window < super::NARROW_WINDOW {
+        NARROW_WIDTH
+    } else {
+        WIDTH
+    }
+}
+
+fn list_width(s: &State) -> f32 {
+    if super::is_portrait(s) {
+        return PORTRAIT_WIDTH;
+    }
+    width_in(slice::read(s, |sh| sh.width))
 }
 
 /// Room for more than a glance, where the window has it.
 const DETAIL_WIDTH: f32 = 420.0;
+const ULTRAWIDE_DETAIL_WIDTH: f32 = 500.0;
+
+fn detail_column_width(s: &State) -> f32 {
+    if super::is_ultrawide(s) { ULTRAWIDE_DETAIL_WIDTH } else { DETAIL_WIDTH }
+}
 
 /// Whether what is open and the friends list stand side by side.
-fn both(s: &State) -> bool {
+pub(super) fn both(s: &State) -> bool {
     super::is_wide(s) && s.dialog.is_open() && super::panel::list_wanted(s)
 }
 
 /// How wide the side columns are together.
 pub(super) fn width(s: &State) -> f32 {
-    let list = width_in(slice::read(s, |sh| sh.width));
+    let list = list_width(s);
     if !super::is_wide(s) || !s.dialog.is_open() {
         list
     } else if both(s) {
-        DETAIL_WIDTH + list
+        detail_column_width(s) + list
     } else {
-        DETAIL_WIDTH
+        detail_column_width(s)
     }
 }
 
@@ -77,8 +97,9 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .child(body)
     };
     if both(s) {
-        let beside = column("dock-detail", DETAIL_WIDTH, detail(s, k, layer, false));
-        let friends = column("dock", width(s) - DETAIL_WIDTH, list(s, k, layer));
+        let detail_w = detail_column_width(s);
+        let beside = column("dock-detail", detail_w, detail(s, k, layer, false));
+        let friends = column("dock", list_width(s), list(s, k, layer));
         return row().h_full().items_stretch().child(beside).child(friends);
     }
     let body = if s.dialog.is_open() { detail(s, k, layer, false) } else { list(s, k, layer) };
@@ -163,13 +184,16 @@ pub(super) fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El 
         .iter()
         .find_map(|feature| (feature.detail)(s, k, layer, wide))
         .unwrap_or_else(|| el().w_full().h_full());
+    // Whoever is shown next comes in from the edge, over the bar with the way back.
+    let shown = s.dialog.active.as_ref().map_or_else(String::new, |it| it.entity_id.clone());
+    let body = ui::motion::slide_in(col().key(format!("detail-{shown}")).w_full().grow(1.0).min_h(0.0).child(body.w_full().grow(1.0).min_h(0.0)));
     col()
         .key("detail")
         .w_full()
         .h_full()
         .min_h(0.0)
         .child(head)
-        .child(body.w_full().grow(1.0).min_h(0.0))
+        .child(body)
 }
 
 fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -218,5 +242,6 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .unwrap_or_else(|| friends::list(s, k, only))
         }
     };
-    col().w_full().h_full().min_h(0.0).child(head).child(body.w_full().grow(1.0).min_h(0.0))
+    let body = ui::motion::rise(col().key(format!("dock-list-{active}")).w_full().grow(1.0).min_h(0.0).child(body.w_full().grow(1.0).min_h(0.0)));
+    col().key("dock-list").w_full().h_full().min_h(0.0).child(head).child(body)
 }

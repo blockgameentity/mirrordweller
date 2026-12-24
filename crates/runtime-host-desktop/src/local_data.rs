@@ -110,6 +110,10 @@ pub struct LocalDataRuntime {
 }
 
 impl LocalDataRuntime {
+    pub fn database(&self) -> &Arc<DatabaseService> {
+        &self.db
+    }
+
     fn current_owner(&self) -> OwnerId {
         OwnerId::new(self.auth_scope.snapshot().current_user_id)
     }

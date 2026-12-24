@@ -79,7 +79,7 @@ fn state_dot(k: &Kit, label: &str, ok: bool) -> El {
 
 fn quiet(k: &Kit, key: &str, label: &str, press: fn(&mut State)) -> El {
     Button::new(i18n::display(label))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .on_press(press)
         .build(k)

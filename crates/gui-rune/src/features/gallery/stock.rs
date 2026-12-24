@@ -167,7 +167,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .child(rune::el().grow(1.0))
         .child(
             Button::new(i18n::display("prompt.redeem.cancel"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .on_press(close)
                 .build(k)
                 .key("redeem-cancel"),

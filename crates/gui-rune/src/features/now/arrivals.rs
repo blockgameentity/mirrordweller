@@ -2,16 +2,36 @@
 //! app started: the feed's record of their last move, if it saw one.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use vrcx_0_contracts::feed::{FeedFilter, FeedQueryMode, FeedRowOutput, FeedRowsQueryInput};
 
 use crate::state::State;
 
+static NEXT_ARRIVALS_REV: AtomicU64 = AtomicU64::new(1);
+
+fn next_arrivals_rev() -> u64 {
+    NEXT_ARRIVALS_REV.fetch_add(1, Ordering::Relaxed)
+}
+
 /// Friend id to (location, since).
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Arrivals {
     pub known: HashMap<String, (String, i64)>,
     asked: HashSet<(String, String)>,
+    pub revision: u64,
+}
+
+impl Default for Arrivals {
+    fn default() -> Self {
+        Self { known: HashMap::new(), asked: HashSet::new(), revision: next_arrivals_rev() }
+    }
+}
+
+impl Arrivals {
+    pub fn touch(&mut self) {
+        self.revision = next_arrivals_rev();
+    }
 }
 
 /// Looks up the friends whose place has no known start, once per place.
@@ -55,7 +75,13 @@ pub fn load(s: &mut State) {
                 .map_err(|error| error.to_string())
         },
         move |s, result, _| match result {
-            Ok(rows) => s.features.now.arrivals.known.extend(found(rows, wanted)),
+            Ok(rows) => {
+                let entries = found(rows, wanted);
+                if !entries.is_empty() {
+                    s.features.now.arrivals.known.extend(entries);
+                    s.features.now.arrivals.touch();
+                }
+            }
             Err(error) => s.ui.toasts.error(error),
         },
     );

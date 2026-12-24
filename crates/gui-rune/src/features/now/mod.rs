@@ -9,7 +9,7 @@ pub(crate) mod labels;
 mod live;
 pub(crate) mod motion;
 mod parts;
-mod places;
+pub(crate) mod places;
 pub mod players;
 mod prefs;
 
@@ -45,7 +45,7 @@ fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El> {
     }
 }
 
-fn opened(s: &mut State, route: Route, tx: &mut Tx) {
+fn opened(s: &mut State, route: Route, _tx: &mut Tx) {
     if !matches!(route, Route::FriendLocations | Route::PlayerList) {
         return;
     }
@@ -60,7 +60,6 @@ fn opened(s: &mut State, route: Route, tx: &mut Tx) {
     s.features.now.live.game_running = s.store.connection.game_running;
     s.features.now.places.menu = None;
     s.features.now.players.layout.header_menu = None;
-    crate::features::feed::latest::want(s, tx);
     prefs::load(s);
     info::load_visited(s);
     seed_location(s);
@@ -82,6 +81,7 @@ fn seed_location(s: &mut State) {
         |s, result, tx| {
             let Ok((snapshot, log)) = result else { return };
             let live = &mut s.features.now.live;
+            let mut changed = false;
             if live.location.is_empty() {
                 live.location = snapshot.context.location.clone();
                 live.world_name = snapshot.context.world_name.clone();
@@ -94,12 +94,17 @@ fn seed_location(s: &mut State) {
                         name: player.display_name.clone(),
                     })
                     .collect();
+                changed = true;
             }
             if let Some(log) = log {
                 if is_real_instance(&log.location) {
                     live.log_location = log.location;
                     live.log_started_at = log.created_at;
+                    changed = true;
                 }
+            }
+            if changed {
+                live.touch();
             }
             refresh(s, tx);
         },
@@ -144,4 +149,9 @@ fn on_event(s: &mut State, event: &Event, tx: &mut Tx) {
         }
         _ => {}
     }
+}
+
+/// Only the group instances, for the offline scenes.
+pub fn demo_groups(s: &mut State) {
+    s.features.now.places.segment = places::model::Segment::Groups;
 }

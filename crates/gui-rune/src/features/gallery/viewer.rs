@@ -221,7 +221,7 @@ fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>, viewer: &Viewer) {
         .child(el().grow(1.0))
         .child(
             Button::new(i18n::t("ui.gallery.download", "Download"))
-                .variant(ButtonVariant::Ghost)
+                .variant(ButtonVariant::Neutral)
                 .disabled(viewer.url.is_empty())
                 .on_press_tx(download)
                 .build(k)

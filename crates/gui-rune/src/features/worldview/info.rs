@@ -68,21 +68,21 @@ fn personal(s: &State, k: &Kit) -> El {
         .child(fact(k, &label("last_visited"), &last))
         .child(fact(k, &label("visit_count"), &personal.visits.len().to_string()))
         .child(fact(k, &label("time_spent"), &duration(spent)))
-        .child(row().ml(-10.0).child(small(k, "world-to-visits", i18n::display("dialog.previous_instances.header"), |s, _| {
+        .child(row().child(small(k, "world-to-visits", i18n::display("dialog.previous_instances.header"), |s, _| {
             s.features.worldview.tab = Tab::Visits;
         })))
         .child(fact(k, &label("friends_visited"), &personal.friend_count.to_string()));
     if !personal.friends_last.is_empty() {
         block = block.child(fact(k, &label("friends_last_visited"), &date_time(&personal.friends_last)));
     }
-    let mut friends = row().flex_wrap().gap(4.0).items_center().ml(-10.0);
-    for friend in personal.friends.iter().take(6) {
+    let mut friends = row().flex_wrap().gap(4.0).items_center();
+    for friend in personal.friends.iter() {
         let (id, name) = (friend.id.clone(), friend.name.clone());
         friends = friends.child(small(k, format!("visitor-{id}"), name.clone(), move |s, tx| {
             crate::shell::inspect(s, Kind::User, &id, &name, tx);
         }));
     }
-    let more = personal.friend_count - personal.friends.len().min(6) as i64;
+    let more = personal.friend_count - personal.friends.len() as i64;
     if more > 0 && !personal.friends.is_empty() {
         friends = friends.child(text(format!("+{more}")).font(k.ty.small).color(k.c.text_muted));
     }
@@ -163,7 +163,7 @@ fn tags(s: &State, k: &Kit, world: &World) -> El {
     }
     if !world.preview_youtube_id.is_empty() {
         let url = format!("https://www.youtube.com/watch?v={}", world.preview_youtube_id);
-        block = block.child(row().ml(-10.0).child(small(k, "world-youtube", label("youtube_preview"), move |s, tx| {
+        block = block.child(row().child(small(k, "world-youtube", label("youtube_preview"), move |s, tx| {
             actions::open_url(s, tx, &url);
         })));
     }
@@ -172,7 +172,7 @@ fn tags(s: &State, k: &Kit, world: &World) -> El {
             "dialog.world.info.video_domains_count",
             &[("count", &world.url_list.len().to_string())],
         );
-        block = block.child(rune::row().ml(-10.0).child(small(k, "world-domains", count, |s, _| {
+        block = block.child(rune::row().child(small(k, "world-domains", count, |s, _| {
             s.features.worldview.domains_shown = !s.features.worldview.domains_shown;
         })));
         if s.features.worldview.domains_shown {

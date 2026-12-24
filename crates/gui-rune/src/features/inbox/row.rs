@@ -47,7 +47,7 @@ fn original_button(s: &State, k: &Kit, id: &str) -> El {
     };
     let id = id.to_owned();
     Button::new(label)
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .icon(&icons::LANGUAGES)
         .on_press(move |s: &mut State| {
@@ -89,7 +89,7 @@ fn manager_chip(k: &Kit, note: Note) -> Option<El> {
 fn translate_button(k: &Kit, id: &str, headline: String, body: String) -> El {
     let id = id.to_owned();
     Button::new(i18n::display("translation.translate"))
-        .variant(ButtonVariant::Ghost)
+        .variant(ButtonVariant::Neutral)
         .control_size(ControlSize::Small)
         .icon(&icons::LANGUAGES)
         .on_press_tx(move |s: &mut State, tx| {

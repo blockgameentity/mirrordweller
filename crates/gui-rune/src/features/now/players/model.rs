@@ -100,38 +100,35 @@ impl Row {
         }
     }
 
-    pub fn matches(&self, query: &str, scope: Scope) -> bool {
-        let row = playerlist::Row {
-            user_id: self.user_id.clone(),
-            display_name: self.name.clone(),
-            note: self.note.clone(),
-            is_friend: self.friend,
-            is_favorite: self.favorite,
-            is_blocked: self.blocked,
-            is_muted: self.muted,
-            ..playerlist::Row::default()
+    pub fn matches_normalized(&self, normalized_query: &str, scope: Scope) -> bool {
+        let in_scope = match scope {
+            Scope::All => true,
+            Scope::Friend => self.friend,
+            Scope::Favorite => self.favorite,
+            Scope::Restricted => self.blocked || self.muted,
         };
-        !playerlist::filter_rows(std::slice::from_ref(&row), query, scope).is_empty()
-    }
-
-    pub fn filter_row(&self) -> playerlist::Row {
-        playerlist::Row {
-            is_friend: self.friend,
-            is_favorite: self.favorite,
-            is_blocked: self.blocked,
-            is_muted: self.muted,
-            ..playerlist::Row::default()
+        if !in_scope {
+            return false;
         }
+        if normalized_query.is_empty() {
+            return true;
+        }
+        [self.name.as_str(), self.user_id.as_str(), self.note.as_str()]
+            .iter()
+            .any(|value| playerlist::normalized_search_text(value).contains(normalized_query))
     }
+}
+
+fn text_in<'a>(record: &'a Map<String, Value>, key: &str) -> &'a str {
+    record.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
 fn text(record: &Map<String, Value>, key: &str) -> String {
-    record.get(key).and_then(Value::as_str).unwrap_or_default().to_owned()
+    text_in(record, key).to_owned()
 }
 
-fn strings(record: &Map<String, Value>, key: &str) -> Vec<String> {
-    record
-        .get(key)
+fn strings_from(value: Option<&Value>) -> Vec<String> {
+    value
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
@@ -142,33 +139,37 @@ fn strings(record: &Map<String, Value>, key: &str) -> Vec<String> {
 
 /// `computeUserPlatform`.
 fn platform(record: &Map<String, Value>) -> String {
-    let live = text(record, "platform");
+    let live = text_in(record, "platform");
     if !live.is_empty() && live != "offline" && live != "web" {
-        live
+        live.to_owned()
     } else {
         text(record, "last_platform")
     }
 }
 
+const IMAGE_KEYS: [&str; 7] = [
+    "userIcon",
+    "iconUrl",
+    "profilePicOverrideThumbnail",
+    "profilePicOverride",
+    "currentAvatarThumbnailImageUrl",
+    "thumbnailUrl",
+    "currentAvatarImageUrl",
+];
+
 /// `userImage`, best first.
 fn image(record: &Map<String, Value>) -> String {
-    [
-        "userIcon",
-        "iconUrl",
-        "profilePicOverrideThumbnail",
-        "profilePicOverride",
-        "currentAvatarThumbnailImageUrl",
-        "thumbnailUrl",
-        "currentAvatarImageUrl",
-    ]
-    .iter()
-    .map(|key| text(record, key))
-    .find(|url| !url.is_empty())
-    .unwrap_or_default()
+    IMAGE_KEYS
+        .iter()
+        .map(|key| text_in(record, key))
+        .find(|url| !url.is_empty())
+        .unwrap_or_default()
+        .to_owned()
 }
 
 /// The friend record under the fetched profile; presence stays the friend's,
 /// which the realtime feed keeps current.
+#[allow(dead_code)]
 pub fn merge(friend: Option<Map<String, Value>>, profile: Option<&Value>) -> Option<Map<String, Value>> {
     let profile = profile.and_then(Value::as_object);
     match (friend, profile) {
@@ -176,7 +177,7 @@ pub fn merge(friend: Option<Map<String, Value>>, profile: Option<&Value>) -> Opt
             let mut merged = friend.clone();
             merged.extend(profile.clone());
             for key in ["status", "statusDescription", "location"] {
-                if !text(&friend, key).is_empty() {
+                if !text_in(&friend, key).is_empty() {
                     merged.insert(key.to_owned(), friend[key].clone());
                 }
             }
@@ -189,23 +190,122 @@ pub fn merge(friend: Option<Map<String, Value>>, profile: Option<&Value>) -> Opt
 
 /// Fills a row from what is known of the person.
 pub fn describe(row: &mut Row, record: &Map<String, Value>) {
-    let tags = strings(record, "tags");
-    let info = compute_trust_level(&tags, &text(record, "developerType"));
+    let tags = strings_from(record.get("tags"));
+    let info = compute_trust_level(&tags, text_in(record, "developerType"));
     row.trust_class = info.trust_class().to_string();
     row.trust_sort = info.trust_sort_num();
     row.platform = platform(record);
     row.image = image(record);
     row.status = text(record, "status");
     row.status_text = text(record, "statusDescription");
-    row.languages = crate::trust::profile_language_rows(Some(&Value::Object(record.clone())));
-    row.bio_links = strings(record, "bioLinks");
+    row.languages = crate::trust::profile_language_rows_map(record);
+    row.bio_links = strings_from(record.get("bioLinks"));
     row.bio_links.retain(|link| !link.is_empty());
     row.note = record
         .get("note")
         .and_then(Value::as_str)
         .filter(|note| !note.is_empty())
         .map_or_else(|| text(record, "memo"), str::to_owned);
-    row.age_verified = text(record, "ageVerificationStatus") == "18+";
+    row.age_verified = text_in(record, "ageVerificationStatus") == "18+";
+}
+
+/// Fills a row directly from a friend and/or fetched profile without cloning either JSON map.
+pub fn describe_from_sources(
+    row: &mut Row,
+    friend: Option<&crate::store::Friend>,
+    profile: Option<&Map<String, Value>>,
+    fallback_id: &str,
+) {
+    if friend.is_none() && profile.is_none() {
+        return;
+    }
+    let get = |key: &str| -> Option<&Value> {
+        profile
+            .and_then(|p| p.get(key))
+            .or_else(|| friend.and_then(|f| f.extra.get(key)))
+    };
+    let get_str = |key: &str| -> &str {
+        match key {
+            "status" => {
+                if let Some(f) = friend {
+                    if !f.status.is_empty() {
+                        return f.status.as_str();
+                    }
+                    if let Some(p) = profile {
+                        return text_in(p, "status");
+                    }
+                    return f.status.as_str();
+                }
+                profile.map_or("", |p| text_in(p, "status"))
+            }
+            "statusDescription" => {
+                if let Some(f) = friend {
+                    if !f.status_text.is_empty() {
+                        return f.status_text.as_str();
+                    }
+                    if let Some(p) = profile {
+                        return text_in(p, "statusDescription");
+                    }
+                    return f.status_text.as_str();
+                }
+                profile.map_or("", |p| text_in(p, "statusDescription"))
+            }
+            "iconUrl" => {
+                if let Some(p) = profile {
+                    if let Some(v) = p.get("iconUrl") {
+                        return v.as_str().unwrap_or_default();
+                    }
+                }
+                friend.map_or("", |f| f.icon_url.as_str())
+            }
+            _ => get(key).and_then(Value::as_str).unwrap_or_default(),
+        }
+    };
+
+    let tags = strings_from(get("tags"));
+    let info = compute_trust_level(&tags, get_str("developerType"));
+    row.trust_class = info.trust_class().to_string();
+    row.trust_sort = info.trust_sort_num();
+    let live_platform = get_str("platform");
+    row.platform = if !live_platform.is_empty() && live_platform != "offline" && live_platform != "web" {
+        live_platform.to_owned()
+    } else {
+        get_str("last_platform").to_owned()
+    };
+    row.image = IMAGE_KEYS
+        .iter()
+        .map(|key| get_str(key))
+        .find(|url| !url.is_empty())
+        .unwrap_or_default()
+        .to_owned();
+    row.status = get_str("status").to_owned();
+    row.status_text = get_str("statusDescription").to_owned();
+    // Language tags come from the highest-priority map that defines them (matching merge).
+    row.languages = match (profile, friend) {
+        (Some(p), None) => crate::trust::profile_language_rows_map(p),
+        (None, Some(f)) => crate::trust::profile_language_rows_map(&f.extra),
+        (Some(p), Some(f)) => {
+            if p.contains_key("$languages") || p.contains_key("languages") || p.contains_key("tags") {
+                crate::trust::profile_language_rows_map(p)
+            } else {
+                crate::trust::profile_language_rows_map(&f.extra)
+            }
+        }
+        (None, None) => Vec::new(),
+    };
+    row.bio_links = strings_from(get("bioLinks"));
+    row.bio_links.retain(|link| !link.is_empty());
+    let note = get_str("note");
+    row.note = if note.is_empty() {
+        get_str("memo").to_owned()
+    } else {
+        note.to_owned()
+    };
+    row.age_verified = get_str("ageVerificationStatus") == "18+";
+    if row.name.is_empty() {
+        let display = get_str("displayName");
+        row.name = if display.is_empty() { fallback_id.to_owned() } else { display.to_owned() };
+    }
 }
 
 /// `b` after `a` in the given direction; a missing value is always last.

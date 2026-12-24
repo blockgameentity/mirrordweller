@@ -96,7 +96,7 @@ fn servers(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .children((!fetched.is_empty()).then(|| line(fetched, k.c.text_faint)))
             .child(
                 rune_kit::Button::new(i18n::t("ui.shell.open_status_page", "Open status page"))
-                    .variant(rune_kit::ButtonVariant::Ghost)
+                    .variant(rune_kit::ButtonVariant::Neutral)
                     .icon(&icons::EXTERNAL_LINK)
                     .on_press_tx(|s: &mut State, tx| {
                         s.backend.call(
@@ -190,6 +190,7 @@ fn queue(s: &State, k: &Kit) -> Option<El> {
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let shown = s.status_bar;
     let sidebar = s.window_sidebar_mode;
+    let phone = super::is_phone(s);
     let is = |segment| sidebar || shown.is_visible(segment);
     let width = slice::read(s, |sh| sh.width);
     let narrow = width > 0.0 && width < super::NARROW_WINDOW;
@@ -204,48 +205,49 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         if shown.is_visible(Segment::Vrchat) {
             left = left.child(vrchat(s, k));
         }
-        if shown.is_visible(Segment::Steamvr) && !narrow {
+        if shown.is_visible(Segment::Steamvr) && !narrow && !phone {
             left = left.child(steamvr(s, k));
         }
         if shown.is_visible(Segment::InstanceQueue) {
             left = left.children(queue(s, k));
         }
-        if shown.is_visible(Segment::NowPlaying) {
+        if shown.is_visible(Segment::NowPlaying) && !phone {
             left = left.children(now_playing(s, k));
         }
     }
     let mut right = row().key("status-right").h_full().gap(4.0).items_center();
     if !sidebar {
         right = right.children(tasks(s, k));
-        if shown.is_visible(Segment::Clocks) && !super::is_tiny(s) {
-            right = right.children(controls::clocks(s, k, layer, narrow));
-        }
-        if shown.is_visible(Segment::Zoom) {
-            right = right.child(controls::zoom(s, k));
-        }
-        if shown.is_visible(Segment::Uptime) {
-            let words = format!(
-                "{} {}",
-                i18n::display("status_bar.app_uptime_short"),
-                format_app_uptime(s.uptime_ms)
-            );
-            right = right.child(
-                segment(k, "status-uptime", None, words)
-                    .help(i18n::display("status_bar.app_uptime")),
-            );
-        }
-        if shown.is_visible(Segment::Proxy) {
-            right = right.child(controls::proxy(s, k));
+        if !phone {
+            if shown.is_visible(Segment::Clocks) && !super::is_tiny(s) {
+                right = right.children(controls::clocks(s, k, layer, narrow));
+            }
+            if shown.is_visible(Segment::Zoom) {
+                right = right.child(controls::zoom(s, k));
+            }
+            if shown.is_visible(Segment::Uptime) {
+                let words = format!(
+                    "{} {}",
+                    i18n::display("status_bar.app_uptime_short"),
+                    format_app_uptime(s.uptime_ms)
+                );
+                right = right.child(
+                    segment(k, "status-uptime", None, words)
+                        .help(i18n::display("status_bar.app_uptime")),
+                );
+            }
+            if shown.is_visible(Segment::Proxy) {
+                right = right.child(controls::proxy(s, k));
+            }
         }
     }
     right = right.children(controls::toggles(s, k, layer));
     row()
         .key("status-bar")
         .w_full()
-        .h(28.0)
-        
-        .px(8.0)
-        .gap(8.0)
+        .h(if phone { 24.0 } else { 28.0 })
+        .px(if phone { 6.0 } else { 8.0 })
+        .gap(if phone { 4.0 } else { 8.0 })
         .items_center()
         .fill(k.c.bg_deep)
         .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
@@ -266,19 +268,47 @@ pub fn context_menu(s: &State, k: &Kit, layer: &mut Vec<El>, target: &slice::Tar
 
 /// The stored clocks, or the three the web build starts with.
 fn stored_clocks(s: &State) -> ([i64; 3], usize) {
+    use std::cell::RefCell;
+
+    struct CachedClocks {
+        clocks_raw: Option<String>,
+        count_raw: Option<String>,
+        value: ([i64; 3], usize),
+    }
+
+    thread_local! {
+        static CACHE: RefCell<Option<CachedClocks>> = const { RefCell::new(None) };
+    }
+
     slice::read(s, |sh| {
-        let local = i64::from(chrono::Local::now().offset().local_minus_utc()) / 3600;
-        // The computer's own zone first: it is the one clock shown by default.
-        let mut offsets = [local, if local >= 0 { -5 } else { 9 }, 0];
-        let stored: Vec<Value> = config::get(sh, config::STATUS_CLOCKS)
-            .and_then(|raw| serde_json::from_str(raw).ok())
-            .unwrap_or_default();
-        for (slot, entry) in offsets.iter_mut().zip(&stored) {
-            *slot = controls::parse_offset(entry);
-        }
-        let count = config::get(sh, config::STATUS_CLOCK_COUNT)
-            .and_then(|raw| raw.parse().ok())
-            .unwrap_or(1);
-        (offsets, count.min(3))
+        let clocks_raw = config::get(sh, config::STATUS_CLOCKS);
+        let count_raw = config::get(sh, config::STATUS_CLOCK_COUNT);
+        CACHE.with(|cell| {
+            let mut slot = cell.borrow_mut();
+            if let Some(entry) = slot.as_ref() {
+                if entry.clocks_raw.as_deref() == clocks_raw
+                    && entry.count_raw.as_deref() == count_raw
+                {
+                    return entry.value;
+                }
+            }
+            let local = i64::from(chrono::Local::now().offset().local_minus_utc()) / 3600;
+            // The computer's own zone first: it is the one clock shown by default.
+            let mut offsets = [local, if local >= 0 { -5 } else { 9 }, 0];
+            let stored: Vec<Value> = clocks_raw
+                .and_then(|raw| serde_json::from_str(raw).ok())
+                .unwrap_or_default();
+            for (slot, entry) in offsets.iter_mut().zip(&stored) {
+                *slot = controls::parse_offset(entry);
+            }
+            let count = count_raw.and_then(|raw| raw.parse().ok()).unwrap_or(1);
+            let value = (offsets, count.min(3));
+            *slot = Some(CachedClocks {
+                clocks_raw: clocks_raw.map(str::to_owned),
+                count_raw: count_raw.map(str::to_owned),
+                value,
+            });
+            value
+        })
     })
 }

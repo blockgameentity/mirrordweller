@@ -1,17 +1,114 @@
 //! Joining all of this to the window and the runtime.
 
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::cell::Cell;
+use std::sync::{Arc, OnceLock};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use rune::{App, Tx};
+use tokio::sync::Notify;
 use vrcx_0_application_core::RuntimeVrchatAuthFailurePayload;
 use vrcx_0_runtime_host_desktop::auth_failure;
 use vrcx_0_runtime_host_desktop::notification::DesktopNotificationAction;
 
 use super::{APP_ID, appmenu, autohide, badge, links, menu, mode, notify, shortcut, signals, tray, window};
 use crate::backend::{Backend, Host};
-use crate::state::State;
+use crate::state::{Route, State};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct HostDesktopKey {
+    config_gen: u64,
+    reconnecting: bool,
+    background: bool,
+    locked: bool,
+    has_lock_user: bool,
+    quiet: vrcx_0_runtime_host_desktop::notification::NotificationDoNotDisturbMode,
+    isolation: bool,
+    widget_supported: bool,
+    widget_enabled: bool,
+    widget_pinned: bool,
+    widget_through: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct StateDesktopKey {
+    always_on_top: bool,
+    sidebar: bool,
+    signed_in: bool,
+    on_login: bool,
+    on_settings: bool,
+    unseen: usize,
+    notified_len: usize,
+    tray_unseen: bool,
+    tray_revision: u64,
+    recording: bool,
+}
+
+static DESKTOP_DIRTY: AtomicBool = AtomicBool::new(false);
+static DESKTOP_WAKE: OnceLock<Arc<Notify>> = OnceLock::new();
+
+thread_local! {
+    static LAST_STATE_KEY: Cell<Option<StateDesktopKey>> = const { Cell::new(None) };
+}
+
+fn desktop_wake() -> &'static Arc<Notify> {
+    DESKTOP_WAKE.get_or_init(|| Arc::new(Notify::new()))
+}
+
+fn host_desktop_key(host: &Host) -> HostDesktopKey {
+    let lock = host.privacy_lock().snapshot();
+    let widget = host.desktop_widget().snapshot();
+    HostDesktopKey {
+        config_gen: host.local_data().database().config_generation(),
+        reconnecting: menu::RECONNECTING.load(Ordering::Relaxed),
+        background: mode::is_background(host),
+        locked: lock.locked,
+        has_lock_user: !lock.user_id.is_empty(),
+        quiet: host.notification_do_not_disturb_snapshot().mode,
+        isolation: host.game_isolation_snapshot().enabled,
+        widget_supported: widget.supported,
+        widget_enabled: widget.enabled,
+        widget_pinned: widget.pinned,
+        widget_through: widget.click_through,
+    }
+}
+
+fn state_desktop_key(s: &State) -> StateDesktopKey {
+    StateDesktopKey {
+        always_on_top: s.window_always_on_top,
+        sidebar: s.window_sidebar_mode,
+        signed_in: s.signed_in,
+        on_login: s.route == Route::Login,
+        on_settings: s.route == Route::Settings,
+        unseen: s.notification_unseen,
+        notified_len: s.notified_keys.len(),
+        tray_unseen: s.ui.tray.unseen,
+        tray_revision: s.ui.tray.revision,
+        recording: s.features.desktop.recording.is_some(),
+    }
+}
+
+/// Schedules an immediate desktop sync (window chrome, tray, badge, links, shortcut).
+pub fn poke() {
+    DESKTOP_DIRTY.store(true, Ordering::Release);
+    if let Some(wake) = DESKTOP_WAKE.get() {
+        wake.notify_one();
+    }
+}
+
+/// Notices UI-side desktop state changes during rendering without waking while idle.
+pub fn observe_state(s: &State) {
+    let key = state_desktop_key(s);
+    if LAST_STATE_KEY.replace(Some(key)) != Some(key) {
+        poke();
+    }
+}
+
+/// Applies tray icon/menu changes immediately on the UI thread.
+pub fn refresh_tray(s: &State) {
+    tray::refresh(s);
+    LAST_STATE_KEY.set(Some(state_desktop_key(s)));
+}
 
 /// Takes the one-instance lock. False means another VRCX-0 has it and was told about
 /// this launch, so this process should end.
@@ -56,7 +153,10 @@ pub fn ready(s: &mut State, tx: &mut Tx) {
     window::load(s);
     host.set_notification_desktop_notifier(Arc::new(notify::Notifier));
     host.add_authenticated_runtime_phase_observer(Arc::new(|snapshot| {
-        menu::RECONNECTING.store(snapshot.realtime_interrupted(), Ordering::Relaxed);
+        let next = snapshot.realtime_interrupted();
+        if menu::RECONNECTING.swap(next, Ordering::Relaxed) != next {
+            poke();
+        }
     }));
     tray::create(s, host.app().clone());
     // Only ever reached with a running host: never offline, in a test or a snapshot.
@@ -72,13 +172,29 @@ pub fn ready(s: &mut State, tx: &mut Tx) {
     shortcut::load(s);
     autohide::start(s);
     start_minimized(s, &host, tx);
+    tick(s, tx);
     if let Some(tasks) = s.backend.runtime_handle() {
         let app = host.app().clone();
+        let wake = Arc::clone(desktop_wake());
+        let mut last_host_key = Some(host_desktop_key(&host));
         tasks.spawn(async move {
-            let mut every = tokio::time::interval(Duration::from_secs(1));
             loop {
-                every.tick().await;
-                app.update_if(tick);
+                let step = if host.app().is_visible() {
+                    Duration::from_secs(2)
+                } else {
+                    Duration::from_secs(5)
+                };
+                tokio::select! {
+                    _ = wake.notified() => {}
+                    _ = tokio::time::sleep(step) => {}
+                }
+                let host_key = host_desktop_key(&host);
+                let host_changed = last_host_key != Some(host_key);
+                let dirty = DESKTOP_DIRTY.swap(false, Ordering::AcqRel);
+                if host_changed || dirty {
+                    last_host_key = Some(host_key);
+                    app.update_if(tick);
+                }
             }
         });
     }
@@ -90,6 +206,7 @@ fn tick(s: &mut State, tx: &mut Tx) -> bool {
     autohide::sync(s);
     appmenu::sync(s);
     tray::refresh(s);
+    LAST_STATE_KEY.set(Some(state_desktop_key(s)));
     changed
 }
 

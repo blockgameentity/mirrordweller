@@ -15,12 +15,13 @@ pub(super) use seen::mark_all_read;
 pub(super) use shortcuts::overlay as shortcuts_overlay;
 
 pub(super) fn build(s: &State, k: &Kit) -> El {
+    let phone = super::is_phone(s);
     let bar = row()
         .key("titlebar")
         .w_full()
         .h(44.0)
-        .pl(14.0)
-        .pr(8.0)
+        .pl(if phone { 10.0 } else { 14.0 })
+        .pr(if phone { 6.0 } else { 8.0 })
         .gap(6.0)
         .items_center()
         .fill(k.c.bg_deep)
@@ -28,27 +29,49 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
     if s.window_sidebar_mode {
         return bar.child(spacer()).child(sidebar_switch(s, k));
     }
+    if phone {
+        return bar
+            .child(text("VRCX-0").font(k.ty.ui_medium).color(k.c.text_base))
+            .child(search(k, None))
+            .children(update_slot(s, k, true))
+            .child(actions(s, k, true));
+    }
     let narrow = slice::read(s, |sh| sh.width > 0.0 && sh.width < super::NARROW_WINDOW);
+    let search_w = if super::is_ultrawide(s) {
+        580.0
+    } else if narrow {
+        300.0
+    } else {
+        460.0
+    };
     bar.child(text("VRCX-0").font(k.ty.ui_medium).color(k.c.text_base))
         .children(crate::release::build_label().map(|label| {
             text(label.to_owned()).font(k.ty.small).color(k.c.text_faint)
         }))
         .child(spacer())
-        .child(search(k, if narrow { 300.0 } else { 460.0 }))
+        .child(search(k, Some(search_w)))
         .child(spacer())
-        .child(update_slot(s, k))
-        .child(actions(s, k))
+        .children(update_slot(s, k, false))
+        .child(actions(s, k, false))
 }
 
-fn search(k: &Kit, width: f32) -> El {
-    row()
+fn search(k: &Kit, width: Option<f32>) -> El {
+    let compact = width.is_none();
+    let placeholder = if compact {
+        i18n::display("common.actions.search")
+    } else {
+        i18n::t("ui.shell.search_hint", "Find a person, world, group, setting or action")
+    };
+    let bar = row()
         .key("open-search")
         .role("button")
         .label(i18n::display("common.actions.search"))
-        .focusable(true)
-        .w(width)
-        .shrink()
-        .h(30.0)
+        .focusable(true);
+    let bar = match width {
+        Some(w) => bar.w(w).shrink(),
+        None => bar.grow(1.0).w(0.0).min_w(0.0),
+    };
+    bar.h(30.0)
         .px(10.0)
         .gap(8.0)
         .items_center()
@@ -59,14 +82,14 @@ fn search(k: &Kit, width: f32) -> El {
         .on_press(open_search)
         .child(icon(&icons::SEARCH, 14.0).color(k.c.icon_muted))
         .child(
-            text(i18n::t("ui.shell.search_hint", "Find a person, world, group, setting or action"))
+            text(placeholder)
                 .font(k.ty.ui)
                 .color(k.c.text_muted)
                 .truncate()
                 .grow(1.0)
                 .w(0.0),
         )
-        .child(text("Ctrl K").font(k.ty.small).color(k.c.text_faint))
+        .children((!compact).then(|| text("Ctrl K").font(k.ty.small).color(k.c.text_faint)))
 }
 
 fn open_search(s: &mut State) {
@@ -75,30 +98,36 @@ fn open_search(s: &mut State) {
     }
 }
 
-/// Always as wide as its icon, so the bar holds still when an update appears.
-fn update_slot(s: &State, k: &Kit) -> El {
+/// Always as wide as its icon on desktop, so the bar holds still when an update appears.
+fn update_slot(s: &State, k: &Kit, compact: bool) -> Option<El> {
     let available = slice::read(s, |sh| {
         sh.live.ancillary["appUpdateStatus"]["hasAvailableUpdate"].as_bool().unwrap_or(false)
     });
-    let slot = row().key("update-slot").w(34.0).h(28.0).items_center();
     if !available {
-        return slot;
+        return (!compact).then(|| row().key("update-slot").w(34.0).h(28.0).items_center());
     }
     let label = i18n::display("service.background_maintenance.label.vrcx_update_available");
-    slot.child(
-        glyph_button(&icons::DOWNLOAD, &label)
-            .on_press(|s: &mut State| s.ui.open = Some("maintenance:updater".into()))
-            .build(k)
-            .key("update-available"),
+    Some(
+        row()
+            .key("update-slot")
+            .w(34.0)
+            .h(28.0)
+            .items_center()
+            .child(
+                glyph_button(&icons::DOWNLOAD, &label)
+                    .on_press(|s: &mut State| s.ui.open = Some("maintenance:updater".into()))
+                    .build(k)
+                    .key("update-available"),
+            )
+            .child(el().size(6.0, 6.0).radius(3.0).fill(k.c.text_accent).ml(-8.0).mb(14.0)),
     )
-    .child(el().size(6.0, 6.0).radius(3.0).fill(k.c.text_accent).ml(-8.0).mb(14.0))
 }
 
 fn glyph_button(glyph: &'static rune::Icon, label: &str) -> IconButton {
     IconButton::new(glyph).variant(IconButtonVariant::GhostMuted).label(label).help(label)
 }
 
-fn actions(s: &State, k: &Kit) -> El {
+fn actions(s: &State, k: &Kit, phone: bool) -> El {
     let unseen = s.notification_unseen;
     let inbox = if unseen == 0 {
         i18n::t("ui.command.inbox", "Inbox")
@@ -106,27 +135,29 @@ fn actions(s: &State, k: &Kit) -> El {
         i18n::t("ui.shell.inbox_new", "Inbox, {count} new").replace("{count}", &unseen.to_string())
     };
     let panel_open = panel::visible(s);
+    let mut dock_toggle = glyph_button(
+        &icons::PANEL_RIGHT,
+        &i18n::display(if panel_open {
+            "app_menu.hide_friends_sidebar"
+        } else {
+            "app_menu.show_friends_sidebar"
+        }),
+    )
+    .on_press(panel::toggle)
+    .build(k)
+    .expanded(panel_open)
+    .key("toggle-dock");
+    if phone && panel_open {
+        dock_toggle = dock_toggle.fill(k.c.surface_raised);
+    }
     row()
         .key("titlebar-actions")
         .items_center()
         .gap(2.0)
         .child(inbox_button(k, &inbox, unseen))
-        .children(always_on_top(s, k))
-        .child(sidebar_switch(s, k))
-        .child(
-            glyph_button(
-                &icons::PANEL_RIGHT,
-                &i18n::display(if panel_open {
-                    "app_menu.hide_friends_sidebar"
-                } else {
-                    "app_menu.show_friends_sidebar"
-                }),
-            )
-            .on_press(panel::toggle)
-            .build(k)
-            .expanded(panel_open)
-            .key("toggle-dock"),
-        )
+        .children((!phone).then(|| always_on_top(s, k)).flatten())
+        .children((!phone).then(|| sidebar_switch(s, k)))
+        .child(dock_toggle)
 }
 
 /// The icon and its count are one button.
@@ -171,6 +202,7 @@ fn sidebar_switch(s: &State, k: &Kit) -> El {
 /// The desktop feature resizes and remembers the window.
 fn toggle_sidebar_mode(s: &mut State) {
     s.window_sidebar_mode = !s.window_sidebar_mode;
+    crate::features::desktop::app::poke();
 }
 
 /// Where the old app had it, and on the same systems: elsewhere the window
@@ -183,7 +215,10 @@ fn always_on_top(s: &State, k: &Kit) -> Option<El> {
     let state = i18n::display(if on { "status_bar.card.on" } else { "status_bar.card.off" });
     let label = format!("{}: {state}", i18n::display("app_menu.always_on_top"));
     let button = glyph_button(if on { &icons::PIN } else { &icons::PIN_OFF }, &label)
-        .on_press(|s: &mut State| s.window_always_on_top = !s.window_always_on_top)
+        .on_press(|s: &mut State| {
+            s.window_always_on_top = !s.window_always_on_top;
+            crate::features::desktop::app::poke();
+        })
         .build(k)
         .expanded(on)
         .key("always-on-top");
