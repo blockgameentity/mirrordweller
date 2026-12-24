@@ -23,8 +23,12 @@ EOF
 else
   packages+=(libdbus-1-dev)
 fi
-apt-get update
-apt-get install -y --no-install-recommends "${packages[@]}"
+# Ubuntu may replace a package after its index was read, which then gives a 404: read it again.
+for attempt in 1 2 3; do
+  apt-get update && apt-get install -y --no-install-recommends "${packages[@]}" && break
+  [ "$attempt" -lt 3 ] || exit 1
+  sleep 30
+done
 
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
   sh -s -- -y --profile minimal --target "$arch-unknown-linux-gnu"
