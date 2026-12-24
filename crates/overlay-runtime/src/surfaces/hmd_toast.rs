@@ -15,7 +15,7 @@ use vrcx_0_vr_overlay::{AvatarBitmap, OverlaySurfaceId, RgbaFrame, MAIN_SURFACE_
 
 use super::super::config::{HmdNotificationStyle, VrOverlayRuntimeConfig};
 use super::super::manager::VrOverlayManager;
-use super::super::runtime::frame::render_slint_hmd_frame;
+use super::super::runtime::frame::render_hmd_frame;
 use super::super::runtime::VrOverlayRuntime;
 use super::super::service::HostVrOverlayService;
 use super::super::test_preview::test_hmd_toast_views;
@@ -267,7 +267,7 @@ impl VrOverlayRuntime {
             compact: config.hmd.style == HmdNotificationStyle::Compact,
             stack_upward: config.hmd.position.stacks_upward(),
         });
-        render_slint_hmd_frame(&model)
+        render_hmd_frame(&model)
     }
 
     fn spawn_avatar_fetch(self: &Arc<Self>, entry: &ActivityEntry) {

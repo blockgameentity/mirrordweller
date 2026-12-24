@@ -34,8 +34,8 @@ pub use super::config::VR_OVERLAY_ENABLED_CONFIG_KEY;
 pub use activity_sink::VrOverlayActivitySink;
 
 use frame::{
-    clear_slint_hmd_renderer, clear_slint_wrist_renderer, RuntimeWristFrameProducer,
-    StaticWristFrameProducer, VrOverlayFrameProducer, VrOverlayFrameProducerFactory,
+    clear_hmd_renderer, clear_wrist_renderer, RuntimeWristFrameProducer, StaticWristFrameProducer,
+    VrOverlayFrameProducer, VrOverlayFrameProducerFactory,
 };
 use surface_layout::{overlay_surface_configs, surface_active_for_start_mode, wrist_surface_ids};
 
@@ -312,7 +312,7 @@ impl VrOverlayRuntime {
                 if stop_token.is_stop_requested() {
                     break;
                 }
-                runtime.consume_slint_renderer_release_requests();
+                runtime.consume_renderer_release_requests();
                 if runtime.has_active_surface() || runtime.has_pending_config_change() {
                     let now = Instant::now();
                     let refresh_devices =
@@ -363,7 +363,7 @@ impl VrOverlayRuntime {
             .is_some_and(|thread_id| thread_id == thread::current().id())
     }
 
-    fn should_defer_slint_render_to_refresh_thread(&self) -> bool {
+    fn should_defer_render_to_refresh_thread(&self) -> bool {
         self.services.is_some() && !self.is_refresh_thread()
     }
 }
@@ -517,7 +517,7 @@ impl VrOverlayRuntime {
 
     fn reconcile(&self, refresh_devices: bool, reload_config: bool) {
         if self.is_refresh_thread() {
-            self.consume_slint_renderer_release_requests();
+            self.consume_renderer_release_requests();
         }
         let changed_config = if reload_config
             || self.config_dirty.swap(false, Ordering::AcqRel)
@@ -562,7 +562,7 @@ impl VrOverlayRuntime {
             };
             manager.reconcile(eligibility);
             if eligibility.can_run() && manager.is_running() {
-                let defer_render = self.should_defer_slint_render_to_refresh_thread();
+                let defer_render = self.should_defer_render_to_refresh_thread();
                 if !defer_render {
                     tracker_disconnect = self.refresh_devices_if_needed(
                         &mut manager,
@@ -581,7 +581,7 @@ impl VrOverlayRuntime {
                     self.release_frame_producer();
                 }
                 if active_surfaces.hmd {
-                    if self.should_defer_slint_render_to_refresh_thread() {
+                    if defer_render {
                         self.refresh_wake.notify();
                     } else {
                         self.push_hmd_frame(&mut manager, config, Instant::now());
@@ -812,7 +812,7 @@ impl VrOverlayRuntime {
     }
 
     fn release_frame_producer(&self) {
-        if self.defer_slint_renderer_release(&self.wrist_frame_release_requested) {
+        if self.defer_renderer_release(&self.wrist_frame_release_requested) {
             if let Ok(mut devices) = self.devices.lock() {
                 devices.clear();
             }
@@ -822,17 +822,17 @@ impl VrOverlayRuntime {
         self.release_frame_producer_on_current_thread();
     }
 
-    fn consume_slint_renderer_release_requests(&self) {
-        self.consume_slint_renderer_release_request(&self.wrist_frame_release_requested, || {
+    fn consume_renderer_release_requests(&self) {
+        self.consume_renderer_release_request(&self.wrist_frame_release_requested, || {
             self.release_frame_producer_on_current_thread();
         });
-        self.consume_slint_renderer_release_request(&self.hmd_frame_release_requested, || {
+        self.consume_renderer_release_request(&self.hmd_frame_release_requested, || {
             self.release_hmd_renderer_for_lifecycle_reset_on_current_thread();
         });
     }
 
-    fn defer_slint_renderer_release(&self, request: &AtomicBool) -> bool {
-        if self.should_defer_slint_render_to_refresh_thread() {
+    fn defer_renderer_release(&self, request: &AtomicBool) -> bool {
+        if self.should_defer_render_to_refresh_thread() {
             request.store(true, Ordering::Release);
             true
         } else {
@@ -840,14 +840,14 @@ impl VrOverlayRuntime {
         }
     }
 
-    fn consume_slint_renderer_release_request(&self, request: &AtomicBool, release: impl FnOnce()) {
+    fn consume_renderer_release_request(&self, request: &AtomicBool, release: impl FnOnce()) {
         if request.swap(false, Ordering::AcqRel) {
             release();
         }
     }
 
     pub(crate) fn release_hmd_renderer(&self) {
-        if self.defer_slint_renderer_release(&self.hmd_frame_release_requested) {
+        if self.defer_renderer_release(&self.hmd_frame_release_requested) {
             self.refresh_wake.notify();
             return;
         }
@@ -857,7 +857,7 @@ impl VrOverlayRuntime {
     pub(crate) fn release_hmd_renderer_on_current_thread(&self) {
         self.hmd_frame_release_requested
             .store(false, Ordering::Release);
-        clear_slint_hmd_renderer();
+        clear_hmd_renderer();
     }
 
     fn release_hmd_renderer_for_lifecycle_reset_on_current_thread(&self) {
@@ -871,7 +871,7 @@ impl VrOverlayRuntime {
         if let Ok(mut producer) = self.frame_producer.lock() {
             producer.take();
         }
-        clear_slint_wrist_renderer();
+        clear_wrist_renderer();
         if let Ok(mut devices) = self.devices.lock() {
             devices.clear();
         }

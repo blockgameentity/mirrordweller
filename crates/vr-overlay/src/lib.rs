@@ -1,6 +1,5 @@
 pub mod model;
-#[cfg(feature = "slint-ui")]
-pub mod slint_ui;
+pub mod render;
 pub mod surfaces;
 
 pub use model::{
@@ -8,8 +7,7 @@ pub use model::{
     FeedSeverity, FeedStatusDot, OverlayFooter, OverlayNowPlaying, OverlaySize, OverlaySurfaceId,
     RgbaFrame, MAIN_SURFACE_ID,
 };
-#[cfg(feature = "slint-ui")]
-pub use slint_ui::{SlintDesktopWidgetHost, SlintHmdRenderer, SlintWristRenderer};
+pub use render::{DesktopWidgetHost, HmdRenderer, WristRenderer};
 pub use surfaces::desktop_widget::{
     DesktopWidgetAction, DesktopWidgetRow, DesktopWidgetSurfaceModel,
 };

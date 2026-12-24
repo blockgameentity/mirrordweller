@@ -40,11 +40,6 @@ vrcx-0-media = { path = "../media" }
 vrcx-0-platform = { path = "../platform" }
 vrcx-0-runtime-host-desktop = { path = "../runtime-host-desktop" }
 
-# Rune loads fontconfig at run time, which switches yeslogic-fontconfig-sys to `dlopen` for the
-# whole build. Slint's older fontique (in the VR overlay) has to agree or it won't compile.
-[target.'cfg(target_os = "linux")'.dependencies]
-fontique = { version = "0.11.1", default-features = false, features = ["fontconfig-dlopen"] }
-
 [dev-dependencies]
 vrcx-0-persistence = { path = "../persistence" }
 tempfile = "3"

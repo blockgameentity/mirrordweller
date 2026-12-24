@@ -106,7 +106,7 @@ Types for data received from VRChat are deliberately lenient: unknown or missing
 
 ## VR overlay
 
-The VR overlay is rendered natively with [Slint](https://slint.dev/) instead of a browser, which keeps it to tens of MB of memory. It has two compositor backends: OpenVR, and OpenXR through the `EXTX_overlay` extension on Vulkan, tested with WiVRn on Linux.
+The VR overlay is rendered natively in pure Rust (`tiny-skia` + `parley` + `swash`) instead of a browser, which keeps it to tens of MB of memory. It has two compositor backends: OpenVR, and OpenXR through the `EXTX_overlay` extension on Vulkan, tested with WiVRn on Linux.
 
 ## AI features
 

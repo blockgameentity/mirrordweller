@@ -26,7 +26,7 @@ vrcx-0-contracts = { path = "../contracts" }
 vrcx-0-core = { path = "../core" }
 vrcx-0-host-desktop = { path = "../host-desktop" }
 vrcx-0-i18n = { path = "../i18n" }
-vrcx-0-vr-overlay = { path = "../vr-overlay", features = ["slint-ui"] }
+vrcx-0-vr-overlay = { path = "../vr-overlay" }
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 vrcx-0-vr-overlay-backend = { path = "../vr-overlay-backend" }

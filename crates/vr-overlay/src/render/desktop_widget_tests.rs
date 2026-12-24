@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::SlintDesktopWidgetHost;
+use super::DesktopWidgetHost;
 use crate::{AvatarBitmap, DesktopWidgetAction, DesktopWidgetRow, DesktopWidgetSurfaceModel};
 
 const WIDTH: u32 = 320;
@@ -300,7 +300,7 @@ fn moving_to_a_screen_with_a_larger_scale_keeps_filling_the_same_window() {
 #[test]
 fn a_resize_that_arrives_before_the_new_scale_still_fills_the_resized_window() {
     let (width, height) = (WIDTH * 5 / 4, HEIGHT * 5 / 4);
-    let mut host = SlintDesktopWidgetHost::new(WIDTH, HEIGHT, 1.0).unwrap();
+    let mut host = DesktopWidgetHost::new(WIDTH, HEIGHT, 1.0).unwrap();
     let mut out = vec![0; (width * height * 4) as usize];
     host.resize(width, height);
     host.set_scale_factor(1.25);
@@ -315,7 +315,7 @@ fn a_resize_that_arrives_before_the_new_scale_still_fills_the_resized_window() {
 }
 
 struct Widget {
-    host: SlintDesktopWidgetHost,
+    host: DesktopWidgetHost,
     out: Vec<u8>,
 }
 
@@ -324,7 +324,7 @@ struct Frame(Vec<u8>);
 impl Widget {
     fn new() -> Self {
         Self {
-            host: SlintDesktopWidgetHost::new(WIDTH, HEIGHT, 1.0).unwrap(),
+            host: DesktopWidgetHost::new(WIDTH, HEIGHT, 1.0).unwrap(),
             out: vec![0; (WIDTH * HEIGHT * 4) as usize],
         }
     }

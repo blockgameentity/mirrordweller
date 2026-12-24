@@ -3,8 +3,7 @@ use std::sync::Arc;
 
 use vrcx_0_core::text::first_non_empty_owned;
 use vrcx_0_vr_overlay::{
-    MainSurfaceModel, OverlaySize, RgbaFrame, SlintHmdRenderer, SlintWristRenderer,
-    WristSurfaceModel,
+    HmdRenderer, MainSurfaceModel, OverlaySize, RgbaFrame, WristRenderer, WristSurfaceModel,
 };
 use vrcx_0_vr_overlay_backend::VrDeviceSnapshot;
 
@@ -27,8 +26,8 @@ pub(super) type VrOverlayFrameProducerFactory =
     Box<dyn Fn() -> Box<dyn VrOverlayFrameProducer> + Send + Sync>;
 
 thread_local! {
-    static SLINT_WRIST_RENDERER: RefCell<Option<SlintWristRenderer>> = const { RefCell::new(None) };
-    static SLINT_HMD_RENDERER: RefCell<Option<SlintHmdRenderer>> = const { RefCell::new(None) };
+    static WRIST_RENDERER: RefCell<Option<WristRenderer>> = const { RefCell::new(None) };
+    static HMD_RENDERER: RefCell<Option<HmdRenderer>> = const { RefCell::new(None) };
 }
 
 pub(super) struct RuntimeWristFrameProducer {
@@ -71,38 +70,38 @@ impl VrOverlayFrameProducer for RuntimeWristFrameProducer {
         {
             return Ok(None);
         }
-        let frame = render_slint_wrist_frame(&model)?;
+        let frame = render_wrist_frame(&model)?;
         self.last_rendered = Some((hand, model));
         Ok(Some(frame))
     }
 }
 
-fn render_slint_wrist_frame(model: &WristSurfaceModel) -> Result<RgbaFrame, String> {
-    SLINT_WRIST_RENDERER.with(|renderer| {
+fn render_wrist_frame(model: &WristSurfaceModel) -> Result<RgbaFrame, String> {
+    WRIST_RENDERER.with(|renderer| {
         renderer
             .borrow_mut()
-            .get_or_insert_with(SlintWristRenderer::new)
+            .get_or_insert_with(WristRenderer::new)
             .render(model)
     })
 }
 
-pub(super) fn clear_slint_wrist_renderer() {
-    SLINT_WRIST_RENDERER.with(|renderer| {
+pub(super) fn clear_wrist_renderer() {
+    WRIST_RENDERER.with(|renderer| {
         renderer.borrow_mut().take();
     });
 }
 
-pub(crate) fn render_slint_hmd_frame(model: &MainSurfaceModel) -> Result<RgbaFrame, String> {
-    SLINT_HMD_RENDERER.with(|renderer| {
+pub(crate) fn render_hmd_frame(model: &MainSurfaceModel) -> Result<RgbaFrame, String> {
+    HMD_RENDERER.with(|renderer| {
         renderer
             .borrow_mut()
-            .get_or_insert_with(SlintHmdRenderer::new)
+            .get_or_insert_with(HmdRenderer::new)
             .render(model)
     })
 }
 
-pub(super) fn clear_slint_hmd_renderer() {
-    SLINT_HMD_RENDERER.with(|renderer| {
+pub(super) fn clear_hmd_renderer() {
+    HMD_RENDERER.with(|renderer| {
         renderer.borrow_mut().take();
     });
 }

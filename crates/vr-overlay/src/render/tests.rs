@@ -1,7 +1,7 @@
 use super::*;
-use super::{
-    platform::{ensure_platform, to_slint_color},
-    wrist::{wrist_device_item, wrist_device_tokens, wrist_feed_item, wrist_muted_text},
+use super::wrist::{
+    fit_wrist_device_items, wrist_device_item, wrist_device_tokens, wrist_feed_item,
+    wrist_muted_text,
 };
 use crate::{
     AvatarBitmap, DeviceChip, DeviceRole, DeviceStatus, FeedAccent, FeedKind, FeedLine,
@@ -11,10 +11,13 @@ use crate::{
 use std::{sync::Arc, thread};
 
 #[test]
-fn slint_platform_init_is_available_on_each_render_thread() {
-    ensure_platform().unwrap();
+fn wrist_renderer_is_available_on_each_render_thread() {
+    let mut renderer = WristRenderer::new();
+    let frame = renderer.render(&sample_wrist_model()).unwrap();
+    assert_eq!(frame.size, OverlaySize::new(512, 512));
+
     thread::spawn(|| {
-        let mut renderer = SlintWristRenderer::new();
+        let mut renderer = WristRenderer::new();
         let frame = renderer.render(&sample_wrist_model()).unwrap();
         assert_eq!(frame.size, OverlaySize::new(512, 512));
     })
@@ -23,8 +26,8 @@ fn slint_platform_init_is_available_on_each_render_thread() {
 }
 
 #[test]
-fn slint_wrist_renderer_reuses_cached_frame_for_equal_model() {
-    let mut renderer = SlintWristRenderer::new();
+fn wrist_renderer_reuses_cached_frame_for_equal_model() {
+    let mut renderer = WristRenderer::new();
     let model = sample_wrist_model();
 
     let first = renderer.render(&model).unwrap();
@@ -43,8 +46,6 @@ fn slint_wrist_renderer_reuses_cached_frame_for_equal_model() {
 
 #[test]
 fn hmd_toasts_put_the_newest_card_on_the_inner_edge_of_the_stack() {
-    use slint::Model;
-
     let mut model = sample_main_model();
     model.toasts = ["oldest", "middle", "newest", "latest"]
         .into_iter()
@@ -56,11 +57,9 @@ fn hmd_toasts_put_the_newest_card_on_the_inner_edge_of_the_stack() {
         })
         .collect();
     let actors = |model: &MainSurfaceModel| {
-        ensure_platform().unwrap();
-        let items = hmd::hmd_toast_model(model, &mut platform::AvatarImageCache::new());
-        (0..items.row_count())
-            .filter_map(|row| items.row_data(row))
-            .map(|item| item.actor.to_string())
+        hmd::hmd_toast_items(model)
+            .into_iter()
+            .map(|item| item.actor)
             .collect::<Vec<_>>()
     };
 
@@ -80,7 +79,7 @@ fn compact_hmd_newest_card_keeps_its_center_when_it_wraps_to_two_lines() {
     };
 
     for stack_upward in [false, true] {
-        let mut renderer = SlintHmdRenderer::new();
+        let mut renderer = HmdRenderer::new();
         let mut model = sample_main_model();
         model.compact = true;
         model.stack_upward = stack_upward;
@@ -109,7 +108,7 @@ fn short_hmd_cards_keep_the_minimum_width() {
     };
 
     for compact in [false, true] {
-        let mut renderer = SlintHmdRenderer::new();
+        let mut renderer = HmdRenderer::new();
         let mut model = sample_main_model();
         model.compact = compact;
         model.toasts[0].show_avatar = false;
@@ -122,8 +121,8 @@ fn short_hmd_cards_keep_the_minimum_width() {
 }
 
 #[test]
-fn slint_hmd_renderer_reuses_cached_frame_for_equal_model() {
-    let mut renderer = SlintHmdRenderer::new();
+fn hmd_renderer_reuses_cached_frame_for_equal_model() {
+    let mut renderer = HmdRenderer::new();
     let model = sample_main_model();
 
     let first = renderer.render(&model).unwrap();
@@ -141,8 +140,8 @@ fn slint_hmd_renderer_reuses_cached_frame_for_equal_model() {
 }
 
 #[test]
-fn slint_hmd_renderer_shows_late_arriving_avatar() {
-    let mut renderer = SlintHmdRenderer::new();
+fn hmd_renderer_shows_late_arriving_avatar() {
+    let mut renderer = HmdRenderer::new();
     let mut model = sample_main_model();
     let avatar = model.toasts[0].avatar.take();
 
@@ -156,8 +155,8 @@ fn slint_hmd_renderer_shows_late_arriving_avatar() {
 }
 
 #[test]
-fn slint_hmd_renderer_hides_avatar_placeholder_when_avatar_slot_is_disabled() {
-    let mut renderer = SlintHmdRenderer::new();
+fn hmd_renderer_hides_avatar_placeholder_when_avatar_slot_is_disabled() {
+    let mut renderer = HmdRenderer::new();
     let mut model = sample_main_model();
     model.toasts[0].avatar = None;
     model.toasts[0].show_avatar = true;
@@ -173,7 +172,7 @@ fn slint_hmd_renderer_hides_avatar_placeholder_when_avatar_slot_is_disabled() {
 
 #[test]
 fn wrist_panel_stops_painting_below_the_last_feed_row() {
-    let mut renderer = SlintWristRenderer::new();
+    let mut renderer = WristRenderer::new();
     let mut model = sample_wrist_model();
     let alpha_at =
         |frame: &RgbaFrame, y: u32| frame.data[((y * frame.size.width + 250) * 4 + 3) as usize];
@@ -195,7 +194,7 @@ fn wrist_panel_stops_painting_below_the_last_feed_row() {
 #[test]
 fn wrist_panel_fills_the_width_of_every_overlay_size_preset() {
     for size in overlay_size_presets() {
-        let mut renderer = SlintWristRenderer::new();
+        let mut renderer = WristRenderer::new();
         let mut model = sample_wrist_model();
         model.size = size;
         model.feed_rows = (0..4).map(feed_row).collect();
@@ -217,7 +216,7 @@ fn wrist_panel_clamps_the_feed_to_the_rows_that_fit_each_preset() {
     for size in overlay_size_presets() {
         let capacity = (size.height - 49 - 34) / 38;
         let panel_bottom = 49 + capacity * 38 + 34;
-        let mut renderer = SlintWristRenderer::new();
+        let mut renderer = WristRenderer::new();
         let mut model = sample_wrist_model();
         model.size = size;
         model.feed_rows = (0..capacity + 3).map(feed_row).collect();
@@ -249,7 +248,7 @@ fn wrist_panel_clamps_the_feed_to_the_rows_that_fit_each_preset() {
 
 #[test]
 fn wrist_panel_reserves_up_to_two_title_lines_for_now_playing_above_the_footer() {
-    let mut renderer = SlintWristRenderer::new();
+    let mut renderer = WristRenderer::new();
     let mut model = sample_wrist_model();
     model.feed_rows = (0..2).map(feed_row).collect();
     let panel_bottom = |frame: &RgbaFrame| {
@@ -283,7 +282,7 @@ fn wrist_panel_reserves_up_to_two_title_lines_for_now_playing_above_the_footer()
 
 #[test]
 fn wrist_panel_redraws_only_when_the_now_playing_model_changes() {
-    let mut renderer = SlintWristRenderer::new();
+    let mut renderer = WristRenderer::new();
     let mut model = sample_wrist_model();
     model.now_playing = Some(now_playing("Never Gonna Give You Up", Some(400)));
 
@@ -305,6 +304,7 @@ fn now_playing(title: &str, progress_permille: Option<u16>) -> OverlayNowPlaying
         progress_permille,
     }
 }
+
 fn overlay_size_presets() -> [OverlaySize; 3] {
     [
         OverlaySize::new(448, 448),
@@ -387,18 +387,18 @@ fn wrist_shows_each_tracker_battery_while_the_header_has_room() {
     let mut devices = headset_and_controllers();
     devices.extend((1..=3).map(|index| tracker(index, DeviceStatus::Normal, 60 + index as u8)));
 
-    ensure_platform().unwrap();
-
     for size in overlay_size_presets() {
-        let mut host = SlintWristHost::new(size).unwrap();
         let mut model = sample_wrist_model();
         model.size = size;
         model.devices = devices.clone();
 
-        host.write_model(&model);
+        let labels = fit_wrist_device_items(&model)
+            .into_iter()
+            .map(|item| item.label)
+            .collect::<Vec<_>>();
 
         assert_eq!(
-            host.device_labels(),
+            labels,
             ["HMD", "L", "R", "T1", "T2", "T3"],
             "at {}x{}",
             size.width,
@@ -452,7 +452,7 @@ fn wrist_header_keeps_trackers_clear_of_the_edge_at_every_overlay_size_preset() 
     for size in overlay_size_presets() {
         for show_battery_percent in [true, false] {
             for (status, battery, count) in scenarios {
-                let mut renderer = SlintWristRenderer::new();
+                let mut renderer = WristRenderer::new();
                 let mut model = sample_wrist_model();
                 model.size = size;
                 model.show_battery_percent = show_battery_percent;
@@ -528,11 +528,8 @@ fn wrist_secondary_text_lifts_when_the_background_stops_being_opaque() {
     let opaque = wrist_device_item(token, true, true);
     let translucent = wrist_device_item(token, true, false);
 
-    assert_eq!(opaque.label_color, to_slint_color(wrist_muted_text(true)));
-    assert_eq!(
-        translucent.label_color,
-        to_slint_color(wrist_muted_text(false))
-    );
+    assert_eq!(opaque.label_color, wrist_muted_text(true));
+    assert_eq!(translucent.label_color, wrist_muted_text(false));
     assert!(wrist_muted_text(false).r > wrist_muted_text(true).r);
 }
 
@@ -578,15 +575,12 @@ fn wrist_feed_item_preserves_actor_detail_and_muted_media_detail() {
     let media_item = wrist_feed_item(&media, true);
 
     assert!(favorite_item.has_actor);
-    assert_eq!(favorite_item.actor.to_string(), "Ada");
-    assert_eq!(favorite_item.detail.to_string(), "invited you");
+    assert_eq!(favorite_item.actor, "Ada");
+    assert_eq!(favorite_item.detail, "invited you");
     assert!(favorite_item.show_accent);
     assert!(!media_item.has_actor);
-    assert_eq!(media_item.detail.to_string(), "Muted media row");
-    assert_eq!(
-        media_item.detail_color,
-        to_slint_color(wrist_muted_text(true))
-    );
+    assert_eq!(media_item.detail, "Muted media row");
+    assert_eq!(media_item.detail_color, wrist_muted_text(true));
 }
 
 #[test]
@@ -604,24 +598,18 @@ fn wrist_feed_item_uses_feed_type_accents_and_keeps_severity_precedence() {
 
     let online = wrist_feed_item(&row, true);
     assert!(online.show_accent);
-    assert_eq!(
-        online.accent_color,
-        to_slint_color(crate::Color::rgba(46, 211, 25, 255))
-    );
+    assert_eq!(online.accent_color, crate::Color::rgba(46, 211, 25, 255));
 
     row.accent = FeedAccent::Location;
     let location = wrist_feed_item(&row, true);
     assert_eq!(
         location.accent_color,
-        to_slint_color(crate::Color::rgba(14, 165, 233, 255))
+        crate::Color::rgba(14, 165, 233, 255)
     );
 
     row.severity = FeedSeverity::Warning;
     let warning = wrist_feed_item(&row, true);
-    assert_eq!(
-        warning.accent_color,
-        to_slint_color(crate::Color::rgba(239, 68, 68, 255))
-    );
+    assert_eq!(warning.accent_color, crate::Color::rgba(239, 68, 68, 255));
 }
 
 #[test]
@@ -638,7 +626,7 @@ fn wrist_feed_item_colors_the_status_dot_by_the_new_status() {
         row.status_dot = Some(status);
         let item = wrist_feed_item(&row, true);
         assert!(item.show_status_dot);
-        assert_eq!(item.status_color, to_slint_color(color));
+        assert_eq!(item.status_color, color);
     }
 }
 
@@ -648,7 +636,7 @@ fn a_long_wrist_feed_name_leaves_room_for_the_event() {
         let mut model = sample_wrist_model();
         model.feed_rows[0].actor_text = "W".repeat(80);
         model.feed_rows[0].detail = detail.to_string();
-        SlintWristRenderer::new().render(&model).unwrap()
+        WristRenderer::new().render(&model).unwrap()
     };
     let without_event = render_with_detail("");
     let with_event = render_with_detail("Online");

@@ -4,16 +4,13 @@ version = "0.1.0"
 edition = "2021"
 license.workspace = true
 description = "VR overlay UI"
-build = "build.rs"
-
-[features]
-default = []
-slint-ui = ["dep:slint", "dep:slint-build"]
 
 [dependencies]
+parley = { version = "0.12", features = ["system"] }
 serde = { workspace = true, features = ["derive"] }
-slint = { workspace = true, optional = true }
 specta.workspace = true
+swash = "0.2"
+tiny-skia = "0.12"
 
-[build-dependencies]
-slint-build = { workspace = true, optional = true }
+[target.'cfg(target_os = "linux")'.dependencies]
+fontique = { version = "0.12", default-features = false, features = ["fontconfig-dlopen"] }

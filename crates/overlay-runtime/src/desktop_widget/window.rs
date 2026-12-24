@@ -10,7 +10,7 @@ use vrcx_0_host_desktop::desktop_widget_window::{
     LayeredWindowWaker, WidgetRect,
 };
 use vrcx_0_i18n::{text, DesktopWidgetKey};
-use vrcx_0_vr_overlay::{DesktopWidgetAction, DesktopWidgetSurfaceModel, SlintDesktopWidgetHost};
+use vrcx_0_vr_overlay::{DesktopWidgetAction, DesktopWidgetHost, DesktopWidgetSurfaceModel};
 
 use super::feed::DesktopWidgetRowPart;
 use super::runtime::{
@@ -124,7 +124,7 @@ impl DesktopWidgetWindow for NativeDesktopWidgetWindow {
 struct WidgetLoop {
     runtime: Weak<DesktopWidgetRuntime>,
     view: DesktopWidgetView,
-    host: SlintDesktopWidgetHost,
+    host: DesktopWidgetHost,
     frame: Vec<u8>,
     width: u32,
     height: u32,
@@ -199,7 +199,7 @@ fn run_window(parts: WindowThreadParts) {
     let bounds = window.bounds();
     let width = bounds.width.max(1) as u32;
     let height = bounds.height.max(1) as u32;
-    let host = match SlintDesktopWidgetHost::new(width, height, scale) {
+    let host = match DesktopWidgetHost::new(width, height, scale) {
         Ok(host) => host,
         Err(error) => {
             tracing::warn!(error = %error, "failed to create the desktop widget view");
