@@ -121,15 +121,16 @@ impl DesktopWidgetHost {
             model.rows.clone()
         };
 
-        let now = Instant::now();
         self.entered_at
             .retain(|id, _| ordered.iter().any(|row| row.id == *id));
-        for row in &ordered {
-            self.entered_at.entry(row.id).or_insert(now);
-        }
         self.rows = ordered;
         self.dirty = true;
         self.recompute_layout();
+        // After the layout, whose time would otherwise come off the animation.
+        let now = Instant::now();
+        for row in &self.rows {
+            self.entered_at.entry(row.id).or_insert(now);
+        }
     }
 
     pub fn render_bgra(&mut self, out: &mut [u8]) -> bool {
@@ -138,7 +139,8 @@ impl DesktopWidgetHost {
         if !self.dirty && !animating {
             return false;
         }
-        self.dirty = false;
+        // A frame drawn mid-animation is followed by one with every row in its place.
+        self.dirty = animating;
 
         let Some(mut pixmap) = Pixmap::new(self.width, self.height) else {
             return false;
@@ -325,7 +327,7 @@ impl DesktopWidgetHost {
     }
 
     pub fn is_animating(&self) -> bool {
-        self.is_animating_at(Instant::now())
+        self.dirty || self.is_animating_at(Instant::now())
     }
 
     fn is_animating_at(&self, now: Instant) -> bool {
