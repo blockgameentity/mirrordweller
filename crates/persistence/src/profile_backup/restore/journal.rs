@@ -375,7 +375,8 @@ fn handle_invalid_journal(
     staged_db: &Path,
     source_file_name: String,
 ) -> Result<Option<PendingProfileRestore>, Error> {
-    if db_path.exists() && staged_db.exists() {
+    if (db_path.exists() || crate::database::fjall_path_for(db_path).exists()) && staged_db.exists()
+    {
         clear_invalid_restore_request(app_data, source_file_name)?;
         return Ok(None);
     }

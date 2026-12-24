@@ -12,11 +12,28 @@ use super::super::{
     ProfileRestoreResult, DATABASE_FILE_NAME, RESTORE_RESULT_FILE_NAME, RESTORE_ROLLBACK_DIRECTORY,
 };
 
+fn fjall_dir_name(db_path: &Path) -> std::ffi::OsString {
+    crate::database::fjall_path_for(db_path)
+        .file_name()
+        .map(std::ffi::OsStr::to_os_string)
+        .unwrap_or_else(|| std::ffi::OsString::from("VRCX-0.fjall"))
+}
+
+fn is_zstd_file(path: &Path) -> bool {
+    let Ok(mut file) = File::open(path) else {
+        return false;
+    };
+    let mut magic = [0u8; 4];
+    file.read_exact(&mut magic).is_ok() && magic == [0x28, 0xB5, 0x2F, 0xFD]
+}
+
 pub(super) fn move_database_family_to_rollback(
     db_path: &Path,
     rollback_dir: &Path,
 ) -> Result<(), Error> {
     move_to_rollback_if_present(db_path, &rollback_dir.join(DATABASE_FILE_NAME))?;
+    let fjall_path = crate::database::fjall_path_for(db_path);
+    move_to_rollback_if_present(&fjall_path, &rollback_dir.join(fjall_dir_name(db_path)))?;
     for suffix in ["wal", "shm"] {
         let source = database_sidecar_path(db_path, suffix);
         let destination = rollback_dir.join(format!("{DATABASE_FILE_NAME}-{suffix}"));
@@ -57,8 +74,18 @@ fn move_to_rollback_if_present(source: &Path, destination: &Path) -> Result<(), 
 }
 
 pub(super) fn install_staged_database(staged_db: &Path, db_path: &Path) -> Result<(), Error> {
-    match (staged_db.exists(), db_path.exists()) {
-        (true, false) => fs::rename(staged_db, db_path).map_err(Error::Io),
+    let fjall_path = crate::database::fjall_path_for(db_path);
+    let installed_exists = db_path.exists() || fjall_path.exists();
+    match (staged_db.exists(), installed_exists) {
+        (true, false) => {
+            if is_zstd_file(staged_db) {
+                vrcx_0_store_fjall::FjallStore::restore_archive(staged_db, &fjall_path)?;
+                fs::remove_file(staged_db)?;
+            } else {
+                fs::rename(staged_db, db_path)?;
+            }
+            Ok(())
+        }
         (false, true) => Ok(()),
         (true, true) => Err(Error::InvalidData(
             "Both staged and installed profile databases exist.".into(),
@@ -78,6 +105,7 @@ pub(super) fn install_staged_database(staged_db: &Path, db_path: &Path) -> Resul
 
 pub(super) fn remove_database_family(db_path: &Path) -> Result<(), Error> {
     remove_file_if_exists(db_path)?;
+    remove_directory_if_exists(&crate::database::fjall_path_for(db_path))?;
     for suffix in ["wal", "shm"] {
         remove_file_if_exists(&database_sidecar_path(db_path, suffix))?;
     }
@@ -91,7 +119,18 @@ pub(super) fn restore_database_family_from_rollback(
     db_path: &Path,
     rollback_dir: &Path,
 ) -> Result<(), Error> {
-    restore_from_rollback(&rollback_dir.join(DATABASE_FILE_NAME), db_path, true)?;
+    let fjall_path = crate::database::fjall_path_for(db_path);
+    restore_from_rollback(&rollback_dir.join(DATABASE_FILE_NAME), db_path, false)?;
+    restore_from_rollback(
+        &rollback_dir.join(fjall_dir_name(db_path)),
+        &fjall_path,
+        false,
+    )?;
+    if !db_path.exists() && !fjall_path.exists() {
+        return Err(Error::InvalidData(
+            "Neither rollback nor restored profile database exists.".into(),
+        ));
+    }
     for suffix in ["wal", "shm"] {
         restore_from_rollback(
             &rollback_dir.join(format!("{DATABASE_FILE_NAME}-{suffix}")),

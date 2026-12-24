@@ -13,7 +13,8 @@ use vrcx_0_runtime_host_desktop::DesktopRuntimeHostState;
 use super::sandbox::{close, get, isolated, open, put};
 
 const KEY: &str = "config:vrcx_sandboxprobe";
-const DATABASE: &str = "VRCX-0.sqlite3";
+const STAGED_DATABASE: &str = "VRCX-0.sqlite3";
+const DATABASE_DIR: &str = "VRCX-0.fjall";
 
 fn data_folder(host: &DesktopRuntimeHostState) -> PathBuf {
     host.app_data_path().to_path_buf()
@@ -99,7 +100,7 @@ fn a_restore_damaged_before_the_restart_keeps_the_profile() {
             let host = open(root, rt).expect("host");
             let file = backed_up(&host, root, rt);
             request_restore(&host, &file);
-            let staged = data_folder(&host).join(".restore-pending").join(DATABASE);
+            let staged = data_folder(&host).join(".restore-pending").join(STAGED_DATABASE);
             assert!(staged.is_file());
             fs::write(&staged, b"not a database").expect("damage");
             close(host, rt);
@@ -144,7 +145,7 @@ fn the_data_folder_moves_and_the_default_comes_back() {
             assert_eq!(data_folder(&host), target);
             assert_eq!(get(&host, KEY).as_deref(), Some("at home"));
             // The old copy stays until the cleanup is confirmed.
-            assert!(default.join(DATABASE).is_file());
+            assert!(default.join(DATABASE_DIR).is_dir());
             put(&host, KEY, "written while away");
             // Keeping the old copy does not free its folder: it has to be
             // cleaned before the profile can go back there.
@@ -158,8 +159,8 @@ fn the_data_folder_moves_and_the_default_comes_back() {
                 .expect("answer");
             assert!(!refused.accepted, "{refused:?}");
             host.data_dir().cleanup_migrated_data().expect("cleanup");
-            assert!(!default.join(DATABASE).exists());
-            assert!(target.join(DATABASE).is_file());
+            assert!(!default.join(DATABASE_DIR).exists());
+            assert!(target.join(DATABASE_DIR).is_dir());
 
             let host = move_to(host, &default, root, rt);
             assert_eq!(data_folder(&host), default);
@@ -184,7 +185,10 @@ fn a_move_whose_copy_is_damaged_falls_back_to_the_original() {
                     DataDirMigrationMode::Migrate,
                 )
                 .expect("migration");
-            fs::write(target.join(DATABASE), b"not a database").expect("damage");
+            let moved_db = target.join(DATABASE_DIR);
+            assert!(moved_db.is_dir());
+            fs::remove_dir_all(&moved_db).expect("clear moved store");
+            fs::write(&moved_db, b"not a database").expect("damage");
             close(host, rt);
 
             // The first start may only undo the switch and ask for another.

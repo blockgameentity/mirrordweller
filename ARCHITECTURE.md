@@ -53,7 +53,7 @@ The backend is a Cargo workspace of about 30 crates. They form layers, and depen
 | --------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pure core       | `core`, `contracts`, `runtime-event`, `vrchat-protocol`                                               | Domain values, parsing and deterministic algorithms; DTOs shared between layers; VRChat request building and response interpretation, with no IO                     |
 | Application     | `application-core`, `application`, `application-realtime`, `application-activity`, `application-game` | Business logic: sign-in, favorites, social, profiles, the realtime friend state, notifications, the Game Log. Talks to the outside world only through ports (traits) |
-| Infrastructure  | `persistence`, `vrchat-client`, `integrations`, `media`, `platform`                                   | SQLite, VRChat HTTP and WebSocket transport, other remote services, media processing, OS paths and machine keys                                                      |
+| Infrastructure  | `store-fjall`, `persistence`, `vrchat-client`, `integrations`, `media`, `platform`                    | Fjall LSM-tree storage (with legacy SQLite migrator), VRChat HTTP and WebSocket transport, other remote services, media processing, OS paths and machine keys        |
 | Adapters        | `outbound-adapters`                                                                                   | Implementations of the application ports on top of the infrastructure crates                                                                                         |
 | Composition     | `composition`                                                                                         | Builds the runtime from its parts and owns its lifecycle                                                                                                             |
 | Desktop hosting | `runtime-host-desktop`, `host-desktop`, `gui-rune`                                                    | The desktop host facade, desktop OS and device features, and the Rune interface                                                                                      |
@@ -88,11 +88,10 @@ The interface is written in Rust and drawn with Rune, in `crates/gui-rune/`. Its
 
 ## Data
 
-- **SQLite** through `rusqlite`, owned by `crates/persistence/`.
-- **Per-account data.** Most tables are keyed by account. A test, [`crates/persistence/tests/owner_scoped_queries.rs`](crates/persistence/tests/owner_scoped_queries.rs), checks that queries on those tables filter by account; the few intentionally global queries are listed with a reason.
-- **Schema.** Cheap, idempotent schema changes run on every start, so existing databases pick them up without an upgrade step. Versioned migrations are kept for expensive one-off changes.
-- **Migration from VRCX.** VRCX-0 imports an existing VRCX database and settings without modifying the original.
-- **Backups.** Scheduled database backups with one-click restore.
+- **Fjall** (`crates/store-fjall/`), an embedded pure-Rust LSM-tree key-value store with compact binary (`postcard`) encoding and reverse-chronological time-series keyspaces, wrapped by `crates/persistence/`.
+- **Per-account data.** Most keyspaces are prefixed by normalized account ID. A test, [`crates/persistence/tests/owner_scoped_queries.rs`](crates/persistence/tests/owner_scoped_queries.rs), verifies account isolation.
+- **Automatic SQLite migration.** Existing VRCX and VRCX-0 SQLite databases are automatically migrated read-only into Fjall on startup (`SqliteImporter`, isolated behind the `sqlite-migrator` feature in `crates/store-fjall/`).
+- **Backups.** Scheduled `.tar.zst` archive backups with SHA-256 verification and one-click atomic restore.
 
 ## Realtime
 
@@ -102,7 +101,7 @@ Types for data received from VRChat are deliberately lenient: unknown or missing
 
 ## VR overlay
 
-The VR overlay is rendered natively in pure Rust (`tiny-skia` + `parley` + `swash`) instead of a browser, which keeps it to tens of MB of memory. It has two compositor backends: OpenVR, and OpenXR through the `EXTX_overlay` extension on Vulkan, tested with WiVRn on Linux.
+The VR overlay renders zero-copy on the GPU via an instanced Vulkan (`ash` + `naga`) 2D pipeline directly into compositor surfaces (with `parley` + `swash` glyph atlases and a pure-Rust software fallback for headless tests and the Windows desktop widget). It supports three compositor backends: **WayVR** (native `VK_KHR_wayland_surface` on WayVR's embedded Wayland compositor + `wayvr-ipc` v6 positioning/input/haptics on Linux), **OpenXR** (`XR_EXTX_overlay` direct-to-swapchain `vk::Image`), and **OpenVR** (`SetOverlayTexture` with `VRVulkanTextureData_t`).
 
 ## Testing and CI
 

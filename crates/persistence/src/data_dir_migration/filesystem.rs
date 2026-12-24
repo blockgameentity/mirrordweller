@@ -15,18 +15,22 @@ use super::types::{
 };
 
 const PROFILE_DATABASE_FILE: &str = "VRCX-0.sqlite3";
+const PROFILE_FJALL_DIR: &str = "VRCX-0.fjall";
+const PROFILE_MIGRATION_SNAPSHOT: &str = "VRCX-0.fjall.migration-snapshot";
 const PROFILE_CONFIG_FILE: &str = "VRCX-0.json";
 const METADATA_CACHE_FILE: &str = "metadataCache.db";
 const SCREENSHOT_THUMBS_DIRECTORY: &str = "ScreenshotThumbs";
-const PURE_CACHE_ENTRIES: [&str; 5] = [
+const PURE_CACHE_ENTRIES: [&str; 6] = [
     "ImageCache",
     "ws-events.jsonl",
     "db-upgrade",
     ".backup-staging",
     "startup",
+    PROFILE_MIGRATION_SNAPSHOT,
 ];
-const CLEANUP_FILES: [&str; 7] = [
+const CLEANUP_FILES: [&str; 8] = [
     PROFILE_CONFIG_FILE,
+    PROFILE_MIGRATION_SNAPSHOT,
     "ws-events.jsonl",
     "error-log.txt",
     "runtime.lock",
@@ -34,7 +38,8 @@ const CLEANUP_FILES: [&str; 7] = [
     "VRCX-0.sqlite3-wal",
     "VRCX-0.sqlite3-shm",
 ];
-const CLEANUP_DIRECTORIES: [&str; 8] = [
+const CLEANUP_DIRECTORIES: [&str; 9] = [
+    PROFILE_FJALL_DIR,
     "ImageCache",
     SCREENSHOT_THUMBS_DIRECTORY,
     "diagnostics",
@@ -174,20 +179,19 @@ pub fn install_staged_data_dir_database(
         None
     };
     let target_db = target_dir.join(PROFILE_DATABASE_FILE);
-    if target_db.exists() {
+    let target_fjall = crate::database::fjall_path_for(&target_db);
+    if target_db.exists() || target_fjall.exists() {
         return Err(Error::InvalidData(format!(
             "Migration target database already exists: {}",
             target_db.display()
         )));
     }
     if is_zstd_file(&staged_db) {
-        let target_fjall = crate::database::fjall_path_for(&target_db);
-        if target_fjall.exists() {
-            fs::remove_dir_all(&target_fjall)?;
-        }
         vrcx_0_store_fjall::FjallStore::restore_archive(&staged_db, &target_fjall)?;
+        fs::remove_file(&staged_db)?;
+    } else {
+        fs::rename(&staged_db, &target_db)?;
     }
-    fs::rename(&staged_db, &target_db)?;
     let staged_wal = staging.join(format!("{PROFILE_DATABASE_FILE}-wal"));
     if staged_wal.exists() {
         fs::rename(
@@ -374,6 +378,7 @@ fn move_existing_profile_to_replaced_directory(target_dir: &Path) -> Result<Opti
     let mut entries = Vec::new();
     for name in [
         PROFILE_DATABASE_FILE,
+        PROFILE_FJALL_DIR,
         "VRCX-0.sqlite3-wal",
         "VRCX-0.sqlite3-shm",
         PROFILE_CONFIG_FILE,

@@ -146,7 +146,7 @@ fn migration_happy_path_freezes_copies_and_commits_pointer() {
     assert_eq!(outcome.status.state, DataDirMigrationState::Completed);
     assert_eq!(*committed.lock().unwrap(), Some(target.clone()));
     assert!(!db.is_main_mode());
-    assert!(target.join("VRCX-0.sqlite3").is_file());
+    assert!(target.join("VRCX-0.fjall").is_dir());
     assert_eq!(
         read_pending_data_dir_migration(&control)
             .unwrap()
