@@ -63,6 +63,7 @@ image = { version = "0.25", default-features = false, features = [
 ] }
 machine-uid = "0.6"
 percent-encoding = "2"
+postcard = { version = "1", features = ["alloc"] }
 proptest = "1"
 reqwest = "0.13"
 regex = "1"

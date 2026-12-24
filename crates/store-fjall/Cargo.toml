@@ -3,15 +3,25 @@ name = "vrcx-0-store-fjall"
 version = "0.1.0"
 edition = "2021"
 license.workspace = true
-description = "Fjall-backed persistence foundation"
+description = "Fjall-backed persistence engine with binary codecs, typed repositories, and SQLite migrator"
+
+[features]
+default = ["sqlite-migrator"]
+sqlite-migrator = ["dep:rusqlite"]
 
 [dependencies]
+chrono = { workspace = true }
 fjall = { version = "3" }
-rusqlite = { workspace = true, features = ["bundled"] }
+postcard = { workspace = true }
+rusqlite = { workspace = true, features = ["bundled"], optional = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
+tar = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
+walkdir = { workspace = true }
+zstd = { workspace = true }
 
 [dev-dependencies]
 tempfile = "3"

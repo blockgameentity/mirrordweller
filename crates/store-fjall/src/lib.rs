@@ -1,32 +1,47 @@
-//! Fjall-backed persistence foundation for VRCX-0.
+//! Fjall-backed persistence engine for VRCX-0.
 //!
-//! This crate owns the KV database that replaces SQLite: a single [`fjall`]
-//! database split into fixed keyspaces ("partitions"), a typed JSON accessor
-//! layer on top of it, and an importer that copies an existing VRCX-0 (or
-//! VRCX) SQLite database into it without modifying the source file.
+//! Provides compact binary (`postcard`) serialization, lexicographic
+//! reverse-chronological time-series keys, atomic multi-partition write
+//! batches, typed repositories for every non-MCP VRCX-0 domain, verified
+//! `.tar.zst` archive backup/restore, and an optional read-only SQLite -> Fjall
+//! migrator (`sqlite-migrator` feature).
 
 #![forbid(unsafe_code)]
 
+pub mod codec;
+pub mod keys;
+#[cfg(feature = "sqlite-migrator")]
 pub mod legacy;
 pub mod partition;
+pub mod repos;
 pub mod store;
 
-pub use legacy::{ImportReport, SqliteImporter};
+#[cfg(feature = "sqlite-migrator")]
+pub use legacy::{ImportReport, MigrationStatus, SqliteImporter, TableImportStats};
 pub use partition::Partition;
-pub use store::{FjallStore, StoreError};
+pub use store::{ArchiveEntry, ArchiveManifest, FjallStore, Result, StoreConfig, StoreError, WriteBatch};
 
 /// Partition names in a stable order, useful for diagnostics and tests.
-pub const PARTITIONS: [Partition; 12] = [
+pub const PARTITIONS: [Partition; 21] = [
     Partition::Config,
+    Partition::Cookies,
+    Partition::Secrets,
     Partition::Friends,
     Partition::Worlds,
     Partition::Avatars,
+    Partition::BrowseHistory,
+    Partition::MutualGraph,
+    Partition::Memos,
+    Partition::Favorites,
+    Partition::LocalModeration,
+    Partition::ProfileBio,
+    Partition::PlayerList,
+    Partition::ScreenshotCache,
+    Partition::ScreenshotFavorites,
     Partition::Feed,
     Partition::Notifications,
     Partition::GameLog,
     Partition::Activity,
-    Partition::Favorites,
-    Partition::Memos,
-    Partition::Moderation,
+    Partition::Rollups,
     Partition::Meta,
 ];
