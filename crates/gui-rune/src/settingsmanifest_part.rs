@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn the_manifest_has_every_card_and_setting() {
         assert_eq!(CARDS.len(), 42);
-        assert_eq!(entries().count(), 162);
+        assert_eq!(entries().count(), 163);
         // Ids are unique, and every label is a dotted translation key.
         let mut seen = std::collections::BTreeSet::new();
         for entry in entries() {

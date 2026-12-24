@@ -125,6 +125,7 @@ pub fn control(id: &str) -> Control {
         "vr.hmd.timeout" => number("hmdNotificationTimeout", 1, 30, 1000, "s"),
         "vr.hmd.opacity" => Control::Percent { key: "hmdNotificationOpacity" },
         "vr.wrist.enabled" => on("wristOverlayEnabled"),
+        "vr.wrist.backend" => choice("wristOverlayBackend", o::WRIST_BACKEND),
         "vr.wrist.start-mode" => choice("wristOverlayStartMode", o::WRIST_START),
         "vr.wrist.button" => choice("wristOverlayButton", o::WRIST_BUTTON),
         "vr.wrist.hand" => choice("wristOverlayHand", o::WRIST_HAND),

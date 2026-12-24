@@ -81,3 +81,35 @@ fn rows_that_depend_on_a_switch_hide_with_it() {
     s.features.settings.prefs.put("saveInstancePrints", "true".to_owned());
     assert!(page::shown(&s, entry));
 }
+
+#[test]
+fn wrist_overlay_backend_setting_is_wired() {
+    let entry = settingsmanifest::entry("vr.wrist.backend").expect("vr.wrist.backend entry");
+    assert_eq!(entry.tab, "vr");
+    assert_eq!(entry.card_id, "vr.wrist");
+    assert_eq!(entry.depends_on, Some("vr.wrist.enabled"));
+    assert_eq!(entry.pref_key, Some("wristOverlayBackend"));
+    assert!(!entry.requires_restart);
+    assert_eq!(super::prefs::default_of("wristOverlayBackend"), "auto");
+
+    let Control::Choice { key, options } = control(entry.id) else {
+        panic!("expected choice control for vr.wrist.backend");
+    };
+    assert_eq!(key, "wristOverlayBackend");
+    let values: Vec<&str> = options.iter().map(|(value, _)| *value).collect();
+    if cfg!(target_os = "linux") {
+        assert_eq!(values, vec!["auto", "wayvr", "openxr", "openvr"]);
+    } else {
+        assert_eq!(values, vec!["auto", "openxr", "openvr"]);
+    }
+    for (_, label_key) in options {
+        assert!(crate::i18n::translate(label_key).is_some(), "missing i18n key {label_key}");
+    }
+    assert!(crate::i18n::translate(entry.label_key).is_some(), "missing i18n key {}", entry.label_key);
+
+    let mut s = loaded("vr");
+    assert!(!page::shown(&s, entry));
+    s.features.settings.prefs.put("wristOverlayEnabled", "true".to_owned());
+    assert!(page::shown(&s, entry));
+}
+

@@ -77,6 +77,19 @@ pub const HMD_STYLE: Options = &[
     ("standard", "view.settings.vr.hmd_notifications.style_standard"),
     ("compact", "view.settings.vr.hmd_notifications.style_compact"),
 ];
+#[cfg(target_os = "linux")]
+pub const WRIST_BACKEND: Options = &[
+    ("auto", "view.settings.vr.wrist_overlay.backend_auto"),
+    ("wayvr", "view.settings.vr.wrist_overlay.backend_wayvr"),
+    ("openxr", "view.settings.vr.wrist_overlay.backend_openxr"),
+    ("openvr", "view.settings.vr.wrist_overlay.backend_openvr"),
+];
+#[cfg(not(target_os = "linux"))]
+pub const WRIST_BACKEND: Options = &[
+    ("auto", "view.settings.vr.wrist_overlay.backend_auto"),
+    ("openxr", "view.settings.vr.wrist_overlay.backend_openxr"),
+    ("openvr", "view.settings.vr.wrist_overlay.backend_openvr"),
+];
 pub const WRIST_START: Options = &[
     ("steamvr", "view.settings.vr.wrist_overlay.start_when_steamvr"),
     ("vrchatVrMode", "view.settings.vr.wrist_overlay.start_when_vrchat_vr_mode"),

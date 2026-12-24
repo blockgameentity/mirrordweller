@@ -1,7 +1,7 @@
 use super::*;
 
 /// Manifest entries, part 3a.
-pub(crate) static PART: [Entry; 22] = [
+pub(crate) static PART: [Entry; 23] = [
 Entry {
         id: "notifications.test.send",
         tab: "notifications",
@@ -263,6 +263,20 @@ Entry {
         depends_on: None,
         requires_restart: false,
         pref_key: Some("wristOverlayEnabled"),
+        platforms: &[],
+        requires: None,
+        platform_label_keys: &[],
+    },
+    
+Entry {
+        id: "vr.wrist.backend",
+        tab: "vr",
+        card_id: "vr.wrist",
+        label_key: "view.settings.vr.wrist_overlay.backend",
+        description_key: None,
+        depends_on: Some("vr.wrist.enabled"),
+        requires_restart: false,
+        pref_key: Some("wristOverlayBackend"),
         platforms: &[],
         requires: None,
         platform_label_keys: &[],

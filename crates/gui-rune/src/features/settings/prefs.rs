@@ -73,6 +73,7 @@ pub fn default_of(name: &str) -> &'static str {
         "hmdNotificationPosition" => "bottom",
         "hmdNotificationStyle" => "standard",
         "webhookFormat" => "generic",
+        "wristOverlayBackend" => "auto",
         "wristOverlayButton" => "grip",
         "wristOverlayHand" => "left",
         "wristOverlaySize" => "normal",
