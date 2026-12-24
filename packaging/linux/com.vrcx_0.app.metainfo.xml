@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <!-- AppStream allows no hyphen here; the desktop id below keeps its own. -->
+  <id>com.vrcx_0.app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Mirrordweller</name>
+  <summary>Companion app for VRChat</summary>
+  <description>
+    <p>Mirrordweller shows which of your VRChat friends are online and where, and keeps a history
+    of joins, invites, status changes and the worlds you visited. It also manages favourites,
+    avatars, groups and notifications.</p>
+    <p>It is not made or endorsed by VRChat.</p>
+  </description>
+  <launchable type="desktop-id">com.vrcx-0.app.desktop</launchable>
+  <url type="homepage">https://github.com/blockgameentity/mirrordweller</url>
+  <developer id="io.github.blockgameentity">
+    <name>blockgameentity</name>
+  </developer>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-info">moderate</content_attribute>
+  </content_rating>
+</component>

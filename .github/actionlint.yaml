@@ -1,0 +1,5 @@
+# Labels of the self-hosted runner pool the nightly workflow uses.
+self-hosted-runner:
+  labels:
+    - ci-mirrordweller-x64
+    - ci-mirrordweller-macos-x64

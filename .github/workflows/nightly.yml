@@ -1,0 +1,199 @@
+# Every push to `nightly` builds the app for every system and publishes it as a pre-release.
+# The builds run on disposable self-hosted machines (packaging/README.md).
+name: Nightly
+
+on:
+    push:
+        branches:
+            - nightly
+    workflow_dispatch:
+
+# A newer push takes over from a build still under way.
+concurrency:
+    group: nightly
+    cancel-in-progress: true
+
+# Only the release job may write.
+permissions:
+    contents: read
+
+env:
+    CARGO_TERM_COLOR: always
+    # Each machine starts empty, so there is nothing to build on.
+    CARGO_INCREMENTAL: '0'
+
+jobs:
+    linux:
+        name: Linux (${{ matrix.arch }})
+        runs-on: [self-hosted, Linux, X64, ci-mirrordweller-x64]
+        timeout-minutes: 110
+        # The AppImage runs with this system's glibc (2.39) or a newer one.
+        container: ubuntu:24.04
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - arch: x86_64
+                      runtime_sha256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d
+                    - arch: aarch64
+                      runtime_sha256: 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
+        env:
+            APPIMAGETOOL_VERSION: 1.9.1
+            APPIMAGETOOL_SHA256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+            RUNTIME_VERSION: '20251108'
+            # There is no FUSE in a container, so appimagetool unpacks itself.
+            APPIMAGE_EXTRACT_AND_RUN: '1'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - name: Install what the build needs
+              run: packaging/linux/setup-ubuntu.sh ${{ matrix.arch }}
+            - name: Fetch the AppImage tools
+              run: |
+                  tools=$RUNNER_TEMP/appimage
+                  mkdir -p "$tools"
+                  curl -sSfL -o "$tools/appimagetool" \
+                      "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL_VERSION/appimagetool-x86_64.AppImage"
+                  curl -sSfL -o "$tools/runtime" \
+                      "https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_VERSION/runtime-${{ matrix.arch }}"
+                  echo "$APPIMAGETOOL_SHA256  $tools/appimagetool" | sha256sum -c -
+                  echo "${{ matrix.runtime_sha256 }}  $tools/runtime" | sha256sum -c -
+                  # So that it uses this runtime rather than downloading one of its own.
+                  printf '#!/bin/sh\nexec "%s" --runtime-file "%s" "$@"\n' \
+                      "$tools/appimagetool" "$tools/runtime" > "$tools/pinned"
+                  chmod +x "$tools/appimagetool" "$tools/pinned"
+                  echo "APPIMAGETOOL=$tools/pinned" >> "$GITHUB_ENV"
+            - name: Build the AppImage
+              run: |
+                  desktop-file-validate packaging/linux/com.vrcx-0.app.desktop
+                  appstreamcli validate --no-net packaging/linux/com.vrcx_0.app.metainfo.xml
+                  . "$HOME/.cargo/env"
+                  packaging/linux/package.sh ${{ matrix.arch }}
+              shell: bash
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: linux-${{ matrix.arch }}
+                  path: dist/*.AppImage
+                  if-no-files-found: error
+
+    windows:
+        name: Windows (x86_64)
+        runs-on: [self-hosted, Linux, X64, ci-mirrordweller-x64]
+        timeout-minutes: 110
+        steps:
+            # The runner's own PATH leaves out the system's programs, nix among them.
+            - run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - name: Build the installer and the portable zip
+              run: nix develop .#windows -c packaging/windows/package.sh
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: windows-x86_64
+                  path: |
+                      dist/*-setup.exe
+                      dist/*-portable.zip
+                  if-no-files-found: error
+
+    android:
+        name: Android (${{ matrix.abi }})
+        runs-on: [self-hosted, Linux, X64, ci-mirrordweller-x64]
+        timeout-minutes: 110
+        strategy:
+            fail-fast: false
+            matrix:
+                abi: [arm64-v8a, x86_64]
+        steps:
+            - run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            # Without the signing secrets each build gets a key of its own, and Android then
+            # refuses to install one nightly over another.
+            - name: Build the APK
+              env:
+                  KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+                  ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+                  ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+                  ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+              run: |
+                  if [ -n "$KEYSTORE_BASE64" ]; then
+                      export ANDROID_KEYSTORE=$RUNNER_TEMP/release.keystore
+                      trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
+                      printf %s "$KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE"
+                  else
+                      echo "::warning::No Android signing secrets: this APK is signed with a key of its own."
+                      export ANDROID_DEBUG_KEYSTORE=$RUNNER_TEMP/debug.keystore
+                  fi
+                  nix develop .#android -c packaging/android/package.sh ${{ matrix.abi }}
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: android-${{ matrix.abi }}
+                  path: dist/*.apk
+                  if-no-files-found: error
+
+    macos:
+        name: macOS (Intel and Apple silicon)
+        runs-on: [self-hosted, macOS, X64, ci-mirrordweller-macos-x64]
+        timeout-minutes: 110
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - name: Install Rust
+              run: |
+                  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
+                      --target x86_64-apple-darwin --target aarch64-apple-darwin
+                  echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            - name: Build the app
+              run: packaging/macos/package.sh
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: macos-universal
+                  path: dist/*-macos-universal.zip
+                  if-no-files-found: error
+
+    ios:
+        name: iOS (arm64)
+        runs-on: [self-hosted, macOS, X64, ci-mirrordweller-macos-x64]
+        timeout-minutes: 110
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - name: Install Rust
+              run: |
+                  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal \
+                      --target aarch64-apple-ios
+                  echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+            - name: Build the app
+              run: packaging/ios/package.sh
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: ios-arm64
+                  path: |
+                      dist/*-ios-unsigned.ipa
+                      dist/ios-info.json
+                  if-no-files-found: error
+
+    release:
+        name: Release
+        needs: [linux, windows, android, macos, ios]
+        # What was built is published: one broken system does not hold back the others.
+        if: ${{ !cancelled() && contains(needs.*.result, 'success') }}
+        runs-on: [self-hosted, Linux, X64, ci-mirrordweller-x64]
+        timeout-minutes: 30
+        permissions:
+            contents: write
+        steps:
+            - run: echo /run/current-system/sw/bin >> "$GITHUB_PATH"
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  path: dist
+                  merge-multiple: true
+            - name: Publish the pre-release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GH_REPO: ${{ github.repository }}
+                  FAILED: >-
+                      ${{ needs.linux.result != 'success' && 'Linux' || '' }}
+                      ${{ needs.windows.result != 'success' && 'Windows' || '' }}
+                      ${{ needs.android.result != 'success' && 'Android' || '' }}
+                      ${{ needs.macos.result != 'success' && 'macOS' || '' }}
+                      ${{ needs.ios.result != 'success' && 'iOS' || '' }}
+              run: nix shell nixpkgs#gh nixpkgs#jq -c packaging/publish-nightly.sh dist
