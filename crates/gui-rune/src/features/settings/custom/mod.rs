@@ -1,7 +1,6 @@
 //! The settings that are more than a switch, a choice or a number.
 
 pub mod advanced;
-pub mod ai;
 pub mod api;
 pub mod app;
 pub mod deeplink;
@@ -11,7 +10,6 @@ pub mod filters;
 pub mod fonts;
 pub mod integrations;
 pub mod interface;
-pub mod mcp;
 pub mod media;
 pub mod notify;
 mod prompts;
@@ -45,7 +43,6 @@ pub enum Open {
     GameLogImport,
     Purge,
     ApiTypes,
-    Connect,
     CropPrints,
     VrcxRunning,
     Filters(filters::Surface),
@@ -62,9 +59,7 @@ pub struct Data {
     pub filters: filters::Data,
     pub webhook: webhook::Data,
     pub integrations: integrations::Data,
-    pub ai: ai::Data,
     pub api: api::Data,
-    pub mcp: mcp::Data,
     pub advanced: advanced::Data,
 }
 
@@ -74,7 +69,7 @@ pub fn sync(s: &mut State) {
 }
 
 /// Loads what only one category needs.
-pub fn load_tab(s: &mut State, tab: &str, tx: &mut Tx) {
+pub fn load_tab(s: &mut State, tab: &str, _tx: &mut Tx) {
     match tab {
         "social" => social::load(s),
         "notifications" => {
@@ -83,7 +78,6 @@ pub fn load_tab(s: &mut State, tab: &str, tx: &mut Tx) {
             webhook::load(s);
         }
         "vr" => filters::load(s),
-        "ai" => ai::load(s, tx),
         "interface" => {
             interface::load(s);
             fonts::ensure_loaded(s, false);
@@ -135,7 +129,6 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
         "notifications" => notify::row(s, k, layer, entry),
         "vr" => notify::vr_row(s, k, entry),
         "media" => media::row(s, k, entry),
-        "ai" => ai::row(s, k, layer, entry),
         "integrations" if entry.id.starts_with("integrations.api") => api::row(s, k, entry),
         "integrations" => integrations::row(s, k, entry),
         "advanced" => advanced::row(s, k, layer, entry),
@@ -152,7 +145,6 @@ pub fn card_extra(s: &State, k: &Kit, layer: &mut Vec<El>, card: &str) -> Vec<El
         "advanced.storage" => advanced::storage_extra(s, k),
         "advanced.troubleshooting" => advanced::troubleshooting_extra(s, k),
         "advanced.import-recovery" => advanced::recovery_extra(k),
-        "ai.endpoints" => ai::endpoints_extra(k),
         _ => Vec::new(),
     }
 }
@@ -205,7 +197,6 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Open::GameLogImport => import::overlay(s, k, layer),
         Open::Purge => maintenance::purge(s, k, layer),
         Open::ApiTypes => api::types(k, layer),
-        Open::Connect => mcp::connect(s, k, layer),
         Open::CropPrints => prompts::crop(k, layer),
         Open::VrcxRunning => prompts::vrcx_running(k, layer),
         Open::Filters(surface) => filters::overlay(s, k, layer, *surface),

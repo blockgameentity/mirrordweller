@@ -100,24 +100,3 @@ fn runtime_event_contract_stays_narrow_for_integration_api() {
         );
     }
 }
-
-#[test]
-fn mcp_and_llm_depend_only_on_application_capabilities() {
-    for package in ["vrcx-0-mcp", "vrcx-0-llm"] {
-        let dependencies = normal_dependency_names(package);
-        for forbidden in [
-            "vrcx-0-persistence",
-            "vrcx-0-vrchat-client",
-            "vrcx-0-integrations",
-            "vrcx-0-media",
-            "vrcx-0-host-desktop",
-            "rusqlite",
-            "tauri",
-        ] {
-            assert!(
-                !dependencies.contains(forbidden),
-                "inbound use-case consumer depends on outbound implementation {forbidden}: {package}"
-            );
-        }
-    }
-}

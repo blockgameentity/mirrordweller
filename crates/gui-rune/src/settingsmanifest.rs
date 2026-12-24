@@ -4,14 +4,13 @@
 //! preference key and platform gate.
 
 /// `SETTINGS_TABS`: the tab id and its label key, in sidebar order.
-pub static TABS: [(&str, &str); 9] = [
+pub static TABS: [(&str, &str); 8] = [
     ("system", "view.settings.category.system"),
     ("interface", "view.settings.category.interface"),
     ("social", "view.settings.category.social"),
     ("notifications", "view.settings.category.notifications"),
     ("vr", "view.settings.category.vr"),
     ("media", "view.settings.category.media"),
-    ("ai", "view.settings.category.ai"),
     ("integrations", "view.settings.category.integrations"),
     ("advanced", "view.settings.category.advanced"),
 ];
@@ -43,7 +42,7 @@ pub struct Entry {
 }
 
 /// `SETTINGS_MANIFEST_CARDS`.
-pub static CARDS: [Card; 44] = [
+pub static CARDS: [Card; 42] = [
     Card { id: "system.startup", tab: "system", title_key: "view.settings.general.application.startup_header" },
     Card { id: "system.window", tab: "system", title_key: "view.settings.general.application.window_header" },
     Card { id: "system.vrchat", tab: "system", title_key: "view.settings.advanced.advanced_ui.behavior.header" },
@@ -77,8 +76,6 @@ pub static CARDS: [Card; 44] = [
     Card { id: "media.prints", tab: "media", title_key: "view.settings.advanced.advanced.save_instance_prints_to_file.header" },
     Card { id: "media.stickers", tab: "media", title_key: "view.settings.advanced.advanced.save_instance_stickers_to_file.header" },
     Card { id: "media.emoji", tab: "media", title_key: "view.settings.advanced.advanced.save_instance_emoji_to_file.header" },
-    Card { id: "ai.endpoints", tab: "ai", title_key: "view.tools.llm_endpoints.title" },
-    Card { id: "ai.mcp", tab: "ai", title_key: "view.settings.integrations.mcp_server.header" },
     Card { id: "integrations.discord", tab: "integrations", title_key: "view.settings.discord_presence.discord_presence.header" },
     Card { id: "integrations.translation", tab: "integrations", title_key: "view.settings.advanced.advanced.translation_api.header" },
     Card { id: "integrations.youtube", tab: "integrations", title_key: "view.settings.advanced.advanced.youtube_api.header" },

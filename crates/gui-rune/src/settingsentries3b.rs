@@ -1,7 +1,7 @@
 use super::*;
 
 /// Manifest entries, part 3b.
-pub(crate) static PART: [Entry; 21] = [
+pub(crate) static PART: [Entry; 18] = [
 Entry {
         id: "vr.wrist.size",
         tab: "vr",
@@ -249,48 +249,6 @@ Entry {
         depends_on: None,
         requires_restart: false,
         pref_key: Some("saveInstanceEmoji"),
-        platforms: &[],
-        requires: None,
-        platform_label_keys: &[],
-    },
-    
-Entry {
-        id: "ai.endpoints.default-model",
-        tab: "ai",
-        card_id: "ai.endpoints",
-        label_key: "view.settings.ai.default_model",
-        description_key: Some("view.settings.ai.default_model_description"),
-        depends_on: None,
-        requires_restart: false,
-        pref_key: None,
-        platforms: &[],
-        requires: None,
-        platform_label_keys: &[],
-    },
-    
-Entry {
-        id: "ai.endpoints.follow-custom-proxy",
-        tab: "ai",
-        card_id: "ai.endpoints",
-        label_key: "view.tools.llm_endpoints.follow_custom_proxy",
-        description_key: Some("view.tools.llm_endpoints.follow_custom_proxy_description"),
-        depends_on: None,
-        requires_restart: false,
-        pref_key: None,
-        platforms: &[],
-        requires: None,
-        platform_label_keys: &[],
-    },
-    
-Entry {
-        id: "ai.mcp.enabled",
-        tab: "ai",
-        card_id: "ai.mcp",
-        label_key: "view.settings.integrations.mcp_server.enable",
-        description_key: Some("view.settings.integrations.mcp_server.enable_description"),
-        depends_on: None,
-        requires_restart: false,
-        pref_key: None,
         platforms: &[],
         requires: None,
         platform_label_keys: &[],

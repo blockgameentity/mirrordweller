@@ -17,7 +17,6 @@ fn desktop_runtime_host_reaches_infrastructure_only_through_listed_modules() {
         "instance_launch.rs",
         "integration_api.rs",
         "legacy_migration.rs",
-        "mcp_adapters.rs",
         "notification/dispatcher.rs",
         "notification/indicator.rs",
     ];

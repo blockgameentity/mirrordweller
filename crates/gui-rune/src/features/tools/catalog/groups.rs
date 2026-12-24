@@ -20,7 +20,6 @@ pub static GROUPS: [Group; 4] = [
             "presence-room-rules",
             "presence-invite-requests",
             "app-launcher",
-            "llm-endpoints",
         ],
     },
     Group {

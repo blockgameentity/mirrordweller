@@ -87,13 +87,3 @@ fn runtime_host_context_is_compile_time_private_to_composition() {
         .expect("read runtime host context");
     assert!(context.contains("pub(crate) struct RuntimeHostContext"));
 }
-
-#[test]
-fn mcp_does_not_construct_from_complete_host_state() {
-    let source = std::fs::read_to_string(workspace_file("crates/mcp/src/runtime.rs"))
-        .expect("read runtime source");
-    assert!(
-        !source.contains("RuntimeHostState"),
-        "the MCP runtime depends on the complete host service graph"
-    );
-}

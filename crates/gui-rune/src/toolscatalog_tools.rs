@@ -1,6 +1,6 @@
 use super::*;
 
-pub static TOOLS: [Tool; 29] = [
+pub static TOOLS: [Tool; 28] = [
     Tool {
         key: "screenshot-metadata",
         category: "image",
@@ -117,19 +117,6 @@ pub static TOOLS: [Tool; 29] = [
         required_capabilities: &[],
         required_capability_mode: None,
         action: Action::Dialog("profile-backup"),
-    },
-    Tool {
-        key: "llm-endpoints",
-        category: "other",
-        icon_key: "plug",
-        nav_icon: "lucide:Plug",
-        title_key: "view.tools.system_tools.llm_endpoints",
-        description_key: "view.tools.system_tools.llm_endpoints_description",
-        nav_eligible: true,
-        required_capability: None,
-        required_capabilities: &[],
-        required_capability_mode: None,
-        action: Action::Dialog("llm-endpoints"),
     },
     Tool {
         key: "crash-dumps",

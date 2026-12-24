@@ -1,6 +1,5 @@
 //! Made-up data for looking at the dialogs offline.
 
-use vrcx_0_llm::LlmEndpointDto;
 use vrcx_0_host_desktop::auto_launch::{
     AppLauncherEntry, AppLauncherEntryKind, AppLauncherPickedTarget,
 };
@@ -8,19 +7,6 @@ use vrcx_0_host_desktop::auto_launch::{
 use super::{export, launcher, launcher_model, notes};
 use crate::state::State;
 use crate::store::Load;
-
-fn endpoint(id: &str, name: &str, url: &str, models: &[&str]) -> LlmEndpointDto {
-    LlmEndpointDto {
-        id: id.into(),
-        name: name.into(),
-        base_url: url.into(),
-        api_key: String::new(),
-        has_key: !models.is_empty(),
-        models: models.iter().map(|model| (*model).to_owned()).collect(),
-        model_reasoning: Vec::new(),
-        last_detected_at: None,
-    }
-}
 
 fn app(id: &str, name: &str, target: &str, kind: AppLauncherEntryKind) -> AppLauncherEntry {
     launcher_model::fresh(
@@ -66,16 +52,6 @@ pub fn fill(s: &mut State) {
         snapshot: launcher::Snapshot { enabled: true, entries, active_session: None },
         ..launcher::Launcher::default()
     };
-    data.llm.load = Load::Ready;
-    data.llm.endpoints = vec![
-        endpoint(
-            "1",
-            "OpenAI",
-            "https://api.openai.com/v1",
-            &["gpt-5", "gpt-5-mini", "o4", "gpt-4.1"],
-        ),
-        endpoint("2", "Local llama", "http://127.0.0.1:8080/v1", &[]),
-    ];
     super::demo_more::fill(s, "", "");
 }
 

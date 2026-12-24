@@ -18,8 +18,6 @@ use std::ops::Deref;
 use std::sync::{Arc, Mutex};
 
 use rune::{AppHandle, Tx};
-use vrcx_0_llm::LlmEndpoints;
-use vrcx_0_mcp::McpServerController;
 use vrcx_0_runtime_host_desktop::DesktopRuntimeHostState;
 
 use crate::state::State;
@@ -30,8 +28,6 @@ pub use start::{StartError, Started, start, start_services};
 /// [`DesktopRuntimeHostState`] are reachable through [`Deref`].
 pub struct Host {
     runtime: DesktopRuntimeHostState,
-    mcp: McpServerController,
-    llm: LlmEndpoints,
     app: AppHandle<State>,
 }
 
@@ -44,18 +40,6 @@ impl Deref for Host {
 }
 
 impl Host {
-    /// The local MCP server.
-    #[must_use]
-    pub fn mcp(&self) -> &McpServerController {
-        &self.mcp
-    }
-
-    /// The language models set up for translating.
-    #[must_use]
-    pub fn llm(&self) -> &LlmEndpoints {
-        &self.llm
-    }
-
     /// The window and the state, from any thread.
     #[must_use]
     pub fn app(&self) -> &AppHandle<State> {

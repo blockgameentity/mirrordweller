@@ -14,11 +14,3 @@ impl TimeWindow {
         Self::default()
     }
 }
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum ActivityBucket {
-    #[default]
-    HourOfDay,
-    DayOfWeek,
-}

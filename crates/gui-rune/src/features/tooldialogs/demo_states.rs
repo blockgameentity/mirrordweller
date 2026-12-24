@@ -1,7 +1,7 @@
 //! The states of each dialog that made-up rows alone do not reach: loading,
 //! failed, empty, asking to confirm and with a dropdown open.
 
-use super::{launcher, llm, presence_model as rules};
+use super::{launcher, presence_model as rules};
 use crate::state::State;
 use crate::store::Load;
 
@@ -11,7 +11,6 @@ fn set_load(s: &mut State, tool: &str, load: Load) {
     let data = &mut s.features.tooldialogs;
     match tool {
         "app-launcher" => data.launcher.load = load,
-        "llm-endpoints" => data.llm.load = load,
         "presence-schedule" | "presence-room-rules" => data.presence.load = load,
         "presence-invite-requests" => data.reply.load = load,
         "export-notes" => data.notes.load = load,
@@ -30,7 +29,6 @@ fn empty(s: &mut State, tool: &str) {
             data.launcher.snapshot.entries.clear();
             data.launcher.draft = None;
         }
-        "llm-endpoints" => data.llm.endpoints.clear(),
         "presence-schedule" | "presence-room-rules" => {
             data.presence.rules.clear();
             data.presence.select("");
@@ -54,14 +52,6 @@ pub(super) fn apply(s: &mut State, tool: &str, mode: &str) {
         (_, "error") => set_load(s, tool, Load::Failed(FAILURE.to_owned())),
         (_, "empty") => empty(s, tool),
         ("app-launcher", "confirm") => launcher::confirm_remove(s),
-        ("llm-endpoints", "confirm") => llm::ask_delete(s, "1".to_owned(), "OpenAI".to_owned()),
-        ("llm-endpoints", "edit" | "menu") => {
-            let first = s.features.tooldialogs.llm.endpoints.first().map(llm::Draft::edit);
-            s.features.tooldialogs.llm.draft = first;
-            if mode == "menu" {
-                open_menu(s, "llm-preset");
-            }
-        }
         ("presence-schedule", "menu") => open_menu(s, "presence-status"),
         ("presence-schedule", "menu2") => open_menu(s, "presence-priority"),
         ("presence-room-rules", "menu") => open_menu(s, "presence-preset"),
