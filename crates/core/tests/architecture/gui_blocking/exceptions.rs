@@ -215,4 +215,9 @@ pub(super) const EXCEPTIONS: &[(&str, &str, &str)] = &[
         "open_folder",
         "Only runs inside `run`, which hands the closure to `Backend::blocking`.",
     ),
+    (
+        "launch/android.rs",
+        "release",
+        "Runs before a recreated activity has a window, which needs the profile this lets go of.",
+    ),
 ];

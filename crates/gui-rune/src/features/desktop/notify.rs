@@ -3,6 +3,7 @@
 //! an argument or in the environment, never as part of a script.
 
 use std::cell::RefCell;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -50,24 +51,39 @@ impl DesktopNotifier for Notifier {
         _action: Option<&DesktopNotificationAction>,
     ) -> Result<(), String> {
         let image = image.filter(|path| !path.trim().is_empty());
-        let mut command = command(title, body.unwrap_or_default(), image, play_sound);
-        let mut child = command
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map_err(|error| format!("notification: {error}"))?;
-        // Reaped elsewhere: the caller must not wait for the notification server.
-        std::thread::spawn(move || {
-            if !child.wait().is_ok_and(|status| status.success()) {
-                tracing::warn!("the notification helper failed");
-            }
-        });
-        Ok(())
+        raise(title, body.unwrap_or_default(), image, play_sound)
     }
 }
 
-#[cfg(all(unix, not(target_os = "macos")))]
+/// Phones show it with the app's own icon and the sound the user chose for the app.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn raise(title: &str, body: &str, _image: Option<&str>, _sound: bool) -> Result<(), String> {
+    if vrcx_0_platform::mobile::notify(title, body) {
+        Ok(())
+    } else {
+        Err("notifications are not allowed on this device".into())
+    }
+}
+
+/// Starts the notification helper without waiting for it.
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn raise(title: &str, body: &str, image: Option<&str>, sound: bool) -> Result<(), String> {
+    let mut child = command(title, body, image, sound)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|error| format!("notification: {error}"))?;
+    // Reaped elsewhere: the caller must not wait for the notification server.
+    std::thread::spawn(move || {
+        if !child.wait().is_ok_and(|status| status.success()) {
+            tracing::warn!("the notification helper failed");
+        }
+    });
+    Ok(())
+}
+
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
 fn command(title: &str, body: &str, image: Option<&str>, sound: bool) -> Command {
     let mut command = Command::new("notify-send");
     command.args(["--app-name", crate::TITLE]);

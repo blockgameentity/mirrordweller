@@ -312,7 +312,7 @@ fn start_steam_app(app_id: &str) -> Result<(), LaunchFailure> {
     let Some(url) = steam_launch_url(app_id) else {
         return Err(LaunchFailure::message("Steam app ID is empty"));
     };
-    open::that(&url)
+    crate::system_open::open(&url)
         .map_err(|error| LaunchFailure::message(format!("failed to launch {url}: {error}")))
 }
 

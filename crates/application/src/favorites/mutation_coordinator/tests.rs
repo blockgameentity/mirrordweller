@@ -126,7 +126,7 @@ fn tool_dry_run_does_not_persist_or_emit() {
     let output = harness
         .coordinator
         .mutate_local(
-            "MCP local favorite mutation",
+            "tool local favorite mutation",
             FavoriteLocalInput {
                 kind: FavoriteEntityKind::Friend,
                 entity_id: "usr_friend".into(),
@@ -153,7 +153,7 @@ fn tool_write_persists_and_emits_one_invalidation() {
     let output = harness
         .coordinator
         .mutate_local(
-            "MCP local favorite mutation",
+            "tool local favorite mutation",
             FavoriteLocalInput {
                 kind: FavoriteEntityKind::Friend,
                 entity_id: "usr_friend".into(),

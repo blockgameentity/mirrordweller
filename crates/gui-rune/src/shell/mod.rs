@@ -256,7 +256,28 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         // Nothing behind the lock may stay in the tree, not even for a reader.
         (crate::features::lock::FEATURE.overlays)(s, &k, &mut layer);
     }
-    rune_kit::root(base, layer)
+    clear_of_bars(rune_kit::root(base, layer), &k, s.zoom, cx)
+}
+
+/// Keeps everything clear of a phone's status and navigation bars, camera cutout and on-screen
+/// keyboard, which the window reaches under. Desktop windows have none of them.
+fn clear_of_bars(page: El, k: &Kit, zoom: f32, cx: &Cx<State>) -> El {
+    // Reported in unzoomed points.
+    let [top, right, bottom, left] = cx.safe_area().map(|inset| inset / zoom);
+    let bottom = bottom.max(cx.keyboard_inset() / zoom);
+    if [top, right, bottom, left] == [0.0; 4] {
+        return page;
+    }
+    col()
+        .key("clear-of-bars")
+        .w_full()
+        .h_full()
+        .fill(k.c.page)
+        .pt(top)
+        .pr(right)
+        .pb(bottom)
+        .pl(left)
+        .child(el().w_full().grow(1.0).min_h(0.0).child(page))
 }
 
 fn signed_in(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {

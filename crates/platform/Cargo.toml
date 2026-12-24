@@ -8,7 +8,6 @@ description = "Host-neutral platform primitives"
 [dependencies]
 chrono = { workspace = true }
 dirs = { workspace = true }
-machine-uid = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha2.workspace = true
@@ -16,3 +15,13 @@ specta.workspace = true
 thiserror = { workspace = true }
 tracing = { workspace = true }
 vrcx-0-core = { path = "../core" }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+machine-uid = { workspace = true }
+
+# The app's own random id, in place of the machine id phones do not give out.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+getrandom = "0.4"
+
+[dev-dependencies]
+getrandom = "0.4"

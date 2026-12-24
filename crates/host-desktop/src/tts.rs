@@ -555,10 +555,10 @@ fn windows_voice_from_token(
 ) -> windows::core::Result<WindowsVoiceToken> {
     use windows::core::BSTR;
 
-    let name = unsafe { token.GetDescription(0) }?.to_string();
+    let name = unsafe { token.GetDescription(0) }?.display().to_string();
     let language = unsafe { token.GetAttribute(&BSTR::from("Language")) }
         .ok()
-        .and_then(|value| sapi_language_lcid(&value.to_string()))
+        .and_then(|value| sapi_language_lcid(&value.display().to_string()))
         .and_then(windows_locale_name)
         .unwrap_or_default();
     Ok(WindowsVoiceToken {

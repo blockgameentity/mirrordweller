@@ -29,6 +29,12 @@ pub fn spawn_replacement() -> std::io::Result<()> {
     if cfg!(test) {
         return Ok(());
     }
+    if vrcx_0_platform::mobile::IS_MOBILE {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "an app on a phone cannot restart itself",
+        ));
+    }
     let program = program(
         std::env::current_exe()?,
         std::env::var_os("APPIMAGE"),

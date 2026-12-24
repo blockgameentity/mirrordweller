@@ -27,7 +27,9 @@ members = [
     "crates/headless",
     "crates/integration-api",
     "crates/store-fjall",
-    "crates/gui-rune"
+    "crates/gui-rune",
+    "crates/android",
+    "crates/licenses"
 ]
 resolver = "2"
 
@@ -66,7 +68,7 @@ proptest = "1"
 reqwest = "0.13"
 regex = "1"
 fs4 = "1.1"
-rusqlite = "0.43"
+rusqlite = "0.44"
 serde = "1"
 serde_json = "1"
 semver = "1"
@@ -84,7 +86,7 @@ tokio-util = "0.7"
 tracing = "0.1"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
-walkdir = "2"
+walkdir = "3"
 zip = { version = "9", default-features = false }
 zstd = { version = "0.14", features = ["zstdmt"] }
 
@@ -119,11 +121,12 @@ lto = true
 # dependency pinned to one rev, and Cargo applies these patches only from the
 # workspace root, so they live here and must carry the same URL and rev.
 [patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
-accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
-accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
-accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04" }
+winit = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+parley_engine = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+naga = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+accesskit_unix = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }

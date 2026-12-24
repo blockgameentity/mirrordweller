@@ -27,8 +27,7 @@ let
         ../Cargo.lock
         ../.cargo
         ../crates
-        # The notices shipped with the program, and what writes them.
-        ../scripts
+        # The notices shipped with the program.
         ../LICENSE
         ../LICENSES
         ../NOTICE
@@ -89,9 +88,8 @@ craneLib.buildPackage (
     cargoArtifacts = craneLib.buildDepsOnly common;
     # Only the program itself links it.
     buildInputs = common.buildInputs ++ [ pkgs.libxkbcommon ];
-    nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.nodejs_24 ];
     postInstall = ''
-      node scripts/generate-third-party-licenses.ts --app $out/share/mirrordweller/licenses \
+      cargo run --release --locked -p mirrordweller-licenses -- --app $out/share/mirrordweller/licenses \
         --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget}
       cp -r LICENSE NOTICE DISCLAIMER.txt LICENSES $out/share/mirrordweller/licenses/
       wrapProgram $out/bin/mirrordweller \

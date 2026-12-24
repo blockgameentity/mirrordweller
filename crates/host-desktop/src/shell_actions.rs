@@ -29,16 +29,16 @@ pub fn open_link(url: &str) -> Result<(), Error> {
     if !url.starts_with("http://") && !url.starts_with("https://") {
         return Err(Error::Custom("Invalid URL scheme".into()));
     }
-    open::that(url).map_err(|e| Error::Custom(format!("open link: {e}")))
+    crate::system_open::open(url).map_err(|e| Error::Custom(format!("open link: {e}")))
 }
 
 pub fn open_secret_uri(uri: &str) -> Result<(), Error> {
-    open::that(uri).map_err(|_| Error::Custom("open link failed".into()))
+    crate::system_open::open(uri).map_err(|_| Error::Custom("open link failed".into()))
 }
 
 pub fn open_discord_profile(discord_id: &str) -> Result<(), Error> {
     let url = discord_profile_url(discord_id)?;
-    open::that(&url).map_err(|e| Error::Custom(format!("open discord: {e}")))
+    crate::system_open::open(&url).map_err(|e| Error::Custom(format!("open discord: {e}")))
 }
 
 fn discord_profile_url(discord_id: &str) -> Result<String, Error> {
@@ -209,7 +209,7 @@ pub fn open_existing_folder(path: &Path) -> Result<bool, Error> {
     if !path.is_dir() {
         return Ok(false);
     }
-    open::that(path.to_string_lossy().as_ref())
+    crate::system_open::open(path.to_string_lossy().as_ref())
         .map_err(|e| Error::Custom(format!("open folder: {e}")))?;
     Ok(true)
 }
@@ -264,6 +264,16 @@ pub fn open_folder_and_select_item(path: &str, is_folder: bool) -> Result<(), Er
     }
 }
 
+/// Phones have no trash: nothing is deleted there.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn move_to_trash(path: &Path) -> Result<(), Error> {
+    Err(Error::Custom(format!(
+        "there is no trash to move '{}' to on this device",
+        path.display()
+    )))
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn move_to_trash(path: &Path) -> Result<(), Error> {
     trash::delete(path).map_err(|error| {
         Error::Custom(format!(

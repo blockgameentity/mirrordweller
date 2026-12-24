@@ -83,7 +83,12 @@ pub(super) fn show_licences(s: &mut State, _tx: &mut Tx) {
             let exe = std::env::current_exe().map_err(|error| error.to_string())?;
             let folder = exe.parent().ok_or("the program has no folder")?;
             // Linux packages keep it in share/ next to bin/.
-            read_manifest(folder).or_else(|_| read_manifest(&folder.join("../share/mirrordweller")))
+            // Android unpacks it from the APK, and the program there is the system's own.
+            let unpacked = vrcx_0_platform::mobile::files_dir().unwrap_or(folder);
+            read_manifest(unpacked)
+                .or_else(|_| read_manifest(&folder.join("../share/mirrordweller")))
+                // And a macOS app in its Resources.
+                .or_else(|_| read_manifest(&folder.join("../Resources")))
         },
         |s, result, _tx| {
             let manifest = result.map_err(|_| ());
@@ -97,7 +102,7 @@ pub(super) fn show_licences(s: &mut State, _tx: &mut Tx) {
     );
 }
 
-/// The manifest the release build writes (`generate-third-party-licenses.ts --app <folder>/licenses`).
+/// The manifest the release build writes (`cargo run -p mirrordweller-licenses -- --app <folder>/licenses`).
 pub(super) fn read_manifest(folder: &Path) -> Result<Value, String> {
     let path = folder.join("licenses").join("third-party-licenses.json");
     let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
