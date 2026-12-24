@@ -104,21 +104,26 @@ fn enrichment_updates_snapshot_without_counting_a_visit() {
 #[test]
 fn cursor_pagination_is_stable_for_equal_timestamps() {
     let test = test_db("cursor");
-    ensure_browse_history_table(&test.db).unwrap();
-    for entity_id in ["wrld_a", "wrld_b", "wrld_c"] {
-        test.db
-            .execute_non_query(
-                "INSERT INTO browse_history (
-                    owner_user_id, entity_kind, entity_id, title, image_url,
-                    first_viewed_at, last_viewed_at, view_count
-                 ) VALUES (
-                    'usr_owner', 'world', @entity_id, @entity_id, '',
-                    '2099-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z', 1
-                 )",
-                &ParamsBuilder::new().set("entity_id", entity_id).build(),
-            )
-            .unwrap();
-    }
+    test.db
+        .with_store(|store| {
+            for entity_id in ["wrld_a", "wrld_b", "wrld_c"] {
+                let pk = composite_key(tags::PRIMARY, "usr_owner", "world", entity_id);
+                let record = BrowseHistoryRecord {
+                    owner_user_id: "usr_owner".into(),
+                    entity_kind: BrowseHistoryKind::World,
+                    entity_id: entity_id.into(),
+                    title: entity_id.into(),
+                    image_url: String::new(),
+                    first_viewed_at: "2099-01-01T00:00:00.000Z".into(),
+                    last_viewed_at: "2099-01-01T00:00:00.000Z".into(),
+                    last_viewed_at_ms: parse_iso_to_ms("2099-01-01T00:00:00.000Z"),
+                    view_count: 1,
+                };
+                store.put_typed(Partition::BrowseHistory, &pk, &record)?;
+            }
+            Ok(())
+        })
+        .unwrap();
 
     let first = query(&test.db, None, 2);
     assert_eq!(
@@ -189,27 +194,29 @@ fn own_profile_is_never_recorded() {
 #[test]
 fn date_range_filters_by_last_viewed_at() {
     let test = test_db("date-range");
-    ensure_browse_history_table(&test.db).unwrap();
-    for (entity_id, last_viewed_at) in [
-        ("wrld_old", "2099-01-01T10:00:00.000Z"),
-        ("wrld_new", "2099-01-03T10:00:00.000Z"),
-    ] {
-        test.db
-            .execute_non_query(
-                "INSERT INTO browse_history (
-                    owner_user_id, entity_kind, entity_id, title, image_url,
-                    first_viewed_at, last_viewed_at, view_count
-                 ) VALUES (
-                    'usr_owner', 'world', @entity_id, @entity_id, '',
-                    @last_viewed_at, @last_viewed_at, 1
-                 )",
-                &ParamsBuilder::new()
-                    .set("entity_id", entity_id)
-                    .set("last_viewed_at", last_viewed_at)
-                    .build(),
-            )
-            .unwrap();
-    }
+    test.db
+        .with_store(|store| {
+            for (entity_id, last_viewed_at) in [
+                ("wrld_old", "2099-01-01T10:00:00.000Z"),
+                ("wrld_new", "2099-01-03T10:00:00.000Z"),
+            ] {
+                let pk = composite_key(tags::PRIMARY, "usr_owner", "world", entity_id);
+                let record = BrowseHistoryRecord {
+                    owner_user_id: "usr_owner".into(),
+                    entity_kind: BrowseHistoryKind::World,
+                    entity_id: entity_id.into(),
+                    title: entity_id.into(),
+                    image_url: String::new(),
+                    first_viewed_at: last_viewed_at.into(),
+                    last_viewed_at: last_viewed_at.into(),
+                    last_viewed_at_ms: parse_iso_to_ms(last_viewed_at),
+                    view_count: 1,
+                };
+                store.put_typed(Partition::BrowseHistory, &pk, &record)?;
+            }
+            Ok(())
+        })
+        .unwrap();
 
     let page = browse_history_query(
         &test.db,
@@ -249,18 +256,23 @@ fn off_retention_stops_recording_new_visits() {
 #[test]
 fn switching_to_off_retention_keeps_existing_rows() {
     let test = test_db("retention-off-keep");
-    ensure_browse_history_table(&test.db).unwrap();
     test.db
-        .execute_non_query(
-            "INSERT INTO browse_history (
-                owner_user_id, entity_kind, entity_id, title, image_url,
-                first_viewed_at, last_viewed_at, view_count
-             ) VALUES (
-                'usr_owner', 'world', 'wrld_kept', '', '',
-                '2000-01-01T00:00:00.000Z', '2000-01-01T00:00:00.000Z', 1
-             )",
-            &Default::default(),
-        )
+        .with_store(|store| {
+            let pk = composite_key(tags::PRIMARY, "usr_owner", "world", "wrld_kept");
+            let record = BrowseHistoryRecord {
+                owner_user_id: "usr_owner".into(),
+                entity_kind: BrowseHistoryKind::World,
+                entity_id: "wrld_kept".into(),
+                title: String::new(),
+                image_url: String::new(),
+                first_viewed_at: "2000-01-01T00:00:00.000Z".into(),
+                last_viewed_at: "2000-01-01T00:00:00.000Z".into(),
+                last_viewed_at_ms: parse_iso_to_ms("2000-01-01T00:00:00.000Z"),
+                view_count: 1,
+            };
+            store.put_typed(Partition::BrowseHistory, &pk, &record)?;
+            Ok(())
+        })
         .unwrap();
 
     browse_history_retention_days_set(&test.db, -1).unwrap();
@@ -271,29 +283,39 @@ fn switching_to_off_retention_keeps_existing_rows() {
 #[test]
 fn shorter_retention_prunes_expired_rows_for_every_account() {
     let test = test_db("retention-prune");
-    ensure_browse_history_table(&test.db).unwrap();
-    for owner_user_id in ["usr_owner", "usr_other"] {
-        test.db
-            .execute_non_query(
-                "INSERT INTO browse_history (
-                    owner_user_id, entity_kind, entity_id, title, image_url,
-                    first_viewed_at, last_viewed_at, view_count
-                 ) VALUES (
-                    @owner_user_id, 'world', @owner_user_id, '', '',
-                    '2000-01-01T00:00:00.000Z', '2000-01-01T00:00:00.000Z', 1
-                 )",
-                &ParamsBuilder::new()
-                    .set("owner_user_id", owner_user_id)
-                    .build(),
-            )
-            .unwrap();
-    }
+    test.db
+        .with_store(|store| {
+            for owner_user_id in ["usr_owner", "usr_other"] {
+                let pk = composite_key(tags::PRIMARY, owner_user_id, "world", owner_user_id);
+                let record = BrowseHistoryRecord {
+                    owner_user_id: owner_user_id.into(),
+                    entity_kind: BrowseHistoryKind::World,
+                    entity_id: owner_user_id.into(),
+                    title: String::new(),
+                    image_url: String::new(),
+                    first_viewed_at: "2000-01-01T00:00:00.000Z".into(),
+                    last_viewed_at: "2000-01-01T00:00:00.000Z".into(),
+                    last_viewed_at_ms: parse_iso_to_ms("2000-01-01T00:00:00.000Z"),
+                    view_count: 1,
+                };
+                store.put_typed(Partition::BrowseHistory, &pk, &record)?;
+            }
+            Ok(())
+        })
+        .unwrap();
 
     browse_history_retention_days_set(&test.db, 7).unwrap();
 
-    assert!(test
+    let remaining = test
         .db
-        .execute("SELECT entity_id FROM browse_history", &Default::default())
-        .unwrap()
-        .is_empty());
+        .with_store(|store| {
+            Ok(store
+                .scan_prefix_typed::<BrowseHistoryRecord>(
+                    Partition::BrowseHistory,
+                    &[tags::PRIMARY],
+                )?
+                .len())
+        })
+        .unwrap();
+    assert_eq!(remaining, 0);
 }

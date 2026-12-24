@@ -3,16 +3,25 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use rusqlite::{Connection, OptionalExtension};
 use vrcx_0_core::screenshots::{
     ScreenshotFolderInfo, ScreenshotFolderTree, ScreenshotLibraryImage,
     ScreenshotLibraryScanStatus, ScreenshotMetadata, ScreenshotTimeWindow, ScreenshotWindowImages,
 };
 use vrcx_0_core::time::now_unix_seconds;
+use vrcx_0_store_fjall::keys::{tagged_entity_key, tagged_entity_prefix};
+use vrcx_0_store_fjall::{
+    FjallStore, Partition, ScreenshotCacheRepo, ScreenshotFileRecord, ScreenshotMetaCacheRecord,
+    ScreenshotThumbnailRecord,
+};
 
-use crate::{Error, Result};
+use crate::database::fjall_path_for;
+use crate::Result;
 
 pub const SCREENSHOT_LIBRARY_INDEX_VERSION: i64 = 2;
+
+const TAG_META_CACHE: u8 = b'c';
+const TAG_FILE: u8 = b'f';
+const TAG_THUMB: u8 = b't';
 
 #[derive(Clone, Debug)]
 pub struct ScreenshotLibraryEntry {
@@ -67,98 +76,23 @@ pub struct MetadataCacheDb {
 }
 
 struct MetadataCacheDbInner {
-    conn: Mutex<Connection>,
+    store: Arc<FjallStore>,
     scan_status: Mutex<ScreenshotLibraryScanStatus>,
     scan_running: AtomicBool,
 }
 
 impl MetadataCacheDb {
     pub fn new(db_path: &Path) -> Result<Self> {
-        let mut conn = Connection::open(db_path)
-            .map_err(|error| Error::sqlite_with_context("open cache db", error))?;
-        filter::register_functions(&conn)?;
-        conn.execute_batch(
-            "PRAGMA locking_mode=NORMAL;
-             PRAGMA busy_timeout=5000;
-             PRAGMA journal_mode=WAL;
-             PRAGMA synchronous=NORMAL;
-             PRAGMA temp_store=MEMORY;
-             CREATE TABLE IF NOT EXISTS cache (
-                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                 file_path TEXT NOT NULL UNIQUE,
-                 metadata TEXT,
-                 cached_at INTEGER NOT NULL
-             );
-             CREATE TABLE IF NOT EXISTS screenshot_files (
-                 path TEXT PRIMARY KEY,
-                 scan_root TEXT NOT NULL DEFAULT '',
-                 folder_path TEXT NOT NULL,
-                 file_name TEXT NOT NULL,
-                 size_bytes INTEGER NOT NULL,
-                 modified_at INTEGER NOT NULL,
-                 created_at INTEGER,
-                 width INTEGER,
-                 height INTEGER,
-                 world_id TEXT,
-                 world_name TEXT,
-                 captured_at TEXT,
-                 metadata_json TEXT,
-                 index_version INTEGER NOT NULL DEFAULT 0,
-                 indexed_at INTEGER NOT NULL,
-                 error TEXT
-             );
-             CREATE TABLE IF NOT EXISTS screenshot_thumbnail_cache (
-                 thumb_path TEXT PRIMARY KEY,
-                 source_path TEXT NOT NULL,
-                 cache_key TEXT NOT NULL,
-                 size_bytes INTEGER NOT NULL,
-                 modified_at INTEGER NOT NULL,
-                 created_at INTEGER NOT NULL,
-                 last_used_at INTEGER NOT NULL
-             );",
-        )
-        .map_err(|error| Error::sqlite_with_context("init cache db", error))?;
-        for (table, column, definition) in [
-            ("screenshot_files", "scan_root", "TEXT NOT NULL DEFAULT ''"),
-            (
-                "screenshot_thumbnail_cache",
-                "cache_key",
-                "TEXT NOT NULL DEFAULT ''",
-            ),
-            (
-                "screenshot_files",
-                "index_version",
-                "INTEGER NOT NULL DEFAULT 0",
-            ),
-            (
-                "screenshot_files",
-                "captured_at_ms",
-                "INTEGER NOT NULL DEFAULT 0",
-            ),
-        ] {
-            add_column_if_missing(&conn, table, column, definition)?;
-        }
-        conn.execute_batch(
-            "CREATE INDEX IF NOT EXISTS idx_screenshot_files_folder_path
-                 ON screenshot_files(scan_root, folder_path);
-             CREATE INDEX IF NOT EXISTS idx_screenshot_files_world_id
-                 ON screenshot_files(scan_root, world_id);
-             CREATE INDEX IF NOT EXISTS idx_screenshot_files_modified_at
-                 ON screenshot_files(scan_root, modified_at);
-             CREATE INDEX IF NOT EXISTS idx_screenshot_files_captured_at_ms
-                 ON screenshot_files(scan_root, captured_at_ms);
-             CREATE INDEX IF NOT EXISTS idx_screenshot_thumbnail_cache_source
-                 ON screenshot_thumbnail_cache(source_path);",
-        )
-        .map_err(|error| Error::sqlite_with_context("init screenshot db indexes", error))?;
+        let fjall_path = fjall_path_for(db_path);
+        let store = Arc::new(FjallStore::open(&fjall_path)?);
         let thumbnail_dir = db_path
             .parent()
             .unwrap_or_else(|| Path::new(""))
             .join("ScreenshotThumbs");
-        normalize_thumbnail_cache_paths(&mut conn, &thumbnail_dir)?;
+        normalize_thumbnail_cache_paths(&store, &thumbnail_dir)?;
         Ok(Self {
             inner: Arc::new(MetadataCacheDbInner {
-                conn: Mutex::new(conn),
+                store,
                 scan_status: Mutex::new(ScreenshotLibraryScanStatus::default()),
                 scan_running: AtomicBool::new(false),
             }),
@@ -166,48 +100,49 @@ impl MetadataCacheDb {
     }
 
     pub fn is_cached(&self, file_path: &str) -> bool {
-        let conn = self.inner.conn.lock().unwrap();
-        let Ok(mut stmt) = conn.prepare_cached("SELECT 1 FROM cache WHERE file_path = ?1 LIMIT 1")
-        else {
-            return false;
-        };
-        stmt.query_row([file_path], |_| Ok(())).is_ok()
+        ScreenshotCacheRepo::new(&self.inner.store)
+            .get_meta(file_path)
+            .ok()
+            .flatten()
+            .is_some()
     }
 
     pub fn get_metadata(&self, file_path: &str) -> Option<String> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = conn
-            .prepare_cached("SELECT metadata FROM cache WHERE file_path = ?1 LIMIT 1")
-            .ok()?;
-        stmt.query_row([file_path], |row| row.get::<_, Option<String>>(0))
+        ScreenshotCacheRepo::new(&self.inner.store)
+            .get_meta(file_path)
             .ok()
             .flatten()
+            .and_then(|record| record.metadata)
     }
 
     pub fn bulk_add(&self, entries: &[(String, Option<String>)]) -> Result<()> {
-        let conn = self.inner.conn.lock().unwrap();
-        let tx = conn.unchecked_transaction().map_err(|error| {
-            Error::sqlite_with_context("start screenshot metadata cache transaction", error)
-        })?;
-        {
-            let mut stmt = tx
-                .prepare_cached(
-                    "INSERT OR IGNORE INTO cache (file_path, metadata, cached_at) VALUES (?1, ?2, ?3)",
-                )
-                .map_err(|error| {
-                    Error::sqlite_with_context("prepare screenshot metadata cache insert", error)
-                })?;
-            let now = now_unix_seconds();
-            for (path, meta) in entries {
-                stmt.execute(rusqlite::params![path, meta.as_deref(), now])
-                    .map_err(|error| {
-                        Error::sqlite_with_context("insert screenshot metadata cache row", error)
-                    })?;
-            }
+        if entries.is_empty() {
+            return Ok(());
         }
-        tx.commit().map_err(|error| {
-            Error::sqlite_with_context("commit screenshot metadata cache transaction", error)
-        })
+        let repo = ScreenshotCacheRepo::new(&self.inner.store);
+        let now = now_unix_seconds();
+        let mut batch = self.inner.store.batch();
+        let mut changed = false;
+        for (path, meta) in entries {
+            if repo.get_meta(path)?.is_some() {
+                continue;
+            }
+            let record = ScreenshotMetaCacheRecord {
+                file_path: path.clone(),
+                metadata: meta.clone(),
+                cached_at: now,
+            };
+            batch.put_typed(
+                Partition::ScreenshotCache,
+                tagged_entity_key(TAG_META_CACHE, "", path),
+                &record,
+            )?;
+            changed = true;
+        }
+        if changed {
+            batch.commit()?;
+        }
+        Ok(())
     }
 
     pub fn scan_status(&self) -> ScreenshotLibraryScanStatus {
@@ -231,34 +166,19 @@ impl MetadataCacheDb {
     }
 
     pub fn library_file_states(&self, root: &str) -> HashMap<String, ScreenshotLibraryCachedState> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = match conn.prepare_cached(
-            "SELECT path, size_bytes, modified_at, index_version
-             FROM screenshot_files
-             WHERE scan_root = ?1",
-        ) {
-            Ok(stmt) => stmt,
-            Err(_) => return HashMap::new(),
+        let Ok(files) = ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root)
+        else {
+            return HashMap::new();
         };
-        let rows = match stmt.query_map([root], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, i64>(1)?,
-                row.get::<_, i64>(2)?,
-                row.get::<_, i64>(3)?,
-            ))
-        }) {
-            Ok(rows) => rows,
-            Err(_) => return HashMap::new(),
-        };
-        rows.filter_map(|row| row.ok())
-            .map(|(path, size_bytes, modified_at, index_version)| {
+        files
+            .into_iter()
+            .map(|rec| {
                 (
-                    path,
+                    rec.path,
                     ScreenshotLibraryCachedState {
-                        size_bytes,
-                        modified_at,
-                        index_version,
+                        size_bytes: rec.size_bytes,
+                        modified_at: rec.modified_at,
+                        index_version: rec.index_version,
                     },
                 )
             })
@@ -272,139 +192,92 @@ impl MetadataCacheDb {
         entries: &[ScreenshotLibraryEntry],
         prune_missing: bool,
     ) -> Result<usize> {
-        let conn = self.inner.conn.lock().unwrap();
-        let tx = conn.unchecked_transaction().map_err(|error| {
-            Error::sqlite_with_context("start screenshot index transaction", error)
-        })?;
         let now = now_unix_seconds();
+        let mut batch = self.inner.store.batch();
+        let mut changed = false;
 
-        {
-            let mut stmt = tx
-                .prepare(
-                    "INSERT INTO screenshot_files (
-                    path, scan_root, folder_path, file_name, size_bytes, modified_at, created_at,
-                    width, height, world_id, world_name, captured_at, captured_at_ms,
-                    metadata_json, index_version, indexed_at, error
-                 )
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
-                 ON CONFLICT(path) DO UPDATE SET
-                    scan_root = excluded.scan_root,
-                    folder_path = excluded.folder_path,
-                    file_name = excluded.file_name,
-                    size_bytes = excluded.size_bytes,
-                    modified_at = excluded.modified_at,
-                    created_at = excluded.created_at,
-                    width = excluded.width,
-                    height = excluded.height,
-                    world_id = excluded.world_id,
-                    world_name = excluded.world_name,
-                    captured_at = excluded.captured_at,
-                    captured_at_ms = excluded.captured_at_ms,
-                    metadata_json = excluded.metadata_json,
-                    index_version = excluded.index_version,
-                    indexed_at = excluded.indexed_at,
-                    error = excluded.error",
-                )
-                .map_err(|error| {
-                    Error::sqlite_with_context("prepare screenshot index upsert", error)
-                })?;
-
-            for entry in entries {
-                stmt.execute(rusqlite::params![
-                    entry.path.as_str(),
-                    entry.scan_root.as_str(),
-                    entry.folder_path.as_str(),
-                    entry.file_name.as_str(),
-                    entry.size_bytes,
-                    entry.modified_at,
-                    entry.created_at,
-                    entry.width,
-                    entry.height,
-                    entry.world_id.as_deref(),
-                    entry.world_name.as_deref(),
-                    entry.captured_at.as_deref(),
-                    entry.captured_at_ms,
-                    entry.metadata_json.as_deref(),
-                    SCREENSHOT_LIBRARY_INDEX_VERSION,
-                    now,
-                    entry.error.as_deref(),
-                ])
-                .map_err(|error| Error::sqlite_with_context("write screenshot index row", error))?;
-            }
+        for entry in entries {
+            let record = ScreenshotFileRecord {
+                path: entry.path.clone(),
+                scan_root: entry.scan_root.clone(),
+                folder_path: entry.folder_path.clone(),
+                file_name: entry.file_name.clone(),
+                size_bytes: entry.size_bytes,
+                modified_at: entry.modified_at,
+                created_at: entry.created_at,
+                width: entry.width,
+                height: entry.height,
+                world_id: entry.world_id.clone(),
+                world_name: entry.world_name.clone(),
+                captured_at: entry.captured_at.clone(),
+                captured_at_ms: entry.captured_at_ms,
+                metadata_json: entry.metadata_json.clone(),
+                index_version: SCREENSHOT_LIBRARY_INDEX_VERSION,
+                indexed_at: now,
+                error: entry.error.clone(),
+            };
+            batch.put_typed(
+                Partition::ScreenshotCache,
+                tagged_entity_key(TAG_FILE, &record.scan_root, &record.path),
+                &record,
+            )?;
+            changed = true;
         }
 
         let mut deleted = 0;
         if prune_missing {
-            let existing_paths = {
-                let mut stmt = tx
-                    .prepare("SELECT path FROM screenshot_files WHERE scan_root = ?1")
-                    .map_err(|error| {
-                        Error::sqlite_with_context("prepare screenshot index prune", error)
-                    })?;
-                let rows = stmt
-                    .query_map([root], |row| row.get::<_, String>(0))
-                    .map_err(|error| {
-                        Error::sqlite_with_context("read screenshot index prune set", error)
-                    })?;
-                rows.filter_map(|row| row.ok()).collect::<Vec<_>>()
-            };
-
-            for path in existing_paths {
-                if !seen.contains(&path) {
-                    tx.execute("DELETE FROM screenshot_files WHERE path = ?1", [&path])
-                        .map_err(|error| {
-                            Error::sqlite_with_context("delete stale screenshot index row", error)
-                        })?;
+            let existing = ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root)?;
+            for rec in existing {
+                if !seen.contains(&rec.path) {
+                    batch.delete(
+                        Partition::ScreenshotCache,
+                        tagged_entity_key(TAG_FILE, root, &rec.path),
+                    )?;
                     deleted += 1;
+                    changed = true;
                 }
             }
         }
 
-        tx.commit().map_err(|error| {
-            Error::sqlite_with_context("commit screenshot index transaction", error)
-        })?;
+        if changed {
+            batch.commit()?;
+        }
         Ok(deleted)
     }
 
     #[doc(hidden)]
     pub fn mark_library_entry_stale_for_test(&self, path: &str) -> Result<()> {
-        let conn = self.inner.conn.lock().unwrap();
-        conn.execute(
-            "UPDATE screenshot_files SET index_version = 0, metadata_json = NULL WHERE path = ?1",
-            [path],
-        )
-        .map_err(|error| Error::sqlite_with_context("mark screenshot row stale", error))?;
+        let rows = self
+            .inner
+            .store
+            .scan_prefix_typed::<ScreenshotFileRecord>(Partition::ScreenshotCache, [TAG_FILE, 0u8])?;
+        let mut batch = self.inner.store.batch();
+        let mut changed = false;
+        for (key, mut rec) in rows {
+            if rec.path == path {
+                rec.index_version = 0;
+                rec.metadata_json = None;
+                batch.put_typed(Partition::ScreenshotCache, key, &rec)?;
+                changed = true;
+            }
+        }
+        if changed {
+            batch.commit()?;
+        }
         Ok(())
     }
 
     pub fn screenshot_folder_tree_for_root(&self, root_path: &str) -> Result<ScreenshotFolderTree> {
-        let conn = self.inner.conn.lock().unwrap();
+        let files = ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root_path)?;
         let mut direct_counts: HashMap<String, usize> = HashMap::new();
         let mut latest_modified_by_folder: HashMap<String, i64> = HashMap::new();
-        let mut stmt = conn
-            .prepare_cached(
-                "SELECT folder_path, COUNT(*), MAX(modified_at)
-             FROM screenshot_files
-             WHERE scan_root = ?1
-             GROUP BY folder_path",
-            )
-            .map_err(|error| Error::sqlite_with_context("prepare screenshot folder tree", error))?;
-        let rows = stmt
-            .query_map([root_path], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, i64>(1)?,
-                    row.get::<_, Option<i64>>(2)?,
-                ))
-            })
-            .map_err(|error| Error::sqlite_with_context("read screenshot folder tree", error))?;
-        for row in rows {
-            let (folder_path, count, latest_modified_at) = row
-                .map_err(|error| Error::sqlite_with_context("read screenshot folder row", error))?;
-            if let Some(latest_modified_at) = latest_modified_at {
-                latest_modified_by_folder.insert(folder_path.clone(), latest_modified_at);
-            }
-            direct_counts.insert(folder_path, count.max(0) as usize);
+
+        for file in files {
+            *direct_counts.entry(file.folder_path.clone()).or_default() += 1;
+            latest_modified_by_folder
+                .entry(file.folder_path)
+                .and_modify(|latest| *latest = (*latest).max(file.modified_at))
+                .or_insert(file.modified_at);
         }
 
         if root_path.is_empty() {
@@ -466,16 +339,11 @@ impl MetadataCacheDb {
                 let parent_path = path.parent().map(path_string).filter(|parent| {
                     parent == root_path || children_by_parent.contains_key(parent)
                 });
-                let name = if folder == root_path {
-                    path.file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .filter(|name| !name.is_empty())
-                        .unwrap_or_else(|| folder.clone())
-                } else {
-                    path.file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .unwrap_or_else(|| folder.clone())
-                };
+                let name = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().into_owned())
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or_else(|| folder.clone());
                 ScreenshotFolderInfo {
                     latest_modified_at: latest_modified_by_folder.get(&folder).copied(),
                     image_count: u32::try_from(direct_counts.get(&folder).copied().unwrap_or(0))
@@ -510,24 +378,17 @@ impl MetadataCacheDb {
         root_path: &str,
         folder_path: &str,
     ) -> Result<Vec<ScreenshotLibraryImage>> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = conn
-            .prepare_cached(
-                "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
-                    width, height, world_id, world_name, captured_at, error, metadata_json,
-                    captured_at_ms
-             FROM screenshot_files
-             WHERE scan_root = ?1 AND folder_path = ?2
-              ORDER BY file_name ASC, modified_at ASC",
-            )
-            .map_err(|error| {
-                Error::sqlite_with_context("prepare screenshot folder images", error)
-            })?;
-        let rows = stmt
-            .query_map([root_path, folder_path], Self::map_library_image_row)
-            .map_err(|error| Error::sqlite_with_context("read screenshot folder images", error))?;
-        rows.collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(|error| Error::sqlite_with_context("read screenshot folder image row", error))
+        let mut files: Vec<ScreenshotFileRecord> = ScreenshotCacheRepo::new(&self.inner.store)
+            .list_files_for_root(root_path)?
+            .into_iter()
+            .filter(|rec| rec.folder_path == folder_path)
+            .collect();
+        files.sort_by(|a, b| {
+            a.file_name
+                .cmp(&b.file_name)
+                .then_with(|| a.modified_at.cmp(&b.modified_at))
+        });
+        Ok(files.into_iter().map(record_to_image).collect())
     }
 
     pub fn random_screenshot_path_in_folder_tree_for_root(
@@ -539,19 +400,23 @@ impl MetadataCacheDb {
         if !descendant_prefix.ends_with(std::path::MAIN_SEPARATOR) {
             descendant_prefix.push(std::path::MAIN_SEPARATOR);
         }
-        let conn = self.inner.conn.lock().unwrap();
-        conn.query_row(
-            "SELECT path
-             FROM screenshot_files
-             WHERE scan_root = ?1
-               AND (folder_path = ?2 OR substr(folder_path, 1, length(?3)) = ?3)
-             ORDER BY random()
-             LIMIT 1",
-            [root_path, folder_path, descendant_prefix.as_str()],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(|error| Error::sqlite_with_context("pick random screenshot in folder tree", error))
+        let candidates: Vec<String> = ScreenshotCacheRepo::new(&self.inner.store)
+            .list_files_for_root(root_path)?
+            .into_iter()
+            .filter(|rec| {
+                rec.folder_path == folder_path || rec.folder_path.starts_with(&descendant_prefix)
+            })
+            .map(|rec| rec.path)
+            .collect();
+        if candidates.is_empty() {
+            return Ok(None);
+        }
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let idx = (nanos as usize) % candidates.len();
+        Ok(Some(candidates[idx].clone()))
     }
 
     pub fn screenshot_library_navigation_for_root(
@@ -559,54 +424,30 @@ impl MetadataCacheDb {
         root_path: &str,
         current_path: &str,
     ) -> Result<Option<ScreenshotLibraryNavigation>> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = conn
-            .prepare(
-                "WITH ordered AS (
-                    SELECT path,
-                        LAG(path) OVER library_order AS previous_path,
-                        LAG(folder_path) OVER library_order AS previous_folder_path,
-                        LEAD(path) OVER library_order AS next_path,
-                        LEAD(folder_path) OVER library_order AS next_folder_path
-                    FROM screenshot_files
-                    WHERE scan_root = ?1
-                    WINDOW library_order AS (
-                        ORDER BY lower(folder_path), folder_path, file_name, modified_at, path
-                    )
-                 )
-                 SELECT previous_path, previous_folder_path, next_path, next_folder_path
-                 FROM ordered
-                 WHERE path = ?2",
-            )
-            .map_err(|error| {
-                Error::sqlite_with_context("prepare screenshot library navigation", error)
-            })?;
-        let navigation = stmt
-            .query_row([root_path, current_path], |row| {
-                Ok((
-                    row.get::<_, Option<String>>(0)?,
-                    row.get::<_, Option<String>>(1)?,
-                    row.get::<_, Option<String>>(2)?,
-                    row.get::<_, Option<String>>(3)?,
-                ))
-            })
-            .optional()
-            .map_err(|error| {
-                Error::sqlite_with_context("read screenshot library navigation", error)
-            })?;
-        let Some((previous_path, previous_folder_path, next_path, next_folder_path)) = navigation
-        else {
+        let mut files = ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root_path)?;
+        files.sort_by(|a, b| {
+            a.folder_path
+                .to_lowercase()
+                .cmp(&b.folder_path.to_lowercase())
+                .then_with(|| a.folder_path.cmp(&b.folder_path))
+                .then_with(|| a.file_name.cmp(&b.file_name))
+                .then_with(|| a.modified_at.cmp(&b.modified_at))
+                .then_with(|| a.path.cmp(&b.path))
+        });
+        let Some(pos) = files.iter().position(|rec| rec.path == current_path) else {
             return Ok(None);
         };
-
-        Ok(Some(ScreenshotLibraryNavigation {
-            previous: previous_path
-                .zip(previous_folder_path)
-                .map(|(path, folder_path)| ScreenshotLibraryNeighbor { path, folder_path }),
-            next: next_path
-                .zip(next_folder_path)
-                .map(|(path, folder_path)| ScreenshotLibraryNeighbor { path, folder_path }),
-        }))
+        let previous = pos.checked_sub(1).and_then(|idx| files.get(idx)).map(|rec| {
+            ScreenshotLibraryNeighbor {
+                path: rec.path.clone(),
+                folder_path: rec.folder_path.clone(),
+            }
+        });
+        let next = files.get(pos + 1).map(|rec| ScreenshotLibraryNeighbor {
+            path: rec.path.clone(),
+            folder_path: rec.folder_path.clone(),
+        });
+        Ok(Some(ScreenshotLibraryNavigation { previous, next }))
     }
 
     pub fn list_world_screenshots_for_root(
@@ -614,22 +455,17 @@ impl MetadataCacheDb {
         root_path: &str,
         world_id: &str,
     ) -> Result<Vec<ScreenshotLibraryImage>> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = conn
-            .prepare_cached(
-                "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
-                    width, height, world_id, world_name, captured_at, error, metadata_json,
-                    captured_at_ms
-             FROM screenshot_files
-             WHERE scan_root = ?1 AND world_id = ?2
-              ORDER BY file_name ASC, modified_at ASC",
-            )
-            .map_err(|error| Error::sqlite_with_context("prepare world screenshots", error))?;
-        let rows = stmt
-            .query_map([root_path, world_id], Self::map_library_image_row)
-            .map_err(|error| Error::sqlite_with_context("read world screenshots", error))?;
-        rows.collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(|error| Error::sqlite_with_context("read world screenshot row", error))
+        let mut files: Vec<ScreenshotFileRecord> = ScreenshotCacheRepo::new(&self.inner.store)
+            .list_files_for_root(root_path)?
+            .into_iter()
+            .filter(|rec| rec.world_id.as_deref() == Some(world_id))
+            .collect();
+        files.sort_by(|a, b| {
+            a.file_name
+                .cmp(&b.file_name)
+                .then_with(|| a.modified_at.cmp(&b.modified_at))
+        });
+        Ok(files.into_iter().map(record_to_image).collect())
     }
 
     pub fn list_screenshots_in_windows_for_root(
@@ -638,55 +474,33 @@ impl MetadataCacheDb {
         windows: &[ScreenshotTimeWindow],
         limit_per_window: i64,
     ) -> Result<Vec<ScreenshotWindowImages>> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut count_stmt = conn
-            .prepare_cached(
-                "SELECT COUNT(*) FROM screenshot_files
-             WHERE scan_root = ?1 AND captured_at_ms >= ?2 AND captured_at_ms <= ?3",
-            )
-            .map_err(|error| {
-                Error::sqlite_with_context("prepare window screenshot count", error)
-            })?;
-        let mut image_stmt = conn
-            .prepare_cached(
-                "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
-                    width, height, world_id, world_name, captured_at, error, metadata_json,
-                    captured_at_ms
-             FROM screenshot_files
-             WHERE scan_root = ?1 AND captured_at_ms >= ?2 AND captured_at_ms <= ?3
-             ORDER BY captured_at_ms ASC, path ASC
-             LIMIT ?4",
-            )
-            .map_err(|error| Error::sqlite_with_context("prepare window screenshots", error))?;
-        windows
+        let mut files = ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root_path)?;
+        files.sort_by(|a, b| {
+            a.captured_at_ms
+                .cmp(&b.captured_at_ms)
+                .then_with(|| a.path.cmp(&b.path))
+        });
+        let max_per_window = if limit_per_window < 0 {
+            usize::MAX
+        } else {
+            limit_per_window as usize
+        };
+        Ok(windows
             .iter()
             .map(|window| {
-                let total = count_stmt
-                    .query_row(
-                        rusqlite::params![root_path, window.from_ms, window.to_ms],
-                        |row| row.get::<_, i64>(0),
-                    )
-                    .map_err(|error| {
-                        Error::sqlite_with_context("count window screenshots", error)
-                    })?;
-                let images = image_stmt
-                    .query_map(
-                        rusqlite::params![
-                            root_path,
-                            window.from_ms,
-                            window.to_ms,
-                            limit_per_window
-                        ],
-                        Self::map_library_image_row,
-                    )
-                    .map_err(|error| Error::sqlite_with_context("read window screenshots", error))?
-                    .collect::<rusqlite::Result<Vec<_>>>()
-                    .map_err(|error| {
-                        Error::sqlite_with_context("read window screenshot row", error)
-                    })?;
-                Ok(ScreenshotWindowImages { total, images })
+                let mut total = 0i64;
+                let mut images = Vec::new();
+                for rec in &files {
+                    if rec.captured_at_ms >= window.from_ms && rec.captured_at_ms <= window.to_ms {
+                        total += 1;
+                        if images.len() < max_per_window {
+                            images.push(record_to_image(rec.clone()));
+                        }
+                    }
+                }
+                ScreenshotWindowImages { total, images }
             })
-            .collect()
+            .collect())
     }
 
     pub fn record_thumbnail_cache(
@@ -697,83 +511,52 @@ impl MetadataCacheDb {
         size_bytes: i64,
         modified_at: i64,
     ) {
-        let conn = self.inner.conn.lock().unwrap();
         let now = now_unix_seconds();
-        if let Ok(mut stmt) = conn.prepare_cached(
-            "INSERT INTO screenshot_thumbnail_cache (
-                thumb_path, source_path, cache_key, size_bytes, modified_at, created_at, last_used_at
-             )
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)
-             ON CONFLICT(thumb_path) DO UPDATE SET
-                source_path = excluded.source_path,
-                cache_key = excluded.cache_key,
-                size_bytes = excluded.size_bytes,
-                modified_at = excluded.modified_at,
-                last_used_at = excluded.last_used_at",
-        ) {
-            let _ = stmt.execute(rusqlite::params![
-                thumb_path,
-                source_path,
-                cache_key,
-                size_bytes,
-                modified_at,
-                now
-            ]);
+        let repo = ScreenshotCacheRepo::new(&self.inner.store);
+        let created_at = repo
+            .list_thumbnails()
+            .ok()
+            .and_then(|list| list.into_iter().find(|t| t.thumb_path == thumb_path))
+            .map(|t| t.created_at)
+            .unwrap_or(now);
+        let record = ScreenshotThumbnailRecord {
+            thumb_path: thumb_path.to_owned(),
+            source_path: source_path.to_owned(),
+            cache_key: cache_key.to_owned(),
+            size_bytes,
+            modified_at,
+            created_at,
+            last_used_at: now,
         };
+        if let Err(error) = repo.upsert_thumbnail(&record) {
+            tracing::warn!(error = %error, thumb_path, "failed to record screenshot thumbnail cache entry");
+        }
     }
 
     pub fn thumbnail_cache_entries(&self) -> Vec<ScreenshotThumbnailCacheEntry> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = match conn.prepare_cached(
-            "SELECT thumb_path, source_path, cache_key, size_bytes, modified_at, last_used_at
-             FROM screenshot_thumbnail_cache",
-        ) {
-            Ok(stmt) => stmt,
-            Err(_) => return Vec::new(),
-        };
-        let entries = match stmt.query_map([], |row| {
-            Ok(ScreenshotThumbnailCacheEntry {
-                thumb_path: row.get(0)?,
-                source_path: row.get(1)?,
-                cache_key: row.get(2)?,
-                size_bytes: row.get(3)?,
-                modified_at: row.get(4)?,
-                last_used_at: row.get(5)?,
+        ScreenshotCacheRepo::new(&self.inner.store)
+            .list_thumbnails()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|rec| ScreenshotThumbnailCacheEntry {
+                thumb_path: rec.thumb_path,
+                source_path: rec.source_path,
+                cache_key: rec.cache_key,
+                size_bytes: rec.size_bytes,
+                modified_at: rec.modified_at,
+                last_used_at: rec.last_used_at,
             })
-        }) {
-            Ok(rows) => rows.filter_map(|row| row.ok()).collect(),
-            Err(_) => Vec::new(),
-        };
-        entries
+            .collect()
     }
 
     pub fn thumbnail_cache_entries_for_source(
         &self,
         source_path: &str,
     ) -> Vec<ScreenshotThumbnailCacheEntry> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = match conn.prepare_cached(
-            "SELECT thumb_path, source_path, cache_key, size_bytes, modified_at, last_used_at
-             FROM screenshot_thumbnail_cache
-             WHERE source_path = ?1",
-        ) {
-            Ok(stmt) => stmt,
-            Err(_) => return Vec::new(),
-        };
-        let entries = match stmt.query_map([source_path], |row| {
-            Ok(ScreenshotThumbnailCacheEntry {
-                thumb_path: row.get(0)?,
-                source_path: row.get(1)?,
-                cache_key: row.get(2)?,
-                size_bytes: row.get(3)?,
-                modified_at: row.get(4)?,
-                last_used_at: row.get(5)?,
-            })
-        }) {
-            Ok(rows) => rows.filter_map(|row| row.ok()).collect(),
-            Err(_) => Vec::new(),
-        };
-        entries
+        self.thumbnail_cache_entries()
+            .into_iter()
+            .filter(|entry| entry.source_path == source_path)
+            .collect()
     }
 
     pub fn thumbnail_last_used_map(&self) -> HashMap<String, i64> {
@@ -784,12 +567,10 @@ impl MetadataCacheDb {
     }
 
     pub fn delete_thumbnail_cache_record(&self, thumb_path: &str) {
-        let conn = self.inner.conn.lock().unwrap();
-        if let Ok(mut stmt) = conn
-            .prepare_cached("DELETE FROM screenshot_thumbnail_cache WHERE thumb_path = ?1")
+        if let Err(error) = ScreenshotCacheRepo::new(&self.inner.store).delete_thumbnail(thumb_path)
         {
-            let _ = stmt.execute([thumb_path]);
-        };
+            tracing::warn!(error = %error, thumb_path, "failed to delete screenshot thumbnail cache entry");
+        }
     }
 
     pub fn list_library_images_by_paths_for_root(
@@ -797,28 +578,11 @@ impl MetadataCacheDb {
         root_path: &str,
         paths: &[String],
     ) -> Result<Vec<ScreenshotLibraryImage>> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = conn
-            .prepare_cached(
-                "SELECT path, folder_path, file_name, size_bytes, modified_at, created_at,
-                    width, height, world_id, world_name, captured_at, error, metadata_json,
-                    captured_at_ms
-             FROM screenshot_files
-             WHERE scan_root = ?1 AND path = ?2",
-            )
-            .map_err(|error| {
-                Error::sqlite_with_context("prepare screenshot images by path", error)
-            })?;
+        let repo = ScreenshotCacheRepo::new(&self.inner.store);
         let mut images = Vec::new();
         for path in paths {
-            if let Some(image) = stmt
-                .query_row([root_path, path.as_str()], Self::map_library_image_row)
-                .optional()
-                .map_err(|error| {
-                    Error::sqlite_with_context("read screenshot image by path", error)
-                })?
-            {
-                images.push(image);
+            if let Some(rec) = repo.get_file(root_path, path)? {
+                images.push(record_to_image(rec));
             }
         }
         Ok(images)
@@ -829,196 +593,130 @@ impl MetadataCacheDb {
         root_path: &str,
         size_bytes: i64,
     ) -> Result<Vec<String>> {
-        let conn = self.inner.conn.lock().unwrap();
-        let mut stmt = conn
-            .prepare_cached(
-                "SELECT path FROM screenshot_files WHERE scan_root = ?1 AND size_bytes = ?2",
-            )
-            .map_err(|error| {
-                Error::sqlite_with_context("prepare screenshot paths by size", error)
-            })?;
-        let rows = stmt
-            .query_map(rusqlite::params![root_path, size_bytes], |row| {
-                row.get::<_, String>(0)
-            })
-            .map_err(|error| Error::sqlite_with_context("read screenshot paths by size", error))?;
-        rows.collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(|error| Error::sqlite_with_context("read screenshot path by size", error))
+        Ok(ScreenshotCacheRepo::new(&self.inner.store)
+            .list_files_for_root(root_path)?
+            .into_iter()
+            .filter(|rec| rec.size_bytes == size_bytes)
+            .map(|rec| rec.path)
+            .collect())
     }
 
     pub fn delete_screenshot_entry(&self, path: &str) -> Result<()> {
-        let conn = self.inner.conn.lock().unwrap();
-        let tx = conn.unchecked_transaction().map_err(|error| {
-            Error::sqlite_with_context("start screenshot entry delete transaction", error)
-        })?;
-        tx.execute("DELETE FROM screenshot_files WHERE path = ?1", [path])
-            .map_err(|error| Error::sqlite_with_context("delete screenshot index row", error))?;
-        tx.execute("DELETE FROM cache WHERE file_path = ?1", [path])
-            .map_err(|error| Error::sqlite_with_context("delete screenshot cache row", error))?;
-        tx.commit().map_err(|error| {
-            Error::sqlite_with_context("commit screenshot entry delete transaction", error)
-        })?;
+        let mut batch = self.inner.store.batch();
+        let rows = self
+            .inner
+            .store
+            .scan_prefix_typed::<ScreenshotFileRecord>(Partition::ScreenshotCache, [TAG_FILE, 0u8])?;
+        for (key, rec) in rows {
+            if rec.path == path {
+                batch.delete(Partition::ScreenshotCache, key)?;
+            }
+        }
+        batch.delete(
+            Partition::ScreenshotCache,
+            tagged_entity_key(TAG_META_CACHE, "", path),
+        )?;
+        batch.commit()?;
         Ok(())
     }
 
     pub fn clear_all(&self) -> Result<()> {
-        let conn = self.inner.conn.lock().unwrap();
-        let tx = conn.unchecked_transaction().map_err(|error| {
-            Error::sqlite_with_context("start screenshot cache clear transaction", error)
-        })?;
-        tx.execute_batch(
-            "DELETE FROM cache;
-             DELETE FROM screenshot_files;
-             DELETE FROM screenshot_thumbnail_cache;",
-        )
-        .map_err(|error| Error::sqlite_with_context("clear screenshot cache", error))?;
-        tx.commit().map_err(|error| {
-            Error::sqlite_with_context("commit screenshot cache clear transaction", error)
-        })
+        for tag in [TAG_META_CACHE, TAG_FILE, TAG_THUMB] {
+            self.inner
+                .store
+                .delete_prefix(Partition::ScreenshotCache, [tag, 0u8])?;
+        }
+        Ok(())
     }
 
-    fn map_library_image_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ScreenshotLibraryImage> {
-        let metadata_json = row.get::<_, Option<String>>(12)?;
-        let metadata = metadata_json
-            .as_deref()
-            .and_then(|value| serde_json::from_str::<ScreenshotMetadata>(value).ok());
-        Ok(ScreenshotLibraryImage {
-            path: row.get(0)?,
-            folder_path: row.get(1)?,
-            file_name: row.get(2)?,
-            size_bytes: row.get(3)?,
-            modified_at: row.get(4)?,
-            created_at: row.get(5)?,
-            width: row.get(6)?,
-            height: row.get(7)?,
-            world_id: row.get(8)?,
-            world_name: row.get(9)?,
-            captured_at: row.get(10)?,
-            captured_at_ms: row.get(13)?,
-            error: row.get(11)?,
-            metadata,
-        })
+    pub(super) fn store(&self) -> &FjallStore {
+        &self.inner.store
     }
 }
 
-fn add_column_if_missing(
-    conn: &Connection,
-    table: &str,
-    column: &str,
-    definition: &str,
-) -> Result<()> {
-    let context = format!("add column {table}.{column}");
-    let exists = conn
-        .query_row(
-            "SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2",
-            [table, column],
-            |_| Ok(()),
-        )
-        .optional()
-        .map_err(|error| Error::sqlite_with_context(&context, error))?
-        .is_some();
-    if !exists {
-        conn.execute(
-            &format!("ALTER TABLE {table} ADD COLUMN {column} {definition}"),
-            [],
-        )
-        .map_err(|error| Error::sqlite_with_context(&context, error))?;
+pub(super) fn record_to_image(rec: ScreenshotFileRecord) -> ScreenshotLibraryImage {
+    let metadata = rec
+        .metadata_json
+        .as_deref()
+        .and_then(|value| serde_json::from_str::<ScreenshotMetadata>(value).ok());
+    ScreenshotLibraryImage {
+        path: rec.path,
+        folder_path: rec.folder_path,
+        file_name: rec.file_name,
+        size_bytes: rec.size_bytes,
+        modified_at: rec.modified_at,
+        created_at: rec.created_at,
+        width: rec.width,
+        height: rec.height,
+        world_id: rec.world_id,
+        world_name: rec.world_name,
+        captured_at: rec.captured_at,
+        captured_at_ms: rec.captured_at_ms,
+        error: rec.error,
+        metadata,
     }
-    Ok(())
 }
 
-fn normalize_thumbnail_cache_paths(conn: &mut Connection, thumbnail_dir: &Path) -> Result<()> {
-    let absolute_paths = {
-        let mut stmt = conn
-            .prepare("SELECT thumb_path FROM screenshot_thumbnail_cache")
-            .map_err(|error| {
-                Error::sqlite_with_context("prepare thumbnail path normalization", error)
-            })?;
-        let rows = stmt
-            .query_map([], |row| row.get::<_, String>(0))
-            .map_err(|error| {
-                Error::sqlite_with_context("read thumbnail paths for normalization", error)
-            })?;
-        rows.collect::<rusqlite::Result<Vec<_>>>()
-            .map_err(|error| Error::sqlite_with_context("read thumbnail path row", error))?
-            .into_iter()
-            .filter(|path| Path::new(path).is_absolute())
-            .collect::<Vec<_>>()
-    };
+fn normalize_thumbnail_cache_paths(store: &FjallStore, thumbnail_dir: &Path) -> Result<()> {
+    let rows = store.scan_prefix_typed::<ScreenshotThumbnailRecord>(
+        Partition::ScreenshotCache,
+        tagged_entity_prefix(TAG_THUMB, ""),
+    )?;
+    if rows.is_empty() {
+        return Ok(());
+    }
+
+    let mut by_path: HashMap<String, ScreenshotThumbnailRecord> = rows
+        .into_iter()
+        .map(|(_, rec)| (rec.thumb_path.clone(), rec))
+        .collect();
+    let absolute_paths: Vec<String> = by_path
+        .keys()
+        .filter(|path| Path::new(path).is_absolute())
+        .cloned()
+        .collect();
     if absolute_paths.is_empty() {
         return Ok(());
     }
 
-    let transaction = conn
-        .transaction()
-        .map_err(|error| Error::sqlite_with_context("begin thumbnail path normalization", error))?;
+    let mut batch = store.batch();
     for absolute_path in absolute_paths {
+        let Some(record) = by_path.remove(&absolute_path) else {
+            continue;
+        };
+        batch.delete(
+            Partition::ScreenshotCache,
+            tagged_entity_key(TAG_THUMB, "", &absolute_path),
+        )?;
         let path = Path::new(&absolute_path);
         let Some(relative_path) = path
             .strip_prefix(thumbnail_dir)
             .ok()
             .filter(|relative| !relative.as_os_str().is_empty())
         else {
-            transaction
-                .execute(
-                    "DELETE FROM screenshot_thumbnail_cache WHERE thumb_path = ?1",
-                    [&absolute_path],
-                )
-                .map_err(|error| {
-                    Error::sqlite_with_context("remove stale thumbnail path", error)
-                })?;
             continue;
         };
         let relative_path = path_string(relative_path);
-        let relative_exists = transaction
-            .query_row(
-                "SELECT EXISTS(
-                    SELECT 1 FROM screenshot_thumbnail_cache WHERE thumb_path = ?1
-                 )",
-                [&relative_path],
-                |row| row.get::<_, bool>(0),
-            )
-            .map_err(|error| {
-                Error::sqlite_with_context("check normalized thumbnail path", error)
-            })?;
-        if relative_exists {
-            transaction
-                .execute(
-                    "UPDATE screenshot_thumbnail_cache
-                     SET last_used_at = MAX(
-                         last_used_at,
-                         (SELECT last_used_at
-                          FROM screenshot_thumbnail_cache
-                          WHERE thumb_path = ?2)
-                     )
-                     WHERE thumb_path = ?1",
-                    rusqlite::params![relative_path, absolute_path],
-                )
-                .map_err(|error| {
-                    Error::sqlite_with_context("merge normalized thumbnail path", error)
-                })?;
-            transaction
-                .execute(
-                    "DELETE FROM screenshot_thumbnail_cache WHERE thumb_path = ?1",
-                    [&absolute_path],
-                )
-                .map_err(|error| {
-                    Error::sqlite_with_context("remove duplicate thumbnail path", error)
-                })?;
+        if let Some(existing) = by_path.get_mut(&relative_path) {
+            existing.last_used_at = existing.last_used_at.max(record.last_used_at);
+            batch.put_typed(
+                Partition::ScreenshotCache,
+                tagged_entity_key(TAG_THUMB, "", &relative_path),
+                existing,
+            )?;
         } else {
-            transaction
-                .execute(
-                    "UPDATE screenshot_thumbnail_cache
-                     SET thumb_path = ?1
-                     WHERE thumb_path = ?2",
-                    rusqlite::params![relative_path, absolute_path],
-                )
-                .map_err(|error| Error::sqlite_with_context("normalize thumbnail path", error))?;
+            let mut moved = record;
+            moved.thumb_path = relative_path.clone();
+            batch.put_typed(
+                Partition::ScreenshotCache,
+                tagged_entity_key(TAG_THUMB, "", &relative_path),
+                &moved,
+            )?;
+            by_path.insert(relative_path, moved);
         }
     }
-    transaction
-        .commit()
-        .map_err(|error| Error::sqlite_with_context("commit thumbnail path normalization", error))
+    batch.commit()?;
+    Ok(())
 }
 
 fn path_string(path: &Path) -> String {

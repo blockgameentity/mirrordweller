@@ -2,7 +2,6 @@ mod local;
 mod obfuscation;
 mod preserved;
 mod repository;
-mod schema;
 mod types;
 
 pub use local::{

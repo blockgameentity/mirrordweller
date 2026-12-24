@@ -48,11 +48,6 @@ fn persistence_and_media_do_not_silently_drop_errors() {
     ];
     const EXCEPTIONS: &[(&str, &str, &str)] = &[
         (
-            "crates/persistence/src/screenshot_cache.rs",
-            "let _ = conn.execute(",
-            "thumbnail cache rows are bookkeeping for files on disk; a lost row only re-encodes or re-evicts a thumbnail",
-        ),
-        (
             "crates/media/src/image_cache.rs",
             "let _ = std::fs::write(&marker",
             "the touch marker only refreshes the directory mtime used for eviction order",

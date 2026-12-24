@@ -2,7 +2,7 @@ mod instance_history;
 mod legacy_ownership;
 mod local_queries;
 mod query;
-mod schema;
+pub(crate) mod store_helpers;
 mod tables;
 mod types;
 mod write;

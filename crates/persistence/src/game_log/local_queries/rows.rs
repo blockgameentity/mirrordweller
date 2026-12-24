@@ -1,66 +1,70 @@
+use vrcx_0_store_fjall::repos::{GameLogKind, GameLogRecord};
+
+use super::super::store_helpers::seq_to_row_id;
 use super::*;
 
-pub(crate) fn game_log_row_from_unified_row(row: &[Value]) -> Result<GameLogRowOutput, Error> {
-    let event_type = strict_row_string(row, 2)?;
+pub(crate) fn game_log_row_from_record(rec: &GameLogRecord, include_extra: bool) -> GameLogRowOutput {
+    let event_type = match rec.effective_kind() {
+        GameLogKind::Location => "Location".to_owned(),
+        GameLogKind::JoinLeave => rec.event_type.clone(),
+        GameLogKind::PortalSpawn => "PortalSpawn".to_owned(),
+        GameLogKind::VideoPlay => "VideoPlay".to_owned(),
+        GameLogKind::Event => "Event".to_owned(),
+        GameLogKind::External => "External".to_owned(),
+        GameLogKind::ResourceLoad => rec.resource_type.clone(),
+    };
     let mut output = GameLogRowOutput {
-        row_id: strict_row_i64(row, 0)?,
-        created_at: strict_row_string(row, 1)?,
+        row_id: seq_to_row_id(rec.seq),
+        created_at: rec.created_at.clone(),
         r#type: event_type.clone(),
         ..GameLogRowOutput::default()
     };
+    let opt = |s: &str| if s.is_empty() { None } else { Some(s.to_owned()) };
     match event_type.as_str() {
         "Location" => {
-            output.location = strict_row_optional_string(row, 4)?;
-            output.world_id = strict_row_optional_string(row, 7)?;
-            output.world_name = strict_row_optional_string(row, 8)?;
-            output.time = strict_row_optional_i64(row, 6)?;
-            output.group_name = strict_row_optional_string(row, 9)?;
+            output.location = opt(&rec.location);
+            output.world_id = opt(&rec.world_id);
+            output.world_name = opt(&rec.world_name);
+            output.time = Some(rec.time_ms);
+            output.group_name = opt(&rec.group_name);
         }
         "OnPlayerJoined" | "OnPlayerLeft" => {
-            output.display_name = strict_row_optional_string(row, 3)?;
-            output.location = strict_row_optional_string(row, 4)?;
-            output.user_id = strict_row_optional_string(row, 5)?;
-            output.time = strict_row_optional_i64(row, 6)?;
+            output.display_name = opt(&rec.display_name);
+            output.location = opt(&rec.location);
+            output.user_id = opt(&rec.user_id);
+            output.time = Some(rec.time_ms);
         }
         "PortalSpawn" => {
-            output.display_name = strict_row_optional_string(row, 3)?;
-            output.location = strict_row_optional_string(row, 4)?;
-            output.user_id = strict_row_optional_string(row, 5)?;
-            output.instance_id = strict_row_optional_string(row, 10)?;
-            output.world_name = strict_row_optional_string(row, 8)?;
+            output.display_name = opt(&rec.display_name);
+            output.location = opt(&rec.location);
+            output.user_id = opt(&rec.user_id);
+            output.instance_id = opt(&rec.instance_id);
+            output.world_name = opt(&rec.world_name);
         }
         "VideoPlay" => {
-            output.video_url = strict_row_optional_string(row, 11)?;
-            output.video_name = strict_row_optional_string(row, 12)?;
-            output.video_id = strict_row_optional_string(row, 13)?;
-            output.location = strict_row_optional_string(row, 4)?;
-            output.display_name = strict_row_optional_string(row, 3)?;
-            output.user_id = strict_row_optional_string(row, 5)?;
+            output.video_url = opt(&rec.video_url);
+            output.video_name = opt(&rec.video_name);
+            output.video_id = opt(&rec.video_id);
+            output.location = opt(&rec.location);
+            output.display_name = opt(&rec.display_name);
+            output.user_id = opt(&rec.user_id);
         }
-        "Event" => {
-            output.data = strict_row_optional_string(row, 16)?;
+        "Event" if include_extra => {
+            output.data = opt(&rec.data);
         }
-        "External" => {
-            output.message = strict_row_optional_string(row, 17)?;
-            output.display_name = strict_row_optional_string(row, 3)?;
-            output.user_id = strict_row_optional_string(row, 5)?;
-            output.location = strict_row_optional_string(row, 4)?;
+        "External" if include_extra => {
+            output.message = opt(&rec.message);
+            output.display_name = opt(&rec.display_name);
+            output.user_id = opt(&rec.user_id);
+            output.location = opt(&rec.location);
         }
         "StringLoad" | "ImageLoad" => {
-            output.resource_url = strict_row_optional_string(row, 14)?;
-            output.location = strict_row_optional_string(row, 4)?;
+            output.resource_url = opt(&rec.resource_url);
+            output.location = opt(&rec.location);
         }
         _ => {}
     }
-    Ok(output)
-}
-
-pub(crate) fn game_log_base_columns(include_extra: bool) -> &'static str {
-    if include_extra {
-        "id, created_at, type, display_name, location, user_id, time, world_id, world_name, group_name, instance_id, video_url, video_name, video_id, resource_url, resource_type, data, message"
-    } else {
-        "id, created_at, type, display_name, location, user_id, time, world_id, world_name, group_name, instance_id, video_url, video_name, video_id, resource_url, resource_type"
-    }
+    output
 }
 
 #[derive(Default)]

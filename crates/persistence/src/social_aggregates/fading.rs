@@ -1,75 +1,77 @@
 use std::collections::{BTreeMap, HashSet};
 
-use crate::common::{row_i64, row_string, ParamsBuilder};
+use vrcx_0_store_fjall::repos::{FriendsRepo, GameLogRepo};
+
 use crate::database::DatabaseService;
-use crate::ownership::owner_id_for_filter;
-use crate::realtime::normalize_user_table_prefix;
 use crate::Error;
 
 use super::caveats::fading_friends_caveats;
-use super::helpers::{
-    clamped_optional_limit, date_part, millis_to_minutes, table_exists, LatestName,
-};
+use super::helpers::{clamped_optional_limit, date_part, millis_to_minutes, LatestName};
 use super::types::{FadingFriendRow, FadingFriendsInput, FadingFriendsOutput};
 
 pub fn get_fading_friends(
     db: &DatabaseService,
     input: FadingFriendsInput,
 ) -> Result<FadingFriendsOutput, Error> {
-    let user_prefix = normalize_user_table_prefix(input.owner_user_id.as_str())?;
-    let owner_id = owner_id_for_filter(db, &input.owner_user_id)?;
-    let friends_table = format!("{user_prefix}_friend_log_current");
-    if !table_exists(db, &friends_table)? {
+    let owner = input.owner_user_id.as_str().trim();
+    if owner.is_empty() {
         return Ok(FadingFriendsOutput {
             rows: Vec::new(),
             caveats: fading_friends_caveats(),
         });
     }
 
-    let sql = format!(
-        "SELECT user_id, display_name, time, created_at
-         FROM gamelog_join_leave g
-         WHERE g.owner_id IN (0, @owner_id)
-           AND type = 'OnPlayerLeft' AND time > 0
-           AND created_at >= @prior_from AND created_at <= @now
-           AND EXISTS (SELECT 1 FROM {friends_table} f WHERE f.user_id = g.user_id)
-         ORDER BY created_at ASC, id ASC"
-    );
-    let params = ParamsBuilder::new()
-        .set("owner_id", owner_id)
-        .set("prior_from", input.prior_from.as_str())
-        .set("now", input.now.as_str());
+    let (friend_ids, mut leaves) = db.with_store(|store| {
+        let friend_ids = FriendsRepo::new(store).current_id_set(owner)?;
+        if friend_ids.is_empty() {
+            return Ok((friend_ids, Vec::new()));
+        }
+        let repo = GameLogRepo::new(store);
+        let mut leaves = repo.scan_leave_rollups(owner, None, None)?;
+        leaves.extend(repo.scan_leave_rollups("", None, None)?);
+        Ok((friend_ids, leaves))
+    })?;
+
+    if friend_ids.is_empty() {
+        return Ok(FadingFriendsOutput {
+            rows: Vec::new(),
+            caveats: fading_friends_caveats(),
+        });
+    }
+
+    leaves.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.seq.cmp(&b.seq)));
 
     let mut grouped: BTreeMap<String, FadingAccumulator> = BTreeMap::new();
-    for row in db.execute(&sql, &params.build())? {
-        let user_id = row_string(&row, 0);
-        if user_id.trim().is_empty() {
+    for leave in leaves {
+        if leave.time_ms <= 0
+            || leave.created_at < input.prior_from
+            || leave.created_at > input.now
+            || leave.user_id.trim().is_empty()
+            || !friend_ids.contains(&leave.user_id)
+        {
             continue;
         }
-        let display_name = row_string(&row, 1);
-        let millis = row_i64(&row, 2).max(0);
-        let created_at = row_string(&row, 3);
         let entry = grouped
-            .entry(user_id.clone())
+            .entry(leave.user_id.clone())
             .or_insert_with(|| FadingAccumulator {
-                user_id,
+                user_id: leave.user_id.clone(),
                 ..FadingAccumulator::default()
             });
-        entry.latest_name.observe(&display_name, &created_at);
-        let is_recent = created_at >= input.pivot;
+        entry.latest_name.observe(&leave.display_name, &leave.created_at);
+        let is_recent = leave.created_at >= input.pivot;
         if is_recent {
-            entry.recent_millis += millis;
-            if !created_at.is_empty() {
-                entry.recent_days.insert(date_part(&created_at));
+            entry.recent_millis += leave.time_ms.max(0);
+            if !leave.created_at.is_empty() {
+                entry.recent_days.insert(date_part(&leave.created_at));
             }
         } else {
-            entry.prior_millis += millis;
-            if !created_at.is_empty() {
-                entry.prior_days.insert(date_part(&created_at));
+            entry.prior_millis += leave.time_ms.max(0);
+            if !leave.created_at.is_empty() {
+                entry.prior_days.insert(date_part(&leave.created_at));
             }
         }
-        if created_at > entry.last_seen_together {
-            entry.last_seen_together = created_at;
+        if leave.created_at > entry.last_seen_together {
+            entry.last_seen_together = leave.created_at;
         }
     }
 

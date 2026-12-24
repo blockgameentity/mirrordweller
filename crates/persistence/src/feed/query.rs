@@ -1,377 +1,262 @@
-use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
-use serde_json::Value;
+use vrcx_0_store_fjall::keys::{parse_iso_to_ms, tagged_ts_range, tags};
+use vrcx_0_store_fjall::{FeedKind, FeedRecord, Partition};
 
-use crate::common::{add_list_params, normalize_text, value_as_string};
+use crate::common::normalize_text;
 use crate::database::DatabaseService;
-use crate::realtime::{ensure_realtime_tables, normalize_user_table_prefix};
+use crate::realtime::normalize_user_table_prefix;
 use crate::Error;
 
 use super::types::*;
+
+const FEED_GPS_SOURCE_RANK: i64 = 60;
+const FEED_ONLINE_OFFLINE_SOURCE_RANK: i64 = 50;
+const FEED_STATUS_SOURCE_RANK: i64 = 40;
+const FEED_AVATAR_SOURCE_RANK: i64 = 30;
+const FEED_BIO_SOURCE_RANK: i64 = 20;
+
+fn source_rank_for(rec: &FeedRecord) -> i64 {
+    match rec.effective_kind() {
+        FeedKind::Gps => FEED_GPS_SOURCE_RANK,
+        FeedKind::OnlineOffline => FEED_ONLINE_OFFLINE_SOURCE_RANK,
+        FeedKind::Status => FEED_STATUS_SOURCE_RANK,
+        FeedKind::Avatar => FEED_AVATAR_SOURCE_RANK,
+        FeedKind::Bio => FEED_BIO_SOURCE_RANK,
+        FeedKind::SelfProfile => 10,
+        FeedKind::FriendLog => 5,
+    }
+}
+
+fn opt_non_empty(s: String) -> Option<String> {
+    (!s.is_empty()).then_some(s)
+}
+
+fn feed_row_from_record(rec: FeedRecord) -> FeedRowOutput {
+    let kind = rec.effective_kind();
+    let rank = source_rank_for(&rec);
+    let r#type = match kind {
+        FeedKind::Gps => Some("GPS".to_string()),
+        FeedKind::Status => Some("Status".to_string()),
+        FeedKind::Bio => Some("Bio".to_string()),
+        FeedKind::Avatar => Some("Avatar".to_string()),
+        FeedKind::OnlineOffline => opt_non_empty(rec.event_type),
+        FeedKind::SelfProfile => opt_non_empty(rec.event_type),
+        FeedKind::FriendLog => opt_non_empty(rec.event_type),
+    };
+    FeedRowOutput {
+        row_id: Some(crate::game_log::store_helpers::seq_to_row_id(rec.seq)),
+        source_rank: Some(rank),
+        created_at: opt_non_empty(rec.created_at),
+        user_id: opt_non_empty(rec.user_id),
+        display_name: opt_non_empty(rec.display_name),
+        r#type,
+        location: opt_non_empty(rec.location),
+        world_name: opt_non_empty(rec.world_name),
+        previous_location: opt_non_empty(rec.previous_location),
+        time: match kind {
+            FeedKind::Gps | FeedKind::OnlineOffline => Some(rec.time_ms),
+            _ => None,
+        },
+        group_name: opt_non_empty(rec.group_name),
+        status: opt_non_empty(rec.status),
+        status_description: opt_non_empty(rec.status_description),
+        previous_status: opt_non_empty(rec.previous_status),
+        previous_status_description: opt_non_empty(rec.previous_status_description),
+        bio: opt_non_empty(rec.bio),
+        previous_bio: opt_non_empty(rec.previous_bio),
+        owner_id: opt_non_empty(rec.owner_id),
+        avatar_name: opt_non_empty(rec.avatar_name),
+        current_avatar_image_url: opt_non_empty(rec.avatar_image_url),
+        current_avatar_thumbnail_image_url: opt_non_empty(rec.avatar_thumbnail_url),
+        current_avatar_tags: None,
+        previous_owner_id: None,
+        previous_avatar_name: None,
+        previous_current_avatar_image_url: opt_non_empty(rec.previous_avatar_image_url),
+        previous_current_avatar_thumbnail_image_url: opt_non_empty(rec.previous_avatar_thumbnail_url),
+        previous_current_avatar_tags: None,
+        owner_user_id: None,
+    }
+}
+
+fn contains_ci(haystack: &str, needle_lower: &str) -> bool {
+    !haystack.is_empty() && haystack.to_lowercase().contains(needle_lower)
+}
+
+fn matches_kind(rec: &FeedRecord, flags: &FeedFilterFlags) -> bool {
+    match rec.effective_kind() {
+        FeedKind::Gps => flags.gps,
+        FeedKind::Status => flags.status,
+        FeedKind::Bio => flags.bio,
+        FeedKind::Avatar => flags.avatar,
+        FeedKind::OnlineOffline => {
+            if rec.event_type == "Online" {
+                flags.online
+            } else if rec.event_type == "Offline" {
+                flags.offline
+            } else {
+                flags.online || flags.offline
+            }
+        }
+        FeedKind::SelfProfile | FeedKind::FriendLog => false,
+    }
+}
+
+fn matches_search(rec: &FeedRecord, search: &str, search_lower: &str, instance_mode: bool) -> bool {
+    if search_lower.is_empty() {
+        return true;
+    }
+    if instance_mode {
+        return match rec.effective_kind() {
+            FeedKind::Gps => {
+                contains_ci(&rec.location, search_lower)
+                    || contains_ci(&rec.previous_location, search_lower)
+            }
+            FeedKind::OnlineOffline => contains_ci(&rec.location, search_lower),
+            _ => false,
+        };
+    }
+    match rec.effective_kind() {
+        FeedKind::Gps => {
+            contains_ci(&rec.display_name, search_lower)
+                || contains_ci(&rec.location, search_lower)
+                || contains_ci(&rec.world_name, search_lower)
+                || contains_ci(&rec.previous_location, search_lower)
+                || contains_ci(&rec.group_name, search_lower)
+        }
+        FeedKind::Status => {
+            contains_ci(&rec.display_name, search_lower)
+                || contains_ci(&rec.status, search_lower)
+                || contains_ci(&rec.status_description, search_lower)
+                || contains_ci(&rec.previous_status, search_lower)
+                || contains_ci(&rec.previous_status_description, search_lower)
+        }
+        FeedKind::Bio => {
+            contains_ci(&rec.display_name, search_lower)
+                || contains_ci(&rec.bio, search_lower)
+                || contains_ci(&rec.previous_bio, search_lower)
+        }
+        FeedKind::Avatar => {
+            contains_ci(&rec.display_name, search_lower)
+                || contains_ci(&rec.avatar_name, search_lower)
+                || (search == "private" && rec.user_id == rec.owner_id)
+                || (search == "public" && rec.user_id != rec.owner_id)
+        }
+        FeedKind::OnlineOffline => {
+            contains_ci(&rec.display_name, search_lower)
+                || contains_ci(&rec.location, search_lower)
+                || contains_ci(&rec.world_name, search_lower)
+                || contains_ci(&rec.group_name, search_lower)
+        }
+        FeedKind::SelfProfile | FeedKind::FriendLog => false,
+    }
+}
 
 fn query_feed_rows(
     db: &DatabaseService,
     query: &FeedRowsQueryInput,
     should_interrupt: Option<Box<dyn Fn() -> bool + Send + Sync>>,
 ) -> Result<Vec<FeedRowOutput>, Error> {
-    let user_id = normalize_text(&query.user_id);
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&query.user_id);
+    normalize_user_table_prefix(&owner)?;
 
-    let mut params = HashMap::new();
     let max_entries = if query.max_entries > 0 {
-        query.max_entries
+        query.max_entries as usize
     } else {
         500
     };
-    params.insert("@limit".into(), Value::from(max_entries));
-    params.insert("@per_table".into(), Value::from(max_entries));
-    let cursor = query
-        .cursor
-        .as_ref()
-        .filter(|cursor| !cursor.created_at.trim().is_empty() && cursor.row_id > 0);
-    let cursor_source_rank = cursor.map(|cursor| cursor.source_rank);
-    if let Some(cursor) = cursor {
-        params.insert(
-            "@cursor_created_at".into(),
-            Value::String(cursor.created_at.clone()),
-        );
-        params.insert("@cursor_row_id".into(), Value::from(cursor.row_id));
-    }
-
-    let vip_placeholders = add_list_params(&mut params, &query.vip_list, "vip");
-    let vip_query = if vip_placeholders.is_empty() {
-        String::new()
-    } else {
-        format!("AND user_id IN ({})", vip_placeholders.join(", "))
-    };
-    let scoped_placeholders = add_list_params(&mut params, &query.scoped_user_ids, "scoped");
-    let scoped_query = if scoped_placeholders.is_empty() {
-        String::new()
-    } else {
-        format!("AND user_id IN ({})", scoped_placeholders.join(", "))
-    };
-    let excluded_placeholders = add_list_params(&mut params, &query.excluded_user_ids, "excluded");
-    let excluded_query = if excluded_placeholders.is_empty() {
-        String::new()
-    } else {
-        format!("AND user_id NOT IN ({})", excluded_placeholders.join(", "))
-    };
-    let user_scope_query = format!("{vip_query} {scoped_query} {excluded_query}");
-    let location_hidden_placeholders = add_list_params(
-        &mut params,
-        &query.location_hidden_user_ids,
-        "location_hidden",
-    );
-    let gps_user_scope_query = if location_hidden_placeholders.is_empty() {
-        user_scope_query.clone()
-    } else {
-        format!(
-            "{user_scope_query} AND user_id NOT IN ({})",
-            location_hidden_placeholders.join(", ")
-        )
-    };
-
-    let normalize_created_at = should_interrupt.is_some();
-    let created_at_expression = if normalize_created_at {
-        "julianday(created_at)"
-    } else {
-        "created_at"
-    };
-    let cursor_created_at_expression = if normalize_created_at {
-        "julianday(@cursor_created_at)"
-    } else {
-        "@cursor_created_at"
-    };
     let search = normalize_text(&query.search);
-    let mut date_query = String::new();
-    if !query.date_from.trim().is_empty() {
-        date_query.push_str(&format!(
-            "AND {created_at_expression} >= {date_from_expression} ",
-            date_from_expression = if normalize_created_at {
-                "julianday(@date_from)"
-            } else {
-                "@date_from"
-            }
-        ));
-        params.insert("@date_from".into(), Value::String(query.date_from.clone()));
-    }
-    if !query.date_to.trim().is_empty() {
-        date_query.push_str(&format!(
-            "AND {created_at_expression} <= {date_to_expression} ",
-            date_to_expression = if normalize_created_at {
-                "julianday(@date_to)"
-            } else {
-                "@date_to"
-            }
-        ));
-        params.insert("@date_to".into(), Value::String(query.date_to.clone()));
-    }
+    let search_lower = search.to_lowercase();
     let instance_mode = query.mode == FeedQueryMode::Instance
         || (query.mode == FeedQueryMode::Search
             && (search.starts_with("wrld_") || search.starts_with("grp_")));
-    let recent_order_sql = format!("{created_at_expression} DESC, id DESC");
     let flags = feed_filter_flags(&query.filters, !instance_mode);
-    let mut selects = Vec::new();
 
-    if instance_mode {
-        params.insert(
-            "@instance_like".into(),
-            Value::String(literal_like_pattern(&search)),
-        );
-        if flags.gps {
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_gps",
-                FEED_GPS_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_GPS_SOURCE_RANK,
-                    where_sql: &format!(
-                        "(location LIKE @instance_like ESCAPE '\\' OR previous_location LIKE @instance_like ESCAPE '\\') {date_query} {gps_user_scope_query}"
-                    ),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.online || flags.offline {
-            let type_filter = match (flags.online, flags.offline) {
-                (true, false) => "AND type = 'Online'",
-                (false, true) => "AND type = 'Offline'",
-                _ => "",
-            };
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_online_offline",
-                FEED_ONLINE_OFFLINE_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_ONLINE_OFFLINE_SOURCE_RANK,
-                    where_sql: &format!(
-                        "location LIKE @instance_like ESCAPE '\\' {type_filter} {date_query} {user_scope_query}"
-                    ),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-    } else if query.mode == FeedQueryMode::Lookup {
-        if flags.gps {
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_gps",
-                FEED_GPS_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_GPS_SOURCE_RANK,
-                    where_sql: &format!("1=1 {date_query} {gps_user_scope_query}"),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.status {
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_status",
-                FEED_STATUS_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_STATUS_SOURCE_RANK,
-                    where_sql: &format!("1=1 {date_query} {user_scope_query}"),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.bio {
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_bio",
-                FEED_BIO_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_BIO_SOURCE_RANK,
-                    where_sql: &format!("1=1 {date_query} {user_scope_query}"),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.avatar {
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_avatar",
-                FEED_AVATAR_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_AVATAR_SOURCE_RANK,
-                    where_sql: &format!("1=1 {date_query} {user_scope_query}"),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.online || flags.offline {
-            let type_filter = match (flags.online, flags.offline) {
-                (true, false) => "AND type = 'Online'",
-                (false, true) => "AND type = 'Offline'",
-                _ => "",
-            };
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_online_offline",
-                FEED_ONLINE_OFFLINE_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_ONLINE_OFFLINE_SOURCE_RANK,
-                    where_sql: &format!("1=1 {type_filter} {date_query} {user_scope_query}"),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-    } else {
-        params.insert(
-            "@search_like".into(),
-            Value::String(literal_like_pattern(&search)),
-        );
-        if flags.gps {
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_gps",
-                FEED_GPS_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_GPS_SOURCE_RANK,
-                    where_sql: &format!(
-                        "(display_name LIKE @search_like ESCAPE '\\' OR location LIKE @search_like ESCAPE '\\' OR world_name LIKE @search_like ESCAPE '\\' OR previous_location LIKE @search_like ESCAPE '\\' OR group_name LIKE @search_like ESCAPE '\\') {date_query} {gps_user_scope_query}"
-                    ),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.status {
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_status",
-                FEED_STATUS_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_STATUS_SOURCE_RANK,
-                    where_sql: &format!(
-                        "(display_name LIKE @search_like ESCAPE '\\' OR status LIKE @search_like ESCAPE '\\' OR status_description LIKE @search_like ESCAPE '\\' OR previous_status LIKE @search_like ESCAPE '\\' OR previous_status_description LIKE @search_like ESCAPE '\\') {date_query} {user_scope_query}"
-                    ),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.bio {
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_bio",
-                FEED_BIO_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_BIO_SOURCE_RANK,
-                    where_sql: &format!(
-                        "(display_name LIKE @search_like ESCAPE '\\' OR bio LIKE @search_like ESCAPE '\\' OR previous_bio LIKE @search_like ESCAPE '\\') {date_query} {user_scope_query}"
-                    ),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.avatar {
-            let avatar_query = match search.as_str() {
-                "private" => "OR user_id = owner_id",
-                "public" => "OR user_id != owner_id",
-                _ => "",
-            };
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_avatar",
-                FEED_AVATAR_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_AVATAR_SOURCE_RANK,
-                    where_sql: &format!(
-                        "((display_name LIKE @search_like ESCAPE '\\' OR avatar_name LIKE @search_like ESCAPE '\\') {avatar_query}) {date_query} {user_scope_query}"
-                    ),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-        if flags.online || flags.offline {
-            let type_filter = match (flags.online, flags.offline) {
-                (true, false) => "AND type = 'Online'",
-                (false, true) => "AND type = 'Offline'",
-                _ => "",
-            };
-            let where_sql = "(display_name LIKE @search_like ESCAPE '\\' OR location LIKE @search_like ESCAPE '\\' OR world_name LIKE @search_like ESCAPE '\\' OR group_name LIKE @search_like ESCAPE '\\')";
-            push_feed_select(
-                &mut selects,
-                &user_prefix,
-                "feed_online_offline",
-                FEED_ONLINE_OFFLINE_PROJECTION,
-                FeedSelectOptions {
-                    source_rank: FEED_ONLINE_OFFLINE_SOURCE_RANK,
-                    where_sql: &format!(
-                        "{where_sql} {type_filter} {date_query} {user_scope_query}"
-                    ),
-                    cursor_source_rank,
-                    order_sql: &recent_order_sql,
-                    created_at_expression,
-                    cursor_created_at_expression,
-                },
-            );
-        }
-    }
+    let vip_set: HashSet<&str> = query.vip_list.iter().map(String::as_str).collect();
+    let scoped_set: HashSet<&str> = query.scoped_user_ids.iter().map(String::as_str).collect();
+    let excluded_set: HashSet<&str> = query.excluded_user_ids.iter().map(String::as_str).collect();
+    let hidden_loc_set: HashSet<&str> = query
+        .location_hidden_user_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
 
-    if selects.is_empty() {
-        return Ok(Vec::new());
-    }
+    let from_ms = (!query.date_from.trim().is_empty()).then(|| parse_iso_to_ms(&query.date_from));
+    let to_ms = (!query.date_to.trim().is_empty()).then(|| parse_iso_to_ms(&query.date_to));
+    let cursor = query
+        .cursor
+        .as_ref()
+        .filter(|c| !c.created_at.trim().is_empty() && c.row_id > 0)
+        .map(|c| (parse_iso_to_ms(&c.created_at), c.created_at.as_str(), c.source_rank, c.row_id));
 
-    let sql = format!(
-        "SELECT {} FROM ({}) ORDER BY created_at_sort DESC, source_rank DESC, id DESC LIMIT @limit",
-        feed_base_columns(),
-        selects.join(" UNION ALL ")
-    );
-    match should_interrupt {
-        Some(callback) => db.execute_interruptible(&sql, &params, callback),
-        None => db.execute(&sql, &params),
-    }
-    .map(|rows| {
-        rows.iter()
-            .map(|row| feed_row_from_unified_row(row))
-            .collect()
+    db.with_store(|store| {
+        let range = tagged_ts_range(tags::PRIMARY, &owner, from_ms, to_ms);
+        let scanned = store.scan_range_typed::<FeedRecord, _, _>(Partition::Feed, range, None)?;
+        let mut results = Vec::with_capacity(max_entries.min(64));
+
+        for (idx, (_, rec)) in scanned.into_iter().enumerate() {
+            if idx % 256 == 0 {
+                if let Some(ref check) = should_interrupt {
+                    if check() {
+                        return Err(Error::Database("query interrupted".into()));
+                    }
+                }
+            }
+            if !matches_kind(&rec, &flags) {
+                continue;
+            }
+            let uid = rec.user_id.as_str();
+            if !vip_set.is_empty() && !vip_set.contains(uid) {
+                continue;
+            }
+            if !scoped_set.is_empty() && !scoped_set.contains(uid) {
+                continue;
+            }
+            if excluded_set.contains(uid) {
+                continue;
+            }
+            if rec.effective_kind() == FeedKind::Gps && hidden_loc_set.contains(uid) {
+                continue;
+            }
+            if let Some(from) = from_ms {
+                if rec.created_at_ms < from {
+                    continue;
+                }
+            }
+            if let Some(to) = to_ms {
+                if rec.created_at_ms > to {
+                    continue;
+                }
+            }
+            if let Some((c_ms, c_iso, c_rank, c_id)) = cursor {
+                let r_rank = source_rank_for(&rec);
+                let r_key = (
+                    rec.created_at_ms,
+                    r_rank,
+                    crate::game_log::store_helpers::seq_to_row_id(rec.seq),
+                );
+                let c_key = (c_ms, c_rank, c_id);
+                if r_key >= c_key && !(rec.created_at_ms == c_ms && rec.created_at.as_str() < c_iso) {
+                    continue;
+                }
+            }
+            if query.mode != FeedQueryMode::Lookup
+                && !matches_search(&rec, &search, &search_lower, instance_mode)
+            {
+                continue;
+            }
+            results.push(rec);
+        }
+
+        // Exact sort matching SQLite: created_at_ms DESC, source_rank DESC, id DESC
+        results.sort_by(|a, b| {
+            b.created_at_ms
+                .cmp(&a.created_at_ms)
+                .then_with(|| source_rank_for(b).cmp(&source_rank_for(a)))
+                .then_with(|| b.seq.cmp(&a.seq))
+        });
+        results.truncate(max_entries);
+        Ok(results.into_iter().map(feed_row_from_record).collect())
     })
 }
 
@@ -516,129 +401,6 @@ pub fn feed_search_query(
     Ok(output)
 }
 
-const FEED_GPS_SOURCE_RANK: i64 = 60;
-const FEED_ONLINE_OFFLINE_SOURCE_RANK: i64 = 50;
-const FEED_STATUS_SOURCE_RANK: i64 = 40;
-const FEED_AVATAR_SOURCE_RANK: i64 = 30;
-const FEED_BIO_SOURCE_RANK: i64 = 20;
-
-const FEED_GPS_PROJECTION: &str = "id, 60 AS source_rank, created_at, user_id, display_name, 'GPS' AS type, location, world_name, previous_location, time, group_name, NULL AS status, NULL AS status_description, NULL AS previous_status, NULL AS previous_status_description, NULL AS bio, NULL AS previous_bio, NULL AS owner_id, NULL AS avatar_name, NULL AS current_avatar_image_url, NULL AS current_avatar_thumbnail_image_url, NULL AS previous_current_avatar_image_url, NULL AS previous_current_avatar_thumbnail_image_url";
-const FEED_STATUS_PROJECTION: &str = "id, 40 AS source_rank, created_at, user_id, display_name, 'Status' AS type, NULL AS location, NULL AS world_name, NULL AS previous_location, NULL AS time, NULL AS group_name, status, status_description, previous_status, previous_status_description, NULL AS bio, NULL AS previous_bio, NULL AS owner_id, NULL AS avatar_name, NULL AS current_avatar_image_url, NULL AS current_avatar_thumbnail_image_url, NULL AS previous_current_avatar_image_url, NULL AS previous_current_avatar_thumbnail_image_url";
-const FEED_BIO_PROJECTION: &str = "id, 20 AS source_rank, created_at, user_id, display_name, 'Bio' AS type, NULL AS location, NULL AS world_name, NULL AS previous_location, NULL AS time, NULL AS group_name, NULL AS status, NULL AS status_description, NULL AS previous_status, NULL AS previous_status_description, bio, previous_bio, NULL AS owner_id, NULL AS avatar_name, NULL AS current_avatar_image_url, NULL AS current_avatar_thumbnail_image_url, NULL AS previous_current_avatar_image_url, NULL AS previous_current_avatar_thumbnail_image_url";
-const FEED_AVATAR_PROJECTION: &str = "id, 30 AS source_rank, created_at, user_id, display_name, 'Avatar' AS type, NULL AS location, NULL AS world_name, NULL AS previous_location, NULL AS time, NULL AS group_name, NULL AS status, NULL AS status_description, NULL AS previous_status, NULL AS previous_status_description, NULL AS bio, NULL AS previous_bio, owner_id, avatar_name, current_avatar_image_url, current_avatar_thumbnail_image_url, previous_current_avatar_image_url, previous_current_avatar_thumbnail_image_url";
-const FEED_ONLINE_OFFLINE_PROJECTION: &str = "id, 50 AS source_rank, created_at, user_id, display_name, type, location, world_name, NULL AS previous_location, time, group_name, NULL AS status, NULL AS status_description, NULL AS previous_status, NULL AS previous_status_description, NULL AS bio, NULL AS previous_bio, NULL AS owner_id, NULL AS avatar_name, NULL AS current_avatar_image_url, NULL AS current_avatar_thumbnail_image_url, NULL AS previous_current_avatar_image_url, NULL AS previous_current_avatar_thumbnail_image_url";
-
-struct FeedSelectOptions<'a> {
-    source_rank: i64,
-    where_sql: &'a str,
-    cursor_source_rank: Option<i64>,
-    order_sql: &'a str,
-    created_at_expression: &'a str,
-    cursor_created_at_expression: &'a str,
-}
-
-fn push_feed_select(
-    selects: &mut Vec<String>,
-    user_prefix: &str,
-    table_suffix: &str,
-    projection: &str,
-    options: FeedSelectOptions<'_>,
-) {
-    let cursor_sql = feed_cursor_condition(
-        options.source_rank,
-        options.cursor_source_rank,
-        options.created_at_expression,
-        options.cursor_created_at_expression,
-    );
-    let where_sql = options.where_sql;
-    let order_sql = options.order_sql;
-    let created_at_expression = options.created_at_expression;
-    selects.push(format!(
-        "SELECT * FROM (SELECT {projection}, {created_at_expression} AS created_at_sort FROM {user_prefix}_{table_suffix} WHERE {where_sql} {cursor_sql} ORDER BY {order_sql} LIMIT @per_table)"
-    ));
-}
-
-fn feed_cursor_condition(
-    source_rank: i64,
-    cursor_source_rank: Option<i64>,
-    created_at_expression: &str,
-    cursor_created_at_expression: &str,
-) -> String {
-    let Some(cursor_source_rank) = cursor_source_rank else {
-        return String::new();
-    };
-    match source_rank.cmp(&cursor_source_rank) {
-        Ordering::Less => {
-            format!("AND {created_at_expression} <= {cursor_created_at_expression}")
-        }
-        Ordering::Equal => format!(
-            "AND ({created_at_expression}, id) < ({cursor_created_at_expression}, @cursor_row_id)"
-        ),
-        Ordering::Greater => {
-            format!("AND {created_at_expression} < {cursor_created_at_expression}")
-        }
-    }
-}
-
-fn value_opt_string(value: Option<&Value>) -> Option<String> {
-    match value? {
-        Value::Null => None,
-        other => {
-            let text = value_as_string(other);
-            (!text.is_empty()).then_some(text)
-        }
-    }
-}
-
-fn value_opt_i64(value: Option<&Value>) -> Option<i64> {
-    match value? {
-        Value::Number(number) => number.as_i64(),
-        Value::String(text) => text.trim().parse().ok(),
-        _ => None,
-    }
-}
-
-fn row_opt_string(row: &[Value], index: usize) -> Option<String> {
-    value_opt_string(row.get(index))
-}
-
-fn row_opt_i64(row: &[Value], index: usize) -> Option<i64> {
-    value_opt_i64(row.get(index))
-}
-
-fn feed_row_from_unified_row(row: &[Value]) -> FeedRowOutput {
-    FeedRowOutput {
-        row_id: row_opt_i64(row, 0),
-        source_rank: row_opt_i64(row, 1),
-        created_at: row_opt_string(row, 2),
-        user_id: row_opt_string(row, 3),
-        display_name: row_opt_string(row, 4),
-        r#type: row_opt_string(row, 5),
-        location: row_opt_string(row, 6),
-        world_name: row_opt_string(row, 7),
-        previous_location: row_opt_string(row, 8),
-        time: row_opt_i64(row, 9),
-        group_name: row_opt_string(row, 10),
-        status: row_opt_string(row, 11),
-        status_description: row_opt_string(row, 12),
-        previous_status: row_opt_string(row, 13),
-        previous_status_description: row_opt_string(row, 14),
-        bio: row_opt_string(row, 15),
-        previous_bio: row_opt_string(row, 16),
-        owner_id: row_opt_string(row, 17),
-        avatar_name: row_opt_string(row, 18),
-        current_avatar_image_url: row_opt_string(row, 19),
-        current_avatar_thumbnail_image_url: row_opt_string(row, 20),
-        current_avatar_tags: None,
-        previous_owner_id: None,
-        previous_avatar_name: None,
-        previous_current_avatar_image_url: row_opt_string(row, 21),
-        previous_current_avatar_thumbnail_image_url: row_opt_string(row, 22),
-        previous_current_avatar_tags: None,
-        owner_user_id: None,
-    }
-}
-
 #[derive(Default)]
 struct FeedFilterFlags {
     pub(crate) gps: bool,
@@ -677,27 +439,11 @@ fn feed_filter_flags(filters: &[FeedFilter], include_profile: bool) -> FeedFilte
     flags
 }
 
-fn feed_base_columns() -> &'static str {
-    "id, source_rank, created_at, user_id, display_name, type, location, world_name, previous_location, time, group_name, status, status_description, previous_status, previous_status_description, bio, previous_bio, owner_id, avatar_name, current_avatar_image_url, current_avatar_thumbnail_image_url, previous_current_avatar_image_url, previous_current_avatar_thumbnail_image_url"
-}
-
-fn literal_like_pattern(value: &str) -> String {
-    let mut escaped = String::with_capacity(value.len());
-    for character in value.chars() {
-        if matches!(character, '\\' | '%' | '_') {
-            escaped.push('\\');
-        }
-        escaped.push(character);
-    }
-    format!("%{escaped}%")
-}
-
 fn feed_row_key(row: &FeedRowOutput) -> String {
     let entry_type = row.r#type.as_deref().unwrap_or_default();
     if let Some(row_id) = row.row_id {
         return format!("row:{entry_type}:{row_id}");
     }
-
     feed_row_content_key(row)
 }
 

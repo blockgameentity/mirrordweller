@@ -754,6 +754,7 @@ impl<'a> MutualGraphRepo<'a> {
 pub struct ProfileBioRecord {
     pub user_id: String,
     pub bio: String,
+    pub bio_links: Vec<String>,
     pub checked_at: String,
 }
 

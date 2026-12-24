@@ -1,44 +1,52 @@
 use super::test_support::*;
 use super::*;
-use crate::common::ParamsBuilder;
 use crate::database::DatabaseService;
 use crate::ownership::OwnerId;
+use vrcx_0_store_fjall::keys::parse_iso_to_ms;
+use vrcx_0_store_fjall::{FeedKind, FeedRecord, FeedRepo, FriendCurrentRecord, FriendsRepo};
 
 const OWNER_USER_ID: &str = "usr_self";
-const USER_PREFIX: &str = "usrself";
+const USER_PREFIX: &str = "usr_self";
 
 fn setup(name: &str) -> (TestDir, std::sync::Arc<DatabaseService>) {
     let (dir, db) = test_db(name);
-    ensure_realtime_tables(&db, USER_PREFIX).unwrap();
+    ensure_realtime_tables(&db, "usrself").unwrap();
     (dir, db)
 }
 
 fn add_friend(db: &DatabaseService, user_id: &str, display_name: &str) {
-    db.execute_non_query(
-        &format!(
-            "INSERT INTO {USER_PREFIX}_friend_log_current (user_id, display_name, trust_level, friend_number)
-             VALUES (@user_id, @display_name, 'trusted', 1)"
-        ),
-        &ParamsBuilder::new()
-            .set("user_id", user_id)
-            .set("display_name", display_name)
-            .build(),
-    )
+    db.with_store(|store| {
+        FriendsRepo::new(store).upsert_current(
+            USER_PREFIX,
+            &FriendCurrentRecord {
+                user_id: user_id.into(),
+                display_name: display_name.into(),
+                trust_level: "trusted".into(),
+                friend_number: 1,
+                ..FriendCurrentRecord::default()
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
 }
 
 fn insert_gps(db: &DatabaseService, created_at: &str, user_id: &str, location: &str) {
-    db.execute_non_query(
-        &format!(
-            "INSERT INTO {USER_PREFIX}_feed_gps (created_at, user_id, display_name, location, world_name, previous_location, time, group_name)
-             VALUES (@created_at, @user_id, 'Stale Name', @location, '', '', 0, '')"
-        ),
-        &ParamsBuilder::new()
-            .set("created_at", created_at)
-            .set("user_id", user_id)
-            .set("location", location)
-            .build(),
-    )
+    db.with_store(|store| {
+        FeedRepo::new(store).append(
+            USER_PREFIX,
+            FeedRecord {
+                kind: Some(FeedKind::Gps),
+                created_at: created_at.into(),
+                created_at_ms: parse_iso_to_ms(created_at),
+                user_id: user_id.into(),
+                display_name: "Stale Name".into(),
+                location: location.into(),
+                ..FeedRecord::default()
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
 }
 
@@ -49,18 +57,22 @@ fn insert_online_offline(
     kind: &str,
     location: &str,
 ) {
-    db.execute_non_query(
-        &format!(
-            "INSERT INTO {USER_PREFIX}_feed_online_offline (created_at, user_id, display_name, type, location, world_name, time, group_name)
-             VALUES (@created_at, @user_id, 'Stale Name', @type, @location, '', 0, '')"
-        ),
-        &ParamsBuilder::new()
-            .set("created_at", created_at)
-            .set("user_id", user_id)
-            .set("type", kind)
-            .set("location", location)
-            .build(),
-    )
+    db.with_store(|store| {
+        FeedRepo::new(store).append(
+            USER_PREFIX,
+            FeedRecord {
+                kind: Some(FeedKind::OnlineOffline),
+                created_at: created_at.into(),
+                created_at_ms: parse_iso_to_ms(created_at),
+                user_id: user_id.into(),
+                display_name: "Stale Name".into(),
+                event_type: kind.into(),
+                location: location.into(),
+                ..FeedRecord::default()
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
 }
 

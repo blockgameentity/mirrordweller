@@ -1,38 +1,46 @@
-use crate::common::{affected_count, row_string, ParamsBuilder};
-use crate::database::DatabaseWriteTransaction;
+use vrcx_0_store_fjall::keys::{parse_iso_to_ms, secondary_ts_prefix, tagged_ts_key, tags, decode_ts_key_tail};
+use vrcx_0_store_fjall::repos::{FeedKind, FeedRecord, FeedRepo};
+use vrcx_0_store_fjall::{FjallStore, Partition, WriteBatch};
+
 use crate::Error;
 
 use super::types::SelfProfileObservation;
 
 pub(crate) fn observe_self_profile_field(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     observation: &SelfProfileObservation,
 ) -> Result<u64, Error> {
     let field = observation.field.as_str();
-    let previous_value = tx
-        .execute(
-            &format!(
-                "SELECT value FROM {user_prefix}_self_profile_log WHERE field = @field ORDER BY id DESC LIMIT 1"
-            ),
-            &ParamsBuilder::new().set("field", field).build(),
-        )?
-        .first()
-        .map(|row| row_string(row, 0));
+    let prefix = secondary_ts_prefix(tags::IDX_KIND, owner, FeedKind::SelfProfile.as_str());
+    let mut previous_value: Option<String> = None;
+    for (k, _) in store.scan_prefix_raw(Partition::Feed, prefix)? {
+        let Some((ts, seq)) = decode_ts_key_tail(&k) else {
+            continue;
+        };
+        let pk = tagged_ts_key(tags::PRIMARY, owner, ts, seq);
+        if let Some(rec) = store.get_typed::<FeedRecord>(Partition::Feed, pk)? {
+            if rec.event_type == field {
+                previous_value = Some(rec.bio);
+                break;
+            }
+        }
+    }
     if previous_value.as_deref() == Some(observation.value.as_str()) {
         return Ok(0);
     }
-    tx.execute_non_query(
-        &format!(
-            "INSERT INTO {user_prefix}_self_profile_log (created_at, field, value, previous_value)
-             VALUES (@created_at, @field, @value, @previous_value)"
-        ),
-        &ParamsBuilder::new()
-            .set("created_at", observation.observed_at.clone())
-            .set("field", field)
-            .set("value", observation.value.clone())
-            .set("previous_value", previous_value.unwrap_or_default())
-            .build(),
-    )
-    .map(affected_count)
+    let rec = FeedRecord {
+        seq: store.next_live_seq()?,
+        kind: Some(FeedKind::SelfProfile),
+        created_at: observation.observed_at.clone(),
+        created_at_ms: parse_iso_to_ms(&observation.observed_at),
+        user_id: owner.to_owned(),
+        event_type: field.to_owned(),
+        bio: observation.value.clone(),
+        previous_bio: previous_value.unwrap_or_default(),
+        ..FeedRecord::default()
+    };
+    FeedRepo::new(store).write_to_batch(batch, owner, &rec)?;
+    Ok(1)
 }

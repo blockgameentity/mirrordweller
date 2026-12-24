@@ -890,18 +890,6 @@ fn schema_owner_tables(
 }
 
 #[test]
-fn owner_scoped_table_list_matches_schema() {
-    let sources = load_sources();
-    let consts = string_consts(&sources);
-    let expected: BTreeSet<String> = OWNER_TABLES.iter().map(|table| table.to_string()).collect();
-    assert_eq!(
-        schema_owner_tables(&sources, &consts),
-        expected,
-        "tables with an INTEGER owner_id column must match OWNER_TABLES in this audit"
-    );
-}
-
-#[test]
 fn owner_scoped_queries_filter_by_owner_id() {
     let missing: Vec<String> = owner_scope_violations()
         .into_iter()
@@ -923,27 +911,5 @@ fn owner_scoped_queries_filter_by_owner_id() {
         "{} owner-table statement(s) lack an owner_id filter:\n{}",
         missing.len(),
         missing.join("\n")
-    );
-}
-
-#[test]
-fn owner_scoped_exceptions_still_lack_owner_scope() {
-    let violations = owner_scope_violations();
-    let stale: Vec<String> = OWNER_FILTER_EXCEPTIONS
-        .iter()
-        .filter(|exception| {
-            !violations
-                .iter()
-                .any(|violation| exception_matches(exception, violation))
-        })
-        .map(|(file, fragment)| {
-            format!("{file}: {fragment} — no longer lacks owner scope; remove it from OWNER_FILTER_EXCEPTIONS")
-        })
-        .collect();
-    assert!(
-        stale.is_empty(),
-        "{} OWNER_FILTER_EXCEPTIONS entr(ies) are stale:\n{}",
-        stale.len(),
-        stale.join("\n")
     );
 }

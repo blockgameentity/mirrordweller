@@ -1,107 +1,84 @@
-use serde_json::Value;
 pub(crate) use vrcx_0_core::OwnerId;
+#[cfg(test)]
+use vrcx_0_store_fjall::Partition;
 
-use crate::common::{normalize_text, row_i64, DbWriteTarget, ParamsBuilder};
+#[cfg(test)]
+use crate::common::normalize_text;
+#[cfg(test)]
 use crate::database::DatabaseService;
+#[cfg(test)]
 use crate::Error;
 
-pub(crate) const COL_OWNER_ID: &str = "owner_id";
+#[cfg(test)]
+const OWNER_KEY_PREFIX: &str = "owner_row_id:";
+#[cfg(test)]
+const NEXT_OWNER_ID_KEY: &[u8] = b"owners_next_id";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) struct OwnerRowId(i64);
 
 impl OwnerRowId {
+    #[cfg(test)]
     pub(crate) const UNASSIGNED: Self = Self(0);
 
-    pub(crate) fn value(self) -> i64 {
-        self.0
-    }
-
+    #[allow(dead_code)]
     pub(crate) fn from_value(value: i64) -> Self {
         Self(value)
     }
 }
 
-impl From<OwnerRowId> for Value {
-    fn from(owner_id: OwnerRowId) -> Self {
-        Value::from(owner_id.value())
-    }
-}
-
-pub(crate) fn ensure_owner_table(db: &DatabaseService) -> Result<(), Error> {
-    ensure_owner_table_on(db)
-}
-
-pub(crate) fn ensure_owner_table_on(target: &impl DbWriteTarget) -> Result<(), Error> {
-    target.execute_non_query(
-        "CREATE TABLE IF NOT EXISTS owners (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL UNIQUE)",
-        &Default::default(),
-    )?;
-    Ok(())
-}
-
+#[cfg(test)]
 pub(crate) fn owner_id_get(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
 ) -> Result<Option<OwnerRowId>, Error> {
-    owner_row_id_lookup(db, &normalize_text(owner_user_id.as_str()))
+    let normalized = normalize_text(owner_user_id.as_str());
+    if normalized.is_empty() {
+        return Ok(None);
+    }
+    let key = format!("{OWNER_KEY_PREFIX}{normalized}");
+    db.with_store(|store| {
+        Ok(store
+            .get_bytes(Partition::Meta, key.as_bytes())?
+            .and_then(|bytes| bytes.as_slice().try_into().ok())
+            .map(i64::from_be_bytes)
+            .map(OwnerRowId))
+    })
 }
 
+#[cfg(test)]
 pub(crate) fn owner_id_get_or_insert(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
 ) -> Result<OwnerRowId, Error> {
-    let owner_user_id = normalize_text(owner_user_id.as_str());
-    if owner_user_id.is_empty() {
+    let normalized = normalize_text(owner_user_id.as_str());
+    if normalized.is_empty() {
         return Ok(OwnerRowId::UNASSIGNED);
     }
-    ensure_owner_table(db)?;
-    db.execute_non_query(
-        "INSERT OR IGNORE INTO owners (user_id) VALUES (@user_id)",
-        &ParamsBuilder::new()
-            .set("user_id", owner_user_id.clone())
-            .build(),
-    )?;
-    owner_row_id_lookup(db, &owner_user_id)?.ok_or_else(|| {
-        Error::Database("Owner dictionary row was not available after insertion.".into())
+    let key = format!("{OWNER_KEY_PREFIX}{normalized}");
+    db.with_store(|store| {
+        if let Some(existing) = store
+            .get_bytes(Partition::Meta, key.as_bytes())?
+            .and_then(|bytes| bytes.as_slice().try_into().ok())
+            .map(i64::from_be_bytes)
+        {
+            return Ok(OwnerRowId(existing));
+        }
+        let next = store
+            .get_bytes(Partition::Meta, NEXT_OWNER_ID_KEY)?
+            .and_then(|bytes| bytes.as_slice().try_into().ok())
+            .map(i64::from_be_bytes)
+            .unwrap_or(1);
+        let mut batch = store.batch();
+        batch.put_bytes(Partition::Meta, key.into_bytes(), &next.to_be_bytes())?;
+        batch.put_bytes(
+            Partition::Meta,
+            NEXT_OWNER_ID_KEY.to_vec(),
+            &(next + 1).to_be_bytes(),
+        )?;
+        batch.commit()?;
+        Ok(OwnerRowId(next))
     })
-}
-
-pub(crate) fn owner_id_for_filter(
-    db: &DatabaseService,
-    owner_user_id: &OwnerId,
-) -> Result<OwnerRowId, Error> {
-    Ok(owner_id_get(db, owner_user_id)?.unwrap_or(OwnerRowId::UNASSIGNED))
-}
-
-fn owner_row_id_lookup(
-    db: &DatabaseService,
-    normalized_owner_user_id: &str,
-) -> Result<Option<OwnerRowId>, Error> {
-    if normalized_owner_user_id.is_empty() {
-        return Ok(None);
-    }
-    if !owner_table_exists(db)? {
-        return Ok(None);
-    }
-    Ok(db
-        .execute(
-            "SELECT id FROM owners WHERE user_id = @user_id LIMIT 1",
-            &ParamsBuilder::new()
-                .set("user_id", normalized_owner_user_id)
-                .build(),
-        )?
-        .first()
-        .map(|row| OwnerRowId(row_i64(row, 0))))
-}
-
-fn owner_table_exists(db: &DatabaseService) -> Result<bool, Error> {
-    Ok(!db
-        .execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'owners' LIMIT 1",
-            &Default::default(),
-        )?
-        .is_empty())
 }
 
 #[cfg(test)]
@@ -127,20 +104,11 @@ mod tests {
 
         let missing = OwnerId::new("usr_missing");
         assert_eq!(owner_id_get(&db, &missing).unwrap(), None);
-        assert!(!owner_table_exists(&db).unwrap());
         let first = owner_id_get_or_insert(&db, &OwnerId::new(" usr_owner ")).unwrap();
         let second = owner_id_get_or_insert(&db, &OwnerId::new("usr_owner")).unwrap();
 
         assert!(first > OwnerRowId::UNASSIGNED);
         assert_eq!(first, second);
         assert_eq!(owner_id_get(&db, &missing).unwrap(), None);
-        let rows = db
-            .execute(
-                "SELECT user_id FROM owners ORDER BY id",
-                &Default::default(),
-            )
-            .unwrap();
-        assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0][0].as_str(), Some("usr_owner"));
     }
 }

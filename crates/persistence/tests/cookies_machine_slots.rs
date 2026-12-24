@@ -13,6 +13,7 @@ use vrcx_0_persistence::{
     secrets::init_secrets,
     DatabaseService,
 };
+use vrcx_0_store_fjall::{CookiesRepo, FjallStore};
 
 struct TestDir {
     path: PathBuf,
@@ -47,14 +48,13 @@ fn sealed_on_other_machine(plaintext: &str) -> String {
 }
 
 fn read_raw_cookie(db_path: &Path) -> String {
-    Connection::open(db_path)
-        .unwrap()
-        .query_row(
-            "SELECT value FROM cookies WHERE key = 'default'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+    let store = FjallStore::open(db_path.with_extension("fjall")).unwrap();
+    CookiesRepo::new(&store).get_default().unwrap().unwrap()
+}
+
+fn write_raw_cookie(db_path: &Path, value: &str) {
+    let store = FjallStore::open(db_path.with_extension("fjall")).unwrap();
+    CookiesRepo::new(&store).set_default(value).unwrap();
 }
 
 #[test]
@@ -82,38 +82,38 @@ fn saved_cookies_keep_other_machine_sessions_until_a_full_clear() {
 
     save_default_cookies(&db, "linux-cookie").unwrap();
     save_default_cookies(&db, "linux-cookie-2").unwrap();
+    drop(db);
     let raw = read_raw_cookie(&db_path);
     assert!(raw.starts_with("enc1:"));
     assert!(raw.ends_with(&format!(",{windows_slot}")));
     assert_eq!(raw.matches(',').count(), 1);
+    let db = DatabaseService::new(&db_path).unwrap();
     assert_eq!(
         get_default_cookies(&db).unwrap().as_deref(),
         Some("linux-cookie-2")
     );
+    drop(db);
 
     let (own_slot, _) = raw.strip_prefix("enc1:").unwrap().split_once(',').unwrap();
     let windows_first = format!("enc1:{windows_slot},{own_slot}");
-    Connection::open(&db_path)
-        .unwrap()
-        .execute(
-            "UPDATE cookies SET value = ?1 WHERE key = 'default'",
-            params![windows_first],
-        )
-        .unwrap();
+    write_raw_cookie(&db_path, &windows_first);
+    let db = DatabaseService::new(&db_path).unwrap();
     assert_eq!(
         get_default_cookies(&db).unwrap().as_deref(),
         Some("linux-cookie-2")
     );
+    drop(db);
     assert_eq!(read_raw_cookie(&db_path), raw);
 
+    let db = DatabaseService::new(&db_path).unwrap();
     save_default_cookies_dropping_other_machines(&db, "after-logout").unwrap();
+    drop(db);
     let raw = read_raw_cookie(&db_path);
     assert!(!raw.contains(&windows_slot));
     assert!(!raw.contains(','));
+    let db = DatabaseService::new(&db_path).unwrap();
     assert_eq!(
         get_default_cookies(&db).unwrap().as_deref(),
         Some("after-logout")
     );
-
-    drop(db);
 }

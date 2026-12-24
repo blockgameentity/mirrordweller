@@ -49,6 +49,7 @@ pub fn data_dir_migration_required_bytes(source_dir: &Path) -> Result<u64> {
     let mut total = 0_u64;
     for path in [
         source_dir.join(PROFILE_DATABASE_FILE),
+        source_dir.join("VRCX-0.fjall"),
         source_dir.join(format!("{PROFILE_DATABASE_FILE}-wal")),
         source_dir.join(PROFILE_CONFIG_FILE),
         source_dir.join(METADATA_CACHE_FILE),
@@ -179,6 +180,13 @@ pub fn install_staged_data_dir_database(
             target_db.display()
         )));
     }
+    if is_zstd_file(&staged_db) {
+        let target_fjall = crate::database::fjall_path_for(&target_db);
+        if target_fjall.exists() {
+            fs::remove_dir_all(&target_fjall)?;
+        }
+        vrcx_0_store_fjall::FjallStore::restore_archive(&staged_db, &target_fjall)?;
+    }
     fs::rename(&staged_db, &target_db)?;
     let staged_wal = staging.join(format!("{PROFILE_DATABASE_FILE}-wal"));
     if staged_wal.exists() {
@@ -194,6 +202,14 @@ pub fn install_staged_data_dir_database(
         sync_directory_durable(target_dir)?;
     }
     Ok(replaced_dir)
+}
+
+fn is_zstd_file(path: &Path) -> bool {
+    let Ok(mut file) = File::open(path) else {
+        return false;
+    };
+    let mut magic = [0u8; 4];
+    file.read_exact(&mut magic).is_ok() && magic == [0x28, 0xB5, 0x2F, 0xFD]
 }
 
 pub fn finalize_data_dir_migration(

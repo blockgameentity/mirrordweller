@@ -1,13 +1,11 @@
 use std::sync::Arc;
 
-use crate::common::ParamsBuilder;
+use vrcx_0_store_fjall::repos::ConfigRepo;
+
 use crate::database::DatabaseService;
 use crate::Error;
 
 use super::obfuscation::{decode_config_value, encode_config_value};
-use super::schema::{
-    create_configs_sql, delete_value_sql, select_value_sql, upsert_value_sql, COL_KEY, COL_VALUE,
-};
 use super::types::{resolve_config_key, ConfigKey};
 
 #[derive(Clone)]
@@ -78,24 +76,17 @@ impl ConfigRepository {
 }
 
 pub fn ensure_config_table(db: &DatabaseService) -> Result<(), Error> {
-    db.ensure_schema_once("config", || {
-        db.execute_non_query(&create_configs_sql(), &Default::default())?;
-        Ok(())
-    })
+    db.store()?;
+    Ok(())
 }
 
 pub fn get_raw(db: &DatabaseService, key: &str) -> Result<Option<String>, Error> {
-    ensure_config_table(db)?;
     let key = resolve_config_key(key);
-    let args = ParamsBuilder::new().set(COL_KEY, key.clone()).build();
-
-    Ok(db
-        .execute(&select_value_sql(), &args)?
-        .first()
-        .and_then(|row| row.first())
-        .and_then(|value| value.as_str())
-        .map(ToOwned::to_owned)
-        .map(|value| decode_config_value(&key, value)))
+    db.with_store(|store| {
+        Ok(ConfigRepo::new(store)
+            .get_raw(&key)?
+            .map(|value| decode_config_value(&key, value)))
+    })
 }
 
 pub fn get_bool(db: &DatabaseService, key: &str, default_value: bool) -> Result<bool, Error> {
@@ -120,13 +111,12 @@ pub fn get_json(
 }
 
 pub fn set_raw(db: &DatabaseService, key: &str, value: &str) -> Result<(), Error> {
-    ensure_config_table(db)?;
     let key = resolve_config_key(key);
-    let args = ParamsBuilder::new()
-        .set(COL_KEY, key.clone())
-        .set(COL_VALUE, encode_config_value(&key, value))
-        .build();
-    db.execute_non_query(&upsert_value_sql(), &args)?;
+    let encoded = encode_config_value(&key, value);
+    db.with_store(|store| {
+        ConfigRepo::new(store).set_raw(&key, &encoded)?;
+        Ok(())
+    })?;
     db.bump_config_generation();
     Ok(())
 }
@@ -144,11 +134,11 @@ pub fn set_json(db: &DatabaseService, key: &str, value: &serde_json::Value) -> R
 }
 
 pub fn remove(db: &DatabaseService, key: &str) -> Result<(), Error> {
-    ensure_config_table(db)?;
-    let args = ParamsBuilder::new()
-        .set(COL_KEY, resolve_config_key(key))
-        .build();
-    db.execute_non_query(&delete_value_sql(), &args)?;
+    let key = resolve_config_key(key);
+    db.with_store(|store| {
+        ConfigRepo::new(store).delete(&key)?;
+        Ok(())
+    })?;
     db.bump_config_generation();
     Ok(())
 }

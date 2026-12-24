@@ -52,6 +52,5 @@ vrcx-0-outbound-adapters = { path = "../outbound-adapters" }
 vrcx-0-overlay-runtime = { path = "../overlay-runtime" }
 
 [dev-dependencies]
-rusqlite = { workspace = true }
 vrcx-0-application = { path = "../application", features = ["test-utils"] }
 vrcx-0-application-core = { path = "../application-core", features = ["test-utils"] }

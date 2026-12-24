@@ -1,21 +1,12 @@
 use std::collections::HashMap;
-use std::fs;
 
-use serde_json::Value;
+use vrcx_0_store_fjall::keys::tags;
+use vrcx_0_store_fjall::Partition;
 
 use crate::Error;
 
-use super::schema::select_table_names;
+use super::service::directory_size_bytes;
 use super::DatabaseService;
-
-const FEED_TABLE_SUFFIXES: [&str; 4] = [
-    "feed_gps",
-    "feed_avatar",
-    "feed_online_offline",
-    "feed_status",
-];
-const FRIEND_CURRENT_TABLE_SUFFIX: &str = "friend_log_current";
-const PREFIX_PROBE_SUFFIX: &str = "feed_gps";
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct DatabaseScaleEstimate {
@@ -25,29 +16,26 @@ pub struct DatabaseScaleEstimate {
 }
 
 pub fn database_scale_estimate(db: &DatabaseService) -> Result<DatabaseScaleEstimate, Error> {
-    let db_bytes = fs::metadata(db.db_path())
-        .map(|metadata| metadata.len())
-        .unwrap_or(0);
-    let friend_count = largest_friend_count(db)?;
-    let analyzed_rows = analyzed_row_counts(db)?;
-    if analyzed_rows.is_empty() {
-        return Ok(DatabaseScaleEstimate {
-            db_bytes,
-            friend_count,
-            ..DatabaseScaleEstimate::default()
-        });
-    }
-
-    let mut feed_rows = None;
-    for prefix in user_table_prefixes(db)? {
-        let mut prefix_feed_rows = None;
-        for suffix in FEED_TABLE_SUFFIXES {
-            if let Some(rows) = analyzed_rows.get(&format!("{prefix}_{suffix}")) {
-                prefix_feed_rows = Some(prefix_feed_rows.unwrap_or(0) + rows);
+    let db_bytes = directory_size_bytes(db.fjall_path());
+    let (feed_rows, friend_count) = db.with_store(|store| {
+        let mut feed_by_owner: HashMap<String, i64> = HashMap::new();
+        for (key, _) in store.scan_prefix_raw(Partition::Feed, [tags::PRIMARY, 0])? {
+            if let Some(owner) = extract_owner_from_tagged_key(&key) {
+                *feed_by_owner.entry(owner.to_owned()).or_insert(0) += 1;
             }
         }
-        feed_rows = larger(feed_rows, prefix_feed_rows);
-    }
+        let feed_rows = feed_by_owner.into_values().max();
+
+        let mut friends_by_owner: HashMap<String, i64> = HashMap::new();
+        for (key, _) in store.scan_prefix_raw(Partition::Friends, [b'c', 0])? {
+            if let Some(owner) = extract_owner_from_tagged_key(&key) {
+                *friends_by_owner.entry(owner.to_owned()).or_insert(0) += 1;
+            }
+        }
+        let friend_count = friends_by_owner.into_values().max();
+
+        Ok((feed_rows, friend_count))
+    })?;
 
     Ok(DatabaseScaleEstimate {
         db_bytes,
@@ -56,73 +44,11 @@ pub fn database_scale_estimate(db: &DatabaseService) -> Result<DatabaseScaleEsti
     })
 }
 
-fn largest_friend_count(db: &DatabaseService) -> Result<Option<i64>, Error> {
-    let mut largest = None;
-    for table in select_table_names(
-        db,
-        &format!("name GLOB 'usr*_{FRIEND_CURRENT_TABLE_SUFFIX}'"),
-    )? {
-        let rows = db.execute(
-            &format!("SELECT COUNT(*) FROM {table}"),
-            &Default::default(),
-        )?;
-        let count = rows
-            .first()
-            .and_then(|row| row.first())
-            .and_then(Value::as_i64);
-        largest = larger(largest, count);
+fn extract_owner_from_tagged_key(key: &[u8]) -> Option<&str> {
+    if key.len() < 3 || key[1] != 0 {
+        return None;
     }
-    Ok(largest)
+    let rest = &key[2..];
+    let end = rest.iter().position(|&b| b == 0)?;
+    std::str::from_utf8(&rest[..end]).ok()
 }
-
-fn larger(current: Option<i64>, candidate: Option<i64>) -> Option<i64> {
-    match (current, candidate) {
-        (Some(current), Some(candidate)) => Some(current.max(candidate)),
-        (Some(current), None) => Some(current),
-        (None, candidate) => candidate,
-    }
-}
-
-fn analyzed_row_counts(db: &DatabaseService) -> Result<HashMap<String, i64>, Error> {
-    let stat_tables = select_table_names(db, "name = 'sqlite_stat1'")?;
-    if stat_tables.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let rows = db.execute("SELECT tbl, stat FROM sqlite_stat1", &Default::default())?;
-    let mut counts: HashMap<String, i64> = HashMap::new();
-    for row in rows {
-        let Some(table) = row.first().and_then(Value::as_str) else {
-            continue;
-        };
-        let Some(rows) = row.get(1).and_then(Value::as_str).and_then(parse_stat_rows) else {
-            continue;
-        };
-        counts
-            .entry(table.to_string())
-            .and_modify(|current| *current = (*current).max(rows))
-            .or_insert(rows);
-    }
-    Ok(counts)
-}
-
-fn parse_stat_rows(stat: &str) -> Option<i64> {
-    stat.split_whitespace().next()?.parse::<i64>().ok()
-}
-
-fn user_table_prefixes(db: &DatabaseService) -> Result<Vec<String>, Error> {
-    let probe_suffix = format!("_{PREFIX_PROBE_SUFFIX}");
-    Ok(
-        select_table_names(db, &format!("name GLOB 'usr*{probe_suffix}'"))?
-            .into_iter()
-            .filter_map(|table| {
-                table
-                    .strip_suffix(&probe_suffix)
-                    .map(|prefix| prefix.to_string())
-            })
-            .collect(),
-    )
-}
-
-#[cfg(test)]
-#[path = "scale/tests.rs"]
-mod tests;

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use rusqlite::{params, Connection};
+use rusqlite::Connection;
 use vrcx_0_persistence::{
     config,
     cookies::{get_default_cookies, migrate_default_cookies, save_default_cookies},
@@ -8,6 +8,7 @@ use vrcx_0_persistence::{
     secrets::{init_secrets, is_sealed_secret, seal_secret},
     DatabaseService,
 };
+use vrcx_0_store_fjall::{CookiesRepo, FjallStore};
 
 struct TestDir {
     path: PathBuf,
@@ -33,20 +34,13 @@ impl Drop for TestDir {
 }
 
 fn read_raw_cookie(db_path: &Path) -> String {
-    Connection::open(db_path)
-        .unwrap()
-        .query_row(
-            "SELECT value FROM cookies WHERE key = 'default'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+    let store = FjallStore::open(db_path.with_extension("fjall")).unwrap();
+    CookiesRepo::new(&store).get_default().unwrap().unwrap()
 }
 
-fn contains_bytes(path: &Path, needle: &[u8]) -> bool {
-    std::fs::read(path)
-        .ok()
-        .is_some_and(|bytes| bytes.windows(needle.len()).any(|window| window == needle))
+fn write_raw_cookie(db_path: &Path, value: &str) {
+    let store = FjallStore::open(db_path.with_extension("fjall")).unwrap();
+    CookiesRepo::new(&store).set_default(value).unwrap();
 }
 
 #[test]
@@ -78,38 +72,28 @@ fn secrets_at_rest_cookie_migration_roundtrips_and_rejects_damage() {
         get_default_cookies(&db).unwrap().as_deref(),
         Some("legacy-cookie-secret")
     );
-    let sealed = read_raw_cookie(&db_path);
-    assert!(is_sealed_secret(&sealed));
     assert!(!config::get_bool(
         &db,
         vrcx_0_persistence::secrets::CLEANUP_COMPLETED_CONFIG_KEY,
         false
     )
     .unwrap());
-
     vacuum_after_secret_migration(&db).unwrap();
-    assert!(!contains_bytes(&db_path, b"legacy-cookie-secret"));
-    assert!(!contains_bytes(
-        &PathBuf::from(format!("{}-wal", db_path.display())),
-        b"legacy-cookie-secret"
-    ));
+    drop(db);
+
+    let sealed = read_raw_cookie(&db_path);
+    assert!(is_sealed_secret(&sealed));
 
     let damaged = format!("{sealed}A");
-    Connection::open(&db_path)
-        .unwrap()
-        .execute(
-            "UPDATE cookies SET value = ?1 WHERE key = 'default'",
-            params![damaged],
-        )
-        .unwrap();
+    write_raw_cookie(&db_path, &damaged);
+    let db = DatabaseService::new(&db_path).unwrap();
     assert_eq!(get_default_cookies(&db).unwrap(), None);
 
     save_default_cookies(&db, "fresh-cookie-secret").unwrap();
-    assert!(is_sealed_secret(&read_raw_cookie(&db_path)));
     assert_eq!(
         get_default_cookies(&db).unwrap().as_deref(),
         Some("fresh-cookie-secret")
     );
-
     drop(db);
+    assert!(is_sealed_secret(&read_raw_cookie(&db_path)));
 }

@@ -1,49 +1,57 @@
+use serde::{Deserialize, Serialize};
 use vrcx_0_contracts::FileMetadataOutput;
+use vrcx_0_store_fjall::Partition;
 
-use crate::common::{normalize_text, now_iso, row_string, ParamsBuilder};
-use crate::database::schema::ensure_global_store_tables;
+use crate::common::{normalize_text, now_iso};
 use crate::database::DatabaseService;
 use crate::Error;
+
+const FILE_CACHE_KEY_PREFIX: &str = "cache_file:";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct CachedFileRecord {
+    id: String,
+    name: String,
+    owner_id: String,
+    fetched_at: String,
+}
+
+fn cache_key(file_id: &str) -> String {
+    format!("{FILE_CACHE_KEY_PREFIX}{file_id}")
+}
 
 pub fn file_cache_get(
     db: &DatabaseService,
     file_id: impl AsRef<str>,
 ) -> Result<Option<FileMetadataOutput>, Error> {
-    ensure_global_store_tables(db)?;
     let file_id = normalize_text(file_id);
     if file_id.is_empty() {
         return Ok(None);
     }
-    Ok(db
-        .execute(
-            "SELECT id, name, owner_id FROM cache_file WHERE id = @file_id LIMIT 1",
-            &ParamsBuilder::new().set("file_id", file_id).build(),
-        )?
-        .first()
-        .map(|row| {
-            FileMetadataOutput::new(row_string(row, 0), row_string(row, 1), row_string(row, 2))
-        }))
+    db.with_store(|store| {
+        Ok(store
+            .get_typed::<CachedFileRecord>(Partition::Meta, cache_key(&file_id))?
+            .map(|rec| FileMetadataOutput::new(rec.id, rec.name, rec.owner_id)))
+    })
 }
 
 pub fn file_cache_upsert(db: &DatabaseService, file: &FileMetadataOutput) -> Result<(), Error> {
-    ensure_global_store_tables(db)?;
     let file_id = normalize_text(&file.id);
     if file_id.is_empty() {
         return Err(Error::InvalidData(
             "file cache upsert requires an id".into(),
         ));
     }
-    db.execute_non_query(
-        "INSERT INTO cache_file (id, name, owner_id, fetched_at) VALUES (@id, @name, @owner_id, @fetched_at) \
-         ON CONFLICT(id) DO UPDATE SET name = excluded.name, owner_id = excluded.owner_id, fetched_at = excluded.fetched_at",
-        &ParamsBuilder::new()
-            .set("id", file_id)
-            .set("name", file.name.clone())
-            .set("owner_id", file.owner_id.clone())
-            .set("fetched_at", now_iso())
-            .build(),
-    )?;
-    Ok(())
+    let record = CachedFileRecord {
+        id: file_id.clone(),
+        name: file.name.clone(),
+        owner_id: file.owner_id.clone(),
+        fetched_at: now_iso(),
+    };
+    db.with_store(|store| {
+        store.put_typed(Partition::Meta, cache_key(&file_id), &record)?;
+        Ok(())
+    })
 }
 
 #[cfg(test)]

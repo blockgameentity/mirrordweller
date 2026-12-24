@@ -5599,12 +5599,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sea-query"
-version = "1.0.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "546040c653a705e60ec65ecd3191a809603734bebbc225775916dea9ae409b31"
-
-[[package]]
 name = "security-framework"
 version = "3.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7294,7 +7288,6 @@ dependencies = [
  "futures-util",
  "image",
  "moka",
- "rusqlite",
  "serde",
  "serde_json",
  "sys-locale",
@@ -7312,6 +7305,7 @@ dependencies = [
  "vrcx-0-media",
  "vrcx-0-persistence",
  "vrcx-0-platform",
+ "vrcx-0-store-fjall",
  "vrcx-0-vrchat-client",
  "vrcx-0-vrchat-protocol",
  "walkdir",
@@ -7352,7 +7346,6 @@ dependencies = [
  "dirs",
  "fs4",
  "rusqlite",
- "sea-query",
  "serde",
  "serde_json",
  "sha2",
@@ -7363,6 +7356,7 @@ dependencies = [
  "vrcx-0-contracts",
  "vrcx-0-core",
  "vrcx-0-platform",
+ "vrcx-0-store-fjall",
  "zstd",
 ]
 
@@ -7398,7 +7392,6 @@ dependencies = [
  "async-trait",
  "chrono",
  "fs4",
- "rusqlite",
  "serde",
  "serde_json",
  "specta",

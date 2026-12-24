@@ -1,11 +1,8 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
-
-use rusqlite::{Connection, OpenFlags};
+use vrcx_0_store_fjall::{backup_sqlite_to_path, quick_check_sqlite};
 
 use crate::config::{read_preserved_config, write_preserved_config};
-use crate::database::{backup_connection_to_path, remove_sidecars};
 use crate::legacy_vrcx::{LegacyVrcxDiscovery, LegacyVrcxSource};
 use crate::Error;
 pub use vrcx_0_contracts::{LegacyMigrationPaths, LegacyMigrationProgress};
@@ -210,13 +207,23 @@ fn install_staged_legacy_vrcx_data(
     Ok(())
 }
 
+fn remove_sidecars(db_path: &Path) -> Result<(), Error> {
+    let base = db_path.as_os_str();
+    for suffix in ["-wal", "-shm", "-journal"] {
+        let mut sidecar = base.to_os_string();
+        sidecar.push(suffix);
+        let sidecar_path = PathBuf::from(sidecar);
+        if sidecar_path.exists() {
+            std::fs::remove_file(sidecar_path)?;
+        }
+    }
+    Ok(())
+}
+
 fn ensure_snapshot_passes_quick_check(db_path: &Path) -> Result<(), Error> {
-    let result = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY).and_then(
-        |connection| connection.query_row("PRAGMA quick_check", [], |row| row.get::<_, String>(0)),
-    );
-    let detail = match result {
-        Ok(status) if status == "ok" => return Ok(()),
-        Ok(status) => status,
+    let detail = match quick_check_sqlite(db_path) {
+        Ok(Ok(())) => return Ok(()),
+        Ok(Err(status)) => status,
         Err(error) => error.to_string(),
     };
     Err(Error::InvalidData(format!(
@@ -232,11 +239,6 @@ fn copy_database_snapshot(
     to: &Path,
     on_progress: impl FnMut(u64, u64),
 ) -> Result<(), Error> {
-    let source = Connection::open_with_flags(from, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(Error::sqlite)?;
-    source
-        .busy_timeout(Duration::from_secs(5))
-        .map_err(Error::sqlite)?;
     let file_name = to.file_name().ok_or_else(|| {
         Error::InvalidData(format!(
             "Legacy migration destination has no file name: {}",
@@ -255,7 +257,7 @@ fn copy_database_snapshot(
     }
     step(
         "copy database",
-        backup_connection_to_path(&source, &temporary, on_progress),
+        backup_sqlite_to_path(from, &temporary, on_progress),
     )?;
     step("remove database sidecars", remove_sidecars(to))?;
     let replace_result = step(

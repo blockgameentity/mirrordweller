@@ -1,11 +1,12 @@
 use chrono::{Duration, SecondsFormat, Utc};
-use serde_json::Value;
 use vrcx_0_contracts::browse_history::{
     BrowseHistoryCursor, BrowseHistoryEntityKind, BrowseHistoryItemOutput, BrowseHistoryPageOutput,
     BrowseHistoryQueryInput, BrowseHistoryRecordInput,
 };
+use vrcx_0_store_fjall::keys::{composite_key, parse_iso_to_ms, tagged_entity_prefix, tags};
+use vrcx_0_store_fjall::{BrowseHistoryKind, BrowseHistoryRecord, FjallStore, Partition};
 
-use crate::common::{normalize_text, now_iso, strict_row_i64, strict_row_string, ParamsBuilder};
+use crate::common::{normalize_text, now_iso};
 use crate::config;
 use crate::database::DatabaseService;
 use crate::ownership::OwnerId;
@@ -18,50 +19,26 @@ const ALLOWED_RETENTION_DAYS: [i64; 6] = [OFF_RETENTION_DAYS, 0, 7, 30, 90, 365]
 const DEFAULT_PAGE_LIMIT: i64 = 120;
 const MAX_PAGE_LIMIT: i64 = 200;
 
-fn entity_kind_as_str(kind: BrowseHistoryEntityKind) -> &'static str {
+fn to_store_kind(kind: BrowseHistoryEntityKind) -> BrowseHistoryKind {
     match kind {
-        BrowseHistoryEntityKind::User => "user",
-        BrowseHistoryEntityKind::World => "world",
-        BrowseHistoryEntityKind::Avatar => "avatar",
-        BrowseHistoryEntityKind::Group => "group",
+        BrowseHistoryEntityKind::User => BrowseHistoryKind::User,
+        BrowseHistoryEntityKind::World => BrowseHistoryKind::World,
+        BrowseHistoryEntityKind::Avatar => BrowseHistoryKind::Avatar,
+        BrowseHistoryEntityKind::Group => BrowseHistoryKind::Group,
     }
 }
 
-fn parse_entity_kind(value: &str) -> Result<BrowseHistoryEntityKind, Error> {
-    match value {
-        "user" => Ok(BrowseHistoryEntityKind::User),
-        "world" => Ok(BrowseHistoryEntityKind::World),
-        "avatar" => Ok(BrowseHistoryEntityKind::Avatar),
-        "group" => Ok(BrowseHistoryEntityKind::Group),
-        _ => Err(Error::Database(format!(
-            "browse history contains unsupported entity kind: {value}"
-        ))),
+fn from_store_kind(kind: BrowseHistoryKind) -> BrowseHistoryEntityKind {
+    match kind {
+        BrowseHistoryKind::User => BrowseHistoryEntityKind::User,
+        BrowseHistoryKind::World => BrowseHistoryEntityKind::World,
+        BrowseHistoryKind::Avatar => BrowseHistoryEntityKind::Avatar,
+        BrowseHistoryKind::Group => BrowseHistoryEntityKind::Group,
     }
 }
 
-fn ensure_browse_history_table(db: &DatabaseService) -> Result<(), Error> {
-    db.ensure_schema_once("browse-history", || {
-        db.execute_non_query(
-            "CREATE TABLE IF NOT EXISTS browse_history (
-                owner_user_id TEXT NOT NULL,
-                entity_kind TEXT NOT NULL CHECK(entity_kind IN ('user', 'world', 'avatar', 'group')),
-                entity_id TEXT NOT NULL,
-                title TEXT NOT NULL DEFAULT '',
-                image_url TEXT NOT NULL DEFAULT '',
-                first_viewed_at TEXT NOT NULL,
-                last_viewed_at TEXT NOT NULL,
-                view_count INTEGER NOT NULL DEFAULT 0,
-                PRIMARY KEY (owner_user_id, entity_kind, entity_id)
-            )",
-            &Default::default(),
-        )?;
-        db.execute_non_query(
-            "CREATE INDEX IF NOT EXISTS browse_history_owner_recent_idx
-             ON browse_history (owner_user_id, last_viewed_at DESC, entity_kind, entity_id)",
-            &Default::default(),
-        )?;
-        Ok(())
-    })
+fn entity_kind_as_str(kind: BrowseHistoryEntityKind) -> &'static str {
+    to_store_kind(kind).as_str()
 }
 
 fn normalized_retention_days(value: i64) -> i64 {
@@ -89,6 +66,30 @@ fn retention_cutoff(retention_days: i64) -> Option<String> {
     })
 }
 
+fn prune_before_cutoff(
+    store: &FjallStore,
+    owner_filter: Option<&str>,
+    cutoff: &str,
+) -> Result<usize, Error> {
+    let prefix = match owner_filter {
+        Some(owner) => tagged_entity_prefix(tags::PRIMARY, owner),
+        None => vec![tags::PRIMARY, 0],
+    };
+    let rows = store.scan_prefix_typed::<BrowseHistoryRecord>(Partition::BrowseHistory, prefix)?;
+    let mut batch = store.batch();
+    let mut deleted = 0usize;
+    for (key, rec) in rows {
+        if rec.last_viewed_at.as_str() < cutoff {
+            batch.delete(Partition::BrowseHistory, key)?;
+            deleted += 1;
+        }
+    }
+    if deleted > 0 {
+        batch.commit()?;
+    }
+    Ok(deleted)
+}
+
 pub fn browse_history_retention_days_set(
     db: &DatabaseService,
     retention_days: i64,
@@ -98,13 +99,12 @@ pub fn browse_history_retention_days_set(
             "Browse history retention must be off, 0, 7, 30, 90, or 365 days.".into(),
         ));
     }
-    ensure_browse_history_table(db)?;
     config::set_string(db, RETENTION_CONFIG_KEY, &retention_days.to_string())?;
     if let Some(cutoff) = retention_cutoff(retention_days) {
-        db.execute_non_query(
-            "DELETE FROM browse_history WHERE last_viewed_at < @cutoff",
-            &ParamsBuilder::new().set("cutoff", cutoff).build(),
-        )?;
+        db.with_store(|store| {
+            prune_before_cutoff(store, None, &cutoff)?;
+            Ok(())
+        })?;
     }
     Ok(retention_days)
 }
@@ -121,7 +121,6 @@ pub fn browse_history_record(
         return Ok(());
     }
 
-    ensure_browse_history_table(db)?;
     let retention_days = browse_history_retention_days_get(db)?;
     if retention_days == OFF_RETENTION_DAYS {
         return Ok(());
@@ -129,56 +128,56 @@ pub fn browse_history_record(
     let viewed_at = now_iso();
     let title = normalize_text(input.title);
     let image_url = normalize_text(input.image_url);
-    let record_visit = i64::from(input.record_visit);
+    let kind = to_store_kind(input.entity_kind);
+    let visit_inc = i64::from(input.record_visit);
 
-    db.write_transaction(|tx| {
+    db.with_store(|store| {
         if let Some(cutoff) = retention_cutoff(retention_days) {
-            tx.execute_non_query(
-                "DELETE FROM browse_history
-                 WHERE owner_user_id = @owner_user_id AND last_viewed_at < @cutoff",
-                &ParamsBuilder::new()
-                    .set("owner_user_id", owner_user_id.clone())
-                    .set("cutoff", cutoff)
-                    .build(),
-            )?;
+            prune_before_cutoff(store, Some(&owner_user_id), &cutoff)?;
         }
-        tx.execute_non_query(
-            "INSERT INTO browse_history (
-                owner_user_id, entity_kind, entity_id, title, image_url,
-                first_viewed_at, last_viewed_at, view_count
-             ) VALUES (
-                @owner_user_id, @entity_kind, @entity_id, @title, @image_url,
-                @viewed_at, @viewed_at, @record_visit
-             )
-             ON CONFLICT(owner_user_id, entity_kind, entity_id) DO UPDATE SET
-                title = CASE WHEN excluded.title = '' THEN browse_history.title ELSE excluded.title END,
-                image_url = CASE WHEN excluded.image_url = '' THEN browse_history.image_url ELSE excluded.image_url END,
-                last_viewed_at = CASE WHEN @record_visit = 1 THEN excluded.last_viewed_at ELSE browse_history.last_viewed_at END,
-                view_count = browse_history.view_count + @record_visit",
-            &ParamsBuilder::new()
-                .set("owner_user_id", owner_user_id.clone())
-                .set("entity_kind", entity_kind_as_str(input.entity_kind))
-                .set("entity_id", entity_id.clone())
-                .set("title", title.clone())
-                .set("image_url", image_url.clone())
-                .set("viewed_at", viewed_at.clone())
-                .set("record_visit", record_visit)
-                .build(),
-        )?;
+        let pk = composite_key(tags::PRIMARY, &owner_user_id, kind.as_str(), &entity_id);
+        let record = match store.get_typed::<BrowseHistoryRecord>(Partition::BrowseHistory, &pk)? {
+            Some(mut existing) => {
+                if !title.is_empty() {
+                    existing.title = title;
+                }
+                if !image_url.is_empty() {
+                    existing.image_url = image_url;
+                }
+                if input.record_visit {
+                    existing.last_viewed_at_ms = parse_iso_to_ms(&viewed_at);
+                    existing.last_viewed_at = viewed_at;
+                }
+                existing.view_count += visit_inc;
+                existing
+            }
+            None => BrowseHistoryRecord {
+                owner_user_id: owner_user_id.clone(),
+                entity_kind: kind,
+                entity_id: entity_id.clone(),
+                title,
+                image_url,
+                first_viewed_at: viewed_at.clone(),
+                last_viewed_at_ms: parse_iso_to_ms(&viewed_at),
+                last_viewed_at: viewed_at,
+                view_count: visit_inc,
+            },
+        };
+        store.put_typed(Partition::BrowseHistory, &pk, &record)?;
         Ok(())
     })
 }
 
-fn item_from_row(row: &[Value]) -> Result<BrowseHistoryItemOutput, Error> {
-    Ok(BrowseHistoryItemOutput {
-        entity_kind: parse_entity_kind(&strict_row_string(row, 0)?)?,
-        entity_id: strict_row_string(row, 1)?,
-        title: strict_row_string(row, 2)?,
-        image_url: strict_row_string(row, 3)?,
-        first_viewed_at: strict_row_string(row, 4)?,
-        last_viewed_at: strict_row_string(row, 5)?,
-        view_count: strict_row_i64(row, 6)?,
-    })
+fn item_from_record(rec: BrowseHistoryRecord) -> BrowseHistoryItemOutput {
+    BrowseHistoryItemOutput {
+        entity_kind: from_store_kind(rec.entity_kind),
+        entity_id: rec.entity_id,
+        title: rec.title,
+        image_url: rec.image_url,
+        first_viewed_at: rec.first_viewed_at,
+        last_viewed_at: rec.last_viewed_at,
+        view_count: rec.view_count,
+    }
 }
 
 pub fn browse_history_query(
@@ -193,7 +192,6 @@ pub fn browse_history_query(
         });
     }
 
-    ensure_browse_history_table(db)?;
     let limit = if input.limit > 0 {
         input.limit.min(MAX_PAGE_LIMIT)
     } else {
@@ -201,74 +199,88 @@ pub fn browse_history_query(
     };
     let search = normalize_text(input.search).to_lowercase();
     let retention_days = browse_history_retention_days_get(db)?;
-    let mut clauses = vec!["owner_user_id = @owner_user_id", "view_count > 0"];
-    let mut params = ParamsBuilder::new()
-        .set("owner_user_id", owner_user_id)
-        .set("limit", limit + 1);
-
-    if let Some(cutoff) = retention_cutoff(retention_days) {
-        clauses.push("last_viewed_at >= @cutoff");
-        params = params.set("cutoff", cutoff);
-    }
-    if let Some(entity_kind) = input.entity_kind {
-        clauses.push("entity_kind = @entity_kind");
-        params = params.set("entity_kind", entity_kind_as_str(entity_kind));
-    }
-    if !search.is_empty() {
-        clauses.push("(LOWER(title) LIKE @search OR LOWER(entity_id) LIKE @search)");
-        params = params.set("search", format!("%{search}%"));
-    }
+    let cutoff = retention_cutoff(retention_days);
     let date_from = normalize_text(input.date_from);
-    if !date_from.is_empty() {
-        clauses.push("last_viewed_at >= @date_from");
-        params = params.set("date_from", date_from);
-    }
     let date_to = normalize_text(input.date_to);
-    if !date_to.is_empty() {
-        clauses.push("last_viewed_at <= @date_to");
-        params = params.set("date_to", date_to);
-    }
-    if let Some(cursor) = input.cursor {
-        clauses.push(
-            "(last_viewed_at < @cursor_viewed_at
-              OR (last_viewed_at = @cursor_viewed_at AND entity_kind > @cursor_kind)
-              OR (last_viewed_at = @cursor_viewed_at AND entity_kind = @cursor_kind AND entity_id > @cursor_id))",
-        );
-        params = params
-            .set("cursor_viewed_at", normalize_text(cursor.last_viewed_at))
-            .set("cursor_kind", entity_kind_as_str(cursor.entity_kind))
-            .set("cursor_id", normalize_text(cursor.entity_id));
-    }
-
-    let sql = format!(
-        "SELECT entity_kind, entity_id, title, image_url,
-                first_viewed_at, last_viewed_at, view_count
-         FROM browse_history
-         WHERE {}
-         ORDER BY last_viewed_at DESC, entity_kind ASC, entity_id ASC
-         LIMIT @limit",
-        clauses.join(" AND ")
-    );
-    let mut items = db
-        .execute(&sql, &params.build())?
-        .into_iter()
-        .map(|row| item_from_row(&row))
-        .collect::<Result<Vec<_>, _>>()?;
-    let has_more = items.len() > limit as usize;
-    if has_more {
-        items.truncate(limit as usize);
-    }
-    let next_cursor = has_more && !items.is_empty();
-    let next_cursor = next_cursor.then(|| {
-        let item = items.last().expect("checked non-empty browse history page");
-        BrowseHistoryCursor {
-            last_viewed_at: item.last_viewed_at.clone(),
-            entity_kind: item.entity_kind,
-            entity_id: item.entity_id.clone(),
-        }
+    let cursor = input.cursor.map(|c| {
+        (
+            normalize_text(c.last_viewed_at),
+            entity_kind_as_str(c.entity_kind).to_string(),
+            normalize_text(c.entity_id),
+        )
     });
 
-    Ok(BrowseHistoryPageOutput { items, next_cursor })
+    db.with_store(|store| {
+        let prefix = tagged_entity_prefix(tags::PRIMARY, &owner_user_id);
+        let rows = store.scan_prefix_typed::<BrowseHistoryRecord>(Partition::BrowseHistory, prefix)?;
+        let mut items: Vec<BrowseHistoryItemOutput> = rows
+            .into_iter()
+            .map(|(_, rec)| rec)
+            .filter(|rec| {
+                if rec.view_count <= 0 {
+                    return false;
+                }
+                if let Some(ref c) = cutoff {
+                    if rec.last_viewed_at.as_str() < c.as_str() {
+                        return false;
+                    }
+                }
+                if let Some(kind) = input.entity_kind {
+                    if rec.entity_kind != to_store_kind(kind) {
+                        return false;
+                    }
+                }
+                if !search.is_empty()
+                    && !rec.title.to_lowercase().contains(&search)
+                    && !rec.entity_id.to_lowercase().contains(&search)
+                {
+                    return false;
+                }
+                if !date_from.is_empty() && rec.last_viewed_at.as_str() < date_from.as_str() {
+                    return false;
+                }
+                if !date_to.is_empty() && rec.last_viewed_at.as_str() > date_to.as_str() {
+                    return false;
+                }
+                if let Some((ref c_ts, ref c_kind, ref c_id)) = cursor {
+                    let kind_str = rec.entity_kind.as_str();
+                    let after = rec.last_viewed_at.as_str() < c_ts.as_str()
+                        || (rec.last_viewed_at.as_str() == c_ts.as_str()
+                            && kind_str > c_kind.as_str())
+                        || (rec.last_viewed_at.as_str() == c_ts.as_str()
+                            && kind_str == c_kind.as_str()
+                            && rec.entity_id.as_str() > c_id.as_str());
+                    if !after {
+                        return false;
+                    }
+                }
+                true
+            })
+            .map(item_from_record)
+            .collect();
+
+        items.sort_by(|a, b| {
+            b.last_viewed_at
+                .cmp(&a.last_viewed_at)
+                .then_with(|| entity_kind_as_str(a.entity_kind).cmp(entity_kind_as_str(b.entity_kind)))
+                .then_with(|| a.entity_id.cmp(&b.entity_id))
+        });
+
+        let has_more = items.len() > limit as usize;
+        if has_more {
+            items.truncate(limit as usize);
+        }
+        let next_cursor = (has_more && !items.is_empty()).then(|| {
+            let item = items.last().expect("checked non-empty browse history page");
+            BrowseHistoryCursor {
+                last_viewed_at: item.last_viewed_at.clone(),
+                entity_kind: item.entity_kind,
+                entity_id: item.entity_id.clone(),
+            }
+        });
+
+        Ok(BrowseHistoryPageOutput { items, next_cursor })
+    })
 }
 
 pub fn browse_history_delete(
@@ -277,16 +289,19 @@ pub fn browse_history_delete(
     entity_kind: BrowseHistoryEntityKind,
     entity_id: String,
 ) -> Result<i64, Error> {
-    ensure_browse_history_table(db)?;
-    db.execute_non_query(
-        "DELETE FROM browse_history
-         WHERE owner_user_id = @owner_user_id AND entity_kind = @entity_kind AND entity_id = @entity_id",
-        &ParamsBuilder::new()
-            .set("owner_user_id", normalize_text(owner_user_id.as_str()))
-            .set("entity_kind", entity_kind_as_str(entity_kind))
-            .set("entity_id", normalize_text(entity_id))
-            .build(),
-    )
+    let owner_user_id = normalize_text(owner_user_id.as_str());
+    let entity_id = normalize_text(entity_id);
+    let kind = to_store_kind(entity_kind);
+    db.with_store(|store| {
+        let pk = composite_key(tags::PRIMARY, &owner_user_id, kind.as_str(), &entity_id);
+        let existed = store.get_bytes(Partition::BrowseHistory, &pk)?.is_some();
+        if existed {
+            store.delete_bytes(Partition::BrowseHistory, &pk)?;
+            Ok(1)
+        } else {
+            Ok(0)
+        }
+    })
 }
 
 pub fn browse_history_clear(
@@ -294,24 +309,20 @@ pub fn browse_history_clear(
     owner_user_id: OwnerId,
     entity_kind: Option<BrowseHistoryEntityKind>,
 ) -> Result<i64, Error> {
-    ensure_browse_history_table(db)?;
     let owner_user_id = normalize_text(owner_user_id.as_str());
-    match entity_kind {
-        Some(entity_kind) => db.execute_non_query(
-            "DELETE FROM browse_history
-             WHERE owner_user_id = @owner_user_id AND entity_kind = @entity_kind",
-            &ParamsBuilder::new()
-                .set("owner_user_id", owner_user_id)
-                .set("entity_kind", entity_kind_as_str(entity_kind))
-                .build(),
-        ),
-        None => db.execute_non_query(
-            "DELETE FROM browse_history WHERE owner_user_id = @owner_user_id",
-            &ParamsBuilder::new()
-                .set("owner_user_id", owner_user_id)
-                .build(),
-        ),
-    }
+    db.with_store(|store| {
+        let prefix = match entity_kind {
+            Some(kind) => {
+                let mut p = tagged_entity_prefix(tags::PRIMARY, &owner_user_id);
+                p.extend_from_slice(to_store_kind(kind).as_str().as_bytes());
+                p.push(0);
+                p
+            }
+            None => tagged_entity_prefix(tags::PRIMARY, &owner_user_id),
+        };
+        let deleted = store.delete_prefix(Partition::BrowseHistory, prefix)?;
+        Ok(deleted as i64)
+    })
 }
 
 #[cfg(test)]

@@ -52,16 +52,20 @@ fn insert_avatar_history(
     avatar_id: &str,
     time_spent: i64,
 ) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(user_id)?;
-    ensure_user_store_tables(db, &user_prefix)?;
-    db.execute_non_query(
-        &format!("INSERT INTO {user_prefix}_avatar_history (avatar_id, created_at, time) VALUES (@avatar_id, '2026-01-01T00:00:00Z', @time_spent)"),
-        &ParamsBuilder::new()
-            .set("avatar_id", avatar_id)
-            .set("time_spent", time_spent)
-            .build(),
-    )?;
-    Ok(())
+    normalize_user_table_prefix(user_id)?;
+    let owner = normalize_text(user_id);
+    db.with_store(|store| {
+        let mut batch = store.batch();
+        let key = tagged_entity_key(AVATAR_TAG_HISTORY, &owner, avatar_id);
+        let record = AvatarHistoryRecord {
+            avatar_id: avatar_id.into(),
+            created_at: "2026-01-01T00:00:00Z".into(),
+            time_ms: time_spent,
+        };
+        batch.put_typed(Partition::Avatars, key, &record)?;
+        batch.commit()?;
+        Ok(())
+    })
 }
 
 #[test]
@@ -203,17 +207,23 @@ fn insert_wear_log(
     started_at: &str,
     ended_at: &str,
 ) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(user_id)?;
-    ensure_user_store_tables(db, &user_prefix)?;
-    db.execute_non_query(
-        &format!("INSERT INTO {user_prefix}_avatar_wear_log (avatar_id, started_at, ended_at, time) VALUES (@avatar_id, @started_at, @ended_at, 0)"),
-        &ParamsBuilder::new()
-            .set("avatar_id", avatar_id)
-            .set("started_at", started_at)
-            .set("ended_at", ended_at)
-            .build(),
-    )?;
-    Ok(())
+    normalize_user_table_prefix(user_id)?;
+    let owner = normalize_text(user_id);
+    db.with_store(|store| {
+        let started_at_ms = parse_iso_to_ms(started_at);
+        let ended_at_ms = parse_iso_to_ms(ended_at);
+        let record = AvatarWearLogRecord {
+            seq: 0,
+            avatar_id: avatar_id.into(),
+            started_at: started_at.into(),
+            started_at_ms,
+            ended_at: ended_at.into(),
+            ended_at_ms,
+            time_ms: 0,
+        };
+        AvatarsRepo::new(store).append_wear_log(&owner, record)?;
+        Ok(())
+    })
 }
 
 fn ms(iso: &str) -> i64 {

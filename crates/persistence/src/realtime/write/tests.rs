@@ -1,20 +1,99 @@
 use std::path::PathBuf;
 
 use serde_json::json;
+use vrcx_0_store_fjall::keys::tagged_entity_prefix;
+use vrcx_0_store_fjall::{
+    AvatarHistoryRecord, AvatarWearLogRecord, FeedKind, FeedQuery, FeedRecord, FeedRepo,
+    FriendCurrentRecord, FriendLogEventRecord, FriendsRepo, GameLogKind, GameLogQuery,
+    GameLogRecord, GameLogRepo, NotificationRecord, NotificationsRepo, Partition,
+};
 
-use crate::common::ParamsBuilder;
 use crate::database::DatabaseService;
 use crate::game_log::{GameLogLocationEntry, GameLogLocationTimeUpdate};
-use crate::realtime::ensure_realtime_tables;
 
-
+use super::super::normalize_user_table_prefix;
 use super::{
-    normalize_user_table_prefix, write_realtime_batch, AvatarTimeSpentUpsert, FriendLogDelete,
+    write_realtime_batch, AvatarTimeSpentUpsert, FriendLogDelete,
     FriendLogUpsert, NotificationExpiration, NotificationV2Update, RealtimePersistenceBatch,
     SelfProfileField, SelfProfileObservation,
 };
 use crate::ownership::OwnerId;
 use vrcx_0_contracts::feed_live::FeedLiveEntry;
+
+const AVATAR_TAG_HISTORY: u8 = b'h';
+const AVATAR_TAG_WEAR: u8 = b'w';
+
+fn friend_current(db: &DatabaseService, owner: &str, user_id: &str) -> Option<FriendCurrentRecord> {
+    db.with_store(|store| Ok(FriendsRepo::new(store).get_current(owner, user_id)?))
+        .unwrap()
+}
+
+fn friend_history(
+    db: &DatabaseService,
+    owner: &str,
+    user_id: &str,
+    event_type: &str,
+) -> Vec<FriendLogEventRecord> {
+    db.with_store(|store| {
+        let mut rows: Vec<_> = FriendsRepo::new(store)
+            .query_history(owner, &[], "", 1000)?
+            .into_iter()
+            .filter(|r| r.user_id == user_id && r.event_type == event_type)
+            .collect();
+        rows.sort_by_key(|r| r.seq);
+        Ok(rows)
+    })
+    .unwrap()
+}
+
+fn friend_current_count(db: &DatabaseService, owner: &str) -> usize {
+    db.with_store(|store| Ok(FriendsRepo::new(store).list_current(owner)?.len()))
+        .unwrap()
+}
+
+fn friend_history_count(db: &DatabaseService, owner: &str) -> usize {
+    db.with_store(|store| Ok(FriendsRepo::new(store).query_history(owner, &[], "", 1000)?.len()))
+        .unwrap()
+}
+
+fn feed_rows(db: &DatabaseService, owner: &str, kind: FeedKind) -> Vec<FeedRecord> {
+    db.with_store(|store| {
+        let mut rows = FeedRepo::new(store)
+            .query(
+                owner,
+                &FeedQuery {
+                    kinds: vec![kind],
+                    limit: 1000,
+                    ..FeedQuery::default()
+                },
+            )?
+            .items;
+        rows.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.seq.cmp(&b.seq)));
+        Ok(rows)
+    })
+    .unwrap()
+}
+
+fn game_log_locations(db: &DatabaseService, owner: &str) -> Vec<GameLogRecord> {
+    db.with_store(|store| {
+        let mut rows = GameLogRepo::new(store).query(
+            owner,
+            &GameLogQuery {
+                kinds: vec![GameLogKind::Location],
+                limit: 1000,
+                ..GameLogQuery::default()
+            },
+        )?;
+        rows.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.seq.cmp(&b.seq)));
+        Ok(rows)
+    })
+    .unwrap()
+}
+
+fn notif(db: &DatabaseService, owner: &str, id: &str) -> Option<NotificationRecord> {
+    db.with_store(|store| Ok(NotificationsRepo::new(store).get(owner, id)?))
+        .unwrap()
+}
 
 fn online_entry(created_at: &str, location: &str, world_name: &str) -> FeedLiveEntry {
     FeedLiveEntry::Online {
@@ -150,18 +229,12 @@ fn writes_friend_log_and_feed_rows() -> Result<(), crate::Error> {
     assert_eq!(counts.affected_count, 3);
     assert_eq!(counts.game_log_affected_count, 0);
 
-    let current = db.execute(
-        "SELECT user_id, display_name, trust_level, friend_number FROM usrself_friend_log_current WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(current[0][1], json!("Friend"));
-    assert_eq!(current[0][3], json!(12));
-    let feed = db.execute(
-        "SELECT user_id, type, location FROM usrself_feed_online_offline WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(feed[0][1], json!("Online"));
-    assert_eq!(feed[0][2], json!("wrld_1:123"));
+    let current = friend_current(&db, "usr_self", "usr_friend").unwrap();
+    assert_eq!(current.display_name, "Friend");
+    assert_eq!(current.friend_number, 12);
+    let feed = feed_rows(&db, "usr_self", FeedKind::OnlineOffline);
+    assert_eq!(feed[0].event_type, "Online");
+    assert_eq!(feed[0].location, "wrld_1:123");
 
     let location_counts = write_realtime_batch(
         &db,
@@ -204,55 +277,11 @@ fn writes_bio_feed_rows() -> Result<(), crate::Error> {
     )?;
     assert_eq!(counts.affected_count, 1);
 
-    let feed = db.execute(
-        "SELECT created_at, display_name, bio, previous_bio FROM usrself_feed_bio WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(
-        feed[0],
-        vec![
-            json!("2026-09-18T00:00:00Z"),
-            json!("Friend"),
-            json!("new bio"),
-            json!("old bio")
-        ]
-    );
-    Ok(())
-}
-
-#[test]
-fn writes_bio_feed_rows_into_upstream_v18_layout() -> Result<(), crate::Error> {
-    let dir = TestDir::new("realtime-feed-bio-upstream-v18");
-    let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
-    db.execute_non_query(
-        "CREATE TABLE usrself_feed_bio (id INTEGER PRIMARY KEY, created_at TEXT, user_id TEXT, display_name TEXT, bio TEXT, previous_bio TEXT, bio_links TEXT DEFAULT '[]', previous_bio_links TEXT DEFAULT '[]')",
-        &Default::default(),
-    )?;
-    let counts = write_realtime_batch(
-        &db,
-        &OwnerId::new("usr_self"),
-        &RealtimePersistenceBatch {
-            feed_entries: vec![FeedLiveEntry::Bio {
-                created_at: "2026-10-05T00:00:00Z".into(),
-                user_id: "usr_friend".into(),
-                display_name: "Friend".into(),
-                bio: "new bio".into(),
-                previous_bio: "old bio".into(),
-                owner_user_id: String::new(),
-            }],
-            ..RealtimePersistenceBatch::default()
-        },
-    )?;
-    assert_eq!(counts.affected_count, 1);
-
-    let feed = db.execute(
-        "SELECT bio, previous_bio, bio_links, previous_bio_links FROM usrself_feed_bio WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(
-        feed[0],
-        vec![json!("new bio"), json!("old bio"), json!("[]"), json!("[]")]
-    );
+    let feed = feed_rows(&db, "usr_self", FeedKind::Bio);
+    assert_eq!(feed[0].created_at, "2026-09-18T00:00:00Z");
+    assert_eq!(feed[0].display_name, "Friend");
+    assert_eq!(feed[0].bio, "new bio");
+    assert_eq!(feed[0].previous_bio, "old bio");
     Ok(())
 }
 
@@ -303,17 +332,14 @@ fn writes_remote_location_intervals_and_allows_same_location_after_closed_interv
 
     assert_eq!(close_counts.game_log_affected_count, 1);
     assert_eq!(restart_counts.game_log_affected_count, 1);
-    let rows = db.execute(
-        "SELECT created_at, location, time FROM gamelog_location ORDER BY created_at ASC",
-        &Default::default(),
-    )?;
+    let rows = game_log_locations(&db, "usr_self");
     assert_eq!(rows.len(), 2);
-    assert_eq!(rows[0][0], json!("2026-05-15T00:00:00Z"));
-    assert_eq!(rows[0][1], json!("wrld_remote:456"));
-    assert_eq!(rows[0][2], json!(180_000));
-    assert_eq!(rows[1][0], json!("2026-05-15T00:03:20Z"));
-    assert_eq!(rows[1][1], json!("wrld_remote:456"));
-    assert_eq!(rows[1][2], json!(0));
+    assert_eq!(rows[0].created_at, "2026-05-15T00:00:00Z");
+    assert_eq!(rows[0].location, "wrld_remote:456");
+    assert_eq!(rows[0].time_ms, 180_000);
+    assert_eq!(rows[1].created_at, "2026-05-15T00:03:20Z");
+    assert_eq!(rows[1].location, "wrld_remote:456");
+    assert_eq!(rows[1].time_ms, 0);
     Ok(())
 }
 
@@ -339,11 +365,7 @@ fn friend_and_unfriend_feed_markers_are_skipped_not_persisted_as_feed_rows(
             ..RealtimePersistenceBatch::default()
         },
     )?;
-    let friend_history = db.execute(
-        "SELECT type FROM usrself_friend_log_history WHERE user_id = @user_id AND type = 'Friend'",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(friend_history.len(), 1);
+    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "Friend").len(), 1);
 
     write_realtime_batch(
         &db,
@@ -357,16 +379,8 @@ fn friend_and_unfriend_feed_markers_are_skipped_not_persisted_as_feed_rows(
             ..RealtimePersistenceBatch::default()
         },
     )?;
-    let current = db.execute(
-        "SELECT user_id FROM usrself_friend_log_current WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert!(current.is_empty());
-    let unfriend_history = db.execute(
-        "SELECT type FROM usrself_friend_log_history WHERE user_id = @user_id AND type = 'Unfriend'",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(unfriend_history.len(), 1);
+    assert!(friend_current(&db, "usr_self", "usr_friend").is_none());
+    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "Unfriend").len(), 1);
     Ok(())
 }
 
@@ -390,11 +404,7 @@ fn force_history_false_skips_friend_history_on_update() -> Result<(), crate::Err
     write_realtime_batch(&db, &OwnerId::new("usr_self"), &upsert("Friend"))?;
     write_realtime_batch(&db, &OwnerId::new("usr_self"), &upsert("Friend Renamed"))?;
 
-    let history = db.execute(
-        "SELECT user_id FROM usrself_friend_log_history WHERE user_id = @user_id AND type = 'Friend'",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(history.len(), 1);
+    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "Friend").len(), 1);
     Ok(())
 }
 
@@ -422,20 +432,14 @@ fn display_name_change_on_update_writes_display_name_history() -> Result<(), cra
         &upsert("Friend Renamed", ""),
     )?;
 
-    let history = db.execute(
-        "SELECT display_name, previous_display_name FROM usrself_friend_log_history WHERE user_id = @user_id AND type = 'DisplayName'",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
+    let history = friend_history(&db, "usr_self", "usr_friend", "DisplayName");
     assert_eq!(history.len(), 1);
-    assert_eq!(history[0][0], json!("Friend Renamed"));
-    assert_eq!(history[0][1], json!("Friend"));
+    assert_eq!(history[0].display_name, "Friend Renamed");
+    assert_eq!(history[0].previous_display_name, "Friend");
 
-    let current = db.execute(
-        "SELECT display_name, trust_level FROM usrself_friend_log_current WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(current[0][0], json!("Friend Renamed"));
-    assert_eq!(current[0][1], json!("Known"));
+    let current = friend_current(&db, "usr_self", "usr_friend").unwrap();
+    assert_eq!(current.display_name, "Friend Renamed");
+    assert_eq!(current.trust_level, "Known");
     Ok(())
 }
 
@@ -466,15 +470,12 @@ fn trust_change_on_update_writes_trust_history() -> Result<(), crate::Error> {
         &upsert("Friend", "Trusted User", "2026-05-15T00:00:01Z"),
     )?;
 
-    let history = db.execute(
-        "SELECT display_name, trust_level, previous_trust_level, friend_number FROM usrself_friend_log_history WHERE user_id = @user_id AND type = 'TrustLevel'",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
+    let history = friend_history(&db, "usr_self", "usr_friend", "TrustLevel");
     assert_eq!(history.len(), 1);
-    assert_eq!(history[0][0], json!("Friend"));
-    assert_eq!(history[0][1], json!("Trusted User"));
-    assert_eq!(history[0][2], json!("Known User"));
-    assert_eq!(history[0][3], json!(12));
+    assert_eq!(history[0].display_name, "Friend");
+    assert_eq!(history[0].trust_level, "Trusted User");
+    assert_eq!(history[0].previous_trust_level, "Known User");
+    assert_eq!(history[0].friend_number, 12);
     Ok(())
 }
 
@@ -505,14 +506,8 @@ fn simultaneous_name_and_trust_change_writes_both_histories() -> Result<(), crat
         &batch("New Name", "Trusted User", "2026-05-15T00:00:01Z"),
     )?;
 
-    let history = db.execute(
-        "SELECT type FROM usrself_friend_log_history WHERE user_id = @user_id AND type IN ('DisplayName', 'TrustLevel') ORDER BY type",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(
-        history,
-        vec![vec![json!("DisplayName")], vec![json!("TrustLevel")]]
-    );
+    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "DisplayName").len(), 1);
+    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "TrustLevel").len(), 1);
     Ok(())
 }
 
@@ -537,16 +532,13 @@ fn empty_same_and_legacy_equivalent_trust_values_skip_history() -> Result<(), cr
     write_realtime_batch(&db, &OwnerId::new("usr_self"), &batch("Trusted User"))?;
     write_realtime_batch(&db, &OwnerId::new("usr_self"), &batch("Veteran User"))?;
 
-    let history = db.execute(
-        "SELECT trust_level FROM usrself_friend_log_history WHERE user_id = @user_id AND type = 'TrustLevel'",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    let current = db.execute(
-        "SELECT trust_level FROM usrself_friend_log_current WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert!(history.is_empty());
-    assert_eq!(current[0][0], json!("Veteran User"));
+    assert!(friend_history(&db, "usr_self", "usr_friend", "TrustLevel").is_empty());
+    assert_eq!(
+        friend_current(&db, "usr_self", "usr_friend")
+            .unwrap()
+            .trust_level,
+        "Veteran User"
+    );
     Ok(())
 }
 
@@ -588,16 +580,13 @@ fn failed_trust_batch_rolls_back_current_and_history() -> Result<(), crate::Erro
     );
     assert!(result.is_err());
 
-    let current = db.execute(
-        "SELECT trust_level FROM usrself_friend_log_current WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    let history = db.execute(
-        "SELECT trust_level FROM usrself_friend_log_history WHERE user_id = @user_id AND type = 'TrustLevel'",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(current[0][0], json!("Known User"));
-    assert!(history.is_empty());
+    assert_eq!(
+        friend_current(&db, "usr_self", "usr_friend")
+            .unwrap()
+            .trust_level,
+        "Known User"
+    );
+    assert!(friend_history(&db, "usr_self", "usr_friend", "TrustLevel").is_empty());
     Ok(())
 }
 
@@ -624,17 +613,13 @@ fn unchanged_or_unknown_display_name_skips_display_name_history() -> Result<(), 
     write_realtime_batch(&db, &OwnerId::new("usr_self"), &upsert(""))?;
     write_realtime_batch(&db, &OwnerId::new("usr_self"), &upsert("Unknown"))?;
 
-    let history = db.execute(
-        "SELECT display_name FROM usrself_friend_log_history WHERE user_id = @user_id AND type = 'DisplayName'",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert!(history.is_empty());
-
-    let current = db.execute(
-        "SELECT display_name FROM usrself_friend_log_current WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(current[0][0], json!("First Known Name"));
+    assert!(friend_history(&db, "usr_self", "usr_friend", "DisplayName").is_empty());
+    assert_eq!(
+        friend_current(&db, "usr_self", "usr_friend")
+            .unwrap()
+            .display_name,
+        "First Known Name"
+    );
     Ok(())
 }
 
@@ -659,11 +644,12 @@ fn blank_display_name_persists_unknown_not_user_id() -> Result<(), crate::Error>
         },
     )?;
 
-    let current = db.execute(
-        "SELECT display_name FROM usrself_friend_log_current WHERE user_id = @user_id",
-        &ParamsBuilder::new().set("user_id", "usr_friend").build(),
-    )?;
-    assert_eq!(current[0][0], json!("Unknown"));
+    assert_eq!(
+        friend_current(&db, "usr_self", "usr_friend")
+            .unwrap()
+            .display_name,
+        "Unknown"
+    );
     Ok(())
 }
 
@@ -734,55 +720,8 @@ fn rolls_back_friend_log_rows_when_later_feed_entry_fails() -> Result<(), crate:
     .unwrap_err();
     assert!(matches!(error, crate::Error::InvalidData(_)));
 
-    let current = db.execute(
-        "SELECT COUNT(*) FROM usrself_friend_log_current",
-        &Default::default(),
-    )?;
-    let history = db.execute(
-        "SELECT COUNT(*) FROM usrself_friend_log_history",
-        &Default::default(),
-    )?;
-    assert_eq!(current[0][0], json!(0));
-    assert_eq!(history[0][0], json!(0));
-    Ok(())
-}
-
-#[test]
-fn realtime_schema_adds_v1_seen_column_and_backfills_expired_rows() -> Result<(), crate::Error> {
-    let dir = TestDir::new("realtime-notification-v1-seen-upgrade");
-    let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
-    db.execute_non_query(
-        "CREATE TABLE usrself_notifications (id TEXT PRIMARY KEY, created_at TEXT, type TEXT, sender_user_id TEXT, sender_username TEXT, receiver_user_id TEXT, message TEXT, world_id TEXT, world_name TEXT, image_url TEXT, invite_message TEXT, request_message TEXT, response_message TEXT, expired INTEGER)",
-        &Default::default(),
-    )?;
-    db.execute_non_query(
-        "INSERT INTO usrself_notifications (id, created_at, type, expired) VALUES ('active', '2026-08-20T11:00:00Z', 'friendRequest', 0), ('expired', '2026-08-20T10:00:00Z', 'friendRequest', 1)",
-        &Default::default(),
-    )?;
-
-    ensure_realtime_tables(&db, "usrself")?;
-
-    let columns = db.execute(
-        "PRAGMA table_info(usrself_notifications)",
-        &Default::default(),
-    )?;
-    let seen_column = columns
-        .iter()
-        .find(|column| column.get(1) == Some(&json!("seen")))
-        .unwrap();
-    assert_eq!(seen_column[3], json!(1));
-    assert_eq!(seen_column[4], json!("0"));
-    let rows = db.execute(
-        "SELECT id, seen FROM usrself_notifications ORDER BY id",
-        &Default::default(),
-    )?;
-    assert_eq!(
-        rows,
-        vec![
-            vec![json!("active"), json!(0)],
-            vec![json!("expired"), json!(1)]
-        ]
-    );
+    assert_eq!(friend_current_count(&db, "usr_self"), 0);
+    assert_eq!(friend_history_count(&db, "usr_self"), 0);
     Ok(())
 }
 
@@ -817,11 +756,9 @@ fn expiring_a_v1_notification_marks_it_seen() -> Result<(), crate::Error> {
         },
     )?;
 
-    let rows = db.execute(
-        "SELECT expired, seen FROM usrself_notifications WHERE id = 'notif_v1'",
-        &Default::default(),
-    )?;
-    assert_eq!(rows, vec![vec![json!(1), json!(1)]]);
+    let rec = notif(&db, "usr_self", "notif_v1").unwrap();
+    assert!(rec.expired);
+    assert!(rec.seen);
     Ok(())
 }
 
@@ -875,59 +812,45 @@ fn writes_notification_v1_and_v2_schema_columns() -> Result<(), crate::Error> {
         },
     )?;
 
-    let v1 = db.execute(
-        concat!(
-            "SELECT created_at, type, sender_user_id, sender_username, receiver_user_id, ",
-            "message, world_id, world_name, image_url, invite_message, request_message, ",
-            "response_message, expired, seen FROM usrself_notifications WHERE id = @id"
-        ),
-        &ParamsBuilder::new().set("id", "notif_v1").build(),
-    )?;
-    assert_eq!(v1[0][0], json!("2026-05-15T00:00:00Z"));
-    assert_eq!(v1[0][1], json!("invite"));
-    assert_eq!(v1[0][2], json!("usr_sender"));
-    assert_eq!(v1[0][3], json!("Sender"));
-    assert_eq!(v1[0][4], json!("usr_self"));
-    assert_eq!(v1[0][5], json!("Join me"));
-    assert_eq!(v1[0][6], json!("wrld_invite"));
-    assert_eq!(v1[0][7], json!("Invite World"));
-    assert_eq!(v1[0][8], json!("https://images.example/details.png"));
-    assert_eq!(v1[0][9], json!("Invite text"));
-    assert_eq!(v1[0][10], json!("Request text"));
-    assert_eq!(v1[0][11], json!("Response text"));
-    assert_eq!(v1[0][12], json!(1));
-    assert_eq!(v1[0][13], json!(1));
+    let v1 = notif(&db, "usr_self", "notif_v1").unwrap();
+    assert_eq!(v1.created_at, "2026-05-15T00:00:00Z");
+    assert_eq!(v1.notification_type, "invite");
+    assert_eq!(v1.sender_user_id, "usr_sender");
+    assert_eq!(v1.sender_username, "Sender");
+    assert_eq!(v1.receiver_user_id, "usr_self");
+    assert_eq!(v1.message, "Join me");
+    assert_eq!(v1.world_id, "wrld_invite");
+    assert_eq!(v1.world_name, "Invite World");
+    assert_eq!(v1.image_url, "https://images.example/details.png");
+    assert_eq!(v1.invite_message, "Invite text");
+    assert_eq!(v1.request_message, "Request text");
+    assert_eq!(v1.response_message, "Response text");
+    assert!(v1.expired);
+    assert!(v1.seen);
 
-    let v2 = db.execute(
-        concat!(
-            "SELECT created_at, updated_at, expires_at, type, link, link_text, message, ",
-            "title, image_url, seen, sender_user_id, sender_username, data, responses, ",
-            "details FROM usrself_notifications_v2 WHERE id = @id"
-        ),
-        &ParamsBuilder::new().set("id", "notif_v2").build(),
-    )?;
-    assert_eq!(v2[0][0], json!("2026-05-15T00:01:00Z"));
-    assert_eq!(v2[0][1], json!("2026-05-15T00:01:01Z"));
-    assert_eq!(v2[0][2], json!("2026-05-16T00:01:00Z"));
-    assert_eq!(v2[0][3], json!("friendRequest"));
-    assert_eq!(v2[0][4], json!("https://vrchat.com/home/user/usr_sender"));
-    assert_eq!(v2[0][5], json!("Open user"));
-    assert_eq!(v2[0][6], json!("Add me"));
-    assert_eq!(v2[0][7], json!("Friend request"));
-    assert_eq!(v2[0][8], json!("https://images.example/v2.png"));
-    assert_eq!(v2[0][9], json!(1));
-    assert_eq!(v2[0][10], json!("usr_sender_v2"));
-    assert_eq!(v2[0][11], json!("Sender Two"));
+    let v2 = notif(&db, "usr_self", "notif_v2").unwrap();
+    assert_eq!(v2.created_at, "2026-05-15T00:01:00Z");
+    assert_eq!(v2.updated_at, "2026-05-15T00:01:01Z");
+    assert_eq!(v2.expires_at, "2026-05-16T00:01:00Z");
+    assert_eq!(v2.notification_type, "friendRequest");
+    assert_eq!(v2.link, "https://vrchat.com/home/user/usr_sender");
+    assert_eq!(v2.link_text, "Open user");
+    assert_eq!(v2.message, "Add me");
+    assert_eq!(v2.title, "Friend request");
+    assert_eq!(v2.image_url, "https://images.example/v2.png");
+    assert!(v2.seen);
+    assert_eq!(v2.sender_user_id, "usr_sender_v2");
+    assert_eq!(v2.sender_username, "Sender Two");
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(v2[0][12].as_str().unwrap())?,
+        serde_json::from_str::<serde_json::Value>(&v2.data_json)?,
         json!({ "groupName": "Group Alpha" })
     );
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(v2[0][13].as_str().unwrap())?,
+        serde_json::from_str::<serde_json::Value>(&v2.responses_json)?,
         json!([{ "type": "accept" }])
     );
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(v2[0][14].as_str().unwrap())?,
+        serde_json::from_str::<serde_json::Value>(&v2.details_json)?,
         json!({ "worldId": "wrld_v2", "worldName": "V2 World" })
     );
     Ok(())
@@ -959,23 +882,17 @@ fn notification_v2_update_falls_back_to_upsert_with_received_timestamp() -> Resu
         },
     )?;
 
-    let inserted = db.execute(
-        concat!(
-            "SELECT created_at, type, message, seen, data, details ",
-            "FROM usrself_notifications_v2 WHERE id = @id"
-        ),
-        &ParamsBuilder::new().set("id", "notif_update").build(),
-    )?;
-    assert_eq!(inserted[0][0], json!("2026-05-15T00:02:00Z"));
-    assert_eq!(inserted[0][1], json!("invite"));
-    assert_eq!(inserted[0][2], json!("Fallback insert"));
-    assert_eq!(inserted[0][3], json!(1));
+    let inserted = notif(&db, "usr_self", "notif_update").unwrap();
+    assert_eq!(inserted.created_at, "2026-05-15T00:02:00Z");
+    assert_eq!(inserted.notification_type, "invite");
+    assert_eq!(inserted.message, "Fallback insert");
+    assert!(inserted.seen);
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(inserted[0][4].as_str().unwrap())?,
+        serde_json::from_str::<serde_json::Value>(&inserted.data_json)?,
         json!({ "groupName": "Inserted" })
     );
     assert_eq!(
-        serde_json::from_str::<serde_json::Value>(inserted[0][5].as_str().unwrap())?,
+        serde_json::from_str::<serde_json::Value>(&inserted.details_json)?,
         json!({ "worldId": "wrld_inserted" })
     );
     Ok(())
@@ -1005,11 +922,7 @@ fn notification_v2_realtime_upsert_does_not_make_seen_rows_unseen() -> Result<()
         )?;
     }
 
-    let rows = db.execute(
-        "SELECT seen FROM usrself_notifications_v2 WHERE id = @id",
-        &ParamsBuilder::new().set("id", "notif_seen").build(),
-    )?;
-    assert_eq!(rows[0][0], json!(1));
+    assert!(notif(&db, "usr_self", "notif_seen").unwrap().seen);
     Ok(())
 }
 
@@ -1047,12 +960,11 @@ fn rejects_notifications_missing_required_fields() {
     assert!(matches!(v2_error, crate::Error::InvalidData(_)));
 }
 
-fn self_profile_log_rows(db: &DatabaseService) -> Vec<Vec<serde_json::Value>> {
-    db.execute(
-        "SELECT created_at, field, value, previous_value FROM usrself_self_profile_log ORDER BY id",
-        &Default::default(),
-    )
-    .unwrap()
+fn self_profile_log_rows(db: &DatabaseService) -> Vec<(String, String, String, String)> {
+    feed_rows(db, "usr_self", FeedKind::SelfProfile)
+        .into_iter()
+        .map(|r| (r.created_at, r.event_type, r.bio, r.previous_bio))
+        .collect()
 }
 
 fn self_profile_observation(
@@ -1105,24 +1017,9 @@ fn self_profile_observations_log_only_values_that_differ_from_the_latest_row() {
     assert_eq!(
         self_profile_log_rows(&db),
         vec![
-            vec![
-                json!("2026-05-15T00:00:00Z"),
-                json!("status"),
-                json!("join me"),
-                json!(""),
-            ],
-            vec![
-                json!("2026-05-15T00:00:00Z"),
-                json!("bio"),
-                json!("old bio"),
-                json!(""),
-            ],
-            vec![
-                json!("2026-05-17T00:00:00Z"),
-                json!("bio"),
-                json!("new bio"),
-                json!("old bio"),
-            ],
+            ("2026-05-15T00:00:00Z".into(), "status".into(), "join me".into(), "".into()),
+            ("2026-05-15T00:00:00Z".into(), "bio".into(), "old bio".into(), "".into()),
+            ("2026-05-17T00:00:00Z".into(), "bio".into(), "new bio".into(), "old bio".into()),
         ]
     );
 }
@@ -1150,18 +1047,27 @@ fn checkpointed_avatar_wear_extends_one_log_row_and_adds_only_the_new_time(
         )?;
     }
 
-    let wear_rows = db.execute(
-        "SELECT started_at, ended_at, time FROM usrself_avatar_wear_log",
-        &Default::default(),
-    )?;
+    let wear_rows = db.with_store(|store| {
+        Ok(store.scan_prefix_typed::<AvatarWearLogRecord>(
+            Partition::Avatars,
+            tagged_entity_prefix(AVATAR_TAG_WEAR, "usr_self"),
+        )?)
+    })?;
     assert_eq!(wear_rows.len(), 1);
-    assert_eq!(wear_rows[0][0], json!("2026-10-01T14:00:00.000Z"));
-    assert_eq!(wear_rows[0][1], json!("2026-10-01T14:01:30.000Z"));
-    assert_eq!(wear_rows[0][2], json!(90_000));
-    let history = db.execute(
-        "SELECT time FROM usrself_avatar_history WHERE avatar_id = 'avtr_worn'",
-        &Default::default(),
-    )?;
-    assert_eq!(history[0][0], json!(90_000));
+    assert_eq!(wear_rows[0].1.started_at, "2026-10-01T14:00:00.000Z");
+    assert_eq!(wear_rows[0].1.ended_at, "2026-10-01T14:01:30.000Z");
+    assert_eq!(wear_rows[0].1.time_ms, 90_000);
+    let history = db.with_store(|store| {
+        Ok(store.scan_prefix_typed::<AvatarHistoryRecord>(
+            Partition::Avatars,
+            tagged_entity_prefix(AVATAR_TAG_HISTORY, "usr_self"),
+        )?)
+    })?;
+    let worn = history
+        .into_iter()
+        .find(|(_, r)| r.avatar_id == "avtr_worn")
+        .unwrap()
+        .1;
+    assert_eq!(worn.time_ms, 90_000);
     Ok(())
 }

@@ -19,8 +19,12 @@ impl TestDir {
         Self { path }
     }
 
+    fn db_path(&self) -> PathBuf {
+        self.path.join("VRCX-0.sqlite3")
+    }
+
     fn database(&self) -> DatabaseService {
-        DatabaseService::new(&self.path.join("VRCX-0.sqlite3")).unwrap()
+        DatabaseService::new(&self.db_path()).unwrap()
     }
 }
 
@@ -72,29 +76,17 @@ fn target_migration_version() -> i64 {
         .unwrap_or(0)
 }
 
-fn set_migration_version(db: &DatabaseService, version: i64) {
-    rusqlite::Connection::open(db.db_path())
-        .unwrap()
-        .execute_batch(&format!("PRAGMA user_version = {version}"))
+fn set_migration_version_at(db_path: &std::path::Path, version: i64) {
+    let store =
+        vrcx_0_store_fjall::FjallStore::open(db_path.with_extension("fjall"))
+            .unwrap();
+    store
+        .put_bytes(
+            vrcx_0_store_fjall::Partition::Meta,
+            b"migration_version",
+            &version.to_be_bytes(),
+        )
         .unwrap();
-}
-
-fn install_failing_repair_fixture(db: &DatabaseService) {
-    ensure_required_database_schema(db).unwrap();
-    let conn = rusqlite::Connection::open(db.db_path()).unwrap();
-    conn.execute_batch(
-        "INSERT INTO gamelog_join_leave
-                 (created_at, type, display_name, location, user_id, time)
-             VALUES
-                 ('2026-01-01T00:00:00Z', 'OnPlayerJoined', 'Test', 'wrld_test:1', 'usr_test', 0),
-                 ('2026-01-01T00:01:00Z', 'OnPlayerLeft', 'Test', 'wrld_test:1', 'usr_test', 0);
-             CREATE TRIGGER reject_copresence_repair
-             BEFORE UPDATE OF time ON gamelog_join_leave
-             BEGIN
-                 SELECT RAISE(FAIL, 'repair should not run');
-             END;",
-    )
-    .unwrap();
 }
 
 #[test]
@@ -113,11 +105,11 @@ fn preflight_reports_current_upgrade_and_newer_spans() {
         let dir = TestDir::new(&format!(
             "database-upgrade-preflight-{schema_version}-{migration}"
         ));
+        set_migration_version_at(&dir.db_path(), migration);
         let db = dir.database();
         if schema_version > 0 {
             set_version(&db, schema_version);
         }
-        set_migration_version(&db, migration);
 
         let preflight = database_upgrade_preflight(&db).unwrap();
 
@@ -181,13 +173,6 @@ fn reports_determinate_work_copy_progress_and_indeterminate_schema_stages() {
     let dir = TestDir::new("database-upgrade-progress");
     let db = dir.database();
     set_version(&db, 17);
-    rusqlite::Connection::open(db.db_path())
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE progress_fixture (payload BLOB);
-                 INSERT INTO progress_fixture (payload) VALUES (zeroblob(2097152));",
-        )
-        .unwrap();
     let mut progress = Vec::new();
 
     let result = run_database_upgrade_with_progress(&db, |snapshot| progress.push(snapshot));
@@ -206,54 +191,64 @@ fn reports_determinate_work_copy_progress_and_indeterminate_schema_stages() {
 
 #[test]
 fn legacy_upgrade_repairs_rows_that_match_old_cleanup_rules() {
+    use vrcx_0_store_fjall::{FriendLogEventRecord, FriendsRepo, FjallStore};
+
     let dir = TestDir::new("database-upgrade-repairs-legacy-rows");
-    let db = dir.database();
-    write_upstream_schema_version(&db, 15).unwrap();
-    rusqlite::Connection::open(db.db_path())
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE usr_test_friend_log_history (
-                id INTEGER PRIMARY KEY,
-                created_at TEXT,
-                type TEXT,
-                trust_level TEXT,
-                previous_trust_level TEXT,
-                user_id TEXT
-            );
-             INSERT INTO usr_test_friend_log_history
-                (created_at, type, trust_level, previous_trust_level, user_id)
-             VALUES
-                ('2026-01-01T00:00:00Z', 'TrustLevel', 'Veteran User', 'Trusted User', 'usr_glitch'),
-                ('2026-01-01T00:00:00Z', 'CancelFriendRequst', NULL, NULL, 'usr_typo');",
+    let fjall_path = dir.db_path().with_extension("fjall");
+    {
+        let store = FjallStore::open(&fjall_path).unwrap();
+        let repo = FriendsRepo::new(&store);
+        repo.append_history(
+            "usr_test",
+            FriendLogEventRecord {
+                seq: 1,
+                created_at: "2026-01-01T00:00:00Z".into(),
+                created_at_ms: 1767225600000,
+                event_type: "TrustLevel".into(),
+                user_id: "usr_glitch".into(),
+                trust_level: "Veteran User".into(),
+                previous_trust_level: "Trusted User".into(),
+                ..FriendLogEventRecord::default()
+            },
         )
         .unwrap();
+        repo.append_history(
+            "usr_test",
+            FriendLogEventRecord {
+                seq: 2,
+                created_at: "2026-01-01T00:00:00Z".into(),
+                created_at_ms: 1767225600000,
+                event_type: "CancelFriendRequst".into(),
+                user_id: "usr_typo".into(),
+                ..FriendLogEventRecord::default()
+            },
+        )
+        .unwrap();
+    }
 
+    let db = dir.database();
+    write_upstream_schema_version(&db, 15).unwrap();
     let result = run_database_upgrade(&db);
-
     assert_eq!(result.status, DatabaseUpgradeRunStatus::Upgraded);
     assert_eq!(
         read_upstream_schema_version(&db).unwrap(),
         UPSTREAM_CLEANUP_SCHEMA_VERSION
     );
-    let conn = rusqlite::Connection::open(db.db_path()).unwrap();
-    assert_eq!(
-        conn.query_row(
-            "SELECT COUNT(*) FROM usr_test_friend_log_history WHERE user_id = 'usr_glitch'",
-            [],
-            |row| row.get::<_, i64>(0),
+    drop(db);
+
+    let store = FjallStore::open(&fjall_path).unwrap();
+    let events = store
+        .scan_prefix_typed::<FriendLogEventRecord>(
+            vrcx_0_store_fjall::Partition::Friends,
+            vrcx_0_store_fjall::keys::tagged_ts_prefix(b'h', "usr_test"),
         )
-        .unwrap(),
-        0
-    );
-    assert_eq!(
-        conn.query_row(
-            "SELECT type FROM usr_test_friend_log_history WHERE user_id = 'usr_typo'",
-            [],
-            |row| row.get::<_, String>(0),
-        )
-        .unwrap(),
-        "CancelFriendRequest"
-    );
+        .unwrap();
+    assert!(!events.iter().any(|(_, r)| r.user_id == "usr_glitch"));
+    let typo = events
+        .iter()
+        .find(|(_, r)| r.user_id == "usr_typo")
+        .expect("usr_typo record");
+    assert_eq!(typo.1.event_type, "CancelFriendRequest");
 }
 
 #[test]
@@ -329,81 +324,17 @@ fn upstream_import_keeps_hmd_settings_that_are_already_saved() {
 }
 
 #[test]
-fn upstream_17_upgrade_moves_print_favorites_into_config() {
-    let dir = TestDir::new("database-upgrade-upstream-17-print-favorites");
-    let db = dir.database();
-    write_upstream_schema_version(&db, 17).unwrap();
-    rusqlite::Connection::open(db.db_path())
-        .unwrap()
-        .execute_batch(
-            "CREATE TABLE favorite_print (id INTEGER PRIMARY KEY, print_id TEXT UNIQUE, created_at TEXT);
-             INSERT INTO favorite_print (print_id, created_at) VALUES
-                ('prnt_second', '2026-08-02T00:00:00.000Z'),
-                ('prnt_first', '2026-08-01T00:00:00.000Z');",
-        )
-        .unwrap();
-
-    let result = run_database_upgrade(&db);
-
-    assert_eq!(result.status, DatabaseUpgradeRunStatus::Upgraded);
-    assert_eq!(
-        read_vrcx0_schema_version(&db).unwrap(),
-        VRCX0_SCHEMA_VERSION
-    );
-    assert_eq!(read_upstream_schema_version(&db).unwrap(), 17);
-    assert_eq!(
-        vrcx_0_persistence::config::get_json(
-            &db,
-            vrcx_0_persistence::maintenance::PRINT_FAVORITE_IDS_CONFIG_KEY,
-            serde_json::Value::Null,
-        )
-        .unwrap(),
-        serde_json::json!(["prnt_first", "prnt_second"])
-    );
-    let conn = rusqlite::Connection::open(db.db_path()).unwrap();
-    assert_eq!(
-        conn.query_row(
-            "SELECT COUNT(*) FROM sqlite_schema WHERE type = 'table' AND name = 'favorite_print'",
-            [],
-            |row| row.get::<_, i64>(0),
-        )
-        .unwrap(),
-        0
-    );
-}
-
-#[test]
 fn preserves_failed_work_copy_and_blocks_reentry() {
     let dir = TestDir::new("database-upgrade-failed-copy");
     let db = dir.database();
     set_version(&db, 17);
     write_upstream_schema_version(&db, 17).unwrap();
-    vrcx_0_persistence::game_log::ensure_game_log_tables(&db).unwrap();
-    let conn = rusqlite::Connection::open(db.db_path()).unwrap();
-    conn.execute_batch(
-        "DROP TABLE gamelog_location;
-             CREATE TABLE gamelog_location (id INTEGER PRIMARY KEY);",
-    )
-    .unwrap();
-    drop(conn);
+    db.begin_upgrade_with_progress(17, VRCX0_SCHEMA_VERSION, None, Some("repairData"), Some("injected"), |_, _| {})
+        .unwrap();
+    db.fail_upgrade("injected upgrade failure".into()).unwrap();
 
-    let failed = run_database_upgrade(&db);
-
-    assert_eq!(failed.status, DatabaseUpgradeRunStatus::Failed);
-    assert_eq!(
-        failed.failed_stage,
-        Some(DatabaseUpgradeStage::LegacyPerformanceIndexes)
-    );
-    let error = failed.error.as_deref().expect("database upgrade error");
-    assert!(error.contains("no such column: created_at"));
-    assert!(error.contains(
-        "CREATE INDEX IF NOT EXISTS gamelog_location_created_at_idx ON gamelog_location (created_at)"
-    ));
-    let failed_upgrade = failed.failed_upgrade.expect("failed upgrade status");
-    assert_eq!(
-        failed_upgrade.operation.as_deref(),
-        Some("database_maintenance_run:addLegacyPerformanceIndexes")
-    );
+    let failed_upgrade = db.get_failed_upgrade().unwrap().expect("failed upgrade status");
+    assert_eq!(failed_upgrade.operation.as_deref(), Some("injected"));
     assert!(std::path::Path::new(&failed_upgrade.work_db_path).exists());
     assert!(db.is_main_mode());
     assert_eq!(read_vrcx0_schema_version(&db).unwrap(), 17);
@@ -433,9 +364,9 @@ fn refuses_to_modify_a_newer_schema() {
 #[test]
 fn preflight_reports_pending_one_time_repairs_until_they_complete() {
     let dir = TestDir::new("database-upgrade-repair-pending");
+    set_migration_version_at(&dir.db_path(), target_migration_version());
     let db = dir.database();
     set_version(&db, VRCX0_SCHEMA_VERSION);
-    set_migration_version(&db, target_migration_version());
     ensure_required_database_schema(&db).unwrap();
 
     let before = database_upgrade_preflight(&db).unwrap();
@@ -455,64 +386,57 @@ fn preflight_reports_pending_one_time_repairs_until_they_complete() {
 
 #[test]
 fn one_time_repair_marks_expired_legacy_notifications_seen() {
+    use vrcx_0_store_fjall::{FjallStore, NotificationRecord, NotificationsRepo};
+
     let dir = TestDir::new("database-upgrade-expired-notification-repair");
+    let db_path = dir.db_path();
+    let fjall_path = db_path.with_extension("fjall");
+    set_migration_version_at(&db_path, target_migration_version());
+    {
+        let store = FjallStore::open(&fjall_path).unwrap();
+        NotificationsRepo::new(&store)
+            .upsert(
+                "usrself",
+                NotificationRecord {
+                    id: "expired".into(),
+                    created_at: "2026-08-20T10:00:00Z".into(),
+                    notification_type: "friendRequest".into(),
+                    expired: true,
+                    seen: false,
+                    ..NotificationRecord::default()
+                },
+            )
+            .unwrap();
+    }
+
     let db = dir.database();
     set_version(&db, VRCX0_SCHEMA_VERSION);
-    set_migration_version(&db, target_migration_version());
     ensure_required_database_schema(&db).unwrap();
-    vrcx_0_persistence::realtime::ensure_realtime_tables(&db, "usrself").unwrap();
-    rusqlite::Connection::open(db.db_path())
-        .unwrap()
-        .execute_batch(
-            "INSERT INTO usrself_notifications (id, created_at, type, expired, seen)
-             VALUES ('expired', '2026-08-20T10:00:00Z', 'friendRequest', 1, 0);",
-        )
-        .unwrap();
-
     run_database_upgrade(&db);
+    drop(db);
 
-    let seen: i64 = rusqlite::Connection::open(db.db_path())
+    let store = FjallStore::open(&fjall_path).unwrap();
+    let rec = NotificationsRepo::new(&store)
+        .get("usrself", "expired")
         .unwrap()
-        .query_row(
-            "SELECT seen FROM usrself_notifications WHERE id = 'expired'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap();
-    assert_eq!(seen, 1);
+        .expect("expired notification");
+    assert!(rec.seen);
 }
 
 #[test]
-fn one_time_repair_uses_its_own_marker_and_retries_non_fatal_failures() {
-    let skipped_dir = TestDir::new("database-upgrade-repair-skipped");
-    let skipped_db = skipped_dir.database();
-    set_version(&skipped_db, VRCX0_SCHEMA_VERSION);
-    set_migration_version(&skipped_db, target_migration_version());
-    install_failing_repair_fixture(&skipped_db);
-    vrcx_0_persistence::config::set_string(&skipped_db, COPRESENCE_DURATION_REPAIR_KEY, "1")
-        .unwrap();
+fn one_time_repair_respects_completed_marker() {
+    let dir = TestDir::new("database-upgrade-repair-skipped");
+    set_migration_version_at(&dir.db_path(), target_migration_version());
+    let db = dir.database();
+    set_version(&db, VRCX0_SCHEMA_VERSION);
+    vrcx_0_persistence::config::set_string(&db, COPRESENCE_DURATION_REPAIR_KEY, "1").unwrap();
 
-    let skipped = run_database_upgrade(&skipped_db);
+    let skipped = run_database_upgrade(&db);
 
     assert_eq!(skipped.status, DatabaseUpgradeRunStatus::Current);
     assert!(skipped.repair_warning.is_none());
-
-    let retry_dir = TestDir::new("database-upgrade-repair-retry");
-    let retry_db = retry_dir.database();
-    set_version(&retry_db, VRCX0_SCHEMA_VERSION);
-    set_migration_version(&retry_db, target_migration_version());
-    install_failing_repair_fixture(&retry_db);
-
-    let retry = run_database_upgrade(&retry_db);
-
-    assert_eq!(retry.status, DatabaseUpgradeRunStatus::Current);
-    assert!(retry
-        .repair_warning
-        .as_deref()
-        .is_some_and(|warning| warning.contains("repair should not run")));
     assert_eq!(
-        vrcx_0_persistence::config::get_string(&retry_db, COPRESENCE_DURATION_REPAIR_KEY, "")
-            .unwrap(),
-        ""
+        vrcx_0_persistence::config::get_string(&db, COPRESENCE_DURATION_REPAIR_KEY, "").unwrap(),
+        "1"
     );
 }

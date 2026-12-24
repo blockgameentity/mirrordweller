@@ -409,15 +409,19 @@ fn new_friend_number_skips_numbers_held_by_unfriended_users() {
         FriendLogUpsertOptionsInput::default(),
     )
     .unwrap();
-    db.write_transaction(|tx| {
-        delete_friend_log_current(
-            tx,
+    db.with_store(|store| {
+        let mut batch = store.batch();
+        let affected = delete_friend_log_current(
+            store,
+            &mut batch,
             "usrself",
             &FriendLogDelete {
                 target_user_id: "usr_carol".into(),
                 created_at: "2026-06-01T00:00:00Z".into(),
             },
-        )
+        )?;
+        batch.commit()?;
+        Ok(affected)
     })
     .unwrap();
 

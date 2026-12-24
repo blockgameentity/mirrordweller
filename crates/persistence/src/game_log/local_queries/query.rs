@@ -1,8 +1,21 @@
-use super::*;
+use std::collections::{BTreeMap, HashSet};
+
+use vrcx_0_store_fjall::repos::{GameLogKind, GameLogRecord};
+
 use crate::ownership::OwnerId;
+
+use super::super::store_helpers::{
+    canonical_owner, query_owners, record_sort_created_asc, record_sort_desc, record_sort_id_asc,
+    record_sort_id_desc, scan_kind, scan_location, scan_user, scan_world, seq_to_row_id,
+};
+use super::*;
 
 fn non_negative_limit(requested: Option<i64>, default_value: i64) -> i64 {
     requested.unwrap_or(default_value).max(0)
+}
+
+fn limit_usize(limit: i64) -> usize {
+    usize::try_from(limit).unwrap_or(usize::MAX)
 }
 
 fn normalized_list(values: &[String]) -> Vec<String> {
@@ -11,6 +24,13 @@ fn normalized_list(values: &[String]) -> Vec<String> {
         .filter(|value| !value.trim().is_empty())
         .cloned()
         .collect()
+}
+
+fn contains_ci(haystack: &str, needle_lower: &str) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+    haystack.to_lowercase().contains(needle_lower)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -77,44 +97,14 @@ impl RowQueryMode {
     }
 }
 
-fn limit_usize(limit: i64) -> usize {
-    usize::try_from(limit).unwrap_or(usize::MAX)
-}
-
-fn location_prefix_upper_bound(instance_id: &str) -> Option<String> {
-    if !instance_id.starts_with("wrld_")
-        || !instance_id.is_ascii()
-        || instance_id.bytes().any(|byte| byte.is_ascii_uppercase())
+fn location_matches(location: &str, instance_id: &str) -> bool {
+    if instance_id.starts_with("wrld_")
+        && instance_id.is_ascii()
+        && !instance_id.bytes().any(|b| b.is_ascii_uppercase())
     {
-        return None;
-    }
-    let mut upper_bound = instance_id.to_owned();
-    while let Some(last) = upper_bound.pop() {
-        if last < '\x7f' {
-            upper_bound.push(char::from(last as u8 + 1));
-            return Some(upper_bound);
-        }
-    }
-    None
-}
-
-fn location_filter_sql(instance_id: &str, db_params: &mut HashMap<String, Value>) -> &'static str {
-    match location_prefix_upper_bound(instance_id) {
-        Some(upper_bound) => {
-            db_params.insert(
-                "@location_lower".into(),
-                Value::String(instance_id.to_owned()),
-            );
-            db_params.insert("@location_upper".into(), Value::String(upper_bound));
-            "location >= @location_lower AND location < @location_upper"
-        }
-        None => {
-            db_params.insert(
-                "@location_like".into(),
-                Value::String(format!("%{instance_id}%")),
-            );
-            "location LIKE @location_like"
-        }
+        location.starts_with(instance_id)
+    } else {
+        contains_ci(location, &instance_id.to_lowercase())
     }
 }
 
@@ -135,791 +125,692 @@ pub fn game_log_query(
     }
 
     ensure_game_log_tables(db)?;
-    let owner_id = owner_id_for_filter(db, owner_user_id)?;
-    match query {
-        GameLogQuery::PreviousInstancesByGroupId { .. }
-        | GameLogQuery::PreviousInstancesByWorldId { .. } => {
-            unreachable!("previous-instance queries return before the table gate")
-        }
-        GameLogQuery::RecentDatabase {
-            date_offset,
-            max_table_size,
-        } => {
-            let limit = non_negative_limit(max_table_size, 500);
-            let mut rows = Vec::new();
-            let recent_params = scoped_params(owner_id)
-                .set("date_offset", date_offset.trim())
-                .set("limit", limit)
-                .build();
-            for descriptor in GAME_LOG_RECENT_DESCRIPTORS {
-                for row in db.execute(&game_log_recent_select_sql(descriptor), &recent_params)? {
-                    rows.push(game_log_row_from_unified_row(&row)?);
-                }
-            }
-            rows.sort_by(|left, right| left.created_at.cmp(&right.created_at));
-            let limit = limit_usize(limit);
-            if rows.len() > limit {
-                rows.drain(0..rows.len() - limit);
-            }
-            Ok(GameLogQueryOutput::RecentDatabase(rows))
-        }
-        GameLogQuery::RowsByLocation { .. }
-        | GameLogQuery::LookupRows { .. }
-        | GameLogQuery::SearchRows { .. } => {
-            let mode = RowQueryMode::of(&query);
-            let include_extra = mode != RowQueryMode::ByLocation;
-            let filters = normalized_list(mode.filters(&query));
-            let flags = game_log_filter_flags(&filters, include_extra);
-            let vip_list = normalized_list(mode.vip_list(&query));
-            let mut db_params = scoped_param_map(owner_id);
-            let (requested_entries, requested_rows) = mode.limits(&query);
-            let max_entries = non_negative_limit(requested_entries, 500);
-            let max_rows = non_negative_limit(requested_rows, max_entries).min(max_entries);
-            db_params.insert("@limit".into(), Value::from(max_rows));
-            db_params.insert("@per_table".into(), Value::from(max_entries));
-            let vip_placeholders = add_list_params(&mut db_params, &vip_list, "vip");
-            let vip_query = if vip_placeholders.is_empty() {
-                String::new()
-            } else {
-                format!("AND user_id IN ({})", vip_placeholders.join(", "))
-            };
-            let mut selects = Vec::new();
+    let owner = canonical_owner(owner_user_id);
 
-            if let GameLogQuery::RowsByLocation {
-                instance_id,
-                current_user_id,
-                ..
-            } = &query
-            {
-                let instance_id = instance_id.trim().to_string();
-                let location_filter = location_filter_sql(&instance_id, &mut db_params);
-                db_params.insert(
-                    "@current_user_id".into(),
-                    Value::String(current_user_id.trim().to_string()),
-                );
-                if flags.location {
-                    selects.push(game_log_location_union_select(
-                        location_filter,
-                        include_extra,
-                    ));
-                }
-                if flags.onplayerjoined || flags.onplayerleft {
-                    let query = match (flags.onplayerjoined, flags.onplayerleft) {
-                        (true, false) => "AND type = 'OnPlayerJoined'",
-                        (false, true) => "AND type = 'OnPlayerLeft'",
-                        _ => "",
-                    };
-                    selects.push(game_log_join_leave_union_select(
-                        &format!("({location_filter} AND user_id != @current_user_id) {vip_query} {query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.portalspawn {
-                    selects.push(game_log_portal_spawn_union_select(
-                        &format!("{location_filter} {vip_query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.videoplay {
-                    selects.push(game_log_video_play_union_select(
-                        &format!("{location_filter} {vip_query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.stringload || flags.imageload {
-                    let check_string = if flags.stringload {
-                        ""
-                    } else {
-                        "AND resource_type != 'StringLoad'"
-                    };
-                    let check_image = if flags.imageload {
-                        ""
-                    } else {
-                        "AND resource_type != 'ImageLoad'"
-                    };
-                    selects.push(game_log_resource_load_union_select(
-                        &format!("{location_filter} {check_string} {check_image}"),
-                        include_extra,
-                    ));
-                }
-            } else if mode == RowQueryMode::Lookup {
-                if flags.location {
-                    selects.push(game_log_location_union_select("1=1", include_extra));
-                }
-                if flags.onplayerjoined || flags.onplayerleft {
-                    let query = match (flags.onplayerjoined, flags.onplayerleft) {
-                        (true, false) => "AND type = 'OnPlayerJoined'",
-                        (false, true) => "AND type = 'OnPlayerLeft'",
-                        _ => "",
-                    };
-                    selects.push(game_log_join_leave_union_select(
-                        &format!("1=1 {vip_query} {query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.portalspawn {
-                    selects.push(game_log_portal_spawn_union_select(
-                        &format!("1=1 {vip_query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.event {
-                    selects.push(game_log_event_union_select("1=1", include_extra));
-                }
-                if flags.external {
-                    selects.push(game_log_external_union_select(
-                        &format!("1=1 {vip_query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.videoplay {
-                    selects.push(game_log_video_play_union_select(
-                        &format!("1=1 {vip_query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.stringload || flags.imageload {
-                    let check_string = if flags.stringload {
-                        ""
-                    } else {
-                        "AND resource_type != 'StringLoad'"
-                    };
-                    let check_image = if flags.imageload {
-                        ""
-                    } else {
-                        "AND resource_type != 'ImageLoad'"
-                    };
-                    selects.push(game_log_resource_load_union_select(
-                        &format!("1=1 {check_string} {check_image}"),
-                        include_extra,
-                    ));
-                }
-            } else {
-                let GameLogQuery::SearchRows {
-                    search,
-                    current_user_id,
-                    ..
-                } = &query
-                else {
-                    unreachable!("row query mode is exhaustive");
-                };
-                let search = search.trim();
-                db_params.insert("@search_like".into(), Value::String(format!("%{search}%")));
-                db_params.insert(
-                    "@current_user_id".into(),
-                    Value::String(current_user_id.trim().to_string()),
-                );
-                if flags.location {
-                    selects.push(game_log_location_union_select(
-                        "(world_name LIKE @search_like OR group_name LIKE @search_like)",
-                        include_extra,
-                    ));
-                }
-                if flags.onplayerjoined || flags.onplayerleft {
-                    let query = match (flags.onplayerjoined, flags.onplayerleft) {
-                        (true, false) => "AND type = 'OnPlayerJoined'",
-                        (false, true) => "AND type = 'OnPlayerLeft'",
-                        _ => "",
-                    };
-                    selects.push(game_log_join_leave_union_select(
-                        &format!("((display_name LIKE @search_like OR user_id LIKE @search_like) AND user_id != @current_user_id) {vip_query} {query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.portalspawn {
-                    selects.push(game_log_portal_spawn_union_select(
-                        &format!("(display_name LIKE @search_like OR user_id LIKE @search_like OR world_name LIKE @search_like) {vip_query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.event {
-                    selects.push(game_log_event_union_select(
-                        "data LIKE @search_like",
-                        include_extra,
-                    ));
-                }
-                if flags.external {
-                    selects.push(game_log_external_union_select(
-                        &format!("(display_name LIKE @search_like OR user_id LIKE @search_like OR message LIKE @search_like) {vip_query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.videoplay {
-                    selects.push(game_log_video_play_union_select(
-                        &format!("(video_url LIKE @search_like OR video_name LIKE @search_like OR display_name LIKE @search_like OR user_id LIKE @search_like) {vip_query}"),
-                        include_extra,
-                    ));
-                }
-                if flags.stringload || flags.imageload {
-                    let check_string = if flags.stringload {
-                        ""
-                    } else {
-                        "AND resource_type != 'StringLoad'"
-                    };
-                    let check_image = if flags.imageload {
-                        ""
-                    } else {
-                        "AND resource_type != 'ImageLoad'"
-                    };
-                    selects.push(game_log_resource_load_union_select(
-                        &format!("resource_url LIKE @search_like {check_string} {check_image}"),
-                        include_extra,
-                    ));
-                }
-            }
-
-            let rows = if selects.is_empty() {
-                Vec::new()
-            } else {
-                db.execute(
-                    &format!(
-                        "SELECT {} FROM ({}) ORDER BY created_at DESC, id DESC LIMIT @limit",
-                        game_log_base_columns(include_extra),
-                        selects.join(" UNION ALL ")
-                    ),
-                    &db_params,
-                )?
-                .into_iter()
-                .map(|row| game_log_row_from_unified_row(&row))
-                .collect::<Result<Vec<_>, _>>()?
-            };
-            Ok(mode.output(rows))
-        }
-        GameLogQuery::LastVisit {
-            world_id,
-            current_world_match,
-        } => {
-            let world_id = world_id.trim().to_string();
-            let count = if current_world_match { 2 } else { 1 };
-            let row = db
-                .execute(
-                    "SELECT created_at, world_id FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND world_id = @world_id ORDER BY id DESC LIMIT @count",
-                    &scoped_params(owner_id)
-                        .set("world_id", world_id)
-                        .set("count", count)
-                        .build(),
-                )?
-                .last()
-                .cloned();
-            Ok(GameLogQueryOutput::LastVisit(
-                row.map(|row| GameLogLastVisitOutput {
-                    created_at: row_string(&row, 0),
-                    world_id: row_string(&row, 1),
-                })
-                .unwrap_or_default(),
-            ))
-        }
-        GameLogQuery::VisitCount { world_id } => {
-            let world_id = world_id.trim().to_string();
-            let count = db
-                .execute(
-                    "SELECT COUNT(DISTINCT location) FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND world_id = @world_id",
-                    &scoped_params(owner_id).set("world_id", world_id.clone()).build(),
-                )?
-                .first()
-                .map(|row| row_i64(row, 0))
-                .unwrap_or(0);
-            Ok(GameLogQueryOutput::VisitCount(GameLogVisitCountOutput {
-                visit_count: count,
-                world_id,
-            }))
-        }
-        GameLogQuery::TimeSpentInWorld { world_id } => {
-            let world_id = world_id.trim().to_string();
-            let time_spent = db
-                .execute(
-                    "SELECT COALESCE(SUM(time), 0) FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND world_id = @world_id",
-                    &scoped_params(owner_id).set("world_id", world_id.clone()).build(),
-                )?
-                .first()
-                .map(|row| row_i64(row, 0))
-                .unwrap_or(0);
-            Ok(GameLogQueryOutput::TimeSpentInWorld(
-                GameLogWorldTimeSpentOutput {
-                    time_spent,
-                    world_id,
-                },
-            ))
-        }
-        GameLogQuery::LastGroupVisit { group_id } => {
-            let group_id = group_id.trim();
-            let created_at = db
-                .execute(
-                    "SELECT created_at FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND location LIKE @group_id ORDER BY id DESC LIMIT 1",
-                    &scoped_params(owner_id)
-                        .set("group_id", format!("%{group_id}%"))
-                        .build(),
-                )?
-                .first()
-                .map(|row| row_string(row, 0))
-                .unwrap_or_default();
-            Ok(GameLogQueryOutput::LastGroupVisit(
-                GameLogLastGroupVisitOutput { created_at },
-            ))
-        }
-        GameLogQuery::LastSeen {
-            user_id,
-            display_name,
-            in_current_world,
-        } => {
-            let user_id = user_id.trim().to_string();
-            let display_name = display_name.trim().to_string();
-            let count = if in_current_world { 2 } else { 1 };
-            let row = db
-                .execute(
-                    "SELECT created_at, user_id FROM gamelog_join_leave WHERE owner_id IN (0, @owner_id) AND (user_id = @user_id OR display_name = @display_name) ORDER BY id DESC LIMIT @count",
-                    &scoped_params(owner_id)
-                        .set("user_id", user_id.clone())
-                        .set("display_name", display_name)
-                        .set("count", count)
-                        .build(),
-                )?
-                .last()
-                .cloned();
-            Ok(GameLogQueryOutput::LastSeen(
-                row.map(|row| {
-                    let row_user_id = row_string(&row, 1);
-                    GameLogLastSeenOutput {
-                        created_at: row_string(&row, 0),
-                        user_id: if row_user_id.is_empty() {
-                            user_id
-                        } else {
-                            row_user_id
-                        },
+    db.with_store(|store| {
+        let owners = query_owners(&owner);
+        match query {
+            GameLogQuery::PreviousInstancesByGroupId { .. }
+            | GameLogQuery::PreviousInstancesByWorldId { .. } => unreachable!(),
+            GameLogQuery::RecentDatabase {
+                date_offset,
+                max_table_size,
+            } => {
+                let limit = limit_usize(non_negative_limit(max_table_size, 500));
+                let date_offset = date_offset.trim();
+                let mut rows = Vec::new();
+                for kind in [
+                    GameLogKind::Location,
+                    GameLogKind::JoinLeave,
+                    GameLogKind::PortalSpawn,
+                    GameLogKind::VideoPlay,
+                    GameLogKind::ResourceLoad,
+                    GameLogKind::Event,
+                    GameLogKind::External,
+                ] {
+                    let mut kind_rows: Vec<_> = scan_kind(store, &owners, kind, None)?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .filter(|r| r.created_at.as_str() >= date_offset)
+                        .collect();
+                    kind_rows.sort_by(record_sort_desc);
+                    kind_rows.truncate(limit);
+                    for r in kind_rows {
+                        rows.push(game_log_row_from_record(&r, true));
                     }
-                })
-                .unwrap_or_default(),
-            ))
-        }
-        GameLogQuery::JoinCount {
-            user_id,
-            display_name,
-        } => {
-            let user_id = user_id.trim().to_string();
-            let display_name = display_name.trim().to_string();
-            let count = db
-                .execute(
-                    "SELECT COUNT(DISTINCT location) FROM gamelog_join_leave WHERE owner_id IN (0, @owner_id) AND (type = 'OnPlayerJoined') AND (user_id = @user_id OR display_name = @display_name)",
-                    &scoped_params(owner_id)
-                        .set("user_id", user_id.clone())
-                        .set("display_name", display_name)
-                        .build(),
-                )?
-                .first()
-                .map(|row| row_i64(row, 0))
-                .unwrap_or(0);
-            Ok(GameLogQueryOutput::JoinCount(GameLogJoinCountOutput {
-                join_count: count,
-                user_id,
-            }))
-        }
-        GameLogQuery::TimeSpent {
-            user_id,
-            display_name,
-        } => {
-            let user_id = user_id.trim().to_string();
-            let display_name = display_name.trim().to_string();
-            let time_spent = db
-                .execute(
-                    "SELECT COALESCE(SUM(time), 0)
-                     FROM gamelog_join_leave
-                     WHERE owner_id IN (0, @owner_id)
-                       AND type = 'OnPlayerLeft'
-                       AND (user_id = @user_id OR display_name = @display_name)",
-                    &scoped_params(owner_id)
-                        .set("user_id", user_id.clone())
-                        .set("display_name", display_name)
-                        .build(),
-                )?
-                .first()
-                .map(|row| row_i64(row, 0))
-                .unwrap_or(0);
-            Ok(GameLogQueryOutput::TimeSpent(GameLogUserTimeSpentOutput {
-                time_spent,
-                user_id,
-            }))
-        }
-        GameLogQuery::UserStats {
-            user_id,
-            display_name,
-            in_current_world,
-        } => {
-            let user_id = user_id.trim().to_string();
-            let display_name = display_name.trim().to_string();
-            let count = if in_current_world { 2 } else { 1 };
-            let last_seen = db
-                .execute(
-                    "SELECT created_at FROM gamelog_join_leave WHERE owner_id IN (0, @owner_id) AND (user_id = @user_id OR display_name = @display_name) ORDER BY id DESC LIMIT @count",
-                    &scoped_params(owner_id)
-                        .set("user_id", user_id.clone())
-                        .set("display_name", display_name.clone())
-                        .set("count", count)
-                        .build(),
-                )?
-                .last()
-                .map(|row| row_string(row, 0))
-                .unwrap_or_default();
-            let stats = db
-                .execute(
-                    "SELECT
-                        COALESCE(SUM(CASE WHEN type = 'OnPlayerLeft' THEN time ELSE 0 END), 0),
-                        COUNT(DISTINCT NULLIF(location, ''))
-                     FROM gamelog_join_leave
-                     WHERE owner_id IN (0, @owner_id)
-                       AND (user_id = @user_id OR display_name = @display_name)",
-                    &scoped_params(owner_id)
-                        .set("user_id", user_id.clone())
-                        .set("display_name", display_name.clone())
-                        .build(),
-                )?
-                .first()
-                .cloned();
-            let mut previous_names = Vec::new();
-            for row in db.execute(
-                "SELECT display_name, MAX(created_at)
-                 FROM gamelog_join_leave
-                 WHERE owner_id IN (0, @owner_id)
-                   AND user_id = @user_id
-                   AND display_name != ''
-                   AND display_name != @display_name
-                 GROUP BY display_name
-                 ORDER BY MAX(created_at) DESC",
-                &scoped_params(owner_id)
-                    .set("user_id", user_id.clone())
-                    .set("display_name", display_name)
-                    .build(),
-            )? {
-                previous_names.push(GameLogPreviousDisplayNameOutput {
-                    display_name: row_string(&row, 0),
-                    created_at: row_string(&row, 1),
-                });
-            }
-            Ok(GameLogQueryOutput::UserStats(GameLogUserStatsOutput {
-                time_spent: stats.as_ref().map(|row| row_i64(row, 0)).unwrap_or(0),
-                last_seen,
-                join_count: stats.as_ref().map(|row| row_i64(row, 1)).unwrap_or(0),
-                user_id,
-                previous_display_names: previous_names,
-            }))
-        }
-        GameLogQuery::AllUserStats {
-            user_ids,
-            display_names,
-        } => {
-            let user_ids = normalized_list(&user_ids);
-            let display_names = normalized_list(&display_names);
-            if user_ids.is_empty() && display_names.is_empty() {
-                return Ok(GameLogQueryOutput::AllUserStats(Vec::new()));
-            }
-            let mut db_params = scoped_param_map(owner_id);
-            let mut clauses = Vec::new();
-            let user_placeholders = add_list_params(&mut db_params, &user_ids, "stat_user_id");
-            if !user_placeholders.is_empty() {
-                clauses.push(format!("g.user_id IN ({})", user_placeholders.join(", ")));
-            }
-            let name_placeholders =
-                add_list_params(&mut db_params, &display_names, "stat_display_name");
-            if !name_placeholders.is_empty() {
-                clauses.push(format!(
-                    "g.display_name IN ({})",
-                    name_placeholders.join(", ")
-                ));
-            }
-            Ok(GameLogQueryOutput::AllUserStats(
-                db.execute(
-                    &format!(
-                        "SELECT
-                                g.created_at,
-                                g.user_id,
-                                SUM(g.time) AS timeSpent,
-                                COUNT(DISTINCT g.location) AS joinCount,
-                                g.display_name,
-                                MAX(g.id) AS max_id
-                            FROM
-                                gamelog_join_leave g
-                            WHERE
-                                g.owner_id IN (0, @owner_id)
-                                AND ({})
-                            GROUP BY
-                                g.user_id,
-                                g.display_name
-                            ORDER BY
-                                g.user_id DESC",
-                        clauses.join("\n                OR ")
-                    ),
-                    &db_params,
-                )?
-                .into_iter()
-                .map(|row| GameLogAllUserStatsOutput {
-                    last_seen: row_string(&row, 0),
-                    user_id: row_string(&row, 1),
-                    time_spent: row_i64(&row, 2),
-                    join_count: row_i64(&row, 3),
-                    display_name: row_string(&row, 4),
-                })
-                .collect(),
-            ))
-        }
-        GameLogQuery::LastDate {} => {
-            let mut dates = Vec::new();
-            for table in [
-                "gamelog_location",
-                "gamelog_join_leave",
-                "gamelog_portal_spawn",
-                "gamelog_event",
-                "gamelog_video_play",
-                "gamelog_resource_load",
-            ] {
-                if let Some(date) = db
-                    .execute(
-                        &format!("SELECT created_at FROM {table} WHERE owner_id IN (0, @owner_id) ORDER BY id DESC LIMIT 1"),
-                        &scoped_params(owner_id).build(),
-                    )?
-                    .first()
-                    .map(|row| row_string(row, 0))
-                    .filter(|value| !value.is_empty())
-                {
-                    dates.push(date);
                 }
+                rows.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+                if rows.len() > limit {
+                    rows.drain(0..rows.len() - limit);
+                }
+                Ok(GameLogQueryOutput::RecentDatabase(rows))
             }
-            dates.sort();
-            Ok(GameLogQueryOutput::LastDate(
-                dates.pop().unwrap_or_default(),
-            ))
-        }
-        GameLogQuery::PlayersFromInstanceRows { location } => {
-            Ok(GameLogQueryOutput::PlayersFromInstanceRows(
-                db
-                    .execute(
-                        "SELECT id, created_at, display_name, user_id, time, type FROM gamelog_join_leave WHERE owner_id IN (0, @owner_id) AND location = @location ORDER BY id ASC",
-                        &scoped_params(owner_id).set("location", location.trim()).build(),
-                    )?
+            GameLogQuery::RowsByLocation { .. }
+            | GameLogQuery::LookupRows { .. }
+            | GameLogQuery::SearchRows { .. } => {
+                let mode = RowQueryMode::of(&query);
+                let include_extra = mode != RowQueryMode::ByLocation;
+                let filters = normalized_list(mode.filters(&query));
+                let flags = game_log_filter_flags(&filters, include_extra);
+                let vip_set: HashSet<String> = normalized_list(mode.vip_list(&query))
                     .into_iter()
-                    .map(|row| GameLogInstancePlayerEventOutput {
-                        row_id: row_i64(&row, 0),
-                        created_at: row_string(&row, 1),
-                        display_name: row_string(&row, 2),
-                        user_id: row_string(&row, 3),
-                        time: row_i64(&row, 4),
-                        r#type: row_string(&row, 5),
+                    .collect();
+                let (requested_entries, requested_rows) = mode.limits(&query);
+                let max_entries = non_negative_limit(requested_entries, 500);
+                let max_rows = non_negative_limit(requested_rows, max_entries).min(max_entries);
+                let per_table = limit_usize(max_entries);
+                let max_rows_usize = limit_usize(max_rows);
+
+                let vip_ok = |uid: &str| vip_set.is_empty() || vip_set.contains(uid);
+                let mut collected: Vec<GameLogRecord> = Vec::new();
+
+                let mut push_kind = |kind: GameLogKind, pred: &dyn Fn(&GameLogRecord) -> bool| -> Result<(), Error> {
+                    let mut list: Vec<_> = scan_kind(store, &owners, kind, None)?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .filter(pred)
+                        .collect();
+                    list.sort_by(record_sort_desc);
+                    list.truncate(per_table);
+                    collected.extend(list);
+                    Ok(())
+                };
+
+                match &query {
+                    GameLogQuery::RowsByLocation {
+                        instance_id,
+                        current_user_id,
+                        ..
+                    } => {
+                        let instance_id = instance_id.trim();
+                        let current_user_id = current_user_id.trim();
+                        if flags.location {
+                            push_kind(GameLogKind::Location, &|r| location_matches(&r.location, instance_id))?;
+                        }
+                        if flags.onplayerjoined || flags.onplayerleft {
+                            push_kind(GameLogKind::JoinLeave, &|r| {
+                                location_matches(&r.location, instance_id)
+                                    && r.user_id != current_user_id
+                                    && vip_ok(&r.user_id)
+                                    && ((flags.onplayerjoined && r.event_type == "OnPlayerJoined")
+                                        || (flags.onplayerleft && r.event_type == "OnPlayerLeft"))
+                            })?;
+                        }
+                        if flags.portalspawn {
+                            push_kind(GameLogKind::PortalSpawn, &|r| {
+                                location_matches(&r.location, instance_id) && vip_ok(&r.user_id)
+                            })?;
+                        }
+                        if flags.videoplay {
+                            push_kind(GameLogKind::VideoPlay, &|r| {
+                                location_matches(&r.location, instance_id) && vip_ok(&r.user_id)
+                            })?;
+                        }
+                        if flags.stringload || flags.imageload {
+                            push_kind(GameLogKind::ResourceLoad, &|r| {
+                                location_matches(&r.location, instance_id)
+                                    && (flags.stringload || r.resource_type != "StringLoad")
+                                    && (flags.imageload || r.resource_type != "ImageLoad")
+                            })?;
+                        }
+                    }
+                    GameLogQuery::LookupRows { .. } => {
+                        if flags.location {
+                            push_kind(GameLogKind::Location, &|_| true)?;
+                        }
+                        if flags.onplayerjoined || flags.onplayerleft {
+                            push_kind(GameLogKind::JoinLeave, &|r| {
+                                vip_ok(&r.user_id)
+                                    && ((flags.onplayerjoined && r.event_type == "OnPlayerJoined")
+                                        || (flags.onplayerleft && r.event_type == "OnPlayerLeft"))
+                            })?;
+                        }
+                        if flags.portalspawn {
+                            push_kind(GameLogKind::PortalSpawn, &|r| vip_ok(&r.user_id))?;
+                        }
+                        if flags.event {
+                            push_kind(GameLogKind::Event, &|_| true)?;
+                        }
+                        if flags.external {
+                            push_kind(GameLogKind::External, &|r| vip_ok(&r.user_id))?;
+                        }
+                        if flags.videoplay {
+                            push_kind(GameLogKind::VideoPlay, &|r| vip_ok(&r.user_id))?;
+                        }
+                        if flags.stringload || flags.imageload {
+                            push_kind(GameLogKind::ResourceLoad, &|r| {
+                                (flags.stringload || r.resource_type != "StringLoad")
+                                    && (flags.imageload || r.resource_type != "ImageLoad")
+                            })?;
+                        }
+                    }
+                    GameLogQuery::SearchRows {
+                        search,
+                        current_user_id,
+                        ..
+                    } => {
+                        let needle = search.trim().to_lowercase();
+                        let current_user_id = current_user_id.trim();
+                        if flags.location {
+                            push_kind(GameLogKind::Location, &|r| {
+                                contains_ci(&r.world_name, &needle)
+                                    || contains_ci(&r.group_name, &needle)
+                            })?;
+                        }
+                        if flags.onplayerjoined || flags.onplayerleft {
+                            push_kind(GameLogKind::JoinLeave, &|r| {
+                                (contains_ci(&r.display_name, &needle)
+                                    || contains_ci(&r.user_id, &needle))
+                                    && r.user_id != current_user_id
+                                    && vip_ok(&r.user_id)
+                                    && ((flags.onplayerjoined && r.event_type == "OnPlayerJoined")
+                                        || (flags.onplayerleft && r.event_type == "OnPlayerLeft"))
+                            })?;
+                        }
+                        if flags.portalspawn {
+                            push_kind(GameLogKind::PortalSpawn, &|r| {
+                                (contains_ci(&r.display_name, &needle)
+                                    || contains_ci(&r.user_id, &needle)
+                                    || contains_ci(&r.world_name, &needle))
+                                    && vip_ok(&r.user_id)
+                            })?;
+                        }
+                        if flags.event {
+                            push_kind(GameLogKind::Event, &|r| contains_ci(&r.data, &needle))?;
+                        }
+                        if flags.external {
+                            push_kind(GameLogKind::External, &|r| {
+                                (contains_ci(&r.display_name, &needle)
+                                    || contains_ci(&r.user_id, &needle)
+                                    || contains_ci(&r.message, &needle))
+                                    && vip_ok(&r.user_id)
+                            })?;
+                        }
+                        if flags.videoplay {
+                            push_kind(GameLogKind::VideoPlay, &|r| {
+                                (contains_ci(&r.video_url, &needle)
+                                    || contains_ci(&r.video_name, &needle)
+                                    || contains_ci(&r.display_name, &needle)
+                                    || contains_ci(&r.user_id, &needle))
+                                    && vip_ok(&r.user_id)
+                            })?;
+                        }
+                        if flags.stringload || flags.imageload {
+                            push_kind(GameLogKind::ResourceLoad, &|r| {
+                                contains_ci(&r.resource_url, &needle)
+                                    && (flags.stringload || r.resource_type != "StringLoad")
+                                    && (flags.imageload || r.resource_type != "ImageLoad")
+                            })?;
+                        }
+                    }
+                    _ => unreachable!(),
+                }
+
+                collected.sort_by(record_sort_desc);
+                collected.truncate(max_rows_usize);
+                let out = collected
+                    .iter()
+                    .map(|r| game_log_row_from_record(r, include_extra))
+                    .collect();
+                Ok(mode.output(out))
+            }
+            GameLogQuery::LastVisit {
+                world_id,
+                current_world_match,
+            } => {
+                let world_id = world_id.trim();
+                let count = if current_world_match { 2 } else { 1 };
+                let mut rows: Vec<_> =
+                    scan_world(store, &owners, world_id, Some(GameLogKind::Location))?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .collect();
+                rows.sort_by(record_sort_id_desc);
+                rows.truncate(count);
+                Ok(GameLogQueryOutput::LastVisit(
+                    rows.last()
+                        .map(|r| GameLogLastVisitOutput {
+                            created_at: r.created_at.clone(),
+                            world_id: r.world_id.clone(),
+                        })
+                        .unwrap_or_default(),
+                ))
+            }
+            GameLogQuery::VisitCount { world_id } => {
+                let world_id = world_id.trim().to_string();
+                let locations: HashSet<String> =
+                    scan_world(store, &owners, &world_id, Some(GameLogKind::Location))?
+                        .into_iter()
+                        .map(|(_, r)| r.location)
+                        .collect();
+                Ok(GameLogQueryOutput::VisitCount(GameLogVisitCountOutput {
+                    visit_count: locations.len() as i64,
+                    world_id,
+                }))
+            }
+            GameLogQuery::TimeSpentInWorld { world_id } => {
+                let world_id = world_id.trim().to_string();
+                let time_spent: i64 =
+                    scan_world(store, &owners, &world_id, Some(GameLogKind::Location))?
+                        .into_iter()
+                        .map(|(_, r)| r.time_ms)
+                        .sum();
+                Ok(GameLogQueryOutput::TimeSpentInWorld(
+                    GameLogWorldTimeSpentOutput {
+                        time_spent,
+                        world_id,
+                    },
+                ))
+            }
+            GameLogQuery::LastGroupVisit { group_id } => {
+                let needle = group_id.trim().to_lowercase();
+                let mut rows: Vec<_> = scan_kind(store, &owners, GameLogKind::Location, None)?
+                    .into_iter()
+                    .map(|(_, r)| r)
+                    .filter(|r| contains_ci(&r.location, &needle))
+                    .collect();
+                rows.sort_by(record_sort_id_desc);
+                Ok(GameLogQueryOutput::LastGroupVisit(
+                    GameLogLastGroupVisitOutput {
+                        created_at: rows.first().map(|r| r.created_at.clone()).unwrap_or_default(),
+                    },
+                ))
+            }
+            GameLogQuery::LastSeen {
+                user_id,
+                display_name,
+                in_current_world,
+            } => {
+                let user_id = user_id.trim().to_string();
+                let display_name = display_name.trim();
+                let count = if in_current_world { 2 } else { 1 };
+                let mut rows: Vec<_> = scan_kind(store, &owners, GameLogKind::JoinLeave, None)?
+                    .into_iter()
+                    .map(|(_, r)| r)
+                    .filter(|r| r.user_id == user_id || r.display_name == display_name)
+                    .collect();
+                rows.sort_by(record_sort_id_desc);
+                rows.truncate(count);
+                Ok(GameLogQueryOutput::LastSeen(
+                    rows.last()
+                        .map(|r| GameLogLastSeenOutput {
+                            created_at: r.created_at.clone(),
+                            user_id: if r.user_id.is_empty() {
+                                user_id
+                            } else {
+                                r.user_id.clone()
+                            },
+                        })
+                        .unwrap_or_default(),
+                ))
+            }
+            GameLogQuery::JoinCount {
+                user_id,
+                display_name,
+            } => {
+                let user_id = user_id.trim().to_string();
+                let display_name = display_name.trim();
+                let locations: HashSet<String> =
+                    scan_kind(store, &owners, GameLogKind::JoinLeave, None)?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .filter(|r| {
+                            r.event_type == "OnPlayerJoined"
+                                && (r.user_id == user_id || r.display_name == display_name)
+                        })
+                        .map(|r| r.location)
+                        .collect();
+                Ok(GameLogQueryOutput::JoinCount(GameLogJoinCountOutput {
+                    join_count: locations.len() as i64,
+                    user_id,
+                }))
+            }
+            GameLogQuery::TimeSpent {
+                user_id,
+                display_name,
+            } => {
+                let user_id = user_id.trim().to_string();
+                let display_name = display_name.trim();
+                let time_spent: i64 = scan_kind(store, &owners, GameLogKind::JoinLeave, None)?
+                    .into_iter()
+                    .map(|(_, r)| r)
+                    .filter(|r| {
+                        r.event_type == "OnPlayerLeft"
+                            && (r.user_id == user_id || r.display_name == display_name)
+                    })
+                    .map(|r| r.time_ms)
+                    .sum();
+                Ok(GameLogQueryOutput::TimeSpent(GameLogUserTimeSpentOutput {
+                    time_spent,
+                    user_id,
+                }))
+            }
+            GameLogQuery::UserStats {
+                user_id,
+                display_name,
+                in_current_world,
+            } => {
+                let user_id = user_id.trim().to_string();
+                let display_name = display_name.trim();
+                let count = if in_current_world { 2 } else { 1 };
+                let all: Vec<_> = scan_kind(store, &owners, GameLogKind::JoinLeave, None)?
+                    .into_iter()
+                    .map(|(_, r)| r)
+                    .collect();
+                let mut matching: Vec<_> = all
+                    .iter()
+                    .filter(|r| r.user_id == user_id || r.display_name == display_name)
+                    .collect();
+                matching.sort_by(|a, b| record_sort_id_desc(a, b));
+                let last_seen = matching
+                    .iter()
+                    .take(count)
+                    .last()
+                    .map(|r| r.created_at.clone())
+                    .unwrap_or_default();
+                let time_spent: i64 = matching
+                    .iter()
+                    .filter(|r| r.event_type == "OnPlayerLeft")
+                    .map(|r| r.time_ms)
+                    .sum();
+                let locs: HashSet<&str> = matching
+                    .iter()
+                    .filter(|r| !r.location.is_empty())
+                    .map(|r| r.location.as_str())
+                    .collect();
+                let mut prev_map = BTreeMap::<String, String>::new();
+                for r in &all {
+                    if r.user_id == user_id
+                        && !r.display_name.is_empty()
+                        && r.display_name != display_name
+                    {
+                        let entry = prev_map.entry(r.display_name.clone()).or_default();
+                        if r.created_at > *entry {
+                            *entry = r.created_at.clone();
+                        }
+                    }
+                }
+                let mut previous_display_names: Vec<GameLogPreviousDisplayNameOutput> = prev_map
+                    .into_iter()
+                    .map(|(display_name, created_at)| GameLogPreviousDisplayNameOutput {
+                        display_name,
+                        created_at,
+                    })
+                    .collect();
+                previous_display_names.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+                Ok(GameLogQueryOutput::UserStats(GameLogUserStatsOutput {
+                    time_spent,
+                    last_seen,
+                    join_count: locs.len() as i64,
+                    user_id,
+                    previous_display_names,
+                }))
+            }
+            GameLogQuery::AllUserStats {
+                user_ids,
+                display_names,
+            } => {
+                let user_set: HashSet<String> = normalized_list(&user_ids).into_iter().collect();
+                let name_set: HashSet<String> =
+                    normalized_list(&display_names).into_iter().collect();
+                if user_set.is_empty() && name_set.is_empty() {
+                    return Ok(GameLogQueryOutput::AllUserStats(Vec::new()));
+                }
+                struct Acc {
+                    last_seen: String,
+                    time_spent: i64,
+                    locations: HashSet<String>,
+                    max_id: i64,
+                }
+                let mut grouped = BTreeMap::<(String, String), Acc>::new();
+                for (_, r) in scan_kind(store, &owners, GameLogKind::JoinLeave, None)? {
+                    if !user_set.contains(&r.user_id) && !name_set.contains(&r.display_name) {
+                        continue;
+                    }
+                    let row_id = seq_to_row_id(r.seq);
+                    let key = (r.user_id, r.display_name);
+                    let acc = grouped.entry(key).or_insert_with(|| Acc {
+                        last_seen: r.created_at.clone(),
+                        time_spent: 0,
+                        locations: HashSet::new(),
+                        max_id: row_id,
+                    });
+                    if row_id >= acc.max_id {
+                        acc.max_id = row_id;
+                        acc.last_seen = r.created_at;
+                    }
+                    acc.time_spent += r.time_ms;
+                    acc.locations.insert(r.location);
+                }
+                let mut out: Vec<GameLogAllUserStatsOutput> = grouped
+                    .into_iter()
+                    .map(|((user_id, display_name), acc)| GameLogAllUserStatsOutput {
+                        last_seen: acc.last_seen,
+                        user_id,
+                        time_spent: acc.time_spent,
+                        join_count: acc.locations.len() as i64,
+                        display_name,
+                    })
+                    .collect();
+                out.sort_by(|a, b| b.user_id.cmp(&a.user_id));
+                Ok(GameLogQueryOutput::AllUserStats(out))
+            }
+            GameLogQuery::LastDate {} => {
+                let mut dates = Vec::new();
+                for kind in [
+                    GameLogKind::Location,
+                    GameLogKind::JoinLeave,
+                    GameLogKind::PortalSpawn,
+                    GameLogKind::Event,
+                    GameLogKind::VideoPlay,
+                    GameLogKind::ResourceLoad,
+                ] {
+                    for (_, r) in scan_kind(store, &owners, kind, Some(1))? {
+                        if !r.created_at.is_empty() {
+                            dates.push(r.created_at);
+                        }
+                    }
+                }
+                dates.sort();
+                Ok(GameLogQueryOutput::LastDate(dates.pop().unwrap_or_default()))
+            }
+            GameLogQuery::PlayersFromInstanceRows { location } => {
+                let mut rows: Vec<_> =
+                    scan_location(store, &owners, location.trim(), Some(GameLogKind::JoinLeave))?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .collect();
+                rows.sort_by(record_sort_id_asc);
+                Ok(GameLogQueryOutput::PlayersFromInstanceRows(
+                    rows.into_iter()
+                        .map(|r| GameLogInstancePlayerEventOutput {
+                            row_id: seq_to_row_id(r.seq),
+                            created_at: r.created_at,
+                            display_name: r.display_name,
+                            user_id: r.user_id,
+                            time: r.time_ms,
+                            r#type: r.event_type,
+                        })
+                        .collect(),
+                ))
+            }
+            GameLogQuery::LocationBeforeOrAt { created_at } => {
+                let created_at = created_at.trim();
+                let mut rows: Vec<_> = scan_kind(store, &owners, GameLogKind::Location, None)?
+                    .into_iter()
+                    .map(|(_, r)| r)
+                    .filter(|r| r.created_at.as_str() <= created_at)
+                    .collect();
+                rows.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+                Ok(GameLogQueryOutput::LocationBeforeOrAt(rows.into_iter().next().map(|r| {
+                    GameLogLocationBeforeOutput {
+                        created_at: r.created_at,
+                        location: r.location,
+                        world_id: r.world_id,
+                        world_name: r.world_name,
+                        group_name: r.group_name,
+                    }
+                })))
+            }
+            GameLogQuery::JoinLeaveRange {
+                location,
+                after_date,
+                before_date,
+            } => {
+                let location = location.trim();
+                let after_date = after_date.trim();
+                let before_date = before_date.trim();
+                let mut rows: Vec<_> =
+                    scan_location(store, &owners, location, Some(GameLogKind::JoinLeave))?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .filter(|r| {
+                            r.created_at.as_str() >= after_date
+                                && r.created_at.as_str() <= before_date
+                        })
+                        .collect();
+                rows.sort_by(record_sort_created_asc);
+                Ok(GameLogQueryOutput::JoinLeaveRange(
+                    rows.into_iter()
+                        .map(|r| GameLogJoinLeaveRangeOutput {
+                            created_at: r.created_at,
+                            r#type: r.event_type,
+                            display_name: r.display_name,
+                            user_id: r.user_id,
+                        })
+                        .collect(),
+                ))
+            }
+            GameLogQuery::PlayerDetailFromInstance { location } => {
+                let mut rows: Vec<_> =
+                    scan_location(store, &owners, location.trim(), Some(GameLogKind::JoinLeave))?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .filter(|r| r.event_type == "OnPlayerLeft")
+                        .collect();
+                rows.sort_by(record_sort_created_asc);
+                Ok(GameLogQueryOutput::PlayerDetailFromInstance(
+                    rows.into_iter()
+                        .map(|r| GameLogPlayerDetailOutput {
+                            created_at: r.created_at,
+                            display_name: r.display_name,
+                            user_id: r.user_id,
+                            time: r.time_ms,
+                        })
+                        .collect(),
+                ))
+            }
+            GameLogQuery::PreviousDisplayNamesByUserId { user_id } => {
+                let mut rows: Vec<_> =
+                    scan_user(store, &owners, user_id.trim(), Some(GameLogKind::JoinLeave))?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .collect();
+                rows.sort_by(record_sort_id_desc);
+                Ok(GameLogQueryOutput::PreviousDisplayNamesByUserId(
+                    rows.into_iter()
+                        .map(|r| GameLogPreviousDisplayNameOutput {
+                            created_at: r.created_at,
+                            display_name: r.display_name,
+                        })
+                        .collect(),
+                ))
+            }
+            GameLogQuery::InstanceTimes {} => Ok(GameLogQueryOutput::InstanceTimes(
+                scan_kind(store, &owners, GameLogKind::Location, None)?
+                    .into_iter()
+                    .map(|(_, r)| GameLogInstanceTimeOutput {
+                        location: r.location,
+                        time: r.time_ms,
                     })
                     .collect(),
-            ))
-        }
-        GameLogQuery::LocationBeforeOrAt { created_at } => {
-            let created_at = created_at.trim().to_string();
-            let row = db
-                .execute(
-                    "SELECT created_at, location, world_id, world_name, group_name
-                     FROM gamelog_location
-                     WHERE owner_id IN (0, @owner_id)
-                       AND created_at <= @created_at
-                     ORDER BY created_at DESC
-                     LIMIT 1",
-                    &scoped_params(owner_id)
-                        .set("created_at", created_at)
-                        .build(),
-                )?
-                .first()
-                .cloned();
-            Ok(GameLogQueryOutput::LocationBeforeOrAt(row.map(|row| {
-                GameLogLocationBeforeOutput {
-                    created_at: row_string(&row, 0),
-                    location: row_string(&row, 1),
-                    world_id: row_string(&row, 2),
-                    world_name: row_string(&row, 3),
-                    group_name: row_string(&row, 4),
+            )),
+            GameLogQuery::OnlineSessions { from_date, to_date } => {
+                let from_date = from_date.trim();
+                let to_date = to_date.trim();
+                let all: Vec<_> = scan_kind(store, &owners, GameLogKind::Location, None)?
+                    .into_iter()
+                    .map(|(_, r)| r)
+                    .collect();
+                let mut out = Vec::new();
+                if !from_date.is_empty() {
+                    if let Some(prev) = all
+                        .iter()
+                        .filter(|r| r.created_at.as_str() < from_date)
+                        .max_by(|a, b| a.created_at.cmp(&b.created_at))
+                    {
+                        out.push(GameLogOnlineSessionOutput {
+                            created_at: prev.created_at.clone(),
+                            time: prev.time_ms,
+                        });
+                    }
                 }
-            })))
-        }
-        GameLogQuery::JoinLeaveRange {
-            location,
-            after_date,
-            before_date,
-        } => {
-            let location = location.trim().to_string();
-            let after_date = after_date.trim().to_string();
-            let before_date = before_date.trim().to_string();
-            Ok(GameLogQueryOutput::JoinLeaveRange(
-                db.execute(
-                    "SELECT created_at, type, display_name, user_id
-                         FROM gamelog_join_leave
-                         WHERE owner_id IN (0, @owner_id)
-                           AND location = @location
-                           AND created_at >= @after_date
-                           AND created_at <= @before_date
-                         ORDER BY created_at ASC",
-                    &scoped_params(owner_id)
-                        .set("location", location)
-                        .set("after_date", after_date)
-                        .set("before_date", before_date)
-                        .build(),
-                )?
-                .into_iter()
-                .map(|row| GameLogJoinLeaveRangeOutput {
-                    created_at: row_string(&row, 0),
-                    r#type: row_string(&row, 1),
-                    display_name: row_string(&row, 2),
-                    user_id: row_string(&row, 3),
-                })
-                .collect(),
-            ))
-        }
-        GameLogQuery::PlayerDetailFromInstance { location } => {
-            let location = location.trim().to_string();
-            Ok(GameLogQueryOutput::PlayerDetailFromInstance(
-                db.execute(
-                    "SELECT created_at, display_name, user_id, time
-                         FROM gamelog_join_leave
-                         WHERE owner_id IN (0, @owner_id)
-                           AND location = @location AND type = 'OnPlayerLeft'
-                         ORDER BY created_at ASC",
-                    &scoped_params(owner_id).set("location", location).build(),
-                )?
-                .into_iter()
-                .map(|row| GameLogPlayerDetailOutput {
-                    created_at: row_string(&row, 0),
-                    display_name: row_string(&row, 1),
-                    user_id: row_string(&row, 2),
-                    time: row_i64(&row, 3),
-                })
-                .collect(),
-            ))
-        }
-        GameLogQuery::PreviousDisplayNamesByUserId { user_id } => {
-            let user_id = user_id.trim().to_string();
-            Ok(GameLogQueryOutput::PreviousDisplayNamesByUserId(
-                db.execute(
-                    "SELECT created_at, display_name
-                         FROM gamelog_join_leave
-                         WHERE owner_id IN (0, @owner_id)
-                           AND user_id = @user_id
-                         ORDER BY id DESC",
-                    &scoped_params(owner_id).set("user_id", user_id).build(),
-                )?
-                .into_iter()
-                .map(|row| GameLogPreviousDisplayNameOutput {
-                    created_at: row_string(&row, 0),
-                    display_name: row_string(&row, 1),
-                })
-                .collect(),
-            ))
-        }
-        GameLogQuery::InstanceTimes {} => Ok(GameLogQueryOutput::InstanceTimes(
-            db.execute(
-                "SELECT location, time FROM gamelog_location WHERE owner_id IN (0, @owner_id)",
-                &scoped_params(owner_id).build(),
-            )?
-            .into_iter()
-            .map(|row| GameLogInstanceTimeOutput {
-                location: row_string(&row, 0),
-                time: row_i64(&row, 1),
-            })
-            .collect(),
-        )),
-        GameLogQuery::OnlineSessions { from_date, to_date } => {
-            let from_date = from_date.trim().to_string();
-            let to_date = to_date.trim().to_string();
-            let mut rows = Vec::new();
-            if !from_date.is_empty() {
-                if let Some(row) = db
-                    .execute(
-                        "SELECT created_at, time FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND created_at < @from_date ORDER BY created_at DESC LIMIT 1",
-                        &scoped_params(owner_id).set("from_date", from_date.clone()).build(),
-                    )?
-                    .first()
-                    .cloned()
-                {
-                    rows.push(GameLogOnlineSessionOutput {
-                        created_at: row_string(&row, 0),
-                        time: row_i64(&row, 1),
+                let mut inside: Vec<_> = all
+                    .into_iter()
+                    .filter(|r| {
+                        (from_date.is_empty() || r.created_at.as_str() >= from_date)
+                            && (to_date.is_empty() || r.created_at.as_str() < to_date)
+                    })
+                    .collect();
+                inside.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+                for r in inside {
+                    out.push(GameLogOnlineSessionOutput {
+                        created_at: r.created_at,
+                        time: r.time_ms,
                     });
                 }
+                Ok(GameLogQueryOutput::OnlineSessions(out))
             }
-            let mut clauses = vec!["owner_id IN (0, @owner_id)"];
-            let mut db_params = scoped_param_map(owner_id);
-            if !from_date.is_empty() {
-                clauses.push("created_at >= @from_date");
-                db_params.insert("@from_date".into(), Value::String(from_date));
-            }
-            if !to_date.is_empty() {
-                clauses.push("created_at < @to_date");
-                db_params.insert("@to_date".into(), Value::String(to_date));
-            }
-            let date_clause = format!("WHERE {}", clauses.join(" AND "));
-            for row in db.execute(
-                &format!("SELECT created_at, time FROM gamelog_location {date_clause} ORDER BY created_at"),
-                &db_params,
-            )? {
-                rows.push(GameLogOnlineSessionOutput {
-                    created_at: row_string(&row, 0),
-                    time: row_i64(&row, 1),
-                });
-            }
-            Ok(GameLogQueryOutput::OnlineSessions(rows))
-        }
-        GameLogQuery::OnlineSessionsAfter {
-            after_created_at,
-            inclusive,
-        } => {
-            let after = after_created_at.trim().to_string();
-            let op = if inclusive { ">=" } else { ">" };
-            Ok(GameLogQueryOutput::OnlineSessionsAfter(
-                db
-                    .execute(
-                        &format!("SELECT created_at, time FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND created_at {op} @after ORDER BY created_at"),
-                        &scoped_params(owner_id).set("after", after).build(),
-                    )?
+            GameLogQuery::OnlineSessionsAfter {
+                after_created_at,
+                inclusive,
+            } => {
+                let after = after_created_at.trim();
+                let mut rows: Vec<_> = scan_kind(store, &owners, GameLogKind::Location, None)?
                     .into_iter()
-                    .map(|row| GameLogOnlineSessionOutput {
-                        created_at: row_string(&row, 0),
-                        time: row_i64(&row, 1),
+                    .map(|(_, r)| r)
+                    .filter(|r| {
+                        if inclusive {
+                            r.created_at.as_str() >= after
+                        } else {
+                            r.created_at.as_str() > after
+                        }
                     })
-                    .collect(),
-            ))
-        }
-        GameLogQuery::InstanceJoinHistory {
-            user_id,
-            created_at,
-        } => {
-            Ok(GameLogQueryOutput::InstanceJoinHistory(
-                db
-                    .execute(
-                        "SELECT created_at, location FROM gamelog_join_leave WHERE owner_id IN (0, @owner_id) AND user_id = @user_id AND created_at > @created_at ORDER BY created_at DESC",
-                        &scoped_params(owner_id)
-                            .set("user_id", user_id.trim())
-                            .set("created_at", created_at.trim())
-                            .build(),
-                    )?
+                    .collect();
+                rows.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+                Ok(GameLogQueryOutput::OnlineSessionsAfter(
+                    rows.into_iter()
+                        .map(|r| GameLogOnlineSessionOutput {
+                            created_at: r.created_at,
+                            time: r.time_ms,
+                        })
+                        .collect(),
+                ))
+            }
+            GameLogQuery::InstanceJoinHistory {
+                user_id,
+                created_at,
+            } => {
+                let after = created_at.trim();
+                let mut rows: Vec<_> =
+                    scan_user(store, &owners, user_id.trim(), Some(GameLogKind::JoinLeave))?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .filter(|r| r.created_at.as_str() > after)
+                        .collect();
+                rows.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+                Ok(GameLogQueryOutput::InstanceJoinHistory(
+                    rows.into_iter()
+                        .map(|r| GameLogInstanceJoinOutput {
+                            created_at: r.created_at,
+                            location: r.location,
+                        })
+                        .collect(),
+                ))
+            }
+            GameLogQuery::WorldNameByWorldId { world_id } => {
+                let mut rows: Vec<_> =
+                    scan_world(store, &owners, world_id.trim(), Some(GameLogKind::Location))?
+                        .into_iter()
+                        .map(|(_, r)| r)
+                        .collect();
+                rows.sort_by(record_sort_id_desc);
+                Ok(GameLogQueryOutput::WorldNameByWorldId(
+                    rows.into_iter().next().map(|r| r.world_name).unwrap_or_default(),
+                ))
+            }
+            GameLogQuery::UserIdFromDisplayName { display_name } => {
+                let name = display_name.trim();
+                let mut rows: Vec<_> = scan_kind(store, &owners, GameLogKind::JoinLeave, None)?
                     .into_iter()
-                    .map(|row| GameLogInstanceJoinOutput {
-                        created_at: row_string(&row, 0),
-                        location: row_string(&row, 1),
-                    })
-                    .collect(),
-            ))
+                    .map(|(_, r)| r)
+                    .filter(|r| r.display_name == name && !r.user_id.is_empty())
+                    .collect();
+                rows.sort_by(record_sort_id_desc);
+                Ok(GameLogQueryOutput::UserIdFromDisplayName(
+                    rows.into_iter().next().map(|r| r.user_id).unwrap_or_default(),
+                ))
+            }
         }
-        GameLogQuery::WorldNameByWorldId { world_id } => {
-            let world_name = db
-                .execute(
-                    "SELECT world_name FROM gamelog_location WHERE owner_id IN (0, @owner_id) AND world_id = @world_id ORDER BY id DESC LIMIT 1",
-                    &scoped_params(owner_id).set("world_id", world_id.trim()).build(),
-                )?
-                .first()
-                .map(|row| row_string(row, 0))
-                .unwrap_or_default();
-            Ok(GameLogQueryOutput::WorldNameByWorldId(world_name))
-        }
-        GameLogQuery::UserIdFromDisplayName { display_name } => {
-            let user_id = db
-                .execute(
-                    "SELECT user_id FROM gamelog_join_leave WHERE owner_id IN (0, @owner_id) AND display_name = @display_name AND user_id != '' ORDER BY id DESC LIMIT 1",
-                    &scoped_params(owner_id).set("display_name", display_name.trim()).build(),
-                )?
-                .first()
-                .map(|row| row_string(row, 0))
-                .unwrap_or_default();
-            Ok(GameLogQueryOutput::UserIdFromDisplayName(user_id))
-        }
-    }
+    })
 }

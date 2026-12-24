@@ -1,16 +1,17 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use crate::common::{row_i64, row_string, ParamsBuilder};
+use vrcx_0_store_fjall::keys::{local_day_from_ms, parse_iso_to_ms, tagged_ts_prefix};
+use vrcx_0_store_fjall::repos::{FriendLogEventRecord, FriendsRepo, GameLogRepo, LocalModerationRepo};
+use vrcx_0_store_fjall::Partition;
+
 use crate::database::DatabaseService;
-use crate::ownership::{owner_id_for_filter, OwnerId};
-use crate::realtime::normalize_user_table_prefix;
+use crate::ownership::OwnerId;
 use crate::Error;
 
 use super::caveats::copresence_caveats;
 use super::helpers::{
-    access_bucket_sql, append_copresence_window_filter, clamped_optional_limit, clipped_millis_sql,
-    current_friend_id_set, format_minutes, millis_to_minutes, normalize_access_bucket,
-    table_exists, tz_offset_modifier, world_id_from_location_sql, world_names_for_ids,
+    clamped_optional_limit, classify_access_bucket, current_friend_id_set, format_minutes,
+    millis_to_minutes, normalize_access_bucket, world_id_from_location, world_names_for_ids,
 };
 use super::types::{
     CopresenceAudience, CopresenceGroupBy, CopresenceOrderBy, CopresenceSummaryInput,
@@ -25,72 +26,39 @@ pub fn get_copresence_summary(
         input
             .owner_user_id
             .as_ref()
-            .map(|owner_user_id| owner_user_id.as_str().trim())
+            .map(|id| id.as_str().trim())
             .unwrap_or_default(),
     );
-    let owner_id = owner_id_for_filter(db, &owner_user_id)?;
-    let offset_minutes = input.utc_offset_minutes.unwrap_or(0);
-    let limit = clamped_optional_limit(input.limit, 25, 100);
+    let owner = owner_user_id.as_str();
+    let offset_minutes = input.utc_offset_minutes.unwrap_or(0) as i32;
+    let limit = clamped_optional_limit(input.limit, 25, 100) as usize;
     let min_millis = input.min_minutes.unwrap_or(0).max(0).saturating_mul(60_000);
-    let world_id_expr = match input.group_by {
-        CopresenceGroupBy::Friend => "''".to_string(),
-        CopresenceGroupBy::FriendWorld => world_id_from_location_sql("g.location"),
-    };
-    let mut sql = String::from(
-        "WITH base AS (
-            SELECT
-                COALESCE(g.user_id, '') AS user_id,
-                COALESCE(g.display_name, '') AS display_name,
-                CASE
-                    WHEN trim(COALESCE(g.user_id, '')) <> '' THEN COALESCE(g.user_id, '')
-                    ELSE 'name:' || COALESCE(g.display_name, '')
-                END AS group_key,
-                ",
-    );
-    sql.push_str(&world_id_expr);
-    sql.push_str(&format!(
-        " AS world_id,
-                COALESCE(g.location, '') AS location,
-                {} AS time,
-                COALESCE(g.created_at, '') AS created_at,
-                substr(datetime(g.created_at, @tz), 1, 10) AS local_day,
-                ",
-        clipped_millis_sql(&input.time_window)
-    ));
-    sql.push_str(&access_bucket_sql("g.location"));
-    sql.push_str(
-        " AS access_bucket
-            FROM gamelog_join_leave g
-            WHERE g.owner_id IN (0, @owner_id)
-              AND g.type = 'OnPlayerLeft'",
-    );
-    let mut params = ParamsBuilder::new()
-        .set("owner_id", owner_id)
-        .set("tz", tz_offset_modifier(offset_minutes));
-    append_copresence_window_filter(&mut sql, &mut params, &input.time_window);
 
-    sql.push_str(" AND (@owner_user_id = '' OR COALESCE(g.user_id, '') <> @owner_user_id)");
-    if let Some(target_user_id) = input
+    let from_ms = input
+        .time_window
+        .from
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(parse_iso_to_ms);
+    let to_ms = input
+        .time_window
+        .to
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(parse_iso_to_ms);
+
+    let target_filter = input
         .target_user_id
         .as_deref()
         .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        sql.push_str(" AND g.user_id = @target_user_id");
-        params = params.set("target_user_id", target_user_id);
-    }
-    if let Some(world_id) = input
+        .filter(|s| !s.is_empty());
+    let world_filter = input
         .world_id
         .as_deref()
         .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        sql.push_str(
-            " AND (g.location = @world_id
-                   OR substr(g.location, 1, length(@world_id) + 1) = @world_id || ':')",
-        );
-        params = params.set("world_id", world_id);
-    }
+        .filter(|s| !s.is_empty());
 
     let empty_output = || CopresenceSummaryOutput {
         rows: Vec::new(),
@@ -100,212 +68,249 @@ pub fn get_copresence_summary(
         summary: copresence_summary(&[]),
         caveats: copresence_caveats(),
     };
-    match input.audience {
-        CopresenceAudience::Everyone => {}
-        CopresenceAudience::Friends if owner_user_id.is_empty() => {}
-        CopresenceAudience::Friends => {
-            let user_prefix = normalize_user_table_prefix(owner_user_id.as_str())?;
-            let table_name = format!("{user_prefix}_friend_log_current");
-            if !table_exists(db, &table_name)? {
-                return Ok(empty_output());
+
+    let (friend_ids, excluded_stranger_ids, leaves) = db.with_store(|store| {
+        let friend_ids = if !owner.is_empty() {
+            FriendsRepo::new(store).current_id_set(owner)?
+        } else {
+            BTreeSet::new()
+        };
+
+        let mut excluded = HashSet::new();
+        if input.audience == CopresenceAudience::Strangers {
+            if owner.is_empty() {
+                return Ok((friend_ids, excluded, Vec::new()));
             }
-            sql.push_str(&format!(
-                " AND EXISTS (SELECT 1 FROM {table_name} f WHERE f.user_id = g.user_id)"
-            ));
-        }
-        CopresenceAudience::Strangers if owner_user_id.is_empty() => {
-            return Ok(empty_output());
-        }
-        CopresenceAudience::Strangers => {
-            let user_prefix = normalize_user_table_prefix(owner_user_id.as_str())?;
-            sql.push_str(" AND trim(COALESCE(g.user_id, '')) <> ''");
-            for (table_name, condition) in [
-                (format!("{user_prefix}_friend_log_current"), ""),
-                (
-                    format!("{user_prefix}_friend_log_history"),
-                    " AND f.type IN ('Friend', 'Unfriend')",
-                ),
-                (format!("{user_prefix}_moderation"), " AND f.block = 1"),
-            ] {
-                if table_exists(db, &table_name)? {
-                    sql.push_str(&format!(
-                        " AND NOT EXISTS (SELECT 1 FROM {table_name} f WHERE f.user_id = g.user_id{condition})"
-                    ));
+            for uid in &friend_ids {
+                excluded.insert(uid.clone());
+            }
+            for (_, rec) in store.scan_prefix_typed::<FriendLogEventRecord>(
+                Partition::Friends,
+                tagged_ts_prefix(b'h', owner),
+            )? {
+                if rec.event_type == "Friend" || rec.event_type == "Unfriend" {
+                    excluded.insert(rec.user_id);
+                }
+            }
+            for rec in LocalModerationRepo::new(store).list(owner)? {
+                if rec.block {
+                    excluded.insert(rec.user_id);
                 }
             }
         }
-    }
-    sql.push_str(
-        ")
-        , latest_name AS (
-            SELECT group_key, world_id, display_name
-            FROM (
-                SELECT
-                    group_key,
-                    world_id,
-                    display_name,
-                    ROW_NUMBER() OVER (
-                        PARTITION BY group_key, world_id
-                        ORDER BY created_at DESC
-                    ) AS rn
-                FROM base
-                WHERE NOT (trim(user_id) = '' AND trim(display_name) = '')
-            )
-            WHERE rn = 1
-        )
-        , grouped AS (
-            SELECT
-                group_key,
-                MAX(user_id) AS user_id,
-                world_id,
-                SUM(time) AS total_millis,
-                COUNT(DISTINCT CASE WHEN local_day <> '' AND time > 0 THEN local_day END) AS co_days,
-                COUNT(DISTINCT CASE WHEN location <> '' THEN location END) AS instances,
-                MAX(created_at) AS last_seen_together
-            FROM base
-            WHERE NOT (trim(user_id) = '' AND trim(display_name) = '')
-            GROUP BY group_key, world_id
-            HAVING SUM(time) >= @min_millis
-        )
-        , ranked AS (
-            SELECT
-                grouped.group_key,
-                grouped.user_id,
-                latest_name.display_name AS display_name,
-                grouped.world_id,
-                grouped.total_millis,
-                grouped.co_days,
-                grouped.instances,
-                grouped.last_seen_together,
-                COUNT(*) OVER () AS total_rows
-            FROM grouped
-            JOIN latest_name
-                ON latest_name.group_key = grouped.group_key
-                AND latest_name.world_id = grouped.world_id
-            ORDER BY ",
-    );
-    sql.push_str(match input.order_by {
-        CopresenceOrderBy::TotalMinutes => "grouped.total_millis DESC, grouped.co_days DESC",
-        CopresenceOrderBy::CoDays => "grouped.co_days DESC, grouped.total_millis DESC",
-    });
-    sql.push_str(
-        ", latest_name.display_name ASC, grouped.user_id ASC, grouped.group_key ASC, grouped.world_id ASC
-            LIMIT @limit
-        )
-        , access AS (
-            SELECT
-                group_key,
-                world_id,
-                access_bucket,
-                SUM(time) AS access_millis
-            FROM base
-            WHERE NOT (trim(user_id) = '' AND trim(display_name) = '')
-            GROUP BY group_key, world_id, access_bucket
-        )
-        SELECT
-            ranked.user_id,
-            ranked.display_name,
-            ranked.world_id,
-            ranked.total_millis,
-            ranked.co_days,
-            ranked.instances,
-            ranked.last_seen_together,
-            ranked.total_rows,
-            access.access_bucket,
-            access.access_millis,
-            ranked.group_key
-        FROM ranked
-        LEFT JOIN access
-            ON access.group_key = ranked.group_key
-            AND access.world_id = ranked.world_id
-        ORDER BY ",
-    );
-    sql.push_str(match input.order_by {
-        CopresenceOrderBy::TotalMinutes => "ranked.total_millis DESC, ranked.co_days DESC",
-        CopresenceOrderBy::CoDays => "ranked.co_days DESC, ranked.total_millis DESC",
-    });
-    sql.push_str(
-        ", ranked.display_name ASC, ranked.user_id ASC, ranked.group_key ASC, ranked.world_id ASC, access.access_bucket ASC",
-    );
-    params = params
-        .set("min_millis", min_millis)
-        .set("limit", limit)
-        .set("owner_user_id", owner_user_id.clone());
 
-    let mut rows = Vec::new();
-    let mut current_key: Option<CopresenceKey> = None;
-    let mut current_row: Option<CopresenceSummaryRow> = None;
-    let mut total_rows = 0usize;
-    for row in db.execute(&sql, &params.build())? {
-        let user_id = row_string(&row, 0);
-        let display_name = row_string(&row, 1);
-        let world_id = row_string(&row, 2);
-        let key = CopresenceKey {
-            group_key: row_string(&row, 10),
-            world_id: (!world_id.is_empty()).then_some(world_id.clone()),
+        let owners: Vec<&str> = if owner.is_empty() {
+            vec![""]
+        } else {
+            vec![owner, ""]
+        };
+        let repo = GameLogRepo::new(store);
+        let mut leaves = Vec::new();
+        for scope in owners {
+            leaves.extend(repo.scan_leave_rollups(scope, None, None)?);
+        }
+        Ok((friend_ids, excluded, leaves))
+    })?;
+
+    if input.audience == CopresenceAudience::Strangers && owner.is_empty() {
+        return Ok(empty_output());
+    }
+    if input.audience == CopresenceAudience::Friends && !owner.is_empty() && friend_ids.is_empty() {
+        return Ok(empty_output());
+    }
+
+    #[derive(Default)]
+    struct Acc {
+        user_id: String,
+        display_name: String,
+        latest_at: String,
+        world_id: Option<String>,
+        total_millis: i64,
+        days: BTreeSet<String>,
+        locations: BTreeSet<String>,
+        last_seen_together: String,
+        access_millis: BTreeMap<String, i64>,
+    }
+
+    let mut groups = BTreeMap::<(String, Option<String>), Acc>::new();
+    for leave in leaves {
+        let leave_ms = (leave.created_at_ms / 1000) * 1000;
+        let duration = leave.time_ms.max(0);
+        let enter_ms = leave_ms.saturating_sub(duration as u64);
+
+        if let Some(f) = from_ms {
+            if leave_ms <= f {
+                continue;
+            }
+        }
+        if let Some(t) = to_ms {
+            if enter_ms >= t {
+                continue;
+            }
+        }
+        let clipped_start = from_ms.map_or(enter_ms, |f| enter_ms.max(f));
+        let clipped_end = to_ms.map_or(leave_ms, |t| leave_ms.min(t));
+        let clipped_ms = if from_ms.is_none() && to_ms.is_none() {
+            duration
+        } else if clipped_end <= clipped_start {
+            0
+        } else {
+            (clipped_end - clipped_start) as i64
         };
 
-        if current_key.as_ref() != Some(&key) {
-            if let Some(row) = current_row.take() {
-                rows.push(row);
+        if !owner.is_empty() && leave.user_id == owner {
+            continue;
+        }
+        if let Some(target) = target_filter {
+            if leave.user_id != target {
+                continue;
             }
-            current_key = Some(key.clone());
-            current_row = Some(CopresenceSummaryRow {
-                user_id,
-                display_name,
-                is_friend: false,
-                world_id: key.world_id,
-                world_name: None,
-                total_minutes: millis_to_minutes(row_i64(&row, 3)),
-                co_days: usize::try_from(row_i64(&row, 4).max(0)).unwrap_or(0),
-                instances: usize::try_from(row_i64(&row, 5).max(0)).unwrap_or(0),
-                last_seen_together: row_string(&row, 6),
-                minutes_by_access: BTreeMap::new(),
+        }
+        if let Some(world) = world_filter {
+            let matches_world = leave.location == world
+                || leave
+                    .location
+                    .strip_prefix(world)
+                    .is_some_and(|rest| rest.starts_with(':'));
+            if !matches_world {
+                continue;
+            }
+        }
+        match input.audience {
+            CopresenceAudience::Everyone => {}
+            CopresenceAudience::Friends if !owner.is_empty() => {
+                if !friend_ids.contains(&leave.user_id) {
+                    continue;
+                }
+            }
+            CopresenceAudience::Friends => {}
+            CopresenceAudience::Strangers => {
+                if leave.user_id.trim().is_empty() || excluded_stranger_ids.contains(&leave.user_id)
+                {
+                    continue;
+                }
+            }
+        }
+        if leave.user_id.trim().is_empty() && leave.display_name.trim().is_empty() {
+            continue;
+        }
+
+        let group_key = if !leave.user_id.trim().is_empty() {
+            leave.user_id.clone()
+        } else {
+            format!("name:{}", leave.display_name)
+        };
+        let world_id = match input.group_by {
+            CopresenceGroupBy::Friend => None,
+            CopresenceGroupBy::FriendWorld => {
+                let wid = world_id_from_location(&leave.location);
+                (!wid.is_empty()).then(|| wid.to_owned())
+            }
+        };
+        let acc = groups
+            .entry((group_key, world_id.clone()))
+            .or_insert_with(|| Acc {
+                world_id,
+                ..Acc::default()
             });
+        if leave.user_id > acc.user_id {
+            acc.user_id = leave.user_id.clone();
         }
-        if total_rows == 0 {
-            total_rows = usize::try_from(row_i64(&row, 7).max(0)).unwrap_or(0);
+        if acc.latest_at.is_empty() || leave.created_at > acc.latest_at {
+            acc.latest_at = leave.created_at.clone();
+            acc.display_name = leave.display_name.clone();
         }
-        let access = normalize_access_bucket(&row_string(&row, 8));
-        let access_minutes = millis_to_minutes(row_i64(&row, 9).max(0));
-        if access_minutes > 0 {
-            if let Some(current_row) = current_row.as_mut() {
-                current_row.minutes_by_access.insert(access, access_minutes);
-            }
+        acc.total_millis += clipped_ms;
+        if clipped_ms > 0 && leave.created_at_ms > 0 {
+            acc.days
+                .insert(local_day_from_ms(leave.created_at_ms, offset_minutes));
         }
-    }
-    if let Some(row) = current_row {
-        rows.push(row);
+        if !leave.location.is_empty() {
+            acc.locations.insert(leave.location.clone());
+        }
+        if leave.created_at > acc.last_seen_together {
+            acc.last_seen_together = leave.created_at.clone();
+        }
+        let bucket = normalize_access_bucket(classify_access_bucket(&leave.location));
+        *acc.access_millis.entry(bucket).or_insert(0) += clipped_ms;
     }
 
-    let friend_ids = match input.audience {
+    let mut ranked: Vec<(String, Acc)> = groups
+        .into_iter()
+        .filter(|(_, acc)| acc.total_millis >= min_millis)
+        .map(|((gk, _), acc)| (gk, acc))
+        .collect();
+
+    ranked.sort_by(|(gk_a, a), (gk_b, b)| {
+        let ord = match input.order_by {
+            CopresenceOrderBy::TotalMinutes => b
+                .total_millis
+                .cmp(&a.total_millis)
+                .then_with(|| b.days.len().cmp(&a.days.len())),
+            CopresenceOrderBy::CoDays => b
+                .days
+                .len()
+                .cmp(&a.days.len())
+                .then_with(|| b.total_millis.cmp(&a.total_millis)),
+        };
+        ord.then_with(|| a.display_name.cmp(&b.display_name))
+            .then_with(|| a.user_id.cmp(&b.user_id))
+            .then_with(|| gk_a.cmp(gk_b))
+            .then_with(|| a.world_id.cmp(&b.world_id))
+    });
+
+    let total_rows = ranked.len();
+    ranked.truncate(limit);
+
+    let friend_id_set = match input.audience {
         CopresenceAudience::Everyone => Some(current_friend_id_set(db, &owner_user_id)?),
         CopresenceAudience::Friends | CopresenceAudience::Strangers => None,
     };
-    for row in &mut rows {
-        row.is_friend = match &friend_ids {
-            Some(friend_ids) => !row.user_id.is_empty() && friend_ids.contains(&row.user_id),
+
+    let mut rows = Vec::with_capacity(ranked.len());
+    for (_, acc) in ranked {
+        let is_friend = match &friend_id_set {
+            Some(set) => !acc.user_id.is_empty() && set.contains(&acc.user_id),
             None => input.audience == CopresenceAudience::Friends,
         };
+        let mut minutes_by_access = BTreeMap::new();
+        for (bucket, ms) in acc.access_millis {
+            let mins = millis_to_minutes(ms.max(0));
+            if mins > 0 {
+                minutes_by_access.insert(bucket, mins);
+            }
+        }
+        rows.push(CopresenceSummaryRow {
+            user_id: acc.user_id,
+            display_name: acc.display_name,
+            is_friend,
+            world_id: acc.world_id,
+            world_name: None,
+            total_minutes: millis_to_minutes(acc.total_millis),
+            co_days: acc.days.len(),
+            instances: acc.locations.len(),
+            last_seen_together: acc.last_seen_together,
+            minutes_by_access,
+        });
     }
 
-    let world_ids = rows
+    let world_ids: BTreeSet<String> = rows
         .iter()
-        .filter_map(|row| row.world_id.clone())
-        .filter(|world_id| !world_id.is_empty())
-        .collect::<BTreeSet<_>>();
+        .filter_map(|r| r.world_id.clone())
+        .filter(|id| !id.is_empty())
+        .collect();
     if !world_ids.is_empty() {
         let world_names = world_names_for_ids(db, &owner_user_id, &world_ids)?;
         for row in &mut rows {
-            if let Some(world_id) = row.world_id.as_ref() {
-                if let Some(name) = world_names.get(world_id) {
+            if let Some(wid) = row.world_id.as_ref() {
+                if let Some(name) = world_names.get(wid) {
                     row.world_name = Some(name.clone());
                 }
             }
         }
     }
-    let returned_rows = rows.len();
 
+    let returned_rows = rows.len();
     Ok(CopresenceSummaryOutput {
         summary: copresence_summary(&rows),
         rows,
@@ -314,12 +319,6 @@ pub fn get_copresence_summary(
         truncated: returned_rows < total_rows,
         caveats: copresence_caveats(),
     })
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct CopresenceKey {
-    group_key: String,
-    world_id: Option<String>,
 }
 
 fn copresence_summary(rows: &[CopresenceSummaryRow]) -> String {

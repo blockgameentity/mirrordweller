@@ -1,6 +1,11 @@
 use super::test_support::*;
 use super::*;
 use crate::ownership::OwnerId;
+use vrcx_0_store_fjall::keys::parse_iso_to_ms;
+use vrcx_0_store_fjall::{
+    FriendCurrentRecord, FriendLogEventRecord, FriendsRepo, GameLogKind, GameLogRecord,
+    GameLogRepo, LocalModerationRecord, LocalModerationRepo,
+};
 
 #[test]
 fn copresence_summary_groups_minutes_days_instances_and_access_type() {
@@ -23,18 +28,15 @@ fn copresence_summary_groups_minutes_days_instances_and_access_type() {
         ),
         ("2026-06-02T12:00:00Z", "Bob", "usr_bob", "wrld_c:3", 60_000),
     ] {
-        db.execute_non_query(
-                "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-                 VALUES (@created_at, 'OnPlayerLeft', @display_name, @location, @user_id, @time)",
-                &crate::common::ParamsBuilder::new()
-                    .set("created_at", created_at)
-                    .set("display_name", display_name)
-                    .set("location", location)
-                    .set("user_id", user_id)
-                    .set("time", millis)
-                    .build(),
-            )
-            .unwrap();
+        insert_join_leave(
+            &db,
+            created_at,
+            "OnPlayerLeft",
+            display_name,
+            user_id,
+            location,
+            millis,
+        );
     }
 
     let output = get_copresence_summary(
@@ -157,16 +159,15 @@ fn copresence_summary_applies_limit_after_ranking() {
         ("Bob", "usr_bob", 1_800_000),
         ("Carol", "usr_carol", 1_200_000),
     ] {
-        db.execute_non_query(
-            "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-                 VALUES ('2026-06-01T10:00:00Z', 'OnPlayerLeft', @display_name, 'wrld_a:1', @user_id, @time)",
-            &crate::common::ParamsBuilder::new()
-                .set("display_name", display_name)
-                .set("user_id", user_id)
-                .set("time", millis)
-                .build(),
-        )
-        .unwrap();
+        insert_join_leave(
+            &db,
+            "2026-06-01T10:00:00Z",
+            "OnPlayerLeft",
+            display_name,
+            user_id,
+            "wrld_a:1",
+            millis,
+        );
     }
 
     let output = get_copresence_summary(
@@ -272,14 +273,15 @@ fn copresence_keeps_distinct_name_only_strangers_separate() {
     let (_dir, db) = test_db("copresence-name-only");
     create_game_log_tables(&db);
     for display_name in ["Stranger One", "Stranger Two"] {
-        db.execute_non_query(
-            "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-             VALUES ('2026-06-01T20:00:00Z', 'OnPlayerLeft', @display_name, 'wrld_a:1', NULL, 600000)",
-            &crate::common::ParamsBuilder::new()
-                .set("display_name", display_name)
-                .build(),
-        )
-        .unwrap();
+        insert_join_leave(
+            &db,
+            "2026-06-01T20:00:00Z",
+            "OnPlayerLeft",
+            display_name,
+            "",
+            "wrld_a:1",
+            600_000,
+        );
     }
 
     let output = get_copresence_summary(
@@ -361,11 +363,19 @@ fn copresence_marks_is_friend_against_current_friends() {
     let (_dir, db) = test_db("copresence-is-friend");
     create_game_log_tables(&db);
     ensure_realtime_tables(&db, "usrself").unwrap();
-    db.execute_non_query(
-        "INSERT INTO usrself_friend_log_current (user_id, display_name, trust_level, friend_number)
-             VALUES ('usr_alice', 'Alice', 'Trusted', 1)",
-        &Default::default(),
-    )
+    db.with_store(|store| {
+        FriendsRepo::new(store).upsert_current(
+            "usr_self",
+            &FriendCurrentRecord {
+                user_id: "usr_alice".into(),
+                display_name: "Alice".into(),
+                trust_level: "Trusted".into(),
+                friend_number: 1,
+                ..FriendCurrentRecord::default()
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
     for (display_name, user_id, millis) in [
         ("Alice", "usr_alice", 1_200_000),
@@ -426,11 +436,22 @@ fn copresence_enriches_world_name_from_game_log_location() {
         "wrld_party:1",
         600_000,
     );
-    db.execute_non_query(
-        "INSERT INTO gamelog_location (created_at, location, world_id, world_name, time, group_name)
-             VALUES ('2026-06-01T19:59:00Z', 'wrld_party:1', 'wrld_party', 'Party World', 600000, '')",
-        &Default::default(),
-    )
+    db.with_store(|store| {
+        GameLogRepo::new(store).append(
+            "",
+            GameLogRecord {
+                kind: Some(GameLogKind::Location),
+                created_at: "2026-06-01T19:59:00Z".into(),
+                created_at_ms: parse_iso_to_ms("2026-06-01T19:59:00Z"),
+                location: "wrld_party:1".into(),
+                world_id: "wrld_party".into(),
+                world_name: "Party World".into(),
+                time_ms: 600_000,
+                ..GameLogRecord::default()
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
 
     let output = get_copresence_summary(
@@ -470,16 +491,15 @@ fn copresence_friend_world_keeps_tied_worlds_separate() {
         ("2026-06-01T12:00:00Z", "wrld_b:1", 300_000),
         ("2026-06-01T13:00:00Z", "wrld_b:1~friends(usr_x)", 300_000),
     ] {
-        db.execute_non_query(
-            "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-                 VALUES (@created_at, 'OnPlayerLeft', 'Alice', @location, 'usr_alice', @time)",
-            &crate::common::ParamsBuilder::new()
-                .set("created_at", created_at)
-                .set("location", location)
-                .set("time", millis)
-                .build(),
-        )
-        .unwrap();
+        insert_join_leave(
+            &db,
+            created_at,
+            "OnPlayerLeft",
+            "Alice",
+            "usr_alice",
+            location,
+            millis,
+        );
     }
 
     let output = get_copresence_summary(
@@ -524,24 +544,26 @@ fn copresence_summary_excludes_owner_self_rows() {
         ("Self", "usr_self", 3_600_000),
         ("Alice", "usr_alice", 600_000),
     ] {
-        db.execute_non_query(
-            "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-                 VALUES ('2026-06-01T10:00:00Z', 'OnPlayerLeft', @display_name, 'wrld_a:1', @user_id, @time)",
-            &crate::common::ParamsBuilder::new()
-                .set("display_name", display_name)
-                .set("user_id", user_id)
-                .set("time", millis)
-                .build(),
-        )
-        .unwrap();
+        insert_join_leave(
+            &db,
+            "2026-06-01T10:00:00Z",
+            "OnPlayerLeft",
+            display_name,
+            user_id,
+            "wrld_a:1",
+            millis,
+        );
     }
-    // Name-only legacy row (NULL user_id) must survive the owner exclusion.
-    db.execute_non_query(
-        "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-             VALUES ('2026-06-01T10:00:00Z', 'OnPlayerLeft', 'Mallory', 'wrld_a:1', NULL, 900000)",
-        &Default::default(),
-    )
-    .unwrap();
+    // Name-only legacy row (empty user_id) must survive the owner exclusion.
+    insert_join_leave(
+        &db,
+        "2026-06-01T10:00:00Z",
+        "OnPlayerLeft",
+        "Mallory",
+        "",
+        "wrld_a:1",
+        900_000,
+    );
 
     let output = get_copresence_summary(
         &db,
@@ -573,28 +595,67 @@ fn copresence_summary_excludes_owner_self_rows() {
 fn copresence_strangers_exclude_current_past_and_blocked_friends() {
     let (_dir, db) = test_db("copresence-strangers");
     create_game_log_tables(&db);
-    crate::database::schema::ensure_user_store_tables(&db, "usrself").unwrap();
-    db.execute_non_query(
-        "INSERT INTO usrself_friend_log_current (user_id, display_name, trust_level, friend_number)
-             VALUES ('usr_friend', 'Friend', 'Known', 1)",
-        &Default::default(),
-    )
-    .unwrap();
-    db.execute_non_query(
-        "INSERT INTO usrself_friend_log_history
-            (created_at, type, user_id, display_name, previous_display_name, trust_level, previous_trust_level, friend_number)
-         VALUES
-            ('2026-05-01T10:00:00Z', 'Unfriend', 'usr_former', 'Former', '', 'Known', '', 2),
-            ('2026-05-01T10:00:00Z', 'TrustLevel', 'usr_stranger', 'Stranger', '', 'Known', 'User', 0)",
-        &Default::default(),
-    )
-    .unwrap();
-    db.execute_non_query(
-        "INSERT INTO usrself_moderation (user_id, updated_at, display_name, block, mute)
-             VALUES ('usr_blocked', '2026-05-01T10:00:00Z', 'Blocked', 1, 0),
-                    ('usr_muted', '2026-05-01T10:00:00Z', 'Muted', 0, 1)",
-        &Default::default(),
-    )
+    db.with_store(|store| {
+        let friends = FriendsRepo::new(store);
+        friends.upsert_current(
+            "usr_self",
+            &FriendCurrentRecord {
+                user_id: "usr_friend".into(),
+                display_name: "Friend".into(),
+                trust_level: "Known".into(),
+                friend_number: 1,
+                ..FriendCurrentRecord::default()
+            },
+        )?;
+        friends.append_history(
+            "usr_self",
+            FriendLogEventRecord {
+                created_at: "2026-05-01T10:00:00Z".into(),
+                created_at_ms: parse_iso_to_ms("2026-05-01T10:00:00Z"),
+                event_type: "Unfriend".into(),
+                user_id: "usr_former".into(),
+                display_name: "Former".into(),
+                trust_level: "Known".into(),
+                friend_number: 2,
+                ..FriendLogEventRecord::default()
+            },
+        )?;
+        friends.append_history(
+            "usr_self",
+            FriendLogEventRecord {
+                created_at: "2026-05-01T10:00:00Z".into(),
+                created_at_ms: parse_iso_to_ms("2026-05-01T10:00:00Z"),
+                event_type: "TrustLevel".into(),
+                user_id: "usr_stranger".into(),
+                display_name: "Stranger".into(),
+                trust_level: "Known".into(),
+                previous_trust_level: "User".into(),
+                ..FriendLogEventRecord::default()
+            },
+        )?;
+        let moderation = LocalModerationRepo::new(store);
+        moderation.set(
+            "usr_self",
+            &LocalModerationRecord {
+                user_id: "usr_blocked".into(),
+                updated_at: "2026-05-01T10:00:00Z".into(),
+                display_name: "Blocked".into(),
+                block: true,
+                mute: false,
+            },
+        )?;
+        moderation.set(
+            "usr_self",
+            &LocalModerationRecord {
+                user_id: "usr_muted".into(),
+                updated_at: "2026-05-01T10:00:00Z".into(),
+                display_name: "Muted".into(),
+                block: false,
+                mute: true,
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
     for (created_at, display_name, user_id) in [
         ("2026-06-01T10:00:00Z", "Friend", "usr_friend"),

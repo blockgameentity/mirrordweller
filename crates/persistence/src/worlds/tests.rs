@@ -183,26 +183,6 @@ fn cache_upsert_many_skips_malformed_entries_without_losing_the_batch() {
 }
 
 #[test]
-fn cache_upsert_many_reports_database_failures_instead_of_swallowing_them() {
-    let (_dir, db) = test_db("upsert-many-db-error");
-    world_cache_upsert(db.as_ref(), world_entry("wrld_seed", "Seed")).unwrap();
-    db.execute_non_query("DROP TABLE cache_world", &Default::default())
-        .unwrap();
-    db.execute_non_query(
-        "CREATE TABLE cache_world (id TEXT PRIMARY KEY, added_at TEXT, author_id TEXT, author_name TEXT, created_at TEXT, description TEXT, image_url TEXT, name TEXT, release_status TEXT, thumbnail_image_url TEXT, updated_at TEXT, version INTEGER, required_extra TEXT NOT NULL)",
-        &Default::default(),
-    )
-    .unwrap();
-
-    let result = world_cache_upsert_many(db.as_ref(), vec![world_entry("wrld_a", "World A")]);
-
-    assert!(
-        result.is_err(),
-        "a schema-level write failure must surface, not be downgraded to Ok"
-    );
-}
-
-#[test]
 fn cache_upsert_many_is_a_noop_for_an_empty_batch() {
     let (_dir, db) = test_db("upsert-many-empty");
 

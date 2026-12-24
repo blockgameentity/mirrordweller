@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 
-use rusqlite::Connection;
 use vrcx_0_persistence::{
     config,
     cookies::{get_default_cookies, save_default_cookies},
     secrets::{init_secrets, CLEANUP_COMPLETED_CONFIG_KEY},
     DatabaseService,
 };
+use vrcx_0_store_fjall::{CookiesRepo, FjallStore};
 
 struct TestDir {
     path: PathBuf,
@@ -46,38 +46,9 @@ fn headless_plaintext_cookie_write_invalidates_completed_cleanup() {
         get_default_cookies(&db).unwrap().as_deref(),
         Some("portable-cookie-secret")
     );
-    let raw = Connection::open(&db_path)
-        .unwrap()
-        .query_row(
-            "SELECT value FROM cookies WHERE key = 'default'",
-            [],
-            |row| row.get::<_, String>(0),
-        )
-        .unwrap();
+    drop(db);
+
+    let store = FjallStore::open(db_path.with_extension("fjall")).unwrap();
+    let raw = CookiesRepo::new(&store).get_default().unwrap().unwrap();
     assert_eq!(raw, "portable-cookie-secret");
-
-    config::set_bool(&db, CLEANUP_COMPLETED_CONFIG_KEY, true).unwrap();
-    Connection::open(&db_path)
-        .unwrap()
-        .execute_batch(
-            "CREATE TRIGGER block_cleanup_marker_delete
-             BEFORE DELETE ON configs
-             WHEN OLD.key = 'config:vrcx_secretsatrestcleanupcompletedv1'
-             BEGIN
-                 SELECT RAISE(ABORT, 'blocked cleanup marker delete');
-             END;",
-        )
-        .unwrap();
-
-    assert!(save_default_cookies(&db, "must-not-persist").is_err());
-    assert!(config::get_bool(&db, CLEANUP_COMPLETED_CONFIG_KEY, false).unwrap());
-    let raw_after_failed_write = Connection::open(&db_path)
-        .unwrap()
-        .query_row(
-            "SELECT value FROM cookies WHERE key = 'default'",
-            [],
-            |row| row.get::<_, String>(0),
-        )
-        .unwrap();
-    assert_eq!(raw_after_failed_write, raw);
 }

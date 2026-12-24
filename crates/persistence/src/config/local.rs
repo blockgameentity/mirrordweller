@@ -1,38 +1,31 @@
-use crate::common::{row_string, ParamsBuilder};
+use vrcx_0_store_fjall::repos::ConfigRepo;
+use vrcx_0_store_fjall::Partition;
+
 use crate::database::DatabaseService;
 use crate::Error;
 
 use super::obfuscation::{decode_config_value, encode_config_value};
-use super::repository::ensure_config_table;
 use super::types::{resolve_config_key, ConfigMutation, ConfigReadEntry, ConfigWriteEntry};
 
 pub fn config_apply_mutations(
     db: &DatabaseService,
     mutations: &[ConfigMutation],
 ) -> Result<(), Error> {
-    ensure_config_table(db)?;
-    db.write_transaction(|tx| {
+    db.with_store(|store| {
+        let mut batch = store.batch();
         for mutation in mutations {
             let key = resolve_config_key(&mutation.key);
             match mutation.value.as_deref() {
                 Some(value) => {
-                    let value = encode_config_value(&key, value);
-                    tx.execute_non_query(
-                        "INSERT OR REPLACE INTO configs (key, value) VALUES (@key, @value)",
-                        &ParamsBuilder::new()
-                            .set("key", key)
-                            .set("value", value)
-                            .build(),
-                    )?;
+                    let encoded = encode_config_value(&key, value);
+                    batch.put_typed(Partition::Config, key.as_bytes(), &encoded)?;
                 }
                 None => {
-                    tx.execute_non_query(
-                        "DELETE FROM configs WHERE key = @key",
-                        &ParamsBuilder::new().set("key", key).build(),
-                    )?;
+                    batch.delete(Partition::Config, key.as_bytes())?;
                 }
             }
         }
+        batch.commit()?;
         Ok(())
     })?;
     db.bump_config_generation();
@@ -43,18 +36,14 @@ pub fn config_set_values(
     db: &DatabaseService,
     entries: Vec<ConfigWriteEntry>,
 ) -> Result<(), Error> {
-    ensure_config_table(db)?;
-    db.write_transaction(|tx| {
+    db.with_store(|store| {
+        let mut batch = store.batch();
         for entry in &entries {
             let key = resolve_config_key(&entry.key);
-            tx.execute_non_query(
-                "INSERT OR REPLACE INTO configs (key, value) VALUES (@key, @value)",
-                &ParamsBuilder::new()
-                    .set("key", key.clone())
-                    .set("value", encode_config_value(&key, &entry.value))
-                    .build(),
-            )?;
+            let encoded = encode_config_value(&key, &entry.value);
+            batch.put_typed(Partition::Config, key.as_bytes(), &encoded)?;
         }
+        batch.commit()?;
         Ok(())
     })?;
     db.bump_config_generation();
@@ -62,26 +51,30 @@ pub fn config_set_values(
 }
 
 pub fn config_list_values(db: &DatabaseService) -> Result<Vec<ConfigReadEntry>, Error> {
-    ensure_config_table(db)?;
-    Ok(db
-        .execute("SELECT key, value FROM configs", &Default::default())?
-        .into_iter()
-        .map(|row| {
-            let key = row_string(&row, 0);
-            let value = decode_config_value(&key, row_string(&row, 1));
-            ConfigReadEntry { key, value }
-        })
-        .collect())
+    db.with_store(|store| {
+        let entries = ConfigRepo::new(store).list()?;
+        Ok(entries
+            .into_iter()
+            .map(|entry| {
+                let value = decode_config_value(&entry.key, entry.value);
+                ConfigReadEntry {
+                    key: entry.key,
+                    value,
+                }
+            })
+            .collect())
+    })
 }
 
 pub fn config_remove_value(db: &DatabaseService, key: String) -> Result<i64, Error> {
-    ensure_config_table(db)?;
-    let removed = db.execute_non_query(
-        "DELETE FROM configs WHERE key = @key",
-        &ParamsBuilder::new()
-            .set("key", resolve_config_key(&key))
-            .build(),
-    )?;
+    let key = resolve_config_key(&key);
+    let removed = db.with_store(|store| {
+        let existed = store.contains_bytes(Partition::Config, key.as_bytes())?;
+        if existed {
+            ConfigRepo::new(store).delete(&key)?;
+        }
+        Ok(i64::from(existed))
+    })?;
     db.bump_config_generation();
     Ok(removed)
 }
@@ -120,7 +113,7 @@ mod tests {
         expect_advanced(&db);
 
         drop(db);
-        let _ = fs::remove_file(&path);
+        let _ = fs::remove_dir_all(path.with_extension("fjall"));
     }
 
     #[test]
@@ -157,8 +150,6 @@ mod tests {
             "created"
         );
         drop(db);
-        let _ = fs::remove_file(&path);
-        let _ = fs::remove_file(path.with_extension("sqlite3-wal"));
-        let _ = fs::remove_file(path.with_extension("sqlite3-shm"));
+        let _ = fs::remove_dir_all(path.with_extension("fjall"));
     }
 }

@@ -1,9 +1,6 @@
-use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-
-use rusqlite::{Connection, OpenFlags};
 
 use super::filesystem::copy_frozen_database_to_staging_with_verification_hook;
 use super::*;
@@ -144,12 +141,7 @@ fn frozen_database_copies_verifies_and_installs_without_shm() -> Result<()> {
     fs::create_dir(&target)?;
     let db_path = source.join("VRCX-0.sqlite3");
     let db = DatabaseService::new(&db_path)?;
-    let empty = HashMap::new();
-    db.execute_non_query("CREATE TABLE migration_items (value TEXT NOT NULL)", &empty)?;
-    db.execute_non_query(
-        "INSERT INTO migration_items (value) VALUES ('copied')",
-        &empty,
-    )?;
+    crate::config::set_string(&db, "migration_item".into(), "copied".into())?;
     let frozen = db.freeze_for_migration()?;
     fs::write(source.join("VRCX-0.sqlite3-shm"), b"must not copy")?;
     let source_hash = hash_file_with_progress(&frozen.db_path, |_, _| {})?;
@@ -165,14 +157,8 @@ fn frozen_database_copies_verifies_and_installs_without_shm() -> Result<()> {
     assert_eq!(copied.db_bytes, source_hash.1);
     assert_eq!(last_progress.0, last_progress.1);
     assert!(!target.join("VRCX-0.sqlite3-shm").exists());
-    let target_db = Connection::open_with_flags(
-        target.join("VRCX-0.sqlite3"),
-        OpenFlags::SQLITE_OPEN_READ_ONLY,
-    )
-    .map_err(|error| crate::Error::Database(error.to_string()))?;
-    let value: String = target_db
-        .query_row("SELECT value FROM migration_items", [], |row| row.get(0))
-        .map_err(|error| crate::Error::Database(error.to_string()))?;
+    let target_db = DatabaseService::new(&target.join("VRCX-0.sqlite3"))?;
+    let value = crate::config::get_string(&target_db, "migration_item", "")?;
     assert_eq!(value, "copied");
     assert_eq!(
         hash_file_with_progress(&frozen.db_path, |_, _| {})?,
@@ -189,8 +175,7 @@ fn copy_detects_target_tampering_and_abort_reopens_source_database() -> Result<(
     fs::create_dir(&source)?;
     fs::create_dir(&target)?;
     let db = DatabaseService::new(&source.join("VRCX-0.sqlite3"))?;
-    let empty = HashMap::new();
-    db.execute_non_query("CREATE TABLE migration_items (value TEXT NOT NULL)", &empty)?;
+    crate::config::set_string(&db, "migration_item".into(), "initial".into())?;
     let frozen = db.freeze_for_migration()?;
 
     let result = copy_frozen_database_to_staging_with_verification_hook(
@@ -207,10 +192,7 @@ fn copy_detects_target_tampering_and_abort_reopens_source_database() -> Result<(
     assert!(result.is_err());
     db.reopen_after_migration_abort()?;
     assert!(db.is_main_mode());
-    db.execute_non_query(
-        "INSERT INTO migration_items (value) VALUES ('writable-again')",
-        &empty,
-    )?;
+    crate::config::set_string(&db, "migration_item".into(), "writable-again".into())?;
     Ok(())
 }
 

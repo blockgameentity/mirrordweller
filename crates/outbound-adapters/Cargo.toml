@@ -35,5 +35,5 @@ vrcx-0-vrchat-protocol = { path = "../vrchat-protocol" }
 [dev-dependencies]
 base64 = { workspace = true }
 image = { workspace = true }
-rusqlite = { workspace = true, features = ["bundled"] }
 vrcx-0-application-core = { path = "../application-core", features = ["test-utils"] }
+vrcx-0-store-fjall = { path = "../store-fjall", default-features = false }

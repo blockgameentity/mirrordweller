@@ -1,10 +1,11 @@
-use crate::common::row_string;
+use vrcx_0_store_fjall::repos::ConfigRepo;
+
 use crate::database::DatabaseService;
 use crate::Error;
 use sha2::{Digest, Sha256};
 
 use super::local::config_set_values;
-use super::repository::{ensure_config_table, remove};
+use super::repository::remove;
 use super::types::{resolve_config_key, ConfigWriteEntry};
 
 const CONFIG_OBFUSCATION_PREFIX: &str = "cfgobf1:";
@@ -25,19 +26,21 @@ const OBFUSCATED_CONFIG_KEYS: &[&str] = &[
 ];
 
 pub fn migrate_sensitive_config_obfuscation(db: &DatabaseService) -> Result<bool, Error> {
-    ensure_config_table(db)?;
-    let entries = db
-        .execute("SELECT key, value FROM configs", &Default::default())?
-        .into_iter()
-        .filter_map(|row| {
-            let key = row_string(&row, 0);
-            let value = row_string(&row, 1);
-            (is_obfuscated_config_key(&key)
-                && !value.is_empty()
-                && decode_obfuscated_frame(&value).is_none())
-            .then_some(ConfigWriteEntry { key, value })
-        })
-        .collect::<Vec<_>>();
+    let entries = db.with_store(|store| {
+        Ok(ConfigRepo::new(store)
+            .list()?
+            .into_iter()
+            .filter_map(|entry| {
+                (is_obfuscated_config_key(&entry.key)
+                    && !entry.value.is_empty()
+                    && decode_obfuscated_frame(&entry.value).is_none())
+                .then_some(ConfigWriteEntry {
+                    key: entry.key,
+                    value: entry.value,
+                })
+            })
+            .collect::<Vec<_>>())
+    })?;
     if entries.is_empty() {
         return Ok(false);
     }

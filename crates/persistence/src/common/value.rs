@@ -1,8 +1,6 @@
 use serde_json::Value;
 use vrcx_0_core::json::text_of;
 
-use super::DbParams;
-
 pub(crate) use vrcx_0_core::time::now_iso;
 
 pub(crate) use vrcx_0_core::text::normalize_text;
@@ -24,24 +22,6 @@ pub(crate) fn parse_json_value(value: &Value, fallback: Value) -> Value {
         return fallback;
     }
     serde_json::from_str(&text).unwrap_or(fallback)
-}
-
-pub(crate) fn add_list_params(
-    params: &mut DbParams,
-    values: &[String],
-    prefix: &str,
-) -> Vec<String> {
-    values
-        .iter()
-        .map(normalize_text)
-        .filter(|value| !value.is_empty())
-        .enumerate()
-        .map(|(index, value)| {
-            let key = format!("@{prefix}_{index}");
-            params.insert(key.clone(), Value::String(value));
-            key
-        })
-        .collect()
 }
 
 pub(crate) fn object_field<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {
@@ -92,21 +72,6 @@ pub(crate) fn object_field_json(value: &Value, key: &str, fallback: Value) -> St
         .cloned()
         .unwrap_or(fallback)
         .to_string()
-}
-
-pub(crate) fn affected_count(count: i64) -> u64 {
-    count.max(0) as u64
-}
-
-pub(crate) fn value_to_i64(value: &Value) -> Option<i64> {
-    value
-        .as_i64()
-        .or_else(|| value.as_u64().and_then(|value| i64::try_from(value).ok()))
-        .or_else(|| {
-            value
-                .as_str()
-                .and_then(|value| value.trim().parse::<i64>().ok())
-        })
 }
 
 pub(crate) fn bool_field(value: Option<&Value>) -> bool {

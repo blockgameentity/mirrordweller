@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::Value;
 pub use vrcx_0_contracts::friend_log::{
@@ -6,19 +6,48 @@ pub use vrcx_0_contracts::friend_log::{
     FriendLogHistoryEntryInput, FriendLogHistoryOutput, FriendLogHistoryQueryInput,
     FriendLogMutationResult, FriendLogReplaceOptionsInput, FriendLogUpsertOptionsInput,
 };
-
-use crate::common::{
-    add_list_params, affected_count, normalize_text, row_i64, row_string, value_as_i64,
-    value_to_i64, ParamsBuilder,
-};
-use crate::database::{DatabaseService, DatabaseWriteTransaction};
-use crate::ownership::OwnerId;
-use crate::realtime::{ensure_realtime_tables, normalize_user_table_prefix};
-use crate::Error;
 use vrcx_0_contracts::realtime::{FriendLogDelete, FriendLogUpsert};
 use vrcx_0_core::friend_log::{
     plan_friend_log_upsert, FriendLogCurrent, FriendLogUpsertInput, FriendLogUpsertPlan,
 };
+use vrcx_0_store_fjall::keys::{
+    parse_iso_to_ms, tagged_entity_key, tagged_entity_prefix, tagged_ts_key, tagged_ts_prefix,
+};
+use vrcx_0_store_fjall::{
+    FjallStore, FriendCurrentRecord, FriendLogEventRecord, FriendsRepo, Partition, WriteBatch,
+};
+
+use crate::common::{normalize_text, value_as_i64};
+use crate::database::DatabaseService;
+use crate::ownership::OwnerId;
+use crate::realtime::normalize_user_table_prefix;
+use crate::Error;
+
+const FRIEND_TAG_CURRENT: u8 = b'c';
+const FRIEND_TAG_HISTORY: u8 = b'h';
+
+fn current_to_output(rec: FriendCurrentRecord) -> FriendLogCurrentOutput {
+    FriendLogCurrentOutput {
+        user_id: rec.user_id,
+        display_name: rec.display_name,
+        trust_level: rec.trust_level,
+        friend_number: rec.friend_number,
+    }
+}
+
+fn history_to_output(rec: FriendLogEventRecord) -> FriendLogHistoryOutput {
+    FriendLogHistoryOutput {
+        row_id: rec.seq as i64,
+        created_at: rec.created_at,
+        r#type: rec.event_type,
+        user_id: rec.user_id,
+        display_name: rec.display_name,
+        previous_display_name: rec.previous_display_name,
+        trust_level: rec.trust_level,
+        previous_trust_level: rec.previous_trust_level,
+        friend_number: rec.friend_number,
+    }
+}
 
 pub fn friend_log_current_list(
     db: &DatabaseService,
@@ -28,142 +57,141 @@ pub fn friend_log_current_list(
     if user_id.is_empty() {
         return Ok(Vec::new());
     }
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    Ok(db
-        .execute(
-            &format!("SELECT user_id, display_name, trust_level, friend_number FROM {user_prefix}_friend_log_current ORDER BY friend_number ASC, display_name COLLATE NOCASE ASC, user_id ASC"),
-            &Default::default(),
-        )?
-        .into_iter()
-        .map(|row| FriendLogCurrentOutput {
-            user_id: row_string(&row, 0),
-            display_name: row_string(&row, 1),
-            trust_level: row_string(&row, 2),
-            friend_number: row_i64(&row, 3),
-        })
-        .filter(|row| !row.user_id.trim().is_empty())
-        .collect())
+    normalize_user_table_prefix(&user_id)?;
+    db.with_store(|store| {
+        let mut list: Vec<FriendLogCurrentOutput> = FriendsRepo::new(store)
+            .list_current(&user_id)?
+            .into_iter()
+            .filter(|row| !row.user_id.trim().is_empty())
+            .map(current_to_output)
+            .collect();
+        list.sort_by(|a, b| {
+            a.friend_number
+                .cmp(&b.friend_number)
+                .then_with(|| {
+                    a.display_name
+                        .to_lowercase()
+                        .cmp(&b.display_name.to_lowercase())
+                })
+                .then_with(|| a.user_id.cmp(&b.user_id))
+        });
+        Ok(list)
+    })
 }
 
-/// Current display names for a specific set of friend user ids. Scoped to the
-/// requested ids so callers that only need to relabel a handful of rows do not
-/// load and materialize the entire friend roster.
+/// Current display names for a specific set of friend user ids.
 pub fn friend_display_names(
     db: &DatabaseService,
     owner_user_id: OwnerId,
     user_ids: &[String],
 ) -> Result<HashMap<String, String>, Error> {
-    let owner_user_id = normalize_text(owner_user_id.as_str());
-    if owner_user_id.is_empty() || user_ids.is_empty() {
+    let owner = normalize_text(owner_user_id.as_str());
+    if owner.is_empty() || user_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    let mut placeholders = Vec::with_capacity(user_ids.len());
-    let mut params = ParamsBuilder::new();
-    for (index, user_id) in user_ids.iter().enumerate() {
-        let key = format!("u{index}");
-        placeholders.push(format!("@{key}"));
-        params = params.set(&key, user_id.clone());
-    }
-    let sql = format!(
-        "SELECT user_id, display_name FROM {user_prefix}_friend_log_current WHERE user_id IN ({})",
-        placeholders.join(", ")
-    );
-    let mut names = HashMap::new();
-    for row in db.execute(&sql, &params.build())? {
-        let user_id = row_string(&row, 0);
-        if !user_id.is_empty() {
-            names.insert(user_id, row_string(&row, 1));
+    normalize_user_table_prefix(&owner)?;
+    db.with_store(|store| {
+        let repo = FriendsRepo::new(store);
+        let mut names = HashMap::new();
+        for user_id in user_ids {
+            if let Some(rec) = repo.get_current(&owner, user_id)? {
+                if !rec.user_id.is_empty() {
+                    names.insert(rec.user_id, rec.display_name);
+                }
+            }
         }
-    }
-    Ok(names)
+        Ok(names)
+    })
 }
 
 pub fn friend_log_history_query(
     db: &DatabaseService,
     query: FriendLogHistoryQueryInput,
 ) -> Result<Vec<FriendLogHistoryOutput>, Error> {
-    let user_id = normalize_text(query.user_id);
-    if user_id.is_empty() {
+    let owner = normalize_text(query.user_id);
+    if owner.is_empty() {
         return Ok(Vec::new());
     }
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    let mut clauses = vec!["TRIM(user_id) <> ''".to_string()];
-    let mut db_params = HashMap::new();
+    normalize_user_table_prefix(&owner)?;
     let target_user_id = normalize_text(query.target_user_id);
-    if !target_user_id.is_empty() {
-        clauses.push("user_id = @user_id".to_string());
-        db_params.insert("@user_id".into(), Value::String(target_user_id));
-    }
-    let types = query
+    let types: BTreeSet<String> = query
         .types
         .into_iter()
         .map(normalize_text)
-        .filter(|value| !value.is_empty())
-        .collect::<Vec<_>>();
-    let type_placeholders = add_list_params(&mut db_params, &types, "friend_log_type");
-    if !type_placeholders.is_empty() {
-        clauses.push(format!("type IN ({})", type_placeholders.join(", ")));
-    }
-    let excluded_placeholders = add_list_params(
-        &mut db_params,
-        &query.excluded_types,
-        "excluded_friend_log_type",
-    );
-    if !excluded_placeholders.is_empty() {
-        clauses.push(format!(
-            "type NOT IN ({})",
-            excluded_placeholders.join(", ")
-        ));
-    }
-    if !query.date_from.is_empty() {
-        clauses.push("julianday(created_at) >= julianday(@date_from)".into());
-        db_params.insert("@date_from".into(), Value::String(query.date_from));
-    }
-    if !query.date_to.is_empty() {
-        clauses.push("julianday(created_at) <= julianday(@date_to)".into());
-        db_params.insert("@date_to".into(), Value::String(query.date_to));
-    }
-    let paged = query.limit.is_some() || query.cursor.is_some();
-    if let Some(cursor) = query.cursor {
-        clauses.push("(COALESCE(julianday(created_at), 0), id) < (COALESCE(julianday(@cursor_date), 0), @cursor_id)".into());
-        db_params.insert("@cursor_date".into(), Value::String(cursor.created_at));
-        db_params.insert("@cursor_id".into(), Value::from(cursor.row_id));
-    }
-    let limit_sql = if let Some(limit) = query.limit {
-        db_params.insert("@limit".into(), Value::from(limit.max(1)));
-        " LIMIT @limit"
-    } else {
-        ""
-    };
-    let order_sql = if paged {
-        "COALESCE(julianday(created_at), 0) DESC, id DESC"
-    } else {
-        "created_at DESC, id DESC"
-    };
-    let where_sql = format!(" WHERE {}", clauses.join(" AND "));
-    Ok(db
-        .execute(
-            &format!("SELECT id, created_at, type, user_id, display_name, previous_display_name, trust_level, previous_trust_level, friend_number FROM {user_prefix}_friend_log_history{where_sql} ORDER BY {order_sql}{limit_sql}"),
-            &db_params,
-        )?
+        .filter(|v| !v.is_empty())
+        .collect();
+    let excluded: BTreeSet<String> = query
+        .excluded_types
         .into_iter()
-        .map(|row| FriendLogHistoryOutput {
-            row_id: row_i64(&row, 0),
-            created_at: row_string(&row, 1),
-            r#type: row_string(&row, 2),
-            user_id: row_string(&row, 3),
-            display_name: row_string(&row, 4),
-            previous_display_name: row_string(&row, 5),
-            trust_level: row_string(&row, 6),
-            previous_trust_level: row_string(&row, 7),
-            friend_number: row_i64(&row, 8),
-        })
-        .filter(|row| !row.user_id.trim().is_empty())
-        .collect())
+        .map(normalize_text)
+        .filter(|v| !v.is_empty())
+        .collect();
+    let from_ms = (!query.date_from.is_empty()).then(|| parse_iso_to_ms(&query.date_from));
+    let to_ms = (!query.date_to.is_empty()).then(|| parse_iso_to_ms(&query.date_to));
+    let paged = query.limit.is_some() || query.cursor.is_some();
+    let cursor = query
+        .cursor
+        .map(|c| (parse_iso_to_ms(&c.created_at), c.row_id));
+
+    db.with_store(|store| {
+        let mut rows: Vec<FriendLogEventRecord> = store
+            .scan_prefix_typed::<FriendLogEventRecord>(
+                Partition::Friends,
+                tagged_ts_prefix(FRIEND_TAG_HISTORY, &owner),
+            )?
+            .into_iter()
+            .map(|(_, ev)| ev)
+            .filter(|ev| {
+                if ev.user_id.trim().is_empty() {
+                    return false;
+                }
+                if !target_user_id.is_empty() && ev.user_id != target_user_id {
+                    return false;
+                }
+                if !types.is_empty() && !types.contains(&ev.event_type) {
+                    return false;
+                }
+                if excluded.contains(&ev.event_type) {
+                    return false;
+                }
+                if let Some(f) = from_ms {
+                    if ev.created_at_ms < f {
+                        return false;
+                    }
+                }
+                if let Some(t) = to_ms {
+                    if ev.created_at_ms > t {
+                        return false;
+                    }
+                }
+                if let Some((c_ms, c_id)) = cursor {
+                    let row_key = (ev.created_at_ms, ev.seq as i64);
+                    if row_key >= (c_ms, c_id) {
+                        return false;
+                    }
+                }
+                true
+            })
+            .collect();
+
+        if paged {
+            rows.sort_by(|a, b| {
+                b.created_at_ms
+                    .cmp(&a.created_at_ms)
+                    .then_with(|| b.seq.cmp(&a.seq))
+            });
+        } else {
+            rows.sort_by(|a, b| {
+                b.created_at
+                    .cmp(&a.created_at)
+                    .then_with(|| b.seq.cmp(&a.seq))
+            });
+        }
+        if let Some(limit) = query.limit {
+            rows.truncate(limit.max(1) as usize);
+        }
+        Ok(rows.into_iter().map(history_to_output).collect())
+    })
 }
 
 pub fn friend_log_replace_current(
@@ -172,22 +200,25 @@ pub fn friend_log_replace_current(
     entries: Vec<FriendLogCurrentEntryInput>,
     options: FriendLogReplaceOptionsInput,
 ) -> Result<FriendLogMutationResult, Error> {
-    let owner_user_id = normalize_text(&user_id);
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    let history_count = db.write_transaction(|tx| {
-        let mut written_history_count = 0;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
+
+    db.with_store(|store| {
+        let mut current: BTreeMap<String, FriendCurrentRecord> = FriendsRepo::new(store)
+            .list_current(&owner)?
+            .into_iter()
+            .map(|r| (r.user_id.clone(), r))
+            .collect();
+        let mut batch = store.batch();
+        let mut written_history_count = 0i64;
+
         for entry in &options.history_entries {
             let target_user_id = normalize_text(&entry.user_id);
             if target_user_id.is_empty() {
                 continue;
             }
-            let affected = tx.execute_non_query(
-                &format!("DELETE FROM {user_prefix}_friend_log_current WHERE user_id = @user_id"),
-                &ParamsBuilder::new().set("user_id", target_user_id).build(),
-            )?;
-            if affected > 0 {
-                add_friend_log_history_entry(tx, &user_prefix, entry)?;
+            if current.remove(&target_user_id).is_some() {
+                add_friend_log_history_entry(store, &mut batch, &owner, entry)?;
                 written_history_count += 1;
             }
         }
@@ -196,42 +227,43 @@ pub fn friend_log_replace_current(
             if target_user_id.is_empty() {
                 continue;
             }
-            let existing_rows = tx.execute(
-                &format!("SELECT user_id FROM {user_prefix}_friend_log_current WHERE user_id = @user_id LIMIT 1"),
-                &ParamsBuilder::new().set("user_id", target_user_id).build(),
-            )?;
-            if existing_rows.is_empty() {
-                add_friend_log_history_entry(tx, &user_prefix, entry)?;
+            if !current.contains_key(&target_user_id) {
+                add_friend_log_history_entry(store, &mut batch, &owner, entry)?;
                 written_history_count += 1;
             }
         }
-        tx.execute_non_query(
-            &format!("DELETE FROM {user_prefix}_friend_log_current"),
-            &Default::default(),
-        )?;
+
+        for (k, _) in store.scan_prefix_raw(
+            Partition::Friends,
+            tagged_entity_prefix(FRIEND_TAG_CURRENT, &owner),
+        )? {
+            batch.delete(Partition::Friends, k)?;
+        }
         for entry in &entries {
             let target_user_id = normalize_text(&entry.user_id);
             if target_user_id.is_empty() {
                 continue;
             }
-            tx.execute_non_query(
-                &format!("INSERT OR REPLACE INTO {user_prefix}_friend_log_current (user_id, display_name, trust_level, friend_number) VALUES (@user_id, @display_name, @trust_level, @friend_number)"),
-                &ParamsBuilder::new()
-                    .set("user_id", target_user_id)
-                    .set("display_name", entry.display_name.clone())
-                    .set("trust_level", current_friend_trust_level(entry))
-                    .set("friend_number", value_as_i64(&entry.friend_number))
-                    .build(),
+            let rec = FriendCurrentRecord {
+                user_id: target_user_id.clone(),
+                display_name: entry.display_name.clone(),
+                trust_level: current_friend_trust_level(entry),
+                friend_number: value_as_i64(&entry.friend_number),
+            };
+            batch.put_typed(
+                Partition::Friends,
+                tagged_entity_key(FRIEND_TAG_CURRENT, &owner, &target_user_id),
+                &rec,
             )?;
         }
-        Ok::<i64, crate::Error>(written_history_count)
-    })?;
-    Ok(FriendLogMutationResult {
-        user_id: owner_user_id,
-        target_user_id: String::new(),
-        count: entries.len() as i64,
-        inserted: None,
-        history_count,
+        batch.commit()?;
+        Ok(FriendLogMutationResult {
+            user_id: owner,
+            target_user_id: String::new(),
+            count: entries.len() as i64,
+            inserted: None,
+            history_count: written_history_count,
+        })
     })
 }
 
@@ -241,9 +273,8 @@ pub fn friend_log_delete_current_array(
     target_user_ids: Vec<String>,
     options: FriendLogDeleteOptionsInput,
 ) -> Result<FriendLogMutationResult, Error> {
-    let owner_user_id = normalize_text(&user_id);
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let normalized_ids: Vec<String> = target_user_ids
         .into_iter()
         .map(normalize_text)
@@ -251,43 +282,43 @@ pub fn friend_log_delete_current_array(
         .collect();
     if normalized_ids.is_empty() {
         return Ok(FriendLogMutationResult {
-            user_id: owner_user_id,
+            user_id: owner,
             target_user_id: String::new(),
             count: 0,
             inserted: None,
             history_count: 0,
         });
     }
-    let result = db.write_transaction(|tx| {
-        let mut deleted_count = 0;
-        let mut written_history_count = 0;
+    db.with_store(|store| {
+        let repo = FriendsRepo::new(store);
+        let mut batch = store.batch();
+        let mut deleted_count = 0i64;
+        let mut written_history_count = 0i64;
         for target_user_id in &normalized_ids {
-            let affected = tx.execute_non_query(
-                &format!("DELETE FROM {user_prefix}_friend_log_current WHERE user_id = @user_id"),
-                &ParamsBuilder::new()
-                    .set("user_id", target_user_id.clone())
-                    .build(),
-            )?;
-            if affected > 0 {
-                deleted_count += affected;
+            if repo.get_current(&owner, target_user_id)?.is_some() {
+                batch.delete(
+                    Partition::Friends,
+                    tagged_entity_key(FRIEND_TAG_CURRENT, &owner, target_user_id),
+                )?;
+                deleted_count += 1;
                 if let Some(entry) = options
                     .history_entries
                     .iter()
                     .find(|entry| normalize_text(&entry.user_id) == *target_user_id)
                 {
-                    add_friend_log_history_entry(tx, &user_prefix, entry)?;
+                    add_friend_log_history_entry(store, &mut batch, &owner, entry)?;
                     written_history_count += 1;
                 }
             }
         }
-        Ok::<(i64, i64), crate::Error>((deleted_count, written_history_count))
-    })?;
-    Ok(FriendLogMutationResult {
-        user_id: owner_user_id,
-        target_user_id: String::new(),
-        count: result.0,
-        inserted: None,
-        history_count: result.1,
+        batch.commit()?;
+        Ok(FriendLogMutationResult {
+            user_id: owner,
+            target_user_id: String::new(),
+            count: deleted_count,
+            inserted: None,
+            history_count: written_history_count,
+        })
     })
 }
 
@@ -297,23 +328,24 @@ pub fn friend_log_upsert_current(
     entry: FriendLogCurrentEntryInput,
     options: FriendLogUpsertOptionsInput,
 ) -> Result<FriendLogMutationResult, Error> {
-    let owner_user_id = normalize_text(&user_id);
+    let owner = normalize_text(&user_id);
     let target_user_id = normalize_text(&entry.user_id);
     if target_user_id.is_empty() {
         return Ok(FriendLogMutationResult {
-            user_id: owner_user_id,
+            user_id: owner,
             target_user_id: String::new(),
             count: 0,
             inserted: Some(false),
             history_count: 0,
         });
     }
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    let result = db.write_transaction(|tx| {
+    normalize_user_table_prefix(&owner)?;
+    db.with_store(|store| {
+        let mut batch = store.batch();
         let Some(written) = write_friend_log_current(
-            tx,
-            &user_prefix,
+            store,
+            &mut batch,
+            &owner,
             FriendLogUpsertInput {
                 target_user_id: &target_user_id,
                 display_name: &entry.display_name,
@@ -323,9 +355,15 @@ pub fn friend_log_upsert_current(
             },
         )?
         else {
-            return Ok::<(bool, i64), crate::Error>((false, 0));
+            return Ok(FriendLogMutationResult {
+                user_id: owner,
+                target_user_id,
+                count: 1,
+                inserted: Some(false),
+                history_count: 0,
+            });
         };
-        let mut history_count = 0;
+        let mut history_count = 0i64;
         if let Some(history_entry) = options
             .history_entry
             .as_ref()
@@ -339,17 +377,17 @@ pub fn friend_log_upsert_current(
             if value_as_i64(&history_entry.friend_number) <= 0 {
                 history_entry.friend_number = Value::from(written.plan.friend_number);
             }
-            add_friend_log_history_entry(tx, &user_prefix, &history_entry)?;
+            add_friend_log_history_entry(store, &mut batch, &owner, &history_entry)?;
             history_count = 1;
         }
-        Ok((written.inserted, history_count))
-    })?;
-    Ok(FriendLogMutationResult {
-        user_id: owner_user_id,
-        target_user_id,
-        count: 1,
-        inserted: Some(result.0),
-        history_count: result.1,
+        batch.commit()?;
+        Ok(FriendLogMutationResult {
+            user_id: owner,
+            target_user_id,
+            count: 1,
+            inserted: Some(written.inserted),
+            history_count,
+        })
     })
 }
 
@@ -358,32 +396,36 @@ pub fn friend_log_history_add(
     user_id: String,
     entries: Vec<FriendLogHistoryEntryInput>,
 ) -> Result<i64, Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    let count = db.write_transaction(|tx| {
-        let mut written_count = 0;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
+    db.with_store(|store| {
+        let mut existing: BTreeSet<(String, String, String)> = store
+            .scan_prefix_typed::<FriendLogEventRecord>(
+                Partition::Friends,
+                tagged_ts_prefix(FRIEND_TAG_HISTORY, &owner),
+            )?
+            .into_iter()
+            .map(|(_, ev)| (ev.created_at, ev.event_type, ev.user_id))
+            .collect();
+        let mut batch = store.batch();
+        let mut written_count = 0i64;
         for entry in &entries {
-            if entry.r#type.trim().is_empty() || entry.user_id.trim().is_empty() {
+            let uid = normalize_text(&entry.user_id);
+            if entry.r#type.trim().is_empty() || uid.is_empty() {
                 continue;
             }
-            let affected = tx.execute_non_query(
-                &format!("INSERT OR IGNORE INTO {user_prefix}_friend_log_history (created_at, type, user_id, display_name, previous_display_name, trust_level, previous_trust_level, friend_number) VALUES (@created_at, @type, @user_id, @display_name, @previous_display_name, @trust_level, @previous_trust_level, @friend_number)"),
-                &ParamsBuilder::new()
-                    .set("created_at", entry.created_at.clone())
-                    .set("type", entry.r#type.clone())
-                    .set("user_id", normalize_text(&entry.user_id))
-                    .set("display_name", entry.display_name.clone())
-                    .set("previous_display_name", entry.previous_display_name.clone())
-                    .set("trust_level", entry.trust_level.clone())
-                    .set("previous_trust_level", entry.previous_trust_level.clone())
-                    .set("friend_number", value_as_i64(&entry.friend_number))
-                    .build(),
-            )?;
-            written_count += affected;
+            let dedup_key = (entry.created_at.clone(), entry.r#type.clone(), uid);
+            if !existing.insert(dedup_key) {
+                continue;
+            }
+            add_friend_log_history_entry(store, &mut batch, &owner, entry)?;
+            written_count += 1;
         }
-        Ok::<i64, crate::Error>(written_count)
-    })?;
-    Ok(count)
+        if written_count > 0 {
+            batch.commit()?;
+        }
+        Ok(written_count)
+    })
 }
 
 pub fn friend_log_history_delete(
@@ -391,46 +433,62 @@ pub fn friend_log_history_delete(
     user_id: String,
     entry: FriendLogHistoryEntryInput,
 ) -> Result<i64, Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let row_id = value_as_i64(&entry.row_id);
-    if row_id > 0 {
-        return db.execute_non_query(
-            &format!("DELETE FROM {user_prefix}_friend_log_history WHERE id = @row_id"),
-            &ParamsBuilder::new().set("row_id", row_id).build(),
-        );
-    }
-    db.execute_non_query(
-        &format!("DELETE FROM {user_prefix}_friend_log_history WHERE created_at = @created_at AND type = @type AND user_id = @user_id"),
-        &ParamsBuilder::new()
-            .set("created_at", entry.created_at)
-            .set("type", entry.r#type)
-            .set("user_id", normalize_text(entry.user_id))
-        .build(),
-    )
+    let uid = normalize_text(entry.user_id);
+
+    db.with_store(|store| {
+        let rows = store.scan_prefix_typed::<FriendLogEventRecord>(
+            Partition::Friends,
+            tagged_ts_prefix(FRIEND_TAG_HISTORY, &owner),
+        )?;
+        let mut batch = store.batch();
+        let mut deleted = 0i64;
+        for (k, ev) in rows {
+            let matches = if row_id > 0 {
+                ev.seq as i64 == row_id
+            } else {
+                ev.created_at == entry.created_at && ev.event_type == entry.r#type && ev.user_id == uid
+            };
+            if matches {
+                batch.delete(Partition::Friends, k)?;
+                deleted += 1;
+            }
+        }
+        if deleted > 0 {
+            batch.commit()?;
+        }
+        Ok(deleted)
+    })
 }
 
 pub(crate) fn add_friend_log_history_entry(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     entry: &FriendLogHistoryEntryInput,
-) -> Result<(), crate::Error> {
-    if entry.r#type.trim().is_empty() || entry.user_id.trim().is_empty() {
+) -> Result<(), Error> {
+    let user_id = normalize_text(&entry.user_id);
+    if entry.r#type.trim().is_empty() || user_id.is_empty() {
         return Ok(());
     }
-    tx.execute_non_query(
-        &format!("INSERT INTO {user_prefix}_friend_log_history (created_at, type, user_id, display_name, previous_display_name, trust_level, previous_trust_level, friend_number) VALUES (@created_at, @type, @user_id, @display_name, @previous_display_name, @trust_level, @previous_trust_level, @friend_number)"),
-        &ParamsBuilder::new()
-            .set("created_at", entry.created_at.clone())
-            .set("type", entry.r#type.clone())
-            .set("user_id", normalize_text(&entry.user_id))
-            .set("display_name", entry.display_name.clone())
-            .set("previous_display_name", entry.previous_display_name.clone())
-            .set("trust_level", entry.trust_level.clone())
-            .set("previous_trust_level", entry.previous_trust_level.clone())
-            .set("friend_number", value_as_i64(&entry.friend_number))
-            .build(),
-    )?;
+    let created_at_ms = parse_iso_to_ms(&entry.created_at);
+    let seq = store.next_live_seq()?;
+    let ev = FriendLogEventRecord {
+        seq,
+        created_at: entry.created_at.clone(),
+        created_at_ms,
+        event_type: entry.r#type.clone(),
+        user_id,
+        display_name: entry.display_name.clone(),
+        previous_display_name: entry.previous_display_name.clone(),
+        trust_level: entry.trust_level.clone(),
+        previous_trust_level: entry.previous_trust_level.clone(),
+        friend_number: value_as_i64(&entry.friend_number),
+    };
+    let key = tagged_ts_key(FRIEND_TAG_HISTORY, owner, created_at_ms, seq);
+    batch.put_typed(Partition::Friends, key, &ev)?;
     Ok(())
 }
 
@@ -459,23 +517,16 @@ pub(crate) struct WrittenFriendLogCurrent {
 }
 
 pub(crate) fn write_friend_log_current(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     entry: FriendLogUpsertInput<'_>,
 ) -> Result<Option<WrittenFriendLogCurrent>, Error> {
     let target_user_id = normalize_text(entry.target_user_id);
     if target_user_id.is_empty() {
         return Ok(None);
     }
-    let existing_rows = tx.execute(
-        &format!(
-            "SELECT user_id, display_name, trust_level, friend_number FROM {user_prefix}_friend_log_current WHERE user_id = @user_id LIMIT 1"
-        ),
-        &ParamsBuilder::new().set("user_id", target_user_id).build(),
-    )?;
-    let existing = existing_rows
-        .first()
-        .map(|row| existing_friend_log_row(row));
+    let existing = FriendsRepo::new(store).get_current(owner, &target_user_id)?;
     let Some(plan) = plan_friend_log_upsert(
         entry,
         existing.as_ref().map(|existing| FriendLogCurrent {
@@ -483,50 +534,47 @@ pub(crate) fn write_friend_log_current(
             trust_level: &existing.trust_level,
             friend_number: existing.friend_number,
         }),
-        || next_friend_number(tx, user_prefix),
+        || next_friend_number(store, owner),
     )?
     else {
         return Ok(None);
     };
-    let params = ParamsBuilder::new()
-        .set("user_id", plan.user_id.clone())
-        .set("display_name", plan.display_name.clone())
-        .set("trust_level", plan.trust_level.clone())
-        .set("friend_number", plan.friend_number)
-        .build();
-    let insert_count = tx.execute_non_query(
-        &format!(
-            "INSERT OR IGNORE INTO {user_prefix}_friend_log_current (user_id, display_name, trust_level, friend_number) VALUES (@user_id, @display_name, @trust_level, @friend_number)"
-        ),
-        &params,
+    let inserted = existing.is_none();
+    let friend_number = if inserted || plan.friend_number > 0 {
+        plan.friend_number
+    } else {
+        existing.as_ref().map(|e| e.friend_number).unwrap_or(0)
+    };
+    let rec = FriendCurrentRecord {
+        user_id: plan.user_id.clone(),
+        display_name: plan.display_name.clone(),
+        trust_level: plan.trust_level.clone(),
+        friend_number,
+    };
+    batch.put_typed(
+        Partition::Friends,
+        tagged_entity_key(FRIEND_TAG_CURRENT, owner, &plan.user_id),
+        &rec,
     )?;
-    let inserted = insert_count > 0;
-    let mut affected = affected_count(insert_count);
-    if !inserted {
-        affected = affected.saturating_add(affected_count(tx.execute_non_query(
-            &format!(
-                "UPDATE {user_prefix}_friend_log_current SET display_name = @display_name, trust_level = @trust_level, friend_number = CASE WHEN @friend_number > 0 THEN @friend_number ELSE friend_number END WHERE user_id = @user_id"
-            ),
-            &params,
-        )?));
-    }
     Ok(Some(WrittenFriendLogCurrent {
         plan,
         inserted,
-        affected,
+        affected: 1,
     }))
 }
 
 pub(crate) fn upsert_friend_log_current(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     entry: &FriendLogUpsert,
 ) -> Result<u64, Error> {
     let Some(WrittenFriendLogCurrent {
         plan, mut affected, ..
     }) = write_friend_log_current(
-        tx,
-        user_prefix,
+        store,
+        batch,
+        owner,
         FriendLogUpsertInput {
             target_user_id: &entry.target_user_id,
             display_name: &entry.display_name,
@@ -540,8 +588,9 @@ pub(crate) fn upsert_friend_log_current(
     };
     for history in &plan.history {
         affected = affected.saturating_add(add_friend_log_history(
-            tx,
-            user_prefix,
+            store,
+            batch,
+            owner,
             &FriendLogHistoryEntry {
                 created_at: &entry.created_at,
                 entry_type: history.entry_type,
@@ -558,115 +607,85 @@ pub(crate) fn upsert_friend_log_current(
 }
 
 pub(crate) fn delete_friend_log_current(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     entry: &FriendLogDelete,
 ) -> Result<u64, Error> {
     let target_user_id = normalize_text(&entry.target_user_id);
     if target_user_id.is_empty() {
         return Ok(0);
     }
-    let existing_rows = tx.execute(
-        &format!(
-            "SELECT user_id, display_name, trust_level, friend_number FROM {user_prefix}_friend_log_current WHERE user_id = @user_id LIMIT 1"
-        ),
-        &ParamsBuilder::new().set("user_id", target_user_id.clone()).build(),
-    )?;
-    let Some(existing) = existing_rows
-        .first()
-        .map(|row| existing_friend_log_row(row))
-    else {
+    let Some(existing) = FriendsRepo::new(store).get_current(owner, &target_user_id)? else {
         return Ok(0);
     };
-    let deleted = tx.execute_non_query(
-        &format!("DELETE FROM {user_prefix}_friend_log_current WHERE user_id = @user_id"),
-        &ParamsBuilder::new().set("user_id", target_user_id).build(),
+    batch.delete(
+        Partition::Friends,
+        tagged_entity_key(FRIEND_TAG_CURRENT, owner, &target_user_id),
     )?;
-    let mut affected = affected_count(deleted);
-    if deleted > 0 {
-        affected = affected.saturating_add(add_friend_log_history(
-            tx,
-            user_prefix,
-            &FriendLogHistoryEntry {
-                created_at: &entry.created_at,
-                entry_type: "Unfriend",
-                user_id: &existing.user_id,
-                display_name: &existing.display_name,
-                previous_display_name: "",
-                trust_level: &existing.trust_level,
-                previous_trust_level: "",
-                friend_number: existing.friend_number,
-            },
-        )?);
-    }
+    let mut affected = 1u64;
+    affected = affected.saturating_add(add_friend_log_history(
+        store,
+        batch,
+        owner,
+        &FriendLogHistoryEntry {
+            created_at: &entry.created_at,
+            entry_type: "Unfriend",
+            user_id: &existing.user_id,
+            display_name: &existing.display_name,
+            previous_display_name: "",
+            trust_level: &existing.trust_level,
+            previous_trust_level: "",
+            friend_number: existing.friend_number,
+        },
+    )?);
     Ok(affected)
 }
 
 fn add_friend_log_history(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     entry: &FriendLogHistoryEntry<'_>,
 ) -> Result<u64, Error> {
-    tx.execute_non_query(
-        &format!(
-            "INSERT INTO {user_prefix}_friend_log_history (created_at, type, user_id, display_name, previous_display_name, trust_level, previous_trust_level, friend_number) VALUES (@created_at, @type, @user_id, @display_name, @previous_display_name, @trust_level, @previous_trust_level, @friend_number)"
-        ),
-        &ParamsBuilder::new()
-            .set("created_at", entry.created_at)
-            .set("type", entry.entry_type)
-            .set("user_id", entry.user_id)
-            .set("display_name", entry.display_name)
-            .set("previous_display_name", entry.previous_display_name)
-            .set("trust_level", entry.trust_level)
-            .set("previous_trust_level", entry.previous_trust_level)
-            .set("friend_number", entry.friend_number)
-            .build(),
-    )
-    .map(affected_count)
+    let created_at_ms = parse_iso_to_ms(entry.created_at);
+    let seq = store.next_live_seq()?;
+    let ev = FriendLogEventRecord {
+        seq,
+        created_at: entry.created_at.to_owned(),
+        created_at_ms,
+        event_type: entry.entry_type.to_owned(),
+        user_id: entry.user_id.to_owned(),
+        display_name: entry.display_name.to_owned(),
+        previous_display_name: entry.previous_display_name.to_owned(),
+        trust_level: entry.trust_level.to_owned(),
+        previous_trust_level: entry.previous_trust_level.to_owned(),
+        friend_number: entry.friend_number,
+    };
+    let key = tagged_ts_key(FRIEND_TAG_HISTORY, owner, created_at_ms, seq);
+    batch.put_typed(Partition::Friends, key, &ev)?;
+    Ok(1)
 }
 
-fn next_friend_number(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
-) -> Result<i64, Error> {
-    let rows = tx.execute(
-        &format!(
-            "SELECT MAX(COALESCE((SELECT MAX(friend_number) FROM {user_prefix}_friend_log_current), 0), COALESCE((SELECT MAX(friend_number) FROM {user_prefix}_friend_log_history), 0)), (SELECT COUNT(*) FROM {user_prefix}_friend_log_current)"
-        ),
-        &Default::default(),
-    )?;
-    let max_number = rows
-        .first()
-        .and_then(|row| row.first())
-        .and_then(value_to_i64)
+fn next_friend_number(store: &FjallStore, owner: &str) -> Result<i64, Error> {
+    let current = FriendsRepo::new(store).list_current(owner)?;
+    let count = current.len() as i64;
+    let max_current = current.iter().map(|r| r.friend_number).max().unwrap_or(0);
+    let max_history = store
+        .scan_prefix_typed::<FriendLogEventRecord>(
+            Partition::Friends,
+            tagged_ts_prefix(FRIEND_TAG_HISTORY, owner),
+        )?
+        .into_iter()
+        .map(|(_, ev)| ev.friend_number)
+        .max()
         .unwrap_or(0);
-    let count = rows
-        .first()
-        .and_then(|row| row.get(1))
-        .and_then(value_to_i64)
-        .unwrap_or(0);
+    let max_number = max_current.max(max_history);
     Ok(if max_number > 0 {
         max_number + 1
     } else {
         count + 1
     })
-}
-
-fn existing_friend_log_row(row: &[Value]) -> FriendLogCurrentOutput {
-    FriendLogCurrentOutput {
-        user_id: row
-            .first()
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string(),
-        display_name: row.get(1).and_then(Value::as_str).unwrap_or("").to_string(),
-        trust_level: row
-            .get(2)
-            .and_then(Value::as_str)
-            .unwrap_or("Visitor")
-            .to_string(),
-        friend_number: row.get(3).and_then(value_to_i64).unwrap_or(0),
-    }
 }
 
 #[cfg(test)]

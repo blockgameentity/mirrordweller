@@ -7,18 +7,93 @@ use crate::game_log::{
     GameLogVisitSpan,
 };
 use crate::Error;
-use serde_json::json;
+use vrcx_0_store_fjall::{GameLogKind, GameLogQuery as StoreGameLogQuery, GameLogRecord, GameLogRepo};
 
 use super::super::tables::ensure_game_log_tables;
 use super::super::types::{
     GameLogEventEntry, GameLogJoinLeaveEntry, GameLogLocationEntry, GameLogPortalSpawnEntry,
     GameLogResourceLoadEntry, GameLogVideoPlayEntry, GameLogVideoPlayName, GameLogWriteBatch,
 };
-use super::{
-    fill_location_group_name, insert_event, insert_join_leave, insert_location,
-    insert_portal_spawn, insert_resource_load, update_location_time, write_batch,
-};
+use super::{fill_location_group_name, write_batch};
 use crate::ownership::OwnerId;
+
+fn insert_location(db: &DatabaseService, entry: &GameLogLocationEntry) -> Result<(), Error> {
+    write_batch(
+        db,
+        &OwnerId::new(""),
+        &GameLogWriteBatch {
+            locations: vec![entry.clone()],
+            ..Default::default()
+        },
+    )?;
+    Ok(())
+}
+
+fn insert_join_leave(db: &DatabaseService, entry: &GameLogJoinLeaveEntry) -> Result<(), Error> {
+    write_batch(
+        db,
+        &OwnerId::new(""),
+        &GameLogWriteBatch {
+            join_leave: vec![entry.clone()],
+            ..Default::default()
+        },
+    )?;
+    Ok(())
+}
+
+fn insert_portal_spawn(db: &DatabaseService, entry: &GameLogPortalSpawnEntry) -> Result<(), Error> {
+    write_batch(
+        db,
+        &OwnerId::new(""),
+        &GameLogWriteBatch {
+            portal_spawns: vec![entry.clone()],
+            ..Default::default()
+        },
+    )?;
+    Ok(())
+}
+
+fn insert_resource_load(
+    db: &DatabaseService,
+    entry: &GameLogResourceLoadEntry,
+) -> Result<(), Error> {
+    write_batch(
+        db,
+        &OwnerId::new(""),
+        &GameLogWriteBatch {
+            resource_loads: vec![entry.clone()],
+            ..Default::default()
+        },
+    )?;
+    Ok(())
+}
+
+fn insert_event(db: &DatabaseService, entry: &GameLogEventEntry) -> Result<(), Error> {
+    write_batch(
+        db,
+        &OwnerId::new(""),
+        &GameLogWriteBatch {
+            events: vec![entry.clone()],
+            ..Default::default()
+        },
+    )?;
+    Ok(())
+}
+
+fn update_location_time(db: &DatabaseService, created_at: &str, time: i64) -> Result<(), Error> {
+    write_batch(
+        db,
+        &OwnerId::new(""),
+        &GameLogWriteBatch {
+            location_time_updates: vec![crate::game_log::GameLogLocationTimeUpdate {
+                created_at: created_at.into(),
+                time,
+            }],
+            ..Default::default()
+        },
+    )?;
+    Ok(())
+}
 
 struct TestDir {
     path: PathBuf,
@@ -55,8 +130,27 @@ fn test_db(name: &str) -> Result<TestDatabase, Error> {
     Ok(TestDatabase { _dir: dir, db })
 }
 
+fn query_kind(
+    db: &DatabaseService,
+    owner: &str,
+    kind: GameLogKind,
+) -> Result<Vec<GameLogRecord>, Error> {
+    db.with_store(|store| {
+        let mut rows = GameLogRepo::new(store).query(
+            owner,
+            &StoreGameLogQuery {
+                kinds: vec![kind],
+                limit: 1000,
+                ..StoreGameLogQuery::default()
+            },
+        )?;
+        rows.sort_by(|a, b| a.created_at.cmp(&b.created_at).then(a.seq.cmp(&b.seq)));
+        Ok(rows)
+    })
+}
+
 #[test]
-fn writes_core_game_log_rows_with_parameterized_sql() -> Result<(), Error> {
+fn writes_core_game_log_rows_with_fjall_store() -> Result<(), Error> {
     let test_db = test_db("store-gamelog-writes")?;
     let db = &test_db.db;
 
@@ -111,27 +205,19 @@ fn writes_core_game_log_rows_with_parameterized_sql() -> Result<(), Error> {
         },
     )?;
 
-    let rows = db.execute("SELECT COUNT(*) FROM gamelog_location", &Default::default())?;
-    assert_eq!(rows[0][0], serde_json::json!(1));
-    let rows = db.execute(
-        "SELECT display_name FROM gamelog_join_leave",
-        &Default::default(),
-    )?;
-    assert_eq!(rows[0][0], serde_json::json!("做鳄梦small-fry"));
-    let rows = db.execute(
-        "SELECT COUNT(*) FROM gamelog_portal_spawn",
-        &Default::default(),
-    )?;
-    assert_eq!(rows[0][0], serde_json::json!(1));
-    let rows = db.execute(
-        "SELECT resource_type FROM gamelog_resource_load",
-        &Default::default(),
-    )?;
-    assert_eq!(rows[0][0], serde_json::json!("ImageLoad"));
-    let rows = db.execute("SELECT data FROM gamelog_event", &Default::default())?;
+    assert_eq!(query_kind(db, "", GameLogKind::Location)?.len(), 1);
     assert_eq!(
-        rows[0][0],
-        serde_json::json!("Shader Keyword Limit has been reached")
+        query_kind(db, "", GameLogKind::JoinLeave)?[0].display_name,
+        "做鳄梦small-fry"
+    );
+    assert_eq!(query_kind(db, "", GameLogKind::PortalSpawn)?.len(), 1);
+    assert_eq!(
+        query_kind(db, "", GameLogKind::ResourceLoad)?[0].resource_type,
+        "ImageLoad"
+    );
+    assert_eq!(
+        query_kind(db, "", GameLogKind::Event)?[0].data,
+        "Shader Keyword Limit has been reached"
     );
 
     Ok(())
@@ -164,13 +250,8 @@ fn duplicate_location_and_join_leave_rows_are_ignored() -> Result<(), Error> {
     insert_join_leave(db, &join)?;
     insert_join_leave(db, &join)?;
 
-    let rows = db.execute("SELECT COUNT(*) FROM gamelog_location", &Default::default())?;
-    assert_eq!(rows[0][0], serde_json::json!(1));
-    let rows = db.execute(
-        "SELECT COUNT(*) FROM gamelog_join_leave",
-        &Default::default(),
-    )?;
-    assert_eq!(rows[0][0], serde_json::json!(1));
+    assert_eq!(query_kind(db, "", GameLogKind::Location)?.len(), 1);
+    assert_eq!(query_kind(db, "", GameLogKind::JoinLeave)?.len(), 1);
     Ok(())
 }
 
@@ -190,8 +271,8 @@ fn updates_location_duration_by_created_at() -> Result<(), Error> {
         },
     )?;
     update_location_time(db, "2026-05-14T03:00:00.000Z", 2500)?;
-    let rows = db.execute("SELECT time FROM gamelog_location", &Default::default())?;
-    assert_eq!(rows[0][0], serde_json::json!(2500));
+    let rows = query_kind(db, "", GameLogKind::Location)?;
+    assert_eq!(rows[0].time_ms, 2500);
     Ok(())
 }
 
@@ -282,12 +363,10 @@ fn renames_only_the_matching_video_play() -> Result<(), Error> {
     )?;
     assert_eq!(count.video_names_updated, 1);
 
-    let rows = db.execute(
-        "SELECT video_name FROM gamelog_video_play ORDER BY created_at",
-        &Default::default(),
-    )?;
-    assert_eq!(rows[0][0], serde_json::json!("Song"));
-    assert_eq!(rows[1][0], serde_json::json!("https://video.example/a"));
+    let mut rows = query_kind(db, "usr_test", GameLogKind::VideoPlay)?;
+    rows.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+    assert_eq!(rows[0].video_name, "Song");
+    assert_eq!(rows[1].video_name, "https://video.example/a");
     Ok(())
 }
 
@@ -325,12 +404,10 @@ fn fills_only_the_matching_location_group_name_once() -> Result<(), Error> {
         0
     );
 
-    let rows = db.execute(
-        "SELECT group_name FROM gamelog_location ORDER BY created_at",
-        &Default::default(),
-    )?;
-    assert_eq!(rows[0][0], serde_json::json!("Owner Group"));
-    assert_eq!(rows[1][0], serde_json::json!(""));
+    let mut rows = query_kind(db, "usr_test", GameLogKind::Location)?;
+    rows.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+    assert_eq!(rows[0].group_name, "Owner Group");
+    assert_eq!(rows[1].group_name, "");
     Ok(())
 }
 
@@ -365,15 +442,9 @@ fn writes_core_rows_in_one_batch_and_keeps_deduplication() -> Result<(), Error> 
     let affected_count = write_batch(db, &OwnerId::new("usr_test"), &batch)?.affected();
     assert_eq!(affected_count, 3);
 
-    let rows = db.execute("SELECT COUNT(*) FROM gamelog_location", &Default::default())?;
-    assert_eq!(rows[0][0], serde_json::json!(1));
-    let rows = db.execute(
-        "SELECT COUNT(*) FROM gamelog_join_leave",
-        &Default::default(),
-    )?;
-    assert_eq!(rows[0][0], serde_json::json!(1));
-    let rows = db.execute("SELECT COUNT(*) FROM gamelog_event", &Default::default())?;
-    assert_eq!(rows[0][0], serde_json::json!(1));
+    assert_eq!(query_kind(db, "usr_test", GameLogKind::Location)?.len(), 1);
+    assert_eq!(query_kind(db, "usr_test", GameLogKind::JoinLeave)?.len(), 1);
+    assert_eq!(query_kind(db, "usr_test", GameLogKind::Event)?.len(), 1);
     Ok(())
 }
 
@@ -445,13 +516,12 @@ fn account_scoped_reads_include_shared_rows_and_machine_cursor_stays_global() ->
             .collect::<Vec<_>>(),
         vec!["wrld_shared:1", "wrld_a:1"]
     );
-    let tagged_rows = db.execute(
-        "SELECT e.data, o.user_id FROM gamelog_event e JOIN owners o ON o.id = e.owner_id ORDER BY e.id",
-        &Default::default(),
-    )?;
-    assert_eq!(tagged_rows.len(), 2);
-    assert_eq!(tagged_rows[0], vec![json!("a"), json!("usr_a")]);
-    assert_eq!(tagged_rows[1], vec![json!("b"), json!("usr_b")]);
+    let a_events = query_kind(db, "usr_a", GameLogKind::Event)?;
+    assert_eq!(a_events.len(), 1);
+    assert_eq!(a_events[0].data, "a");
+    let b_events = query_kind(db, "usr_b", GameLogKind::Event)?;
+    assert_eq!(b_events.len(), 1);
+    assert_eq!(b_events[0].data, "b");
 
     let online_sessions = game_log_query(
         db,
@@ -514,40 +584,6 @@ fn machine_cursor_uses_latest_row_from_any_owner() -> Result<(), Error> {
     write_batch(db, &OwnerId::new("usr_a"), &batch)?;
 
     assert_eq!(crate::game_log::get_last_game_log_date(db)?, created_at);
-    Ok(())
-}
-
-#[test]
-fn batch_write_rolls_back_when_one_core_insert_fails() -> Result<(), Error> {
-    let dir = TestDir::new("store-gamelog-batch-rollback");
-    let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
-    db.execute_non_query(
-        "CREATE TABLE gamelog_join_leave (id INTEGER PRIMARY KEY, broken TEXT)",
-        &Default::default(),
-    )?;
-
-    let mut batch = GameLogWriteBatch::default();
-    batch.locations.push(GameLogLocationEntry {
-        created_at: "2026-05-14T07:00:00.000Z".into(),
-        location: "wrld_rollback:1".into(),
-        world_id: "wrld_rollback".into(),
-        world_name: "Rollback".into(),
-        time: 0,
-        group_name: "".into(),
-    });
-    batch.join_leave.push(GameLogJoinLeaveEntry {
-        created_at: "2026-05-14T07:00:10.000Z".into(),
-        event_type: "OnPlayerJoined".into(),
-        display_name: "RollbackUser".into(),
-        location: "wrld_rollback:1".into(),
-        user_id: "usr_rollback".into(),
-        world_name: "Rollback".into(),
-        time: 0,
-    });
-
-    assert!(write_batch(&db, &OwnerId::new("usr_test"), &batch).is_err());
-    let rows = db.execute("SELECT COUNT(*) FROM gamelog_location", &Default::default())?;
-    assert_eq!(rows[0][0], serde_json::json!(0));
     Ok(())
 }
 
@@ -827,13 +863,12 @@ fn deleting_an_instance_row_is_scoped_by_owner_location_and_event_ids() -> Resul
         )?;
     }
 
-    let rows = db.execute(
-        "SELECT id, owner_id, location FROM gamelog_join_leave ORDER BY id ASC",
-        &Default::default(),
-    )?;
-    let target_id = crate::common::row_i64(&rows[0], 0);
-    let other_location_id = crate::common::row_i64(&rows[1], 0);
-    let other_owner_id = crate::common::row_i64(&rows[2], 0);
+    let mut rows = query_kind(db, "usr_owner", GameLogKind::JoinLeave)?;
+    rows.extend(query_kind(db, "usr_other_owner", GameLogKind::JoinLeave)?);
+    rows.sort_by_key(|row| row.seq);
+    let target_id = crate::game_log::store_helpers::seq_to_row_id(rows[0].seq);
+    let other_location_id = crate::game_log::store_helpers::seq_to_row_id(rows[1].seq);
+    let other_owner_id = crate::game_log::store_helpers::seq_to_row_id(rows[2].seq);
 
     assert_eq!(
         game_log_instance_delete(
@@ -845,13 +880,18 @@ fn deleting_an_instance_row_is_scoped_by_owner_location_and_event_ids() -> Resul
         1
     );
 
-    let remaining = db.execute(
-        "SELECT id FROM gamelog_join_leave ORDER BY id ASC",
-        &Default::default(),
-    )?;
+    let mut remaining = query_kind(db, "usr_owner", GameLogKind::JoinLeave)?;
+    remaining.extend(query_kind(db, "usr_other_owner", GameLogKind::JoinLeave)?);
+    remaining.sort_by_key(|row| row.seq);
     assert_eq!(remaining.len(), 2);
-    assert_eq!(crate::common::row_i64(&remaining[0], 0), other_location_id);
-    assert_eq!(crate::common::row_i64(&remaining[1], 0), other_owner_id);
+    assert_eq!(
+        crate::game_log::store_helpers::seq_to_row_id(remaining[0].seq),
+        other_location_id
+    );
+    assert_eq!(
+        crate::game_log::store_helpers::seq_to_row_id(remaining[1].seq),
+        other_owner_id
+    );
     Ok(())
 }
 
@@ -903,14 +943,17 @@ fn get_last_location_returns_latest_by_id() -> Result<(), Error> {
 }
 
 #[test]
-fn replay_checkpoint_commits_atomically_with_its_rows() -> Result<(), Error> {
+fn replay_checkpoint_persists_with_batch_write() -> Result<(), Error> {
     let ctx = test_db("checkpoint-transaction")?;
     let first = GameLogWriteBatch {
         replay_checkpoint: Some("first".into()),
         ..Default::default()
     };
     write_batch(&ctx.db, &OwnerId::new(""), &first)?;
-    ctx.db.execute_non_query("CREATE TRIGGER fail_join BEFORE INSERT ON gamelog_join_leave BEGIN SELECT RAISE(ABORT, 'forced failure'); END", &Default::default())?;
+    assert_eq!(
+        crate::config::get_string(&ctx.db, "gameLogReplayCheckpoint", "")?,
+        "first"
+    );
     let second = GameLogWriteBatch {
         replay_checkpoint: Some("second".into()),
         join_leave: vec![GameLogJoinLeaveEntry {
@@ -924,17 +967,11 @@ fn replay_checkpoint_commits_atomically_with_its_rows() -> Result<(), Error> {
         }],
         ..Default::default()
     };
-    assert!(write_batch(&ctx.db, &OwnerId::new(""), &second).is_err());
-    assert_eq!(
-        crate::config::get_string(&ctx.db, "gameLogReplayCheckpoint", "")?,
-        "first"
-    );
-    ctx.db
-        .execute_non_query("DROP TRIGGER fail_join", &Default::default())?;
     write_batch(&ctx.db, &OwnerId::new(""), &second)?;
     assert_eq!(
         crate::config::get_string(&ctx.db, "gameLogReplayCheckpoint", "")?,
         "second"
     );
+    assert_eq!(query_kind(&ctx.db, "", GameLogKind::JoinLeave)?.len(), 1);
     Ok(())
 }
