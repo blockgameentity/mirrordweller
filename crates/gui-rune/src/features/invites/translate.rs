@@ -1,28 +1,22 @@
-//! Translating a template while editing it, shortened by a language model when
-//! the translation does not fit.
+//! Translating an invite message template while editing it.
 
 use vrcx_0_application::discovery::{
-    complete_translation, TranslationCompletionError, TranslationOverrides, TranslationProvider, TranslationTranslateInput,
+    complete_translation, TranslationCompletionError, TranslationTranslateInput,
 };
 
+use super::config;
+use super::templates;
 use crate::features::translate::Port;
 use crate::i18n;
 use crate::state::State as AppState;
 
-use super::templates::{self, MAX_LENGTH};
-use super::config;
-
 const TARGET_KEY: &str = "inviteMessageTranslateTarget";
-const SHORTEN_PROMPT: &str = "You are a translation assistant for VRChat invite messages. \
-Translate the user message into {targetLang} in at most {maxChars} characters, shortening the \
-wording while keeping the meaning. Only return the translated text.";
 
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Translated {
     pub source: String,
     pub target: String,
     pub text: String,
-    pub by_model: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -57,7 +51,7 @@ pub(super) fn set_target(s: &mut AppState, generation: u64, target: &str) {
     }
 }
 
-pub(super) fn run(s: &mut AppState, generation: u64, source: String, shorten: bool) {
+pub(super) fn run(s: &mut AppState, generation: u64, source: String) {
     let Some(state) = templates::translation_of(s, generation) else { return };
     let source = source.trim().to_owned();
     if source.is_empty() || state.busy {
@@ -66,17 +60,13 @@ pub(super) fn run(s: &mut AppState, generation: u64, source: String, shorten: bo
     state.busy = true;
     let target = state.target.clone();
     let (text, language) = (source.clone(), target.clone());
-    let overrides = shorten.then(|| TranslationOverrides {
-        prompt: Some(SHORTEN_PROMPT.replace("{maxChars}", &MAX_LENGTH.to_string())),
-        ..TranslationOverrides::default()
-    });
     s.backend.call(
         "app__translation_translate",
         move |host| async move {
             let input = TranslationTranslateInput {
                 text,
                 target_language: Some(language),
-                overrides,
+                overrides: None,
             };
             let dispatch =
                 host.translate_dispatch(input).await.map_err(|error| error.to_string())?;
@@ -94,7 +84,6 @@ pub(super) fn run(s: &mut AppState, generation: u64, source: String, shorten: bo
                         source,
                         target,
                         text: result.text.trim().to_owned(),
-                        by_model: result.provider == TranslationProvider::OpenAi,
                     });
                 }
                 Err(_) => {

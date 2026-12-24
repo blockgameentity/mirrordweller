@@ -150,7 +150,7 @@ mod tests {
 
     #[test]
     fn the_tabs_match_the_web_build() {
-        assert_eq!(TABS.len(), 9);
+        assert_eq!(TABS.len(), 8);
         assert_eq!(TABS[0], ("system", "view.settings.category.system"));
         assert_eq!(tab_label_key("advanced"), Some("view.settings.category.advanced"));
         assert_eq!(tab_label_key("nonsense"), None);
@@ -181,8 +181,8 @@ mod tests {
 
     #[test]
     fn the_manifest_has_every_card_and_setting() {
-        assert_eq!(CARDS.len(), 44);
-        assert_eq!(entries().count(), 172);
+        assert_eq!(CARDS.len(), 42);
+        assert_eq!(entries().count(), 162);
         // Ids are unique, and every label is a dotted translation key.
         let mut seen = std::collections::BTreeSet::new();
         for entry in entries() {

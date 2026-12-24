@@ -25,7 +25,6 @@ pub fn demo(s: &mut State) {
             apps: vec![item("a1", "OSC router", "All", true)],
         }),
         backup: Some(Backup { on: true, has_target: true, last: Some("2026-12-21T19:05:00Z".into()) }),
-        connections: 2,
         bundles: 3,
     };
 }

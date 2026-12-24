@@ -4,10 +4,8 @@ use std::sync::Arc;
 
 use rune::AppHandle;
 use vrcx_0_application_core::{
-    RuntimeOperationStatus, recommended_tokio_max_blocking_threads,
-    recommended_tokio_worker_threads,
+    recommended_tokio_max_blocking_threads, recommended_tokio_worker_threads,
 };
-use vrcx_0_mcp::McpServerController;
 use vrcx_0_platform::app_paths::AppDataDirResolution;
 use vrcx_0_runtime_host_desktop::{DesktopRuntimeHostOptions, DesktopRuntimeHostState};
 
@@ -70,9 +68,7 @@ pub fn start(app: AppHandle<State>) -> Result<Started, StartError> {
         StartError::Host(error)
     })?;
 
-    let mcp = McpServerController::new(host.mcp_runtime());
-    let llm = host.llm_endpoints();
-    let host = Arc::new(Host { runtime: host, mcp, llm, app: app.clone() });
+    let host = Arc::new(Host { runtime: host, app: app.clone() });
     host.set_runtime_event_sink(Sink(app.clone()));
     host.set_runtime_host_actions(WindowActions(app));
     drop(entered);
@@ -96,7 +92,6 @@ pub fn start_services(backend: &Backend) {
     host.start_data_services();
     host.start_game_services();
     host.start_desktop_services();
-    start_mcp(host, tasks);
 }
 
 fn open(
@@ -126,21 +121,4 @@ fn open(
         task_executor: Arc::new(Executor(runtime.handle().clone())),
     })
     .map_err(|error| error.to_string())
-}
-
-fn start_mcp(host: &Arc<Host>, tasks: &tokio::runtime::Handle) {
-    let host = Arc::clone(host);
-    tasks.spawn(async move {
-        match host.mcp().start_from_config().await {
-            Ok(status) if matches!(status.state, vrcx_0_mcp::McpServerState::Running) => host
-                .record_sync(
-                    "mcpServer",
-                    RuntimeOperationStatus::Running,
-                    format!("MCP server listening on port {}.", status.port.unwrap_or_default()),
-                    0,
-                ),
-            Ok(_) => {}
-            Err(error) => host.record_sync_failure("mcpServer", error.to_string()),
-        }
-    });
 }

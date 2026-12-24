@@ -1,5 +1,5 @@
-//! The dialog tools of the catalog: app launcher, list and note exports, LLM
-//! endpoints, presence automation and purchase history.
+//! The dialog tools of the catalog: app launcher, list and note exports,
+//! presence automation and purchase history.
 //!
 //! A dialog is open while `s.ui.open` is `tool:<catalog key>`.
 
@@ -20,10 +20,6 @@ mod launcher;
 mod launcher_list;
 mod launcher_model;
 mod launcher_view;
-mod llm;
-mod llm_list;
-mod llm_model;
-mod llm_view;
 mod notes;
 mod notes_picture;
 mod notes_view;
@@ -50,7 +46,6 @@ pub struct Slice {
     menu: Option<String>,
     export: export::Export,
     launcher: launcher::Launcher,
-    llm: llm::Llm,
     notes: notes::Notes,
     purchases: purchases::History,
     presence: presence::Presence,
@@ -67,9 +62,8 @@ pub static FEATURE: Feature = Feature {
 const PREFIX: &str = "tool:";
 
 /// The catalog keys drawn here.
-const OWN: [&str; 10] = [
+const OWN: [&str; 9] = [
     "app-launcher",
-    "llm-endpoints",
     "presence-schedule",
     "presence-room-rules",
     "presence-invite-requests",
@@ -126,7 +120,6 @@ fn load(s: &mut State, key: &'static str) {
     s.features.tooldialogs.menu = None;
     match key {
         "app-launcher" => launcher::load(s),
-        "llm-endpoints" => llm::load(s),
         "discord-names" => export::load_discord(s),
         "export-notes" => notes::load(s),
         "export-friend-list" => export::load_friends(s),
@@ -183,7 +176,6 @@ fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
     }
     match own(key) {
         Some("app-launcher") => launcher_view::dialog(s, k, layer),
-        Some("llm-endpoints") => llm_view::dialog(s, k, layer),
         Some("discord-names") => export::discord_dialog(s, k, layer),
         Some("export-notes") => notes_view::dialog(s, k, layer),
         Some("export-friend-list") => export::friends_dialog(s, k, layer),

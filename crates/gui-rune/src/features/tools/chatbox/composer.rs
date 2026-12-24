@@ -2,7 +2,7 @@
 
 use rune::{Key, KeyEvent, TextEdit, Tx};
 use vrcx_0_application::discovery::{
-    complete_translation, TranslationCompletionError, TranslationOverrides, TranslationTranslateInput,
+    complete_translation, TranslationCompletionError, TranslationTranslateInput,
 };
 use vrcx_0_application_game::chatbox::{ChatboxSendOutcome, CHATBOX_LIMITS};
 
@@ -15,12 +15,10 @@ use crate::state::State;
 const TARGET_KEY: &str = "chatboxTranslateTarget";
 const ON_KEY: &str = "chatboxTranslateEnabled";
 const HISTORY_LIMIT: usize = 20;
-const SHORTEN_PROMPT: &str = "You are a translation assistant for a VRChat chatbox. Translate the user message into {targetLang} in at most {maxChars} characters, shortening the wording while keeping the meaning. Only return the translated text.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Busy {
     Translate,
-    Shorten,
     Send,
 }
 
@@ -28,8 +26,6 @@ pub enum Busy {
 pub struct Translation {
     pub source: String,
     pub text: String,
-    /// From a language model, so it can be asked to shorten.
-    pub llm: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -224,37 +220,14 @@ pub fn translate(s: &mut State) {
     }
     composer.busy = Some(Busy::Translate);
     let target = composer.target().to_owned();
-    ask(s, source, target, None);
+    ask(s, source, target);
 }
 
-/// Asks the language model again, this time to keep within the limit.
-pub fn shorten(s: &mut State) {
-    let composer = slice(s);
-    if composer.busy.is_some() {
-        return;
-    }
-    let Some(translation) = composer.translation.as_ref() else { return };
-    let source = translation.source.clone();
-    composer.busy = Some(Busy::Shorten);
-    let target = composer.target().to_owned();
-    let prompt = SHORTEN_PROMPT.replace("{maxChars}", &CHATBOX_LIMITS.max_chars.to_string());
-    let overrides = TranslationOverrides {
-        enabled: None,
-        api_type: None,
-        key: None,
-        endpoint_id: None,
-        model: None,
-        prompt: Some(prompt),
-        reasoning_effort: None,
-    };
-    ask(s, source, target, Some(overrides));
-}
-
-fn ask(s: &mut State, source: String, target: String, overrides: Option<TranslationOverrides>) {
+fn ask(s: &mut State, source: String, target: String) {
     let input = TranslationTranslateInput {
         text: source.clone(),
         target_language: Some(target),
-        overrides,
+        overrides: None,
     };
     s.backend.call(
         "app__translation_translate",
@@ -263,23 +236,22 @@ fn ask(s: &mut State, source: String, target: String, overrides: Option<Translat
     );
 }
 
-async fn request(host: &Host, input: TranslationTranslateInput) -> Result<(String, bool), String> {
+async fn request(host: &Host, input: TranslationTranslateInput) -> Result<String, String> {
     let dispatch = host.translate_dispatch(input).await.map_err(|error| error.to_string())?;
     let result = complete_translation(dispatch, &Port(host)).await.map_err(|error| match error {
         TranslationCompletionError::Application(error) => error.to_string(),
         TranslationCompletionError::Port(error) => error,
     })?;
-    let llm = serde_json::to_value(result.provider).is_ok_and(|value| value == "openai");
-    Ok((result.text, llm))
+    Ok(result.text)
 }
 
-fn answered(s: &mut State, source: String, result: Result<(String, bool), String>) {
+fn answered(s: &mut State, source: String, result: Result<String, String>) {
     let composer = slice(s);
     composer.busy = None;
     match result {
         // The box may have been edited while this was on its way.
-        Ok((text, llm)) if composer.input.text.trim() == source => {
-            composer.translation = Some(Translation { source, text, llm });
+        Ok(text) if composer.input.text.trim() == source => {
+            composer.translation = Some(Translation { source, text });
         }
         Ok(_) => {}
         Err(error) => s.ui.toasts.error(format!(

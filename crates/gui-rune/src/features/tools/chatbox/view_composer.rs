@@ -200,26 +200,15 @@ fn translation(chatbox: &Chatbox, k: &Kit) -> Option<El> {
         .child(head)
         .child(text(translation.text.clone()).font(k.ty.ui).color(k.c.text_base).wrap().w_full());
     if long {
-        let mut words = i18n::display_with(
+        let words = i18n::display_with(
             "view.tools.chatbox.composer.too_long",
             &[("max", &max.to_string())],
         );
-        if !translation.llm {
-            words = format!("{words} {}", word("shorten_needs_llm"));
-        }
         block = block.child(text(words).font(k.ty.small).color(k.c.danger.fg).wrap().w_full());
     }
     let busy = composer.busy.is_some();
     let mut bar = row().w_full().gap(6.0).items_center().child(rune::spacer());
-    if long && translation.llm {
-        bar = bar.child(
-            small(word("shorten"), ButtonVariant::Neutral)
-                .disabled(busy)
-                .on_press(composer::shorten)
-                .build(k)
-                .key("chatbox-shorten"),
-        );
-    } else if long {
+    if long {
         bar = bar.child(
             small(word("translation_settings"), ButtonVariant::Neutral)
                 .on_press_tx(open_translation_settings)

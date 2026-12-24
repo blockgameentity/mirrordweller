@@ -404,27 +404,6 @@ impl DesktopRuntimeHostState {
         &self.legacy_migration
     }
 
-    pub fn mcp_runtime(&self) -> vrcx_0_mcp::McpRuntime {
-        mcp_runtime_for(&self.runtime, self.mcp_chatbox())
-    }
-
-    /// The language models set up for translating.
-    pub fn llm_endpoints(&self) -> vrcx_0_llm::LlmEndpoints {
-        vrcx_0_llm::LlmEndpoints::new(
-            Arc::new(crate::llm_adapters::DesktopLlmConfigAdapter::new(
-                self.runtime.desktop_assembly().config_store(),
-            )),
-            Arc::new(crate::llm_adapters::DesktopLlmClientFactory),
-            self.runtime.web_client().proxy_url().map(str::to_string),
-        )
-    }
-
-    fn mcp_chatbox(&self) -> vrcx_0_mcp::McpChatbox {
-        Arc::new(crate::mcp_adapters::DesktopMcpChatboxAdapter::new(
-            self.chatbox(),
-        ))
-    }
-
     pub fn external_api(&self) -> &ExternalApiRuntime {
         &self.external_api
     }
@@ -1322,54 +1301,6 @@ fn emit_profile_background_output(
         desktop_assembly.event_bus().clone(),
     )
     .publish_telemetry(kind, detail, snapshot);
-}
-
-pub(crate) fn mcp_runtime_for(
-    runtime: &RuntimeHostState,
-    chatbox: vrcx_0_mcp::McpChatbox,
-) -> vrcx_0_mcp::McpRuntime {
-    let db = runtime.database();
-    let assembly = runtime.desktop_assembly();
-    vrcx_0_mcp::McpRuntime::new(
-        vrcx_0_mcp::McpRuntimeDeps {
-            realtime_runtime: Arc::clone(runtime.realtime_runtime()),
-            auth_scope: assembly.auth_scope().clone(),
-            config: assembly.config_store(),
-            activity_queries: Arc::new(crate::mcp_adapters::DesktopMcpActivityQueryAdapter::new(
-                Arc::clone(db),
-            )),
-            social_history_queries: Arc::new(
-                crate::mcp_adapters::DesktopMcpSocialHistoryQueryAdapter::new(Arc::clone(db)),
-            ),
-            friend_local_data: Arc::new(
-                crate::mcp_adapters::DesktopMcpFriendLocalDataAdapter::new(Arc::clone(db)),
-            ),
-            favorites_queries: Arc::new(crate::mcp_adapters::DesktopMcpFavoritesQueryAdapter::new(
-                Arc::clone(db),
-            )),
-            feed_queries: Arc::new(crate::mcp_adapters::DesktopMcpFeedQueryAdapter::new(
-                Arc::clone(db),
-            )),
-            mutual_graph: Arc::new(crate::mcp_adapters::DesktopMcpMutualGraphAdapter::new(
-                assembly.mutual_graph_fetch().clone(),
-                Arc::clone(db),
-                Arc::clone(runtime.web_client()),
-                assembly.auth_scope().clone(),
-                assembly.tasks().clone(),
-            )),
-            world_lookup: Arc::new(crate::mcp_adapters::DesktopMcpWorldLookupAdapter::new(
-                Arc::clone(assembly.world_cache()),
-                assembly.auth_scope().clone(),
-            )),
-            screenshots: Arc::new(crate::mcp_adapters::DesktopMcpScreenshotAdapter::new(
-                runtime.paths().app_data.join("metadataCache.db"),
-                vrcx_0_host_desktop::vrchat_paths::vrchat_photos_location(),
-            )),
-            chatbox,
-            favorite_mutations: assembly.favorite_mutations().clone(),
-            tasks: assembly.tasks().clone(),
-        },
-    )
 }
 
 #[cfg(test)]

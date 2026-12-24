@@ -47,8 +47,6 @@ vrcx-0-composition = { path = "../composition" }
 vrcx-0-vrchat-client = { path = "../vrchat-client" }
 vrcx-0-vrchat-protocol = { path = "../vrchat-protocol" }
 vrcx-0-outbound-adapters = { path = "../outbound-adapters" }
-vrcx-0-mcp = { path = "../mcp" }
-vrcx-0-llm = { path = "../llm" }
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 vrcx-0-overlay-runtime = { path = "../overlay-runtime" }

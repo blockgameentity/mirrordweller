@@ -13,7 +13,6 @@ pub struct Status {
     pub auto_invite: Option<bool>,
     pub launcher: Option<Launcher>,
     pub backup: Option<Backup>,
-    pub connections: usize,
     pub bundles: usize,
 }
 
@@ -87,10 +86,6 @@ impl Status {
                 let tone = if backup.on { Tone::Active } else { Tone::Neutral };
                 Some(Line { text, tone, on: Some(backup.on), items: &[] })
             }
-            "llm-endpoints" if self.connections > 0 => Some(plain(
-                counted("view.tools.status.connections_configured", self.connections),
-                Tone::Neutral,
-            )),
             "inventory" if self.bundles > 0 => Some(plain(
                 counted("view.tools.status.unopened_bundles", self.bundles),
                 Tone::Active,

@@ -227,7 +227,7 @@ fn translation(
         Button::new(i18n::display("dialog.invite_message.translate.translate"))
             .variant(ButtonVariant::Neutral)
             .disabled(state.busy || source.is_empty())
-            .on_press(move |s: &mut State| translate::run(s, generation, owned.clone(), false))
+            .on_press(move |s: &mut State| translate::run(s, generation, owned.clone()))
             .build(k)
             .key("translate"),
     );
@@ -256,28 +256,13 @@ fn translation(
         )
         .child(text(result.text.clone()).font(k.ty.ui).color(k.c.text_base).wrap());
     if too_long {
-        let mut why = i18n::display_with(
+        let why = i18n::display_with(
             "dialog.invite_message.translate.too_long",
             &[("max", &MAX_LENGTH.to_string())],
         );
-        if !result.by_model {
-            why.push(' ');
-            why.push_str(&i18n::display("dialog.invite_message.translate.shorten_needs_llm"));
-        }
         block = block.child(text(why).font(k.ty.small).color(k.c.danger.fg).wrap());
     }
-    let mut actions = row().w_full().gap(6.0).child(spacer());
-    if too_long && result.by_model {
-        let owned = source.to_owned();
-        actions = actions.child(
-            Button::new(i18n::display("dialog.invite_message.translate.shorten"))
-                .variant(ButtonVariant::Neutral)
-                .disabled(state.busy)
-                .on_press(move |s: &mut State| translate::run(s, generation, owned.clone(), true))
-                .build(k)
-                .key("translate-shorten"),
-        );
-    }
+    let actions = row().w_full().gap(6.0).child(spacer());
     let translated = result.text.clone();
     block.child(
         actions

@@ -96,15 +96,6 @@ pub fn load_local(s: &mut State) {
             Err(error) => s.ui.toasts.error(error),
         },
     );
-    s.backend.call(
-        "app__llm_endpoint_list",
-        |host| async move {
-            let list = host.llm().list().map_err(|e| e.to_string())?;
-            Ok::<_, String>(list.len())
-        },
-        // A tool that cannot be asked simply shows no line, as React's does.
-        |s, result, _tx| status(s).connections = result.unwrap_or(0),
-    );
 }
 
 pub fn load(s: &mut State) {

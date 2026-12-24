@@ -22,7 +22,6 @@ flowchart TB
     end
 
     subgraph Local["Local servers"]
-        MCP["MCP server"]
         IntegrationAPI["Integration API"]
     end
 
@@ -33,7 +32,6 @@ flowchart TB
     Adapters -. implements ports .-> Application
     Adapters --> Infra
     Composition --> Adapters
-    MCP --> Application
     IntegrationAPI --> Application
 ```
 
@@ -45,7 +43,6 @@ The same runtime runs in several hosts. Each host only decides how the runtime i
 | --------------- | ------------------------------------------------------------------------- | ----------------------------- |
 | Desktop app     | A native interface rendered with Rune, without a web view                 | `crates/gui-rune/src/main.rs` |
 | Headless        | The data runtime without a UI                                             | `crates/headless/`            |
-| MCP server      | Exposes local social data to external AI tools                            | `crates/mcp/`                 |
 | Integration API | A local WebSocket stream of the current instance for overlays and scripts | `crates/integration-api/`     |
 
 ## Rust workspace
@@ -61,7 +58,7 @@ The backend is a Cargo workspace of about 30 crates. They form layers, and depen
 | Composition     | `composition`                                                                                         | Builds the runtime from its parts and owns its lifecycle                                                                                                             |
 | Desktop hosting | `runtime-host-desktop`, `host-desktop`, `gui-rune`                                                    | The desktop host facade, desktop OS and device features, and the Rune interface                                                                                      |
 | VR              | `overlay-runtime`, `vr-overlay-backend`, `vr-overlay`                                                 | VR overlay lifecycle, compositor backends and rendering                                                                                                              |
-| Local servers   | `local-server`, `mcp`, `llm`, `integration-api`                                                       | Shared loopback server primitives and the AI and integration surfaces                                                                                                |
+| Local servers   | `local-server`, `integration-api`                                                                     | Shared loopback server primitives and the integration surface                                                                                                        |
 
 Two conventions keep the layers honest:
 
@@ -75,7 +72,6 @@ The layering is not only a convention. [`crates/core/tests/architecture/`](crate
 - application crates do not depend on outbound implementations
 - shared contracts stay synchronous data and protocol only
 - the Rune interface does not depend on concrete infrastructure crates
-- the MCP server depends only on application capabilities, not on the full host state
 - blocking work in the interface leaves the UI thread and the async workers
 - persistence and media code does not silently drop errors
 - functions that take a file path check that path
@@ -107,12 +103,6 @@ Types for data received from VRChat are deliberately lenient: unknown or missing
 ## VR overlay
 
 The VR overlay is rendered natively in pure Rust (`tiny-skia` + `parley` + `swash`) instead of a browser, which keeps it to tens of MB of memory. It has two compositor backends: OpenVR, and OpenXR through the `EXTX_overlay` extension on Vulkan, tested with WiVRn on Linux.
-
-## AI features
-
-- **Translation.** `crates/llm/` keeps the OpenAI-compatible endpoints the user adds, local or cloud, and translates texts with them.
-- **MCP server.** `crates/mcp/` exposes more than 30 tools over the user's local data. The tools do the aggregation in SQL and return facts; the model only interprets them. There is no arbitrary SQL tool.
-- **Local only.** The MCP server and the Integration API listen on the loopback interface by default and require a token.
 
 ## Testing and CI
 
