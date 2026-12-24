@@ -282,7 +282,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .on_change(|s: &mut State, hsv, _tx| s.features.themes.hsv = Some(hsv))
         .build(k)
         .key("accent-picker");
-    let apply = button(k, "accent-apply", &i18n::display("view.settings.integrations.mcp_server.port_apply"), ButtonVariant::Contrast, |s, _tx| {
+    let apply = button(k, "accent-apply", &i18n::display("view.settings.integrations.integration_api.port_apply"), ButtonVariant::Contrast, |s, _tx| {
         apply_custom(s);
     });
     Dialog::new("themes-color", display("view.themes.accent.custom"))

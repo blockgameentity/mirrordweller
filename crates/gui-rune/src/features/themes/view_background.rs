@@ -282,7 +282,7 @@ fn custom(s: &State, k: &Kit, layer: &mut Vec<El>, block: El) -> El {
             .build(k)
             .key("bg-minutes")
             .w(90.0);
-        let apply = button(k, "bg-minutes-apply", &i18n::display("view.settings.integrations.mcp_server.port_apply"), ButtonVariant::Neutral, |s, _tx| {
+        let apply = button(k, "bg-minutes-apply", &i18n::display("view.settings.integrations.integration_api.port_apply"), ButtonVariant::Neutral, |s, _tx| {
             background::commit_rotation(s);
         });
         block = block.child(row().w_full().gap(6.0).justify_end().child(field).child(apply));

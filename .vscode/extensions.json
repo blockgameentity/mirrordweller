@@ -1,7 +1,6 @@
 {
     "recommendations": [
         "rust-lang.rust-analyzer",
-        "lokalise.i18n-ally",
-        "oxc.oxc-vscode"
+        "lokalise.i18n-ally"
     ]
 }

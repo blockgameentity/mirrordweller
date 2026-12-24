@@ -54,8 +54,6 @@ nix run github:blockgameentity/mirrordweller
 
 De plus :
 
-- **Serveur MCP** — Laissez un outil IA accéder à vos données sociales ;
-  recommandé pour les utilisateurs expérimentés
 - **Historique local par compte** — les journaux de jeu et l'historique propre
   à chaque compte sont stockés séparément ; ainsi, lorsque vous utilisez
   plusieurs comptes, vos activités ne sont plus regroupées dans un seul fil

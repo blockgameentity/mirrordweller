@@ -2,7 +2,7 @@
 //!
 //! Provides compact binary (`postcard`) serialization, lexicographic
 //! reverse-chronological time-series keys, atomic multi-partition write
-//! batches, typed repositories for every non-MCP VRCX-0 domain, verified
+//! batches, typed repositories for every VRCX-0 domain, verified
 //! `.tar.zst` archive backup/restore, and an optional read-only SQLite -> Fjall
 //! migrator (`sqlite-migrator` feature).
 
