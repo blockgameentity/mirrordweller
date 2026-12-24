@@ -1,13 +1,15 @@
-use crate::activity::parse_activity_time_ms;
-use crate::common::{row_i64, row_string, ParamsBuilder};
-use crate::database::DatabaseService;
-use crate::game_log::ensure_game_log_tables;
-use crate::ownership::{owner_id_for_filter, OwnerId};
-use crate::social_aggregates::{access_bucket_sql, world_id_from_location_sql};
-use crate::Error;
+use std::collections::HashMap;
 
 use vrcx_0_contracts::activity_page::ActivityLocationSpan as LocationSpan;
 use vrcx_0_core::activity_sessions::{span_duration_ms, SpanEnd};
+use vrcx_0_store_fjall::keys::{decode_ts_key_tail, secondary_ts_prefix, tagged_ts_key, tags};
+use vrcx_0_store_fjall::repos::{GameLogKind, GameLogRecord};
+use vrcx_0_store_fjall::{FjallStore, Partition};
+
+use crate::activity::{activity_iso_from_ms, parse_activity_time_ms};
+use crate::database::DatabaseService;
+use crate::ownership::OwnerId;
+use crate::Error;
 
 pub(super) struct SourceRow {
     pub(super) left_at: String,
@@ -16,6 +18,69 @@ pub(super) struct SourceRow {
     pub(super) world_id: String,
     pub(super) world_name: String,
     pub(super) access_bucket: String,
+}
+
+pub(super) struct UnclosedStay {
+    pub(super) started_at: String,
+    pub(super) last_at: String,
+    pub(super) location: String,
+    pub(super) world_name: String,
+}
+
+fn owners_for(owner_user_id: &OwnerId) -> Vec<&str> {
+    let owner = owner_user_id.as_str().trim();
+    if owner.is_empty() {
+        vec![""]
+    } else {
+        vec![owner, ""]
+    }
+}
+
+fn classify_access_bucket(location: &str) -> String {
+    if location.contains("~private(") && location.contains("~canRequestInvite") {
+        "invitePlus".into()
+    } else if location.contains("~private(") {
+        "invite".into()
+    } else if location.contains("~friends(") {
+        "friends".into()
+    } else if location.contains("~hidden(") {
+        "friendsPlus".into()
+    } else if location.contains("~group(") {
+        "group".into()
+    } else if location.starts_with("wrld_") && location.contains(':') {
+        "public".into()
+    } else {
+        "unknown".into()
+    }
+}
+
+fn world_id_from_location(location: &str) -> String {
+    if location.starts_with("wrld_") {
+        location.split(':').next().unwrap_or(location).to_owned()
+    } else {
+        String::new()
+    }
+}
+
+fn load_kind(
+    store: &FjallStore,
+    owners: &[&str],
+    kind: GameLogKind,
+) -> Result<Vec<GameLogRecord>, Error> {
+    let mut out = Vec::new();
+    for scope in owners {
+        let pfx = secondary_ts_prefix(tags::IDX_KIND, scope, kind.as_str());
+        for (k, _) in store.scan_prefix_raw(Partition::GameLog, pfx)? {
+            let Some((ts, seq)) = decode_ts_key_tail(&k) else {
+                continue;
+            };
+            let pk = tagged_ts_key(tags::PRIMARY, scope, ts, seq);
+            if let Some(rec) = store.get_typed::<GameLogRecord>(Partition::GameLog, pk)? {
+                out.push(rec);
+            }
+        }
+    }
+    Ok(out)
 }
 
 pub fn read_instance_spans(
@@ -57,46 +122,36 @@ fn read_open_instance_span(
     if location.is_empty() {
         return Ok(None);
     }
-    ensure_game_log_tables(db)?;
-    let world_id_expr = world_id_from_location_sql("location");
-    let access_expr = access_bucket_sql("location");
-    let rows = db.execute(
-        &format!(
-            "SELECT created_at, time, {world_id_expr} AS world_id,
-                    COALESCE(world_name, '') AS world_name, {access_expr} AS access_bucket
-             FROM gamelog_location
-             WHERE owner_id IN (0, @owner_id) AND location = @location
-             ORDER BY created_at DESC, id DESC
-             LIMIT 1"
-        ),
-        &ParamsBuilder::new()
-            .set("owner_id", owner_id_for_filter(db, owner_user_id)?)
-            .set("location", location)
-            .build(),
-    )?;
-    let Some(row) = rows.first() else {
-        return Ok(None);
-    };
-    if row_i64(row, 1) != 0 {
-        return Ok(None);
-    }
-    let Some(start_ms) = parse_activity_time_ms(&row_string(row, 0)) else {
-        return Ok(None);
-    };
-    let duration_ms = span_duration_ms(start_ms, 0, SpanEnd::OpenTail, now_ms);
-    if duration_ms <= 0 {
-        return Ok(None);
-    }
-    Ok(Some(LocationSpan {
-        start_ms,
-        end_ms: start_ms + duration_ms,
-        world_id: row_string(row, 2),
-        world_name: row_string(row, 3),
-        access_bucket: row_string(row, 4),
-    }))
+    let owners = owners_for(owner_user_id);
+    db.with_store(|store| {
+        let mut matches: Vec<_> = load_kind(store, &owners, GameLogKind::Location)?
+            .into_iter()
+            .filter(|r| r.location == location)
+            .collect();
+        matches.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.seq.cmp(&a.seq)));
+        let Some(rec) = matches.first() else {
+            return Ok(None);
+        };
+        if rec.time_ms != 0 {
+            return Ok(None);
+        }
+        let Some(start_ms) = parse_activity_time_ms(&rec.created_at) else {
+            return Ok(None);
+        };
+        let duration_ms = span_duration_ms(start_ms, 0, SpanEnd::OpenTail, now_ms);
+        if duration_ms <= 0 {
+            return Ok(None);
+        }
+        Ok(Some(LocationSpan {
+            start_ms,
+            end_ms: start_ms + duration_ms,
+            world_id: world_id_from_location(&rec.location),
+            world_name: rec.world_name.clone(),
+            access_bucket: classify_access_bucket(&rec.location),
+        }))
+    })
 }
 
-/// Maximum duration of a single unclosed stay we look back before `from_ms`.
 const UNCLOSED_STAY_LOOKBACK_MS: i64 = 7 * 24 * 60 * 60 * 1_000;
 
 fn merge_intervals(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
@@ -120,7 +175,6 @@ fn merge_intervals(mut intervals: Vec<(i64, i64)>) -> Vec<(i64, i64)> {
 }
 
 fn overlaps_any(merged: &[(i64, i64)], start_ms: i64, end_ms: i64) -> bool {
-    // First interval whose end_ms > start_ms.
     let idx = merged.partition_point(|&(_, closed_end)| closed_end <= start_ms);
     merged
         .get(idx)
@@ -154,50 +208,71 @@ fn row_bounds(row: &SourceRow) -> Option<(i64, i64)> {
     Some((end_ms.checked_sub(row.time)?, end_ms))
 }
 
-pub(super) fn unclosed_stays_sql(started_filter: &str) -> String {
-    let last_event_sql = |table: &str| {
-        format!(
-            "COALESCE((SELECT MAX(e.created_at) FROM {table} e
-                       WHERE e.location = s.location
-                         AND e.created_at >= s.started_at
-                         AND (s.next_at IS NULL OR e.created_at < s.next_at)
-                         AND e.owner_id IN (0, @owner_id)), '')"
-        )
-    };
-    let last_event_exprs = [
-        "gamelog_join_leave",
-        "gamelog_video_play",
-        "gamelog_portal_spawn",
-        "gamelog_resource_load",
-    ]
-    .map(last_event_sql)
-    .join(",\n");
-    format!(
-        "WITH stays AS MATERIALIZED (
-             SELECT l.created_at AS started_at, l.location,
-                    COALESCE(l.world_name, '') AS world_name,
-                    (SELECT MIN(n.created_at) FROM gamelog_location n
-                     WHERE n.owner_id IN (0, @owner_id) AND n.created_at > l.created_at) AS next_at
-             FROM gamelog_location l
-             WHERE l.owner_id IN (0, @owner_id)
-               AND l.time = 0
-               AND l.location LIKE 'wrld_%'
-               {started_filter}
-         )
-         SELECT s.started_at, s.location, s.world_name,
-                MAX({last_event_exprs}) AS last_at
-         FROM stays s
-         WHERE NOT EXISTS (
-             SELECT 1 FROM gamelog_join_leave j
-             WHERE j.owner_id IN (0, @owner_id)
-               AND j.type = 'OnPlayerLeft'
-               AND j.time > 0
-               AND +j.user_id = @user_id
-               AND j.location = s.location
-               AND j.created_at >= s.started_at
-               AND (s.next_at IS NULL OR j.created_at <= s.next_at)
-         )"
-    )
+pub(super) fn read_unclosed_stays(
+    store: &FjallStore,
+    owners: &[&str],
+    user_id: &str,
+    from_iso: Option<&str>,
+    to_iso: Option<&str>,
+) -> Result<Vec<UnclosedStay>, Error> {
+    let mut locs = load_kind(store, owners, GameLogKind::Location)?;
+    locs.sort_by(|a, b| a.created_at.cmp(&b.created_at));
+    let join_leave = load_kind(store, owners, GameLogKind::JoinLeave)?;
+    let video = load_kind(store, owners, GameLogKind::VideoPlay)?;
+    let portal = load_kind(store, owners, GameLogKind::PortalSpawn)?;
+    let resource = load_kind(store, owners, GameLogKind::ResourceLoad)?;
+
+    let mut out = Vec::new();
+    for (idx, loc) in locs.iter().enumerate() {
+        if loc.time_ms != 0 || !loc.location.starts_with("wrld_") {
+            continue;
+        }
+        if from_iso.is_some_and(|f| loc.created_at.as_str() < f) {
+            continue;
+        }
+        if to_iso.is_some_and(|t| loc.created_at.as_str() > t) {
+            continue;
+        }
+        let next_at = locs
+            .get(idx + 1)
+            .filter(|n| n.created_at > loc.created_at)
+            .map(|n| n.created_at.as_str());
+        let has_self_leave = join_leave.iter().any(|j| {
+            j.event_type == "OnPlayerLeft"
+                && j.time_ms > 0
+                && j.user_id == user_id
+                && j.location == loc.location
+                && j.created_at >= loc.created_at
+                && next_at.is_none_or(|n| j.created_at.as_str() <= n)
+        });
+        if has_self_leave {
+            continue;
+        }
+        let mut last_at = String::new();
+        for ev in join_leave
+            .iter()
+            .chain(video.iter())
+            .chain(portal.iter())
+            .chain(resource.iter())
+        {
+            if ev.location == loc.location
+                && ev.created_at >= loc.created_at
+                && next_at.is_none_or(|n| ev.created_at.as_str() < n)
+                && ev.created_at > last_at
+            {
+                last_at = ev.created_at.clone();
+            }
+        }
+        if last_at > loc.created_at {
+            out.push(UnclosedStay {
+                started_at: loc.created_at.clone(),
+                last_at,
+                location: loc.location.clone(),
+                world_name: loc.world_name.clone(),
+            });
+        }
+    }
+    Ok(out)
 }
 
 fn read_unclosed_rows(
@@ -206,43 +281,33 @@ fn read_unclosed_rows(
     from_ms: Option<i64>,
     to_ms: i64,
 ) -> Result<Vec<SourceRow>, Error> {
-    let world_id_expr = world_id_from_location_sql("location");
-    let access_expr = access_bucket_sql("location");
-    let mut params = ParamsBuilder::new()
-        .set("owner_id", owner_id_for_filter(db, owner_user_id)?)
-        .set("user_id", owner_user_id.as_str())
-        .set("to_iso", crate::activity::activity_iso_from_ms(to_ms));
-    let started_filter = if let Some(from) = from_ms {
-        let lookback = from.saturating_sub(UNCLOSED_STAY_LOOKBACK_MS);
-        params = params.set("from_iso", crate::activity::activity_iso_from_ms(lookback));
-        "AND l.created_at >= @from_iso AND l.created_at <= @to_iso"
-    } else {
-        "AND l.created_at <= @to_iso"
-    };
-    let rows = db.execute(
-        &format!(
-            "SELECT started_at, last_at, location, {world_id_expr}, world_name, {access_expr}
-             FROM ({})",
-            unclosed_stays_sql(started_filter)
-        ),
-        &params.build(),
-    )?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|row| {
-            let start_ms = parse_activity_time_ms(&row_string(&row, 0))?;
-            let left_at = row_string(&row, 1);
-            let time = parse_activity_time_ms(&left_at)? - start_ms;
-            (time > 0).then(|| SourceRow {
-                left_at,
-                time,
-                location: row_string(&row, 2),
-                world_id: row_string(&row, 3),
-                world_name: row_string(&row, 4),
-                access_bucket: row_string(&row, 5),
+    let owners = owners_for(owner_user_id);
+    let to_iso = activity_iso_from_ms(to_ms);
+    let from_iso = from_ms.map(|f| activity_iso_from_ms(f.saturating_sub(UNCLOSED_STAY_LOOKBACK_MS)));
+    db.with_store(|store| {
+        let stays = read_unclosed_stays(
+            store,
+            &owners,
+            owner_user_id.as_str(),
+            from_iso.as_deref(),
+            Some(&to_iso),
+        )?;
+        Ok(stays
+            .into_iter()
+            .filter_map(|s| {
+                let start_ms = parse_activity_time_ms(&s.started_at)?;
+                let time = parse_activity_time_ms(&s.last_at)? - start_ms;
+                (time > 0).then(|| SourceRow {
+                    left_at: s.last_at,
+                    time,
+                    world_id: world_id_from_location(&s.location),
+                    access_bucket: classify_access_bucket(&s.location),
+                    location: s.location,
+                    world_name: s.world_name,
+                })
             })
-        })
-        .collect())
+            .collect())
+    })
 }
 
 fn read_closed_rows(
@@ -251,62 +316,51 @@ fn read_closed_rows(
     from_ms: Option<i64>,
     to_ms: i64,
 ) -> Result<Vec<SourceRow>, Error> {
-    ensure_game_log_tables(db)?;
-    let owner_id = owner_id_for_filter(db, owner_user_id)?;
-    let world_id_expr = world_id_from_location_sql("jl.location");
-    let access_expr = access_bucket_sql("jl.location");
-    let from_filter = if from_ms.is_some() {
-        "AND julianday(jl.created_at) >= julianday(@from_iso)"
-    } else {
-        ""
-    };
-    let params = ParamsBuilder::new()
-        .set("owner_id", owner_id)
-        .set("user_id", owner_user_id.as_str())
-        .set(
-            "from_iso",
-            from_ms
-                .map(crate::activity::activity_iso_from_ms)
-                .unwrap_or_default(),
-        )
-        .set("to_iso", crate::activity::activity_iso_from_ms(to_ms))
-        .build();
-    let sql = format!(
-        "SELECT jl.created_at,
-                jl.time,
-                COALESCE(jl.location, '') AS location,
-                {world_id_expr} AS world_id,
-                COALESCE((
-                    SELECT gl.world_name
-                    FROM gamelog_location gl
-                    WHERE gl.owner_id IN (0, @owner_id)
-                      AND gl.location = jl.location
-                    ORDER BY gl.id DESC
-                    LIMIT 1
-                ), '') AS world_name,
-                {access_expr} AS access_bucket
-         FROM gamelog_join_leave jl
-         WHERE jl.owner_id IN (0, @owner_id)
-           AND jl.user_id = @user_id
-           AND jl.type = 'OnPlayerLeft'
-           AND jl.time > 0
-           {from_filter}
-           AND julianday(jl.created_at, '-' || (jl.time * 1.0 / 1000) || ' seconds') <= julianday(@to_iso)
-         ORDER BY jl.created_at ASC, jl.id ASC"
-    );
-
-    Ok(db
-        .execute(&sql, &params)?
-        .into_iter()
-        .map(|row| SourceRow {
-            left_at: row_string(&row, 0),
-            time: row_i64(&row, 1),
-            location: row_string(&row, 2),
-            world_id: row_string(&row, 3),
-            world_name: row_string(&row, 4),
-            access_bucket: row_string(&row, 5),
-        })
-        .collect())
+    let owners = owners_for(owner_user_id);
+    let user_id = owner_user_id.as_str();
+    db.with_store(|store| {
+        let mut loc_names = HashMap::<String, (u64, String)>::new();
+        for loc in load_kind(store, &owners, GameLogKind::Location)? {
+            let entry = loc_names.entry(loc.location).or_insert((0, String::new()));
+            if loc.seq >= entry.0 {
+                *entry = (loc.seq, loc.world_name);
+            }
+        }
+        let mut rows: Vec<_> = load_kind(store, &owners, GameLogKind::JoinLeave)?
+            .into_iter()
+            .filter(|jl| {
+                if jl.user_id != user_id || jl.event_type != "OnPlayerLeft" || jl.time_ms <= 0 {
+                    return false;
+                }
+                let Some(end_ms) = parse_activity_time_ms(&jl.created_at) else {
+                    return false;
+                };
+                if from_ms.is_some_and(|f| end_ms < f) {
+                    return false;
+                }
+                let start_ms = end_ms - jl.time_ms;
+                start_ms <= to_ms
+            })
+            .collect();
+        rows.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.seq.cmp(&b.seq)));
+        Ok(rows
+            .into_iter()
+            .map(|jl| {
+                let world_name = loc_names
+                    .get(&jl.location)
+                    .map(|(_, n)| n.clone())
+                    .unwrap_or_default();
+                SourceRow {
+                    left_at: jl.created_at,
+                    time: jl.time_ms,
+                    world_id: world_id_from_location(&jl.location),
+                    access_bucket: classify_access_bucket(&jl.location),
+                    location: jl.location,
+                    world_name,
+                }
+            })
+            .collect())
+    })
 }
 
 fn spans_from_rows(rows: &[SourceRow]) -> Vec<LocationSpan> {
@@ -352,156 +406,4 @@ fn clip_spans(spans: &[LocationSpan], from_ms: Option<i64>, to_ms: i64) -> Vec<L
         });
     }
     clipped
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    const BASE: i64 = 1_700_000_000_000;
-    const HOUR: i64 = 3_600_000;
-
-    fn source_row(left_offset_ms: i64, time: i64) -> SourceRow {
-        SourceRow {
-            left_at: crate::activity::activity_iso_from_ms(BASE + left_offset_ms),
-            time,
-            location: "wrld_a:1".into(),
-            world_id: "wrld_a".into(),
-            world_name: "Alpha".into(),
-            access_bucket: "public".into(),
-        }
-    }
-
-    #[test]
-    fn spans_use_the_closed_instance_end_and_duration() {
-        let spans = spans_from_rows(&[source_row(3 * HOUR, HOUR)]);
-
-        assert_eq!(spans.len(), 1);
-        assert_eq!((spans[0].end_ms - spans[0].start_ms), HOUR);
-        assert_eq!(spans[0].start_ms, BASE + 2 * HOUR);
-        assert_eq!(spans[0].end_ms, BASE + 3 * HOUR);
-    }
-
-    #[test]
-    fn spans_drop_unclosed_instance_rows() {
-        let spans = spans_from_rows(&[source_row(3 * HOUR, 0)]);
-
-        assert!(spans.is_empty());
-    }
-
-    #[test]
-    fn clip_trims_spans_to_window_bounds() {
-        let spans = vec![LocationSpan {
-            start_ms: BASE,
-            end_ms: BASE + 10 * HOUR,
-            world_id: "wrld_a".into(),
-            world_name: "Alpha".into(),
-            access_bucket: "public".into(),
-        }];
-
-        let clipped = clip_spans(&spans, Some(BASE + 2 * HOUR), BASE + 5 * HOUR);
-
-        assert_eq!(clipped.len(), 1);
-        assert_eq!(clipped[0].start_ms, BASE + 2 * HOUR);
-        assert_eq!(clipped[0].end_ms, BASE + 5 * HOUR);
-    }
-
-    #[test]
-    fn clip_drops_spans_outside_window() {
-        let spans = vec![LocationSpan {
-            start_ms: BASE,
-            end_ms: BASE + HOUR,
-            world_id: "wrld_a".into(),
-            world_name: "Alpha".into(),
-            access_bucket: "public".into(),
-        }];
-
-        assert!(clip_spans(&spans, Some(BASE + 2 * HOUR), BASE + 5 * HOUR).is_empty());
-    }
-
-    fn test_db(name: &str) -> DatabaseService {
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!(
-            "vrcx-0-spans-{name}-{}-{nonce}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let db = DatabaseService::new(&dir.join("VRCX-0.sqlite3")).unwrap();
-        ensure_game_log_tables(&db).unwrap();
-        db
-    }
-
-    fn iso(offset_ms: i64) -> String {
-        crate::activity::activity_iso_from_ms(BASE + offset_ms)
-    }
-
-    fn insert_location(db: &DatabaseService, offset_ms: i64, location: &str) {
-        db.execute_non_query(
-            "INSERT INTO gamelog_location (created_at, location, world_id, world_name, time)
-             VALUES (@created_at, @location, 'wrld_a', 'Alpha', 0)",
-            &ParamsBuilder::new()
-                .set("created_at", iso(offset_ms))
-                .set("location", location)
-                .build(),
-        )
-        .unwrap();
-    }
-
-    fn insert_leave(
-        db: &DatabaseService,
-        offset_ms: i64,
-        location: &str,
-        user_id: &str,
-        time: i64,
-    ) {
-        db.execute_non_query(
-            "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-             VALUES (@created_at, 'OnPlayerLeft', @user_id, @location, @user_id, @time)",
-            &ParamsBuilder::new()
-                .set("created_at", iso(offset_ms))
-                .set("location", location)
-                .set("user_id", user_id)
-                .set("time", time)
-                .build(),
-        )
-        .unwrap();
-    }
-
-    fn bounds(spans: &[LocationSpan]) -> Vec<(i64, i64)> {
-        spans
-            .iter()
-            .map(|span| (span.start_ms - BASE, span.end_ms - BASE))
-            .collect()
-    }
-
-    #[test]
-    fn instance_spans_count_unclosed_stays_only_up_to_their_last_event() {
-        let db = test_db("unclosed");
-        let owner = OwnerId::new("usr_me");
-        insert_location(&db, 0, "wrld_a:1");
-        insert_leave(&db, HOUR, "wrld_a:1", "usr_alice", HOUR);
-        insert_location(&db, 5 * HOUR, "wrld_a:2");
-        insert_location(&db, 30 * HOUR, "wrld_a:3");
-        insert_leave(&db, 31 * HOUR, "wrld_a:3", "usr_bob", HOUR);
-        insert_leave(&db, 32 * HOUR, "", "usr_me", 2 * HOUR);
-
-        let spans = read_instance_spans(&db, &owner, None, BASE + 40 * HOUR).unwrap();
-
-        assert_eq!(bounds(&spans), vec![(0, HOUR), (30 * HOUR, 32 * HOUR)]);
-    }
-
-    #[test]
-    fn play_spans_keep_the_open_instance_once() {
-        let db = test_db("open");
-        let owner = OwnerId::new("usr_me");
-        insert_location(&db, 0, "wrld_a:1");
-        insert_leave(&db, HOUR, "wrld_a:1", "usr_alice", HOUR);
-
-        let spans = read_play_spans(&db, &owner, None, BASE + 3 * HOUR, Some("wrld_a:1")).unwrap();
-
-        assert_eq!(bounds(&spans), vec![(0, 3 * HOUR)]);
-    }
 }

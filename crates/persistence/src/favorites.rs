@@ -1,19 +1,16 @@
 pub use vrcx_0_contracts::{FavoriteRow, LocalFavoriteGroup};
 use vrcx_0_core::FavoriteEntityKind;
+use vrcx_0_store_fjall::keys::{tagged_entity_key, tagged_entity_prefix};
+use vrcx_0_store_fjall::{
+    FavoriteGroupRecord, FavoriteItemRecord, FavoriteKind, FavoritesRepo, FjallStore, Partition,
+};
 
-use crate::common::{normalize_text, now_iso, row_i64, row_string, ParamsBuilder};
-use crate::database::schema::ensure_global_store_tables;
-use crate::database::{DatabaseService, DatabaseWriteTransaction};
-use crate::ownership::{owner_id_for_filter, owner_id_get_or_insert, OwnerId, OwnerRowId};
+use crate::common::{normalize_text, now_iso};
+use crate::database::DatabaseService;
+use crate::ownership::OwnerId;
 use crate::Error;
 
-pub(crate) mod group_refs;
-pub(crate) mod migration_v1;
-
-pub(crate) const GROUP_TABLE: &str = "vrcx0_favorite_group";
-pub(crate) const ITEM_TABLE: &str = "vrcx0_favorite_item";
-
-const VISIBLE_GROUP: &str = "g.kind = @kind AND g.owner_id IN (0, @owner_id)";
+const TAG_GROUP: u8 = b'g';
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FavoriteMoveResult {
@@ -21,24 +18,92 @@ pub struct FavoriteMoveResult {
     pub added: i64,
 }
 
+fn to_store_kind(kind: FavoriteEntityKind) -> FavoriteKind {
+    match kind {
+        FavoriteEntityKind::Avatar => FavoriteKind::Avatar,
+        FavoriteEntityKind::World => FavoriteKind::World,
+        FavoriteEntityKind::Friend => FavoriteKind::Friend,
+    }
+}
+
+fn scope_for(kind: FavoriteEntityKind, owner_user_id: Option<&OwnerId>) -> String {
+    match owner_user_id {
+        Some(owner) if kind == FavoriteEntityKind::Friend => normalize_text(owner.as_str()),
+        _ => String::new(),
+    }
+}
+
+fn group_to_contract(kind: FavoriteEntityKind, group: &FavoriteGroupRecord) -> LocalFavoriteGroup {
+    LocalFavoriteGroup {
+        id: group.id,
+        kind,
+        name: group.name.clone(),
+        shared: kind == FavoriteEntityKind::Friend && group.owner_scope.is_empty(),
+    }
+}
+
+fn all_groups_of_kind(
+    store: &FjallStore,
+    kind: FavoriteKind,
+) -> Result<Vec<FavoriteGroupRecord>, Error> {
+    let rows = store.scan_prefix_typed::<FavoriteGroupRecord>(
+        Partition::Favorites,
+        tagged_entity_prefix(TAG_GROUP, ""),
+    )?;
+    Ok(rows
+        .into_iter()
+        .map(|(_, g)| g)
+        .filter(|g| g.kind == kind)
+        .collect())
+}
+
+fn visible_group(
+    store: &FjallStore,
+    kind: FavoriteKind,
+    owner_scope: &str,
+    group_id: i64,
+) -> Result<FavoriteGroupRecord, Error> {
+    let key = tagged_entity_key(TAG_GROUP, "", &format!("{group_id:020}"));
+    let Some(group) = store.get_typed::<FavoriteGroupRecord>(Partition::Favorites, key)? else {
+        return Err(Error::Custom("Local favorite group was not found.".into()));
+    };
+    if group.kind != kind || (!group.owner_scope.is_empty() && group.owner_scope != owner_scope) {
+        return Err(Error::Custom("Local favorite group was not found.".into()));
+    }
+    Ok(group)
+}
+
+fn name_taken(
+    groups: &[FavoriteGroupRecord],
+    target_owner_scope: &str,
+    name: &str,
+    except_group_id: i64,
+) -> bool {
+    groups.iter().any(|g| {
+        if g.id == except_group_id || g.name != name {
+            return false;
+        }
+        if target_owner_scope.is_empty() {
+            true
+        } else {
+            g.owner_scope.is_empty() || g.owner_scope == target_owner_scope
+        }
+    })
+}
+
 pub fn favorite_group_list(
     db: &DatabaseService,
     owner_user_id: Option<&OwnerId>,
     kind: FavoriteEntityKind,
 ) -> Result<Vec<LocalFavoriteGroup>, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    Ok(db
-        .execute(&group_list_sql(), &scope_params(kind, owner_id).build())?
-        .into_iter()
-        .map(|row| group_from_row(kind, &row))
-        .collect())
-}
-
-fn group_list_sql() -> String {
-    format!(
-        "SELECT g.id, g.name, g.owner_id FROM {GROUP_TABLE} g WHERE {VISIBLE_GROUP} ORDER BY (g.owner_id = 0), g.sort_order, g.id"
-    )
+    let scope = scope_for(kind, owner_user_id);
+    db.with_store(|store| {
+        let groups = FavoritesRepo::new(store).list_groups(&scope, to_store_kind(kind))?;
+        Ok(groups
+            .iter()
+            .map(|g| group_to_contract(kind, g))
+            .collect())
+    })
 }
 
 pub fn favorite_group_create(
@@ -47,10 +112,27 @@ pub fn favorite_group_create(
     kind: FavoriteEntityKind,
     name: &str,
 ) -> Result<LocalFavoriteGroup, Error> {
-    ensure_global_store_tables(db)?;
     let name = require_group_name(name)?;
-    let owner_id = write_owner(db, kind, owner_user_id)?;
-    db.write_transaction(|tx| ensure_group_in_realm(tx, kind, owner_id, &name))
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+
+    db.with_store(|store| {
+        let all = all_groups_of_kind(store, skind)?;
+        let matching = all.iter().filter(|g| g.name == name).collect::<Vec<_>>();
+        // Prefer exact owner scope match, then shared, else conflict.
+        if let Some(exact) = matching.iter().find(|g| g.owner_scope == scope) {
+            return Ok(group_to_contract(kind, exact));
+        }
+        if let Some(shared) = matching.iter().find(|g| g.owner_scope.is_empty()) {
+            return Ok(group_to_contract(kind, shared));
+        }
+        if scope.is_empty() && !matching.is_empty() {
+            return Err(duplicate_group_name());
+        }
+        let repo = FavoritesRepo::new(store);
+        let group = repo.create_group(&scope, skind, &name, &now_iso())?;
+        Ok(group_to_contract(kind, &group))
+    })
 }
 
 pub fn favorite_group_rename(
@@ -60,24 +142,22 @@ pub fn favorite_group_rename(
     group_id: i64,
     name: &str,
 ) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
     let name = require_group_name(name)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    db.write_transaction(|tx| {
-        let (group_owner, current_name) = visible_group(tx, kind, owner_id, group_id)?;
-        if current_name == name {
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+
+    db.with_store(|store| {
+        let mut group = visible_group(store, skind, &scope, group_id)?;
+        if group.name == name {
             return Ok(0);
         }
-        if name_taken(tx, kind, group_owner, &name, group_id)? {
+        let all = all_groups_of_kind(store, skind)?;
+        if name_taken(&all, &group.owner_scope, &name, group_id) {
             return Err(duplicate_group_name());
         }
-        tx.execute_non_query(
-            &format!("UPDATE {GROUP_TABLE} SET name = @name WHERE id = @group_id"),
-            &ParamsBuilder::new()
-                .set("name", name.clone())
-                .set("group_id", group_id)
-                .build(),
-        )
+        group.name = name;
+        FavoritesRepo::new(store).upsert_group(&group)?;
+        Ok(1)
     })
 }
 
@@ -87,19 +167,14 @@ pub fn favorite_group_delete(
     kind: FavoriteEntityKind,
     group_id: i64,
 ) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    db.write_transaction(|tx| {
-        visible_group(tx, kind, owner_id, group_id)?;
-        let params = ParamsBuilder::new().set("group_id", group_id).build();
-        let removed = tx.execute_non_query(
-            &format!("DELETE FROM {ITEM_TABLE} WHERE group_id = @group_id"),
-            &params,
-        )?;
-        tx.execute_non_query(
-            &format!("DELETE FROM {GROUP_TABLE} WHERE id = @group_id"),
-            &params,
-        )?;
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+
+    db.with_store(|store| {
+        visible_group(store, skind, &scope, group_id)?;
+        let repo = FavoritesRepo::new(store);
+        let removed = repo.list_items(group_id)?.len() as i64;
+        repo.delete_group(group_id)?;
         Ok(removed)
     })
 }
@@ -110,32 +185,31 @@ pub fn favorite_group_reorder(
     kind: FavoriteEntityKind,
     group_ids: &[i64],
 ) -> Result<Vec<LocalFavoriteGroup>, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    db.write_transaction(|tx| {
-        let current = tx
-            .execute(&group_list_sql(), &scope_params(kind, owner_id).build())?
-            .into_iter()
-            .map(|row| row_i64(&row, 0))
-            .collect::<Vec<_>>();
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+
+    db.with_store(|store| {
+        let repo = FavoritesRepo::new(store);
+        let current = repo.list_groups(&scope, skind)?;
+        let current_ids: Vec<i64> = current.iter().map(|g| g.id).collect();
         let mut order: Vec<i64> = Vec::with_capacity(current.len());
-        for group_id in group_ids.iter().chain(current.iter()) {
-            if current.contains(group_id) && !order.contains(group_id) {
+        for group_id in group_ids.iter().chain(current_ids.iter()) {
+            if current_ids.contains(group_id) && !order.contains(group_id) {
                 order.push(*group_id);
             }
         }
         for (position, group_id) in order.iter().enumerate() {
-            tx.execute_non_query(
-                &format!("UPDATE {GROUP_TABLE} SET sort_order = @sort_order WHERE id = @group_id"),
-                &ParamsBuilder::new()
-                    .set("sort_order", position as i64)
-                    .set("group_id", *group_id)
-                    .build(),
-            )?;
+            if let Some(mut group) = current.iter().find(|g| g.id == *group_id).cloned() {
+                group.sort_order = position as i64;
+                repo.upsert_group(&group)?;
+            }
         }
-        Ok(())
-    })?;
-    favorite_group_list(db, owner_user_id, kind)
+        let updated = repo.list_groups(&scope, skind)?;
+        Ok(updated
+            .iter()
+            .map(|g| group_to_contract(kind, g))
+            .collect())
+    })
 }
 
 pub fn favorite_list(
@@ -143,7 +217,7 @@ pub fn favorite_list(
     owner_user_id: Option<&OwnerId>,
     kind: FavoriteEntityKind,
 ) -> Result<Vec<FavoriteRow>, Error> {
-    favorite_list_ordered(db, owner_user_id, kind, "i.id")
+    favorite_list_ordered(db, owner_user_id, kind, false)
 }
 
 pub fn favorite_list_custom_order(
@@ -151,40 +225,43 @@ pub fn favorite_list_custom_order(
     owner_user_id: Option<&OwnerId>,
     kind: FavoriteEntityKind,
 ) -> Result<Vec<FavoriteRow>, Error> {
-    favorite_list_ordered(
-        db,
-        owner_user_id,
-        kind,
-        "COALESCE(i.sort_order, -i.id), i.id",
-    )
+    favorite_list_ordered(db, owner_user_id, kind, true)
 }
 
 fn favorite_list_ordered(
     db: &DatabaseService,
     owner_user_id: Option<&OwnerId>,
     kind: FavoriteEntityKind,
-    order_by: &str,
+    custom_order: bool,
 ) -> Result<Vec<FavoriteRow>, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    Ok(db
-        .execute(
-            &format!(
-                "SELECT i.created_at, i.entity_id, g.id, g.name FROM {ITEM_TABLE} i JOIN {GROUP_TABLE} g ON g.id = i.group_id WHERE {VISIBLE_GROUP} ORDER BY {order_by}"
-            ),
-            &scope_params(kind, owner_id).build(),
-        )?
-        .into_iter()
-        .map(|row| {
-            FavoriteRow::new(
-                kind,
-                row_string(&row, 0),
-                row_string(&row, 1),
-                row_i64(&row, 2),
-                row_string(&row, 3),
-            )
-        })
-        .collect())
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+
+    db.with_store(|store| {
+        let repo = FavoritesRepo::new(store);
+        let groups = repo.list_groups(&scope, skind)?;
+        let mut rows: Vec<(FavoriteItemRecord, String)> = Vec::new();
+        for group in groups {
+            for item in repo.list_items(group.id)? {
+                rows.push((item, group.name.clone()));
+            }
+        }
+        if custom_order {
+            rows.sort_by(|(a, _), (b, _)| {
+                let ka = a.sort_order.unwrap_or(-a.id);
+                let kb = b.sort_order.unwrap_or(-b.id);
+                ka.cmp(&kb).then_with(|| a.id.cmp(&b.id))
+            });
+        } else {
+            rows.sort_by(|(a, _), (b, _)| a.id.cmp(&b.id));
+        }
+        Ok(rows
+            .into_iter()
+            .map(|(item, group_name)| {
+                FavoriteRow::new(kind, item.created_at, item.entity_id, item.group_id, group_name)
+            })
+            .collect())
+    })
 }
 
 pub fn favorite_add(
@@ -194,12 +271,22 @@ pub fn favorite_add(
     entity_id: String,
     group_id: i64,
 ) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
     let entity_id = require_entity_id(entity_id)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    db.write_transaction(|tx| {
-        visible_group(tx, kind, owner_id, group_id)?;
-        insert_item(tx, group_id, &entity_id)
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+
+    db.with_store(|store| {
+        visible_group(store, skind, &scope, group_id)?;
+        let repo = FavoritesRepo::new(store);
+        let existed = repo
+            .list_items(group_id)?
+            .iter()
+            .any(|item| item.entity_id == entity_id);
+        if existed {
+            return Ok(0);
+        }
+        repo.add_item(group_id, &entity_id, &now_iso())?;
+        Ok(1)
     })
 }
 
@@ -210,17 +297,25 @@ pub fn favorite_remove(
     entity_id: String,
     group_id: i64,
 ) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    db.execute_non_query(
-        &format!(
-            "DELETE FROM {ITEM_TABLE} WHERE group_id = @group_id AND entity_id = @entity_id AND group_id IN (SELECT g.id FROM {GROUP_TABLE} g WHERE {VISIBLE_GROUP})"
-        ),
-        &scope_params(kind, owner_id)
-            .set("group_id", group_id)
-            .set("entity_id", normalize_text(entity_id))
-            .build(),
-    )
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+    let entity_id = normalize_text(entity_id);
+
+    db.with_store(|store| {
+        if visible_group(store, skind, &scope, group_id).is_err() {
+            return Ok(0);
+        }
+        let repo = FavoritesRepo::new(store);
+        let existed = repo
+            .list_items(group_id)?
+            .iter()
+            .any(|item| item.entity_id == entity_id);
+        if !existed {
+            return Ok(0);
+        }
+        repo.remove_item(group_id, &entity_id)?;
+        Ok(1)
+    })
 }
 
 pub fn favorite_move(
@@ -231,29 +326,41 @@ pub fn favorite_move(
     source_group_id: i64,
     target_group_id: i64,
 ) -> Result<FavoriteMoveResult, Error> {
-    ensure_global_store_tables(db)?;
     let entity_id = require_entity_id(entity_id)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    db.write_transaction(|tx| {
-        visible_group(tx, kind, owner_id, source_group_id)?;
-        visible_group(tx, kind, owner_id, target_group_id)?;
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+
+    db.with_store(|store| {
+        visible_group(store, skind, &scope, source_group_id)?;
+        visible_group(store, skind, &scope, target_group_id)?;
         if source_group_id == target_group_id {
             return Ok(FavoriteMoveResult {
                 removed: 0,
                 added: 0,
             });
         }
-        let removed = tx.execute_non_query(
-            &format!(
-                "DELETE FROM {ITEM_TABLE} WHERE group_id = @group_id AND entity_id = @entity_id"
-            ),
-            &ParamsBuilder::new()
-                .set("group_id", source_group_id)
-                .set("entity_id", entity_id.clone())
-                .build(),
-        )?;
-        let added = insert_item(tx, target_group_id, &entity_id)?;
-        Ok(FavoriteMoveResult { removed, added })
+        let repo = FavoritesRepo::new(store);
+        let had_source = repo
+            .list_items(source_group_id)?
+            .iter()
+            .any(|item| item.entity_id == entity_id);
+        let had_target = repo
+            .list_items(target_group_id)?
+            .iter()
+            .any(|item| item.entity_id == entity_id);
+        if had_source {
+            repo.remove_item(source_group_id, &entity_id)?;
+        }
+        let added = if !had_target {
+            repo.add_item(target_group_id, &entity_id, &now_iso())?;
+            1
+        } else {
+            0
+        };
+        Ok(FavoriteMoveResult {
+            removed: i64::from(had_source),
+            added,
+        })
     })
 }
 
@@ -264,153 +371,60 @@ pub fn favorite_reorder(
     group_id: i64,
     entity_ids: Vec<String>,
 ) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = read_owner(db, kind, owner_user_id)?;
-    db.write_transaction(|tx| {
-        visible_group(tx, kind, owner_id, group_id)?;
-        let mut affected = 0;
+    let scope = scope_for(kind, owner_user_id);
+    let skind = to_store_kind(kind);
+
+    db.with_store(|store| {
+        visible_group(store, skind, &scope, group_id)?;
+        let repo = FavoritesRepo::new(store);
+        let mut items = repo.list_items(group_id)?;
+        let mut affected = 0i64;
         for (position, entity_id) in entity_ids.into_iter().enumerate() {
-            affected += tx.execute_non_query(
-                &format!(
-                    "UPDATE {ITEM_TABLE} SET sort_order = @sort_order WHERE group_id = @group_id AND entity_id = @entity_id"
-                ),
-                &ParamsBuilder::new()
-                    .set("sort_order", position as i64)
-                    .set("group_id", group_id)
-                    .set("entity_id", normalize_text(entity_id))
-                    .build(),
-            )?;
+            let entity_id = normalize_text(entity_id);
+            if let Some(item) = items.iter_mut().find(|item| item.entity_id == entity_id) {
+                item.sort_order = Some(position as i64);
+                repo.upsert_local(item)?;
+                affected += 1;
+            }
         }
         Ok(affected)
     })
 }
 
-fn ensure_group_in_realm(
-    tx: &DatabaseWriteTransaction<'_>,
-    kind: FavoriteEntityKind,
-    owner_id: OwnerRowId,
-    name: &str,
-) -> Result<LocalFavoriteGroup, Error> {
-    let params = scope_params(kind, owner_id)
-        .set("name", name.to_string())
-        .set("group_id", 0)
-        .set("created_at", now_iso())
-        .build();
-    let same_name = tx.execute(
-        &format!(
-            "SELECT g.id, g.name, g.owner_id FROM {GROUP_TABLE} g WHERE {} ORDER BY g.owner_id = @owner_id DESC LIMIT 1",
-            same_name_scope(owner_id)
-        ),
-        &params,
-    )?;
-    if let Some(row) = same_name.first() {
-        let row_owner = row_i64(row, 2);
-        return if row_owner == 0 || row_owner == owner_id.value() {
-            Ok(group_from_row(kind, row))
-        } else {
-            Err(duplicate_group_name())
-        };
+/// Claims all shared/unassigned (`owner_scope == ""`) friend favorite groups for `owner_user_id`,
+/// shifting their sort order after any existing groups owned by `owner_user_id`.
+pub(crate) fn claim_unassigned_friend_groups(
+    db: &DatabaseService,
+    owner_user_id: &OwnerId,
+) -> Result<i64, Error> {
+    let owner_scope = normalize_text(owner_user_id.as_str());
+    if owner_scope.is_empty() {
+        return Ok(0);
     }
-    tx.execute_non_query(
-        &format!(
-            "INSERT INTO {GROUP_TABLE} (kind, owner_id, name, sort_order, created_at) SELECT @kind, @owner_id, @name, COALESCE(MAX(sort_order) + 1, 0), @created_at FROM {GROUP_TABLE} WHERE kind = @kind AND owner_id = @owner_id"
-        ),
-        &params,
-    )?;
-    let id = tx
-        .execute("SELECT last_insert_rowid()", &Default::default())?
-        .first()
-        .map(|row| row_i64(row, 0))
-        .unwrap_or_default();
-    Ok(LocalFavoriteGroup {
-        id,
-        kind,
-        name: name.to_string(),
-        shared: kind == FavoriteEntityKind::Friend && owner_id == OwnerRowId::UNASSIGNED,
+    db.with_store(|store| {
+        let all = all_groups_of_kind(store, FavoriteKind::Friend)?;
+        let offset = all
+            .iter()
+            .filter(|g| g.owner_scope == owner_scope)
+            .map(|g| g.sort_order)
+            .max()
+            .map_or(0, |m| m + 1);
+        let repo = FavoritesRepo::new(store);
+        let mut claimed = 0i64;
+        for mut group in all {
+            if group.owner_scope.is_empty() {
+                group.owner_scope = owner_scope.clone();
+                group.sort_order += offset;
+                repo.upsert_group(&group)?;
+                claimed += 1;
+            }
+        }
+        Ok(claimed)
     })
 }
 
-fn same_name_scope(owner_id: OwnerRowId) -> &'static str {
-    if owner_id == OwnerRowId::UNASSIGNED {
-        "g.kind = @kind AND g.name = @name AND g.id <> @group_id"
-    } else {
-        "g.kind = @kind AND g.owner_id IN (0, @owner_id) AND g.name = @name AND g.id <> @group_id"
-    }
-}
-
-fn name_taken(
-    tx: &DatabaseWriteTransaction<'_>,
-    kind: FavoriteEntityKind,
-    owner_id: OwnerRowId,
-    name: &str,
-    except_group_id: i64,
-) -> Result<bool, Error> {
-    Ok(!tx
-        .execute(
-            &format!(
-                "SELECT 1 FROM {GROUP_TABLE} g WHERE {} LIMIT 1",
-                same_name_scope(owner_id)
-            ),
-            &scope_params(kind, owner_id)
-                .set("name", name.to_string())
-                .set("group_id", except_group_id)
-                .build(),
-        )?
-        .is_empty())
-}
 fn duplicate_group_name() -> Error {
     Error::Custom("A local favorite group with this name already exists.".into())
-}
-
-fn insert_item(
-    tx: &DatabaseWriteTransaction<'_>,
-    group_id: i64,
-    entity_id: &str,
-) -> Result<i64, Error> {
-    tx.execute_non_query(
-        &format!(
-            "INSERT OR IGNORE INTO {ITEM_TABLE} (group_id, entity_id, created_at) VALUES (@group_id, @entity_id, @created_at)"
-        ),
-        &ParamsBuilder::new()
-            .set("group_id", group_id)
-            .set("entity_id", entity_id.to_string())
-            .set("created_at", now_iso())
-            .build(),
-    )
-}
-
-fn visible_group(
-    tx: &DatabaseWriteTransaction<'_>,
-    kind: FavoriteEntityKind,
-    owner_id: OwnerRowId,
-    group_id: i64,
-) -> Result<(OwnerRowId, String), Error> {
-    let rows = tx.execute(
-        &format!(
-            "SELECT g.owner_id, g.name FROM {GROUP_TABLE} g WHERE g.id = @group_id AND {VISIBLE_GROUP}"
-        ),
-        &scope_params(kind, owner_id)
-            .set("group_id", group_id)
-            .build(),
-    )?;
-    rows.first()
-        .map(|row| (OwnerRowId::from_value(row_i64(row, 0)), row_string(row, 1)))
-        .ok_or_else(|| Error::Custom("Local favorite group was not found.".into()))
-}
-
-fn group_from_row(kind: FavoriteEntityKind, row: &[serde_json::Value]) -> LocalFavoriteGroup {
-    LocalFavoriteGroup {
-        id: row_i64(row, 0),
-        kind,
-        name: row_string(row, 1),
-        shared: kind == FavoriteEntityKind::Friend && row_i64(row, 2) == 0,
-    }
-}
-
-fn scope_params(kind: FavoriteEntityKind, owner_id: OwnerRowId) -> ParamsBuilder {
-    ParamsBuilder::new()
-        .set("kind", kind.as_str())
-        .set("owner_id", owner_id)
 }
 
 fn require_group_name(name: &str) -> Result<String, Error> {
@@ -429,32 +443,6 @@ fn require_entity_id(entity_id: String) -> Result<String, Error> {
         return Err(Error::Custom("Favorite entity id is required.".into()));
     }
     Ok(entity_id)
-}
-
-fn read_owner(
-    db: &DatabaseService,
-    kind: FavoriteEntityKind,
-    owner_user_id: Option<&OwnerId>,
-) -> Result<OwnerRowId, Error> {
-    match owner_user_id {
-        Some(owner_user_id) if kind == FavoriteEntityKind::Friend => {
-            owner_id_for_filter(db, owner_user_id)
-        }
-        _ => Ok(OwnerRowId::UNASSIGNED),
-    }
-}
-
-fn write_owner(
-    db: &DatabaseService,
-    kind: FavoriteEntityKind,
-    owner_user_id: Option<&OwnerId>,
-) -> Result<OwnerRowId, Error> {
-    match owner_user_id {
-        Some(owner_user_id) if kind == FavoriteEntityKind::Friend => {
-            owner_id_get_or_insert(db, owner_user_id)
-        }
-        _ => Ok(OwnerRowId::UNASSIGNED),
-    }
 }
 
 #[cfg(test)]

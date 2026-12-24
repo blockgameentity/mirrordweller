@@ -1,20 +1,14 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::Arc;
 
 use chrono::Utc;
+use vrcx_0_store_fjall::FjallStore;
 
-use crate::database::online_backup::backup_connection_to_path;
-use crate::database::sidecar::{remove_sidecars, sidecar_path};
 use crate::Error;
-use vrcx_0_platform::path_utils::replace_file_atomically;
 
-use super::{
-    checkpoint, checkpoint_status, ensure_upgrade_version_written, open_configured_connection,
-    open_main_database, DatabaseMode, DatabaseService, DatabaseUpgradeStatus, EnsuredSchemas,
-    MainDatabase, UpgradeSession, WalCheckpointMode,
-};
+use super::{open_fjall_store, DatabaseMode, DatabaseService, DatabaseUpgradeStatus, UpgradeSession};
 
 impl DatabaseService {
     #[cfg(test)]
@@ -37,7 +31,7 @@ impl DatabaseService {
             .map_err(|e| Error::Database(e.to_string()))?;
 
         let main = match &*inner {
-            DatabaseMode::Main(main) => main,
+            DatabaseMode::Main(store) => Arc::clone(store),
             DatabaseMode::Upgrade(_) => {
                 return Err(Error::Database(
                     "A database upgrade is already running.".into(),
@@ -50,21 +44,6 @@ impl DatabaseService {
             }
         };
 
-        {
-            let writer = main
-                .writer
-                .lock()
-                .map_err(|e| Error::Database(e.to_string()))?;
-            let status = checkpoint_status(&writer, WalCheckpointMode::Truncate)?;
-            if status.busy {
-                tracing::warn!(
-                    log_frames = status.log_frames,
-                    checkpointed_frames = status.checkpointed_frames,
-                    "Source database WAL checkpoint remained busy; continuing with SQLite online backup"
-                );
-            }
-        }
-
         if let Some(status) = self.get_failed_upgrade()? {
             return Err(Error::Database(format!(
                 "A previous database upgrade did not finish. Work database: {}",
@@ -75,20 +54,20 @@ impl DatabaseService {
         self.remove_upgrade_dir()?;
         fs::create_dir_all(&self.upgrade_dir)?;
 
-        let work_db_path = self.work_db_path(from_version, to_version);
-        {
-            let writer = main
-                .writer
-                .lock()
-                .map_err(|e| Error::Database(e.to_string()))?;
-            backup_connection_to_path(&writer, &work_db_path, &mut on_progress)?;
-        }
+        let archive_path = self.upgrade_dir.join("work-snapshot.tar.zst");
+        main.export_archive(&archive_path)?;
+        on_progress(1, 2);
 
-        let conn = open_configured_connection(&work_db_path)?;
+        let work_dir = self.work_db_path(from_version, to_version);
+        FjallStore::restore_archive(&archive_path, &work_dir)?;
+        let _ = fs::remove_file(&archive_path);
+        on_progress(2, 2);
+
+        let work_store = open_fjall_store(&work_dir)?;
         let status = DatabaseUpgradeStatus {
             from_version,
             to_version,
-            work_db_path: work_db_path.to_string_lossy().into_owned(),
+            work_db_path: work_dir.to_string_lossy().into_owned(),
             started_at: Utc::now().to_rfc3339(),
             app_version: app_version.map(str::to_owned),
             stage: stage.map(str::to_owned),
@@ -99,9 +78,8 @@ impl DatabaseService {
 
         self.write_status(&self.active_status_path(), &status)?;
         *inner = DatabaseMode::Upgrade(UpgradeSession {
-            conn: Mutex::new(conn),
+            store: work_store,
             status,
-            ensured: EnsuredSchemas::default(),
         });
         Ok(())
     }
@@ -123,13 +101,6 @@ impl DatabaseService {
     }
 
     pub fn commit_upgrade(&self) -> Result<(), Error> {
-        self.commit_upgrade_with_reopen(open_main_database)
-    }
-
-    pub(super) fn commit_upgrade_with_reopen(
-        &self,
-        mut reopen: impl FnMut(&Path) -> Result<MainDatabase, Error>,
-    ) -> Result<(), Error> {
         let mut inner = self
             .inner
             .write()
@@ -140,124 +111,65 @@ impl DatabaseService {
             _ => return Err(Error::Database("No database upgrade is running.".into())),
         };
 
-        {
-            let session = match &*inner {
-                DatabaseMode::Upgrade(session) => session,
-                _ => unreachable!(),
-            };
-            let conn = session
-                .conn
-                .lock()
-                .map_err(|e| Error::Database(e.to_string()))?;
-            ensure_upgrade_version_written(&conn, status.to_version)?;
-            checkpoint(&conn)?;
+        if let DatabaseMode::Upgrade(session) = &*inner {
+            ensure_upgrade_version_written(&session.store, status.to_version)?;
+            session.store.checkpoint()?;
         }
 
         let session = match std::mem::replace(&mut *inner, DatabaseMode::Closed) {
             DatabaseMode::Upgrade(session) => session,
             _ => unreachable!(),
         };
-        let work_db_path = PathBuf::from(&session.status.work_db_path);
+        let work_dir = PathBuf::from(&session.status.work_db_path);
         drop(session);
 
-        let old_main_path = match self.replace_main_database(&work_db_path) {
-            Ok(path) => path,
-            Err(error) => {
-                if self.db_path.exists() {
-                    match reopen(&self.db_path) {
-                        Ok(main) => {
-                            *inner = DatabaseMode::Main(main);
-                        }
-                        Err(reopen_error) => {
-                            tracing::warn!(
-                                "Failed to reopen database after upgrade rollback: {reopen_error}"
-                            );
-                        }
-                    }
-                } else {
-                    tracing::warn!(
-                        "Database file {} is missing after a failed upgrade replacement; it stays closed until the next start restores the pre-upgrade backup",
-                        self.db_path.display()
-                    );
+        let pre_upgrade_dir = pre_upgrade_database_path(&self.upgrade_dir);
+        if let Err(error) = replace_dir(&work_dir, &self.fjall_path, &pre_upgrade_dir) {
+            if self.fjall_path.exists() {
+                if let Ok(store) = open_fjall_store(&self.fjall_path) {
+                    *inner = DatabaseMode::Main(store);
                 }
-                return Err(error);
             }
-        };
+            return Err(error);
+        }
 
-        match reopen(&self.db_path) {
-            Ok(main) => {
-                *inner = DatabaseMode::Main(main);
+        match open_fjall_store(&self.fjall_path) {
+            Ok(store) => {
+                *inner = DatabaseMode::Main(store);
             }
             Err(error) => {
-                let mut sqlite_category = error.sqlite_category();
                 let mut reason = format!(
                     "Database upgrade replaced the main database, but reopening it failed: {error}"
                 );
-                match self.rollback_replaced_database(&work_db_path, &old_main_path) {
-                    Ok(()) => match reopen(&self.db_path) {
-                        Ok(main) => {
-                            *inner = DatabaseMode::Main(main);
-                        }
-                        Err(reopen_error) => {
-                            sqlite_category = sqlite_category.or(reopen_error.sqlite_category());
-                            reason = format!(
-                                "{reason} Restoring the original database succeeded, but reopening it failed: {reopen_error}"
-                            );
-                        }
-                    },
-                    Err(rollback_error) => {
-                        sqlite_category = sqlite_category.or(rollback_error.sqlite_category());
-                        reason = format!(
-                            "{reason} Restoring the original database failed: {rollback_error}"
-                        );
-                    }
+                if let Err(rollback_error) =
+                    rollback_dir(&self.fjall_path, &work_dir, &pre_upgrade_dir)
+                {
+                    reason = format!(
+                        "{reason} Restoring the original database failed: {rollback_error}"
+                    );
+                } else if let Ok(store) = open_fjall_store(&self.fjall_path) {
+                    *inner = DatabaseMode::Main(store);
                 }
-
                 let mut failed_status = status;
-                failed_status.work_db_path = if work_db_path.exists() {
-                    work_db_path.to_string_lossy().into_owned()
-                } else {
-                    self.db_path.to_string_lossy().into_owned()
-                };
                 failed_status.failed_at = Some(Utc::now().to_rfc3339());
                 failed_status.reason = Some(reason.clone());
-                match self.write_status(&self.failed_status_path(), &failed_status) {
-                    Ok(()) => {
-                        if let Err(status_error) =
-                            self.remove_file_if_exists(&self.active_status_path())
-                        {
-                            sqlite_category = sqlite_category.or(status_error.sqlite_category());
-                            reason = format!(
-                                "{reason} Removing the active status failed: {status_error}"
-                            );
-                        }
-                    }
-                    Err(status_error) => {
-                        sqlite_category = sqlite_category.or(status_error.sqlite_category());
-                        reason =
-                            format!("{reason} Writing the failure status failed: {status_error}");
-                    }
+                if let Err(write_error) =
+                    self.write_status(&self.failed_status_path(), &failed_status)
+                {
+                    tracing::warn!(error = %write_error, "failed to write upgrade failure status during rollback");
                 }
-                return Err(Error::database_message(reason, sqlite_category));
+                let _ = self.remove_file_if_exists(&self.active_status_path());
+                return Err(Error::Database(reason));
             }
         }
 
-        let pre_upgrade_path = pre_upgrade_database_path(&self.upgrade_dir);
-        for path in [self.active_status_path(), pre_upgrade_path.clone()] {
-            if let Err(error) = self.remove_file_if_exists(&path) {
-                tracing::warn!(
-                    "Failed to remove finished database upgrade artifact {}: {error}",
-                    path.display()
-                );
-            }
-        }
-        if let Err(error) = remove_sidecars(&pre_upgrade_path) {
-            tracing::warn!("Failed to remove pre-upgrade database sidecars: {error}");
+        let _ = self.remove_file_if_exists(&self.active_status_path());
+        if pre_upgrade_dir.exists() {
+            let _ = fs::remove_dir_all(&pre_upgrade_dir);
         }
         if let Err(error) = self.remove_upgrade_dir() {
             tracing::warn!("Failed to clean database upgrade directory: {error}");
         }
-
         Ok(())
     }
 
@@ -270,22 +182,11 @@ impl DatabaseService {
         let reopen_main = matches!(&*inner, DatabaseMode::Upgrade(_));
         let mut status = match std::mem::replace(&mut *inner, DatabaseMode::Closed) {
             DatabaseMode::Upgrade(session) => {
-                let UpgradeSession { conn, status, .. } = session;
-                match conn.into_inner() {
-                    Ok(conn) => {
-                        if let Err(error) = checkpoint(&conn) {
-                            tracing::warn!(
-                                "Failed to checkpoint failed database upgrade copy: {error}"
-                            );
-                        }
-                        drop(conn);
-                    }
-                    Err(error) => {
-                        tracing::warn!(
-                            "Failed to close failed database upgrade connection cleanly: {error}"
-                        );
-                    }
+                if let Err(checkpoint_error) = session.store.checkpoint() {
+                    tracing::warn!(error = %checkpoint_error, "failed to checkpoint upgrade session before aborting");
                 }
+                let status = session.status;
+                drop(session.store);
                 status
             }
             other => {
@@ -304,9 +205,9 @@ impl DatabaseService {
         self.remove_file_if_exists(&self.active_status_path())?;
 
         if reopen_main {
-            match open_main_database(&self.db_path) {
-                Ok(main) => {
-                    *inner = DatabaseMode::Main(main);
+            match open_fjall_store(&self.fjall_path) {
+                Ok(store) => {
+                    *inner = DatabaseMode::Main(store);
                 }
                 Err(error) => {
                     tracing::warn!("Failed to reopen database after upgrade failure: {error}");
@@ -331,18 +232,10 @@ impl DatabaseService {
                     .into(),
             ));
         }
-
         self.remove_upgrade_dir()
     }
 
     pub fn archive_main_database_and_create_fresh_database(&self) -> Result<PathBuf, Error> {
-        self.archive_main_database_with_open(open_main_database)
-    }
-
-    pub(super) fn archive_main_database_with_open(
-        &self,
-        mut open: impl FnMut(&Path) -> Result<MainDatabase, Error>,
-    ) -> Result<PathBuf, Error> {
         let mut inner = self
             .inner
             .write()
@@ -354,71 +247,53 @@ impl DatabaseService {
         }
 
         let recovery_dir = self.create_upgrade_recovery_dir()?;
-        let database_file_name = self
-            .db_path
+        let fjall_name = self
+            .fjall_path
             .file_name()
             .ok_or_else(|| Error::Database("Database path has no file name.".into()))?;
-        let archived_db_path = recovery_dir.join(database_file_name);
+        let archived_fjall_path = recovery_dir.join(fjall_name);
         let archived_upgrade_dir = recovery_dir.join("db-upgrade");
-        let database_files = [
-            (self.db_path.clone(), archived_db_path.clone()),
-            (
-                sidecar_path(&self.db_path, "wal"),
-                sidecar_path(&archived_db_path, "wal"),
-            ),
-            (
-                sidecar_path(&self.db_path, "shm"),
-                sidecar_path(&archived_db_path, "shm"),
-            ),
-        ];
 
         let previous = std::mem::replace(&mut *inner, DatabaseMode::Closed);
         drop(previous);
-        let mut moved_files = Vec::new();
-        let mut moved_upgrade_dir = false;
-        let archive_result = (|| -> Result<MainDatabase, Error> {
-            for (source, destination) in &database_files {
-                if source.exists() {
-                    fs::rename(source, destination)?;
-                    moved_files.push((source.clone(), destination.clone()));
-                }
+
+        let mut moved_fjall = false;
+        let mut moved_upgrade = false;
+        let result = (|| -> Result<Arc<FjallStore>, Error> {
+            if self.fjall_path.exists() {
+                fs::rename(&self.fjall_path, &archived_fjall_path)?;
+                moved_fjall = true;
             }
             if self.upgrade_dir.exists() {
                 fs::rename(&self.upgrade_dir, &archived_upgrade_dir)?;
-                moved_upgrade_dir = true;
+                moved_upgrade = true;
             }
-            open(&self.db_path)
+            open_fjall_store(&self.fjall_path)
         })();
 
-        match archive_result {
-            Ok(main) => {
-                *inner = DatabaseMode::Main(main);
+        match result {
+            Ok(store) => {
+                *inner = DatabaseMode::Main(store);
                 Ok(recovery_dir)
             }
             Err(error) => {
-                let rollback = self.restore_archived_upgrade(
-                    &mut open,
-                    &recovery_dir,
-                    &archived_upgrade_dir,
-                    moved_upgrade_dir,
-                    &moved_files,
-                );
-                match rollback {
-                    Ok(main) => {
-                        *inner = DatabaseMode::Main(main);
-                        Err(error)
-                    }
-                    Err(rollback_error) => {
-                        let sqlite_category =
-                            error.sqlite_category().or(rollback_error.sqlite_category());
-                        Err(Error::database_message(
-                            format!(
-                                "{error} Restoring the original database after the fresh-start failure also failed: {rollback_error}"
-                            ),
-                            sqlite_category,
-                        ))
+                if moved_upgrade && archived_upgrade_dir.exists() {
+                    if let Err(rename_error) = fs::rename(&archived_upgrade_dir, &self.upgrade_dir) {
+                        tracing::warn!(error = %rename_error, "failed to restore upgrade directory after fresh-database failure");
                     }
                 }
+                if moved_fjall && archived_fjall_path.exists() {
+                    if self.fjall_path.exists() {
+                        let _ = fs::remove_dir_all(&self.fjall_path);
+                    }
+                    if let Err(rename_error) = fs::rename(&archived_fjall_path, &self.fjall_path) {
+                        tracing::warn!(error = %rename_error, "failed to restore Fjall store after fresh-database failure");
+                    }
+                }
+                if let Ok(store) = open_fjall_store(&self.fjall_path) {
+                    *inner = DatabaseMode::Main(store);
+                }
+                Err(error)
             }
         }
     }
@@ -449,36 +324,9 @@ impl DatabaseService {
         ))
     }
 
-    fn restore_archived_upgrade(
-        &self,
-        open: &mut impl FnMut(&Path) -> Result<MainDatabase, Error>,
-        recovery_dir: &Path,
-        archived_upgrade_dir: &Path,
-        moved_upgrade_dir: bool,
-        moved_files: &[(PathBuf, PathBuf)],
-    ) -> Result<MainDatabase, Error> {
-        self.remove_file_if_exists(&self.db_path)?;
-        remove_sidecars(&self.db_path)?;
-        if moved_upgrade_dir {
-            fs::rename(archived_upgrade_dir, &self.upgrade_dir)?;
-        }
-        for (source, destination) in moved_files.iter().rev() {
-            if destination.exists() {
-                fs::rename(destination, source)?;
-            }
-        }
-        let main = open(&self.db_path)?;
-        let _ = fs::remove_dir(recovery_dir);
-        if let Some(root) = recovery_dir.parent() {
-            let _ = fs::remove_dir(root);
-        }
-        Ok(main)
-    }
-
     fn work_db_path(&self, from_version: i64, to_version: i64) -> PathBuf {
-        self.upgrade_dir.join(format!(
-            "VRCX-0-upgrade-{from_version}-to-{to_version}.sqlite3"
-        ))
+        self.upgrade_dir
+            .join(format!("VRCX-0-upgrade-{from_version}-to-{to_version}.fjall"))
     }
 
     pub(super) fn active_status_path(&self) -> PathBuf {
@@ -511,71 +359,6 @@ impl DatabaseService {
         result
     }
 
-    fn replace_main_database(&self, work_db_path: &Path) -> Result<PathBuf, Error> {
-        let old_main_path = pre_upgrade_database_path(&self.upgrade_dir);
-        self.remove_file_if_exists(&old_main_path)?;
-        remove_sidecars(&old_main_path)?;
-        remove_sidecars(&self.db_path)?;
-        remove_sidecars(work_db_path)?;
-
-        if self.db_path.exists() {
-            replace_file_atomically(&self.db_path, &old_main_path)?;
-        }
-
-        if let Err(error) = replace_file_atomically(work_db_path, &self.db_path) {
-            if let Err(restore_error) =
-                restore_interrupted_replacement(&self.db_path, &self.upgrade_dir)
-            {
-                tracing::warn!(
-                    "Failed to restore the pre-upgrade database after a failed replacement: {restore_error}"
-                );
-            }
-            return Err(Error::Io(error));
-        }
-        Ok(old_main_path)
-    }
-
-    fn rollback_replaced_database(
-        &self,
-        work_db_path: &Path,
-        old_main_path: &Path,
-    ) -> Result<(), Error> {
-        remove_sidecars(&self.db_path)?;
-        remove_sidecars(work_db_path)?;
-        if work_db_path.exists() {
-            return Err(Error::Database(format!(
-                "Database upgrade work path already exists: {}",
-                work_db_path.display()
-            )));
-        }
-        if self.db_path.exists() {
-            replace_file_atomically(&self.db_path, work_db_path)?;
-        }
-        if !old_main_path.exists() {
-            self.put_upgraded_database_back(work_db_path);
-            return Err(Error::Database(
-                "Original database backup is missing during upgrade rollback.".into(),
-            ));
-        }
-        if let Err(error) = replace_file_atomically(old_main_path, &self.db_path) {
-            self.put_upgraded_database_back(work_db_path);
-            return Err(Error::Io(error));
-        }
-        Ok(())
-    }
-
-    fn put_upgraded_database_back(&self, work_db_path: &Path) {
-        if !work_db_path.exists() || self.db_path.exists() {
-            return;
-        }
-        if let Err(error) = replace_file_atomically(work_db_path, &self.db_path) {
-            tracing::warn!(
-                "Failed to move the upgraded database back to {} during rollback: {error}",
-                self.db_path.display()
-            );
-        }
-    }
-
     fn remove_upgrade_dir(&self) -> Result<(), Error> {
         if self.upgrade_dir.exists() {
             fs::remove_dir_all(&self.upgrade_dir)?;
@@ -591,8 +374,58 @@ impl DatabaseService {
     }
 }
 
+fn ensure_upgrade_version_written(store: &FjallStore, expected_version: i64) -> Result<(), Error> {
+    let key = crate::config::resolve_config_key(crate::VRCX0_SCHEMA_VERSION_KEY);
+    let repo = vrcx_0_store_fjall::repos::ConfigRepo::new(store);
+    let current = repo
+        .get_raw(&key)?
+        .and_then(|v| v.trim().parse::<i64>().ok())
+        .unwrap_or(0);
+    if current != expected_version {
+        return Err(Error::Database(format!(
+            "Upgrade target version mismatch: expected {expected_version}, found {current}"
+        )));
+    }
+    Ok(())
+}
+
+fn replace_dir(work_dir: &Path, target_dir: &Path, backup_dir: &Path) -> Result<(), Error> {
+    if backup_dir.exists() {
+        fs::remove_dir_all(backup_dir)?;
+    }
+    let had_target = target_dir.exists();
+    if had_target {
+        fs::rename(target_dir, backup_dir)?;
+    }
+    if let Err(err) = fs::rename(work_dir, target_dir) {
+        if had_target {
+            if let Err(restore_error) = fs::rename(backup_dir, target_dir) {
+                tracing::warn!(error = %restore_error, "failed to restore backup directory after rename error");
+            }
+        }
+        return Err(err.into());
+    }
+    Ok(())
+}
+
+fn rollback_dir(target_dir: &Path, work_dir: &Path, backup_dir: &Path) -> Result<(), Error> {
+    if target_dir.exists() && !work_dir.exists() {
+        fs::rename(target_dir, work_dir)?;
+    }
+    if !backup_dir.exists() {
+        return Err(Error::Database(
+            "Original database backup is missing during upgrade rollback.".into(),
+        ));
+    }
+    if target_dir.exists() {
+        fs::remove_dir_all(target_dir)?;
+    }
+    fs::rename(backup_dir, target_dir)?;
+    Ok(())
+}
+
 fn pre_upgrade_database_path(upgrade_dir: &Path) -> PathBuf {
-    upgrade_dir.join("VRCX-0-before-upgrade.sqlite3")
+    upgrade_dir.join("VRCX-0-before-upgrade.fjall")
 }
 
 fn active_status_file(upgrade_dir: &Path) -> PathBuf {
@@ -624,33 +457,33 @@ fn unfinished_upgrade_status(upgrade_dir: &Path) -> Result<Option<DatabaseUpgrad
             return Ok(Some(status));
         }
     }
-
     if let Some(mut status) = read_status_if_exists(&active_status_file(upgrade_dir))? {
         if Path::new(&status.work_db_path).exists() {
             status.reason = Some(unfinished_upgrade_reason(&status));
             return Ok(Some(status));
         }
     }
-
     Ok(None)
 }
 
 pub(super) fn restore_interrupted_replacement(
-    db_path: &Path,
+    fjall_path: &Path,
     upgrade_dir: &Path,
 ) -> Result<(), Error> {
     let pre_upgrade_path = pre_upgrade_database_path(upgrade_dir);
     if !pre_upgrade_path.exists() || !upgrade_status_recorded(upgrade_dir)? {
         return Ok(());
     }
-    if db_path.exists() && !matches!(unfinished_upgrade_status(upgrade_dir), Ok(Some(_))) {
+    if fjall_path.exists() && !matches!(unfinished_upgrade_status(upgrade_dir), Ok(Some(_))) {
         return Ok(());
     }
-    remove_sidecars(db_path)?;
-    replace_file_atomically(&pre_upgrade_path, db_path)?;
+    if fjall_path.exists() {
+        let _ = fs::remove_dir_all(fjall_path);
+    }
+    fs::rename(&pre_upgrade_path, fjall_path)?;
     tracing::warn!(
         "Restored the pre-upgrade database after an interrupted upgrade replacement: {}",
-        db_path.display()
+        fjall_path.display()
     );
     Ok(())
 }

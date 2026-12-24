@@ -232,6 +232,7 @@ fn cache_entities_favorites_and_screenshots() {
         &ProfileBioRecord {
             user_id: "usr_a".into(),
             bio: "Hello VR".into(),
+            bio_links: Vec::new(),
             checked_at: "2026-03-01T10:00:00.000Z".into(),
         },
     )

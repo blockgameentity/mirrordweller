@@ -37,36 +37,7 @@ pub(super) fn test_db(name: &str) -> (TestDir, Arc<DatabaseService>) {
     (dir, db)
 }
 
-pub(super) fn create_game_log_tables(db: &DatabaseService) {
-    db.execute_non_query(
-        "CREATE TABLE gamelog_join_leave (
-                id INTEGER PRIMARY KEY,
-                created_at TEXT,
-                type TEXT,
-                display_name TEXT,
-                location TEXT,
-                user_id TEXT,
-                time INTEGER,
-                owner_id INTEGER NOT NULL DEFAULT 0
-            )",
-        &Default::default(),
-    )
-    .unwrap();
-    db.execute_non_query(
-        "CREATE TABLE gamelog_location (
-                id INTEGER PRIMARY KEY,
-                created_at TEXT,
-                location TEXT,
-                world_id TEXT,
-                world_name TEXT,
-                time INTEGER,
-                group_name TEXT,
-                owner_id INTEGER NOT NULL DEFAULT 0
-            )",
-        &Default::default(),
-    )
-    .unwrap();
-}
+pub(super) fn create_game_log_tables(_db: &DatabaseService) {}
 
 pub(super) fn favorite_friend_input(action: FavoriteAction, dry_run: bool) -> FavoriteLocalInput {
     FavoriteLocalInput {
@@ -87,17 +58,25 @@ pub(super) fn insert_join_leave(
     location: &str,
     millis: i64,
 ) {
-    db.execute_non_query(
-        "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-         VALUES (@created_at, @type, @display_name, @location, @user_id, @time)",
-        &crate::common::ParamsBuilder::new()
-            .set("created_at", created_at)
-            .set("type", kind)
-            .set("display_name", display_name)
-            .set("location", location)
-            .set("user_id", user_id)
-            .set("time", millis)
-            .build(),
-    )
+    use vrcx_0_store_fjall::keys::parse_iso_to_ms;
+    use vrcx_0_store_fjall::{GameLogKind, GameLogRecord, GameLogRepo};
+
+    db.with_store(|store| {
+        GameLogRepo::new(store).append(
+            "",
+            GameLogRecord {
+                kind: Some(GameLogKind::JoinLeave),
+                created_at: created_at.into(),
+                created_at_ms: parse_iso_to_ms(created_at),
+                event_type: kind.into(),
+                display_name: display_name.into(),
+                location: location.into(),
+                user_id: user_id.into(),
+                time_ms: millis,
+                ..GameLogRecord::default()
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
 }

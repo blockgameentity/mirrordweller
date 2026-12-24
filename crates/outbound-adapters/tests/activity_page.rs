@@ -687,15 +687,14 @@ fn activity_page_rebuilds_a_version_one_cache() {
     let first = activity_page_view_build(db.as_ref(), build(30, "2025-01-06T00:00:00Z")).unwrap();
     let mut obsolete = first.clone();
     obsolete.summary.total_minutes = 999;
-    rusqlite::Connection::open(db.db_path())
-        .unwrap()
-        .execute(
-            "UPDATE usrpage_activity_page_cache
-             SET payload_version = 1, payload_json = ?1
-             WHERE user_id = ?2 AND range_days = 30",
-            rusqlite::params![serde_json::to_string(&obsolete).unwrap(), USER_ID],
-        )
-        .unwrap();
+    vrcx_0_persistence::activity_page::write_cached_page(
+        db.as_ref(),
+        &vrcx_0_core::OwnerId::new(USER_ID),
+        30,
+        1,
+        &obsolete,
+    )
+    .unwrap();
 
     let rebuilt = activity_page_view_build(db.as_ref(), build(30, "2025-01-06T12:00:00Z")).unwrap();
 

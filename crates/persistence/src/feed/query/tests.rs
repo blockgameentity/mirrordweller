@@ -858,15 +858,9 @@ fn deep_cursor_page_costs_the_same_as_the_first_page_on_the_baseline_fixture(
     let dir = TestDir::new("feed-baseline");
     let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
     seed_feed_gps_rows(&db, "usr_self", 500_000)?;
-    let deep_row = db.execute(
-        "SELECT created_at FROM usrself_feed_gps WHERE id = 1000",
-        &Default::default(),
-    )?;
-    let deep_cursor = FeedCursorInput {
-        created_at: deep_row[0][0].as_str().unwrap().to_string(),
-        source_rank: 60,
-        row_id: 1000,
-    };
+    let deep_page_seed = lookup_page(&db, 499_001, None)?;
+    let deep_row = deep_page_seed.last().unwrap();
+    let deep_cursor = cursor_after(deep_row);
 
     let started = std::time::Instant::now();
     let first_page = lookup_page(&db, 100, None)?;

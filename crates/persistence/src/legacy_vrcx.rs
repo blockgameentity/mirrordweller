@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use vrcx_0_store_fjall::{has_sqlite_table, read_sqlite_config_value};
 pub use vrcx_0_contracts::{LegacyVrcxDiscovery, LegacyVrcxMigrationStatus, LegacyVrcxSource};
 
 // Highest upstream VRCX schema generation VRCX-0 knows how to import directly.
@@ -197,28 +197,14 @@ fn legacy_database_location(config_path: &Path) -> Option<PathBuf> {
 }
 
 fn read_legacy_database_version(db_path: &Path) -> Result<i64, String> {
-    let conn = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|e| format!("Failed to open legacy VRCX database: {e}"))?;
-
-    let has_configs: i64 = conn
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'configs')",
-            [],
-            |row| row.get(0),
-        )
+    let has_configs = has_sqlite_table(db_path, "configs")
         .map_err(|e| format!("Failed to inspect legacy VRCX database: {e}"))?;
 
-    if has_configs == 0 {
+    if !has_configs {
         return Err("Legacy VRCX database does not contain a configs table.".to_string());
     }
 
-    let value: Option<String> = conn
-        .query_row(
-            "SELECT value FROM configs WHERE key = 'config:vrcx_databaseversion' LIMIT 1",
-            [],
-            |row| row.get(0),
-        )
-        .optional()
+    let value = read_sqlite_config_value(db_path, "config:vrcx_databaseversion")
         .map_err(|e| format!("Failed to read legacy VRCX database version: {e}"))?;
 
     let Some(value) = value else {

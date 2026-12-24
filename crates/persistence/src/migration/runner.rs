@@ -1,29 +1,33 @@
-use serde_json::Value;
+use vrcx_0_store_fjall::{FjallStore, Partition};
 
-use crate::database::DatabaseWriteTransaction;
 use crate::migration::types::{
-    Migration, MigrationTx, PendingMigration, Preview, PreviewStatus, ProgressSink, Report, Step,
-    Target,
+    Migration, PendingMigration, Preview, PreviewStatus, ProgressSink, Report,
 };
 use crate::{DatabaseService, Error};
 
-impl MigrationTx for DatabaseWriteTransaction<'_> {
-    fn execute_non_query(&self, sql: &str) -> Result<i64, Error> {
-        DatabaseWriteTransaction::execute_non_query(self, sql, &Default::default())
-    }
-
-    fn query(&self, sql: &str) -> Result<Vec<Vec<Value>>, Error> {
-        DatabaseWriteTransaction::execute(self, sql, &Default::default())
-    }
-}
+const MIGRATION_VERSION_META_KEY: &[u8] = b"migration_version";
 
 pub fn migration_version(db: &DatabaseService) -> Result<i64, Error> {
-    Ok(db
-        .execute("SELECT * FROM pragma_user_version", &Default::default())?
-        .first()
-        .and_then(|row| row.first())
-        .and_then(|value| value.as_i64())
-        .unwrap_or(0))
+    db.with_store(|store| read_version(store))
+}
+
+fn read_version(store: &FjallStore) -> Result<i64, Error> {
+    let Some(bytes) = store.get_bytes(Partition::Meta, MIGRATION_VERSION_META_KEY)? else {
+        return Ok(0);
+    };
+    let Ok(arr) = bytes.as_slice().try_into() else {
+        return Ok(0);
+    };
+    Ok(i64::from_be_bytes(arr))
+}
+
+fn write_version(store: &FjallStore, version: i64) -> Result<(), Error> {
+    store.put_bytes(
+        Partition::Meta,
+        MIGRATION_VERSION_META_KEY,
+        &version.to_be_bytes(),
+    )?;
+    Ok(())
 }
 
 fn pending_migrations(
@@ -98,19 +102,18 @@ pub fn run(
 }
 
 fn apply(db: &DatabaseService, migration: &Migration) -> Result<(), Error> {
-    db.write_transaction(|tx| {
+    db.with_store(|store| {
         for (index, step) in migration.steps.iter().enumerate() {
-            apply_step(tx, step).map_err(|error| {
+            step.run(store).map_err(|error| {
                 migration_failure(migration, &format!("failed at step {}", index + 1), error)
             })?;
         }
         if let Some(verify) = &migration.verify {
-            verify.run(tx, &Target::global()).map_err(|error| {
+            verify.run(store).map_err(|error| {
                 migration_failure(migration, "failed its verification step", error)
             })?;
         }
-        let version_sql = format!("PRAGMA user_version = {}", migration.version);
-        MigrationTx::execute_non_query(tx, &version_sql).map_err(|error| {
+        write_version(store, migration.version).map_err(|error| {
             migration_failure(
                 migration,
                 "applied but failed to record its schema version",
@@ -129,67 +132,6 @@ fn migration_failure(migration: &Migration, detail: &str, error: Error) -> Error
         ),
         error,
     )
-}
-
-fn apply_step(tx: &dyn MigrationTx, step: &Step) -> Result<(), Error> {
-    match step {
-        Step::Sql(sql) => {
-            tx.execute_non_query(sql)?;
-        }
-        Step::Custom(run) => {
-            run.run(tx, &Target::global())?;
-        }
-        Step::PerUser { suffix, build } => {
-            for table in per_user_tables(tx, suffix)? {
-                for sql in build(&table) {
-                    tx.execute_non_query(&sql)?;
-                }
-            }
-        }
-        Step::PerUserCustom { suffix, run } => {
-            for table in per_user_tables(tx, suffix)? {
-                run.run(
-                    tx,
-                    &Target {
-                        table: Some(&table),
-                        user_prefix: user_prefix_of(&table, suffix),
-                    },
-                )?;
-            }
-        }
-    }
-    Ok(())
-}
-
-fn per_user_tables(tx: &dyn MigrationTx, suffix: &str) -> Result<Vec<String>, Error> {
-    if suffix.is_empty()
-        || !suffix
-            .chars()
-            .all(|value| value.is_ascii_alphanumeric() || value == '_')
-    {
-        return Err(Error::Database(format!(
-            "Invalid per-user table suffix: {suffix}"
-        )));
-    }
-    let rows = tx.query(&format!(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name GLOB 'usr*_{suffix}' ORDER BY name"
-    ))?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|row| row.into_iter().next())
-        .filter_map(|value| value.as_str().map(str::to_owned))
-        .filter(|table| user_prefix_of(table, suffix).is_some())
-        .collect())
-}
-
-fn user_prefix_of<'a>(table: &'a str, suffix: &str) -> Option<&'a str> {
-    let prefix = table.strip_suffix(suffix)?.strip_suffix('_')?;
-    let identifier = prefix.strip_prefix("usr")?;
-    (!identifier.is_empty()
-        && identifier
-            .chars()
-            .all(|value| value.is_ascii_alphanumeric()))
-    .then_some(prefix)
 }
 
 fn validate(migrations: &[Migration]) -> Result<(), Error> {

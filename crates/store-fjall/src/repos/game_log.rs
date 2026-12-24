@@ -197,7 +197,7 @@ impl<'a> GameLogRepo<'a> {
 
     /// Writes a pre-sequenced GameLog record, its secondary indexes, and any
     /// `OnPlayerLeft` copresence rollup into `batch`.
-    pub(crate) fn write_to_batch(
+    pub fn write_to_batch(
         &self,
         batch: &mut WriteBatch<'_>,
         owner: &str,

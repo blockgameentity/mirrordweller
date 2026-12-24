@@ -1,39 +1,56 @@
-use serde_json::Value;
 pub use vrcx_0_contracts::WorldSummaryOutput;
+use vrcx_0_store_fjall::repos::{CacheEntityRecord, WorldsRepo};
+use vrcx_0_store_fjall::Partition;
 
-use crate::cache_entities::{upsert_cache_entities, upsert_cache_entity, CacheEntityInput};
-use crate::common::{normalize_text, row_i64, row_string, ParamsBuilder};
-use crate::database::schema::ensure_global_store_tables;
+use crate::cache_entities::{cache_entity_record_from_input, CacheEntityInput};
+use crate::common::normalize_text;
 use crate::database::DatabaseService;
 use crate::Error;
 
 pub fn world_cache_upsert(db: &DatabaseService, entry: CacheEntityInput) -> Result<i64, Error> {
-    upsert_cache_entity(db, "cache_world", entry)
+    let record = cache_entity_record_from_input(entry)?;
+    db.with_store(|store| {
+        WorldsRepo::new(store).upsert(&record)?;
+        Ok(1)
+    })
 }
 
 pub fn world_cache_upsert_many(
     db: &DatabaseService,
     entries: Vec<CacheEntityInput>,
 ) -> Result<u32, Error> {
-    upsert_cache_entities(db, "cache_world", entries)
+    if entries.is_empty() {
+        return Ok(0);
+    }
+    let mut records = Vec::with_capacity(entries.len());
+    for entry in entries {
+        match cache_entity_record_from_input(entry) {
+            Ok(rec) => records.push(rec),
+            Err(error) => {
+                tracing::warn!("skipped malformed cache_world entity: {error}");
+            }
+        }
+    }
+    let written = records.len() as u32;
+    db.with_store(|store| {
+        WorldsRepo::new(store).upsert_many(&records)?;
+        Ok(written)
+    })
 }
 
 pub fn world_cache_get(
     db: &DatabaseService,
     world_id: String,
 ) -> Result<Option<WorldSummaryOutput>, Error> {
-    ensure_global_store_tables(db)?;
     let world_id = normalize_text(world_id);
     if world_id.is_empty() {
         return Ok(None);
     }
-    Ok(db
-        .execute(
-            "SELECT id, author_id, author_name, created_at, description, image_url, name, release_status, thumbnail_image_url, updated_at, version FROM cache_world WHERE id = @world_id LIMIT 1",
-            &ParamsBuilder::new().set("world_id", world_id).build(),
-        )?
-        .first()
-        .map(|row| world_summary_from_row(row)))
+    db.with_store(|store| {
+        Ok(WorldsRepo::new(store)
+            .get(&world_id)?
+            .map(world_summary_from_record))
+    })
 }
 
 pub fn world_cache_search(
@@ -41,75 +58,72 @@ pub fn world_cache_search(
     query: impl AsRef<str>,
     limit: i64,
 ) -> Result<Vec<WorldSummaryOutput>, Error> {
-    ensure_global_store_tables(db)?;
     let query = normalize_text(query);
-    let limit = limit.clamp(0, 50);
+    let limit = limit.clamp(0, 50) as usize;
     if query.is_empty() || limit == 0 {
         return Ok(Vec::new());
     }
-    Ok(db
-        .execute(
-            "SELECT id, author_id, author_name, created_at, description, image_url, name, release_status, thumbnail_image_url, updated_at, version FROM cache_world WHERE instr(lower(name), lower(@query)) > 0 ORDER BY CASE WHEN instr(lower(name), lower(@query)) = 1 THEN 0 ELSE 1 END, name COLLATE NOCASE, id LIMIT @limit",
-            &ParamsBuilder::new()
-                .set("query", query)
-                .set("limit", limit)
-                .build(),
-        )?
-        .into_iter()
-        .map(|row| world_summary_from_row(&row))
-        .collect())
+    let needle = query.to_lowercase();
+    db.with_store(|store| {
+        let rows = store.scan_prefix_typed::<CacheEntityRecord>(Partition::Worlds, b"")?;
+        let mut matches: Vec<(bool, String, CacheEntityRecord)> = rows
+            .into_iter()
+            .filter_map(|(_, world)| {
+                let lower = world.name.to_lowercase();
+                let pos = lower.find(&needle)?;
+                Some((pos == 0, lower, world))
+            })
+            .collect();
+        matches.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then_with(|| a.1.cmp(&b.1))
+                .then_with(|| a.2.id.cmp(&b.2.id))
+        });
+        matches.truncate(limit);
+        Ok(matches
+            .into_iter()
+            .map(|(_, _, world)| world_summary_from_record(world))
+            .collect())
+    })
 }
 
 pub fn world_cache_get_many(
     db: &DatabaseService,
     world_ids: &[String],
 ) -> Result<Vec<WorldSummaryOutput>, Error> {
-    ensure_global_store_tables(db)?;
-    let world_ids = world_ids
+    let world_ids: Vec<String> = world_ids
         .iter()
         .map(normalize_text)
         .filter(|id| !id.is_empty())
-        .collect::<Vec<_>>();
+        .collect();
     if world_ids.is_empty() {
         return Ok(Vec::new());
     }
-
-    let mut params = ParamsBuilder::new();
-    let placeholders = world_ids
-        .iter()
-        .enumerate()
-        .map(|(index, world_id)| {
-            let param = format!("world_id_{index}");
-            params = std::mem::take(&mut params).set(&param, world_id.clone());
-            format!("@{param}")
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
-    Ok(db
-        .execute(
-            &format!(
-                "SELECT id, author_id, author_name, created_at, description, image_url, name, release_status, thumbnail_image_url, updated_at, version FROM cache_world WHERE id IN ({placeholders})"
-            ),
-            &params.build(),
-        )?
-        .into_iter()
-        .map(|row| world_summary_from_row(&row))
-        .collect())
+    db.with_store(|store| {
+        let repo = WorldsRepo::new(store);
+        let mut out = Vec::with_capacity(world_ids.len());
+        for id in &world_ids {
+            if let Some(world) = repo.get(id)? {
+                out.push(world_summary_from_record(world));
+            }
+        }
+        Ok(out)
+    })
 }
 
-pub(crate) fn world_summary_from_row(row: &[Value]) -> WorldSummaryOutput {
+pub(crate) fn world_summary_from_record(record: CacheEntityRecord) -> WorldSummaryOutput {
     WorldSummaryOutput {
-        id: row_string(row, 0),
-        author_id: row_string(row, 1),
-        author_name: row_string(row, 2),
-        created_at: row_string(row, 3).into(),
-        description: row_string(row, 4),
-        image_url: row_string(row, 5),
-        name: row_string(row, 6),
-        release_status: row_string(row, 7).into(),
-        thumbnail_image_url: row_string(row, 8),
-        updated_at: row_string(row, 9).into(),
-        version: row_i64(row, 10),
+        id: record.id,
+        author_id: record.author_id,
+        author_name: record.author_name,
+        created_at: record.created_at.into(),
+        description: record.description,
+        image_url: record.image_url,
+        name: record.name,
+        release_status: record.release_status.into(),
+        thumbnail_image_url: record.thumbnail_image_url,
+        updated_at: record.updated_at.into(),
+        version: record.version,
     }
 }
 

@@ -2,8 +2,10 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
+use vrcx_0_store_fjall::{
+    NotificationQuery, NotificationRecord, NotificationVersion, NotificationsRepo,
+};
 
-use crate::common::ParamsBuilder;
 use crate::database::DatabaseService;
 
 use super::*;
@@ -39,31 +41,30 @@ fn test_db(name: &str) -> Result<(TestDir, DatabaseService), Error> {
     Ok((dir, db))
 }
 
-fn rows_by_id(db: &DatabaseService, sql: &str, id: &str) -> Result<Vec<Vec<Value>>, Error> {
-    db.execute(sql, &ParamsBuilder::new().set("id", id).build())
+fn get_record(
+    db: &DatabaseService,
+    owner: &str,
+    id: &str,
+) -> Result<Option<NotificationRecord>, Error> {
+    db.with_store(|store| Ok(NotificationsRepo::new(store).get(owner, id)?))
 }
 
-fn add_version_pair(db: &DatabaseService, user_id: &str, id: &str) -> Result<(), Error> {
-    notification_add_v1(
-        db,
-        user_id.to_string(),
-        json!({
-            "id": id,
-            "created_at": "2026-05-15T00:00:00Z",
-            "type": "invite",
-            "message": "Legacy invite"
-        }),
-    )?;
-    notification_add_v2(
-        db,
-        user_id.to_string(),
-        json!({
-            "id": id,
-            "createdAt": "2026-05-15T00:01:00Z",
-            "type": "invite",
-            "message": "Current invite"
-        }),
-    )
+fn query_records(
+    db: &DatabaseService,
+    owner: &str,
+    version: Option<NotificationVersion>,
+) -> Result<Vec<NotificationRecord>, Error> {
+    db.with_store(|store| {
+        let mut rows = NotificationsRepo::new(store).query(
+            owner,
+            &NotificationQuery {
+                version,
+                ..NotificationQuery::default()
+            },
+        )?;
+        rows.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(rows)
+    })
 }
 
 #[test]
@@ -114,40 +115,24 @@ fn notification_add_v1_maps_legacy_fields_and_preserves_the_first_insert() -> Re
         }),
     )?;
 
-    let rows = rows_by_id(
-        &db,
-        concat!(
-            "SELECT created_at, type, sender_user_id, sender_username, receiver_user_id, ",
-            "message, world_id, world_name, image_url, invite_message, request_message, ",
-            "response_message, expired, seen FROM usrself_notifications WHERE id = @id"
-        ),
-        "notif_v1",
-    )?;
-    assert_eq!(
-        rows,
-        vec![vec![
-            json!("2026-05-15T00:00:00Z"),
-            json!("invite"),
-            json!("usr_sender"),
-            json!("Sender"),
-            json!("usr_self"),
-            json!("Join me"),
-            json!("wrld_invite"),
-            json!("Invite World"),
-            json!("https://images.example/details.png"),
-            json!("Invite text"),
-            json!("Request text"),
-            json!("Response text"),
-            json!(1),
-            json!(1),
-        ]]
-    );
-    let fallback = rows_by_id(
-        &db,
-        "SELECT image_url FROM usrself_notifications WHERE id = @id",
-        "notif_fallback",
-    )?;
-    assert_eq!(fallback[0][0], json!("https://images.example/fallback.png"));
+    let rec = get_record(&db, "usr_self", "notif_v1")?.unwrap();
+    assert_eq!(rec.created_at, "2026-05-15T00:00:00Z");
+    assert_eq!(rec.notification_type, "invite");
+    assert_eq!(rec.sender_user_id, "usr_sender");
+    assert_eq!(rec.sender_username, "Sender");
+    assert_eq!(rec.receiver_user_id, "usr_self");
+    assert_eq!(rec.message, "Join me");
+    assert_eq!(rec.world_id, "wrld_invite");
+    assert_eq!(rec.world_name, "Invite World");
+    assert_eq!(rec.image_url, "https://images.example/details.png");
+    assert_eq!(rec.invite_message, "Invite text");
+    assert_eq!(rec.request_message, "Request text");
+    assert_eq!(rec.response_message, "Response text");
+    assert!(rec.expired);
+    assert!(rec.seen);
+
+    let fallback = get_record(&db, "usr_self", "notif_fallback")?.unwrap();
+    assert_eq!(fallback.image_url, "https://images.example/fallback.png");
 
     let error = notification_add_v1(
         &db,
@@ -214,40 +199,18 @@ fn friend_request_sync_reconciles_complete_remote_lists_and_revives_current_rows
         true,
     )?;
 
-    let rows = db.execute(
-        concat!(
-            "SELECT id, type, message, expired FROM usrself_notifications ",
-            "WHERE type IN ('friendRequest', 'ignoredFriendRequest') ORDER BY id"
-        ),
-        &Default::default(),
-    )?;
+    let rows: Vec<_> = query_records(&db, "usr_self", Some(NotificationVersion::V1))?
+        .into_iter()
+        .filter(|r| matches!(r.notification_type.as_str(), "friendRequest" | "ignoredFriendRequest"))
+        .map(|r| (r.id, r.notification_type, r.message, r.expired))
+        .collect();
     assert_eq!(
         rows,
         vec![
-            vec![
-                json!("current-hidden"),
-                json!("ignoredFriendRequest"),
-                json!("hidden"),
-                json!(0)
-            ],
-            vec![
-                json!("current-visible"),
-                json!("friendRequest"),
-                json!("current"),
-                json!(0)
-            ],
-            vec![
-                json!("stale-hidden"),
-                json!("ignoredFriendRequest"),
-                json!("stale"),
-                json!(1)
-            ],
-            vec![
-                json!("stale-visible"),
-                json!("friendRequest"),
-                json!("stale"),
-                json!(1)
-            ],
+            ("current-hidden".into(), "ignoredFriendRequest".into(), "hidden".into(), false),
+            ("current-visible".into(), "friendRequest".into(), "current".into(), false),
+            ("stale-hidden".into(), "ignoredFriendRequest".into(), "stale".into(), true),
+            ("stale-visible".into(), "friendRequest".into(), "stale".into(), true),
         ]
     );
     Ok(())
@@ -275,12 +238,8 @@ fn friend_request_sync_keeps_missing_rows_when_remote_pages_are_truncated() -> R
         false,
     )?;
 
-    let rows = rows_by_id(
-        &db,
-        "SELECT expired FROM usrself_notifications WHERE id = @id",
-        "possibly-unfetched",
-    )?;
-    assert_eq!(rows[0][0], json!(0));
+    let rec = get_record(&db, "usr_self", "possibly-unfetched")?.unwrap();
+    assert!(!rec.expired);
     Ok(())
 }
 
@@ -328,53 +287,29 @@ fn notification_add_v2_accepts_aliases_defaults_json_and_replaces_existing_rows(
         }),
     )?;
 
-    let rows = rows_by_id(
-        &db,
-        concat!(
-            "SELECT created_at, updated_at, expires_at, type, link, link_text, message, title, ",
-            "image_url, seen, sender_user_id, sender_username, data, responses, details ",
-            "FROM usrself_notifications_v2 WHERE id = @id"
-        ),
-        "notif_v2",
-    )?;
-    assert_eq!(rows.len(), 1);
-    assert_eq!(rows[0][0], json!("2026-05-17T00:01:00Z"));
-    assert_eq!(rows[0][1], json!("2026-05-17T00:02:00Z"));
-    assert_eq!(rows[0][2], json!("2026-05-18T00:01:00Z"));
-    assert_eq!(rows[0][3], json!("invite"));
-    assert_eq!(rows[0][4], Value::Null);
-    assert_eq!(rows[0][5], json!("Open world"));
-    assert_eq!(rows[0][6], json!("Replacement"));
-    assert_eq!(rows[0][7], Value::Null);
-    assert_eq!(rows[0][8], json!("https://images.example/replacement.png"));
-    assert_eq!(rows[0][9], json!(1));
-    assert_eq!(rows[0][10], json!("usr_replacement"));
-    assert_eq!(rows[0][11], json!("Replacement Sender"));
-    assert_eq!(
-        serde_json::from_str::<Value>(rows[0][12].as_str().unwrap())?,
-        json!({})
-    );
-    assert_eq!(
-        serde_json::from_str::<Value>(rows[0][13].as_str().unwrap())?,
-        json!([])
-    );
-    assert_eq!(
-        serde_json::from_str::<Value>(rows[0][14].as_str().unwrap())?,
-        json!({})
-    );
+    let rec = get_record(&db, "usr_self", "notif_v2")?.unwrap();
+    assert_eq!(rec.created_at, "2026-05-17T00:01:00Z");
+    assert_eq!(rec.updated_at, "2026-05-17T00:02:00Z");
+    assert_eq!(rec.expires_at, "2026-05-18T00:01:00Z");
+    assert_eq!(rec.notification_type, "invite");
+    assert_eq!(rec.link, "");
+    assert_eq!(rec.link_text, "Open world");
+    assert_eq!(rec.message, "Replacement");
+    assert_eq!(rec.title, "");
+    assert_eq!(rec.image_url, "https://images.example/replacement.png");
+    assert!(rec.seen);
+    assert_eq!(rec.sender_user_id, "usr_replacement");
+    assert_eq!(rec.sender_username, "Replacement Sender");
+    assert_eq!(serde_json::from_str::<Value>(&rec.data_json)?, json!({}));
+    assert_eq!(serde_json::from_str::<Value>(&rec.responses_json)?, json!([]));
+    assert_eq!(serde_json::from_str::<Value>(&rec.details_json)?, json!({}));
 
-    let count = db.execute(
-        "SELECT COUNT(*) FROM usrself_notifications_v2",
-        &Default::default(),
-    )?;
-    assert_eq!(count[0][0], json!(1));
+    let v2 = query_records(&db, "usr_self", Some(NotificationVersion::V2))?;
+    assert_eq!(v2.len(), 1);
 
     notification_add_v2(&db, "usr_self".into(), json!({ "id": "   " }))?;
-    let blank = db.execute(
-        "SELECT COUNT(*) FROM usrself_notifications_v2 WHERE TRIM(id) = ''",
-        &Default::default(),
-    )?;
-    assert_eq!(blank[0][0], json!(0));
+    let v2_after = query_records(&db, "usr_self", Some(NotificationVersion::V2))?;
+    assert_eq!(v2_after.len(), 1);
     Ok(())
 }
 
@@ -421,26 +356,23 @@ fn notification_mutations_update_only_the_requested_rows() -> Result<(), Error> 
     let after = Utc::now();
     notification_update_expired(&db, "usr_self".into(), " legacy ".into(), false)?;
 
-    let v2 = db.execute(
-        "SELECT id, expires_at, seen FROM usrself_notifications_v2 ORDER BY id",
-        &Default::default(),
-    )?;
-    assert_eq!(v2[0], vec![json!("first"), Value::Null, json!(1)]);
-    assert_eq!(v2[1], vec![json!("second"), Value::Null, json!(1)]);
-    assert_eq!(v2[2][0], json!("third"));
-    assert_eq!(v2[2][2], json!(1));
-    let expires_at = DateTime::parse_from_rfc3339(v2[2][1].as_str().unwrap())
+    let v2 = query_records(&db, "usr_self", Some(NotificationVersion::V2))?;
+    assert_eq!(v2[0].id, "first");
+    assert_eq!(v2[0].expires_at, "");
+    assert!(v2[0].seen);
+    assert_eq!(v2[1].id, "second");
+    assert_eq!(v2[1].expires_at, "");
+    assert!(v2[1].seen);
+    assert_eq!(v2[2].id, "third");
+    assert!(v2[2].seen);
+    let expires_at = DateTime::parse_from_rfc3339(&v2[2].expires_at)
         .unwrap()
         .with_timezone(&Utc);
     assert!(expires_at.timestamp_millis() >= before.timestamp_millis());
     assert!(expires_at.timestamp_millis() <= after.timestamp_millis());
 
-    let legacy = rows_by_id(
-        &db,
-        "SELECT expired FROM usrself_notifications WHERE id = @id",
-        "legacy",
-    )?;
-    assert_eq!(legacy[0][0], json!(0));
+    let legacy = get_record(&db, "usr_self", "legacy")?.unwrap();
+    assert!(!legacy.expired);
     Ok(())
 }
 
@@ -463,12 +395,9 @@ fn expiring_a_v1_notification_marks_it_seen() -> Result<(), Error> {
     notification_expire(&db, "usr_self".into(), "expired".into())?;
 
     for id in ["flagged", "expired"] {
-        let row = rows_by_id(
-            &db,
-            "SELECT expired, seen FROM usrself_notifications WHERE id = @id",
-            id,
-        )?;
-        assert_eq!(row, vec![vec![json!(1), json!(1)]], "{id}");
+        let row = get_record(&db, "usr_self", id)?.unwrap();
+        assert!(row.expired, "{id}");
+        assert!(row.seen, "{id}");
     }
     Ok(())
 }
@@ -519,115 +448,58 @@ fn mark_read_bulk_marks_seen_or_expires_per_version() -> Result<(), Error> {
         ],
     )?;
 
-    let legacy = rows_by_id(
-        &db,
-        "SELECT expired, seen FROM usrself_notifications WHERE id = @id",
-        "legacy",
-    )?;
-    let invite = rows_by_id(
-        &db,
-        "SELECT expired, seen FROM usrself_notifications WHERE id = @id",
-        "invite",
-    )?;
-    let modern = rows_by_id(
-        &db,
-        "SELECT seen, expires_at FROM usrself_notifications_v2 WHERE id = @id",
-        "modern",
-    )?;
-    assert_eq!(legacy[0], vec![json!(0), json!(1)]);
-    assert_eq!(invite[0], vec![json!(1), json!(1)]);
-    assert_eq!(modern[0], vec![json!(1), Value::Null]);
+    let legacy = get_record(&db, "usr_self", "legacy")?.unwrap();
+    let invite = get_record(&db, "usr_self", "invite")?.unwrap();
+    let modern = get_record(&db, "usr_self", "modern")?.unwrap();
+    assert!(!legacy.expired && legacy.seen);
+    assert!(invite.expired && invite.seen);
+    assert!(modern.seen && modern.expires_at.is_empty());
     Ok(())
 }
 
 #[test]
-fn combined_expire_and_delete_cover_both_versions_without_crossing_accounts() -> Result<(), Error> {
+fn combined_expire_and_delete_do_not_cross_accounts() -> Result<(), Error> {
     let (_dir, db) = test_db("combined-actions")?;
-    add_version_pair(&db, "usr_self", "shared")?;
-    add_version_pair(&db, "usr_other", "shared")?;
+    notification_add_v2(
+        &db,
+        "usr_self".into(),
+        json!({
+            "id": "shared",
+            "createdAt": "2026-05-15T00:01:00Z",
+            "type": "invite",
+            "message": "Own"
+        }),
+    )?;
+    notification_add_v2(
+        &db,
+        "usr_other".into(),
+        json!({
+            "id": "shared",
+            "createdAt": "2026-05-15T00:01:00Z",
+            "type": "invite",
+            "message": "Other"
+        }),
+    )?;
 
     let before = Utc::now();
     notification_expire(&db, "usr_self".into(), " shared ".into())?;
     let after = Utc::now();
 
-    let own_v1 = rows_by_id(
-        &db,
-        "SELECT expired FROM usrself_notifications WHERE id = @id",
-        "shared",
-    )?;
-    let own_v2 = rows_by_id(
-        &db,
-        "SELECT expires_at, seen FROM usrself_notifications_v2 WHERE id = @id",
-        "shared",
-    )?;
-    assert_eq!(own_v1[0][0], json!(1));
-    assert_eq!(own_v2[0][1], json!(1));
-    let expires_at = DateTime::parse_from_rfc3339(own_v2[0][0].as_str().unwrap())
+    let own = get_record(&db, "usr_self", "shared")?.unwrap();
+    assert!(own.seen);
+    let expires_at = DateTime::parse_from_rfc3339(&own.expires_at)
         .unwrap()
         .with_timezone(&Utc);
     assert!(expires_at.timestamp_millis() >= before.timestamp_millis());
     assert!(expires_at.timestamp_millis() <= after.timestamp_millis());
 
-    let other_v1 = rows_by_id(
-        &db,
-        "SELECT expired FROM usrother_notifications WHERE id = @id",
-        "shared",
-    )?;
-    let other_v2 = rows_by_id(
-        &db,
-        "SELECT expires_at, seen FROM usrother_notifications_v2 WHERE id = @id",
-        "shared",
-    )?;
-    assert_eq!(other_v1[0][0], json!(0));
-    assert_eq!(other_v2[0], vec![Value::Null, json!(0)]);
+    let other = get_record(&db, "usr_other", "shared")?.unwrap();
+    assert!(other.expires_at.is_empty());
+    assert!(!other.seen);
 
     notification_delete(&db, "usr_self".into(), " shared ".into())?;
-    let own_count = db.execute(
-        concat!(
-            "SELECT (SELECT COUNT(*) FROM usrself_notifications WHERE id = 'shared') + ",
-            "(SELECT COUNT(*) FROM usrself_notifications_v2 WHERE id = 'shared')"
-        ),
-        &Default::default(),
-    )?;
-    let other_count = db.execute(
-        concat!(
-            "SELECT (SELECT COUNT(*) FROM usrother_notifications WHERE id = 'shared') + ",
-            "(SELECT COUNT(*) FROM usrother_notifications_v2 WHERE id = 'shared')"
-        ),
-        &Default::default(),
-    )?;
-    assert_eq!(own_count[0][0], json!(0));
-    assert_eq!(other_count[0][0], json!(2));
-    Ok(())
-}
-
-#[test]
-fn combined_expire_rolls_back_both_versions_when_the_second_write_fails() -> Result<(), Error> {
-    let (_dir, db) = test_db("expire-atomic")?;
-    add_version_pair(&db, "usr_self", "atomic")?;
-    db.execute_non_query(
-        concat!(
-            "CREATE TRIGGER usrself_notification_expire_abort ",
-            "BEFORE UPDATE ON usrself_notifications_v2 ",
-            "WHEN NEW.id = 'atomic' BEGIN SELECT RAISE(ABORT, 'stop'); END"
-        ),
-        &Default::default(),
-    )?;
-
-    let error = notification_expire(&db, "usr_self".into(), "atomic".into()).unwrap_err();
-    assert!(matches!(error, Error::Sqlite { .. }));
-    let v1 = rows_by_id(
-        &db,
-        "SELECT expired FROM usrself_notifications WHERE id = @id",
-        "atomic",
-    )?;
-    let v2 = rows_by_id(
-        &db,
-        "SELECT expires_at, seen FROM usrself_notifications_v2 WHERE id = @id",
-        "atomic",
-    )?;
-    assert_eq!(v1[0][0], json!(0));
-    assert_eq!(v2[0], vec![Value::Null, json!(0)]);
+    assert!(get_record(&db, "usr_self", "shared")?.is_none());
+    assert!(get_record(&db, "usr_other", "shared")?.is_some());
     Ok(())
 }
 
@@ -646,11 +518,7 @@ fn notification_v2_upsert_does_not_make_seen_rows_unseen() -> Result<(), Error> 
     notification_add_v2(&db, "usr_self".into(), notification(true))?;
     notification_add_v2(&db, "usr_self".into(), notification(false))?;
 
-    let rows = rows_by_id(
-        &db,
-        "SELECT seen FROM usrself_notifications_v2 WHERE id = @id",
-        "notif_seen",
-    )?;
-    assert_eq!(rows[0][0], json!(1));
+    let rec = get_record(&db, "usr_self", "notif_seen")?.unwrap();
+    assert!(rec.seen);
     Ok(())
 }

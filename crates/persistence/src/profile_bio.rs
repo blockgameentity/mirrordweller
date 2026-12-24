@@ -1,42 +1,21 @@
-pub use vrcx_0_contracts::profile_bio::ProfileBioRecord;
 use vrcx_0_contracts::profile_bio::ProfileBioOutput;
+pub use vrcx_0_contracts::profile_bio::ProfileBioRecord;
+use vrcx_0_store_fjall::repos::{FriendsRepo, ProfileBioRecord as StoredBioRecord, ProfileBioRepo};
 
-use crate::common::{normalize_text, row_string, ParamsBuilder};
-use crate::database::schema::add_column_if_missing;
+use crate::common::normalize_text;
 use crate::database::DatabaseService;
 use crate::ownership::OwnerId;
-use crate::realtime::{ensure_realtime_tables, normalize_user_table_prefix};
+use crate::realtime::normalize_user_table_prefix;
 use crate::Error;
 
 pub(crate) fn ensure_profile_bio_table(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
 ) -> Result<String, Error> {
-    let user_prefix = normalize_user_table_prefix(owner_user_id.as_str())?;
-    db.ensure_schema_once(&format!("profile_bio:{user_prefix}"), || {
-        db.execute_non_query(
-            &format!(
-                "CREATE TABLE IF NOT EXISTS {user_prefix}_profile_bio (user_id TEXT PRIMARY KEY, bio TEXT NOT NULL DEFAULT '', checked_at TEXT NOT NULL DEFAULT '')"
-            ),
-            &Default::default(),
-        )?;
-        add_column_if_missing(
-            db,
-            &format!("{user_prefix}_profile_bio"),
-            "bio_links",
-            "TEXT NOT NULL DEFAULT '[]'",
-        )?;
-        Ok(())
-    })?;
-    Ok(user_prefix)
-}
-
-pub(crate) fn encode_bio_links(bio_links: &[String]) -> String {
-    serde_json::to_string(bio_links).unwrap_or_else(|_| "[]".into())
-}
-
-fn decode_bio_links(raw: &str) -> Vec<String> {
-    serde_json::from_str(raw).unwrap_or_default()
+    db.store()?;
+    let owner = normalize_text(owner_user_id.as_str());
+    normalize_user_table_prefix(&owner)?;
+    Ok(owner)
 }
 
 pub fn profile_bio_get(
@@ -44,24 +23,20 @@ pub fn profile_bio_get(
     owner_user_id: &OwnerId,
     user_id: &str,
 ) -> Result<Option<ProfileBioRecord>, Error> {
-    let user_prefix = ensure_profile_bio_table(db, owner_user_id)?;
+    let owner = ensure_profile_bio_table(db, owner_user_id)?;
     let user_id = normalize_text(user_id);
     if user_id.is_empty() {
         return Ok(None);
     }
-    Ok(db
-        .execute(
-            &format!(
-                "SELECT bio, bio_links, checked_at FROM {user_prefix}_profile_bio WHERE user_id = @user_id LIMIT 1"
-            ),
-            &ParamsBuilder::new().set("user_id", user_id).build(),
-        )?
-        .first()
-        .map(|row| ProfileBioRecord {
-            bio: row_string(row, 0),
-            bio_links: decode_bio_links(&row_string(row, 1)),
-            checked_at: row_string(row, 2),
-        }))
+    db.with_store(|store| {
+        Ok(ProfileBioRepo::new(store)
+            .get(&owner, &user_id)?
+            .map(|rec| ProfileBioRecord {
+                bio: rec.bio,
+                bio_links: rec.bio_links,
+                checked_at: rec.checked_at,
+            }))
+    })
 }
 
 pub fn profile_bio_upsert(
@@ -70,21 +45,18 @@ pub fn profile_bio_upsert(
     user_id: &str,
     record: &ProfileBioRecord,
 ) -> Result<(), Error> {
-    let user_prefix = ensure_profile_bio_table(db, owner_user_id)?;
+    let owner = ensure_profile_bio_table(db, owner_user_id)?;
     let user_id = require_user_id(user_id)?;
-    db.execute_non_query(
-        &format!(
-            "INSERT INTO {user_prefix}_profile_bio (user_id, bio, bio_links, checked_at) VALUES (@user_id, @bio, @bio_links, @checked_at) \
-             ON CONFLICT(user_id) DO UPDATE SET bio = excluded.bio, bio_links = excluded.bio_links, checked_at = excluded.checked_at"
-        ),
-        &ParamsBuilder::new()
-            .set("user_id", user_id)
-            .set("bio", record.bio.clone())
-            .set("bio_links", encode_bio_links(&record.bio_links))
-            .set("checked_at", record.checked_at.clone())
-            .build(),
-    )?;
-    Ok(())
+    let stored = StoredBioRecord {
+        user_id,
+        bio: record.bio.clone(),
+        bio_links: record.bio_links.clone(),
+        checked_at: record.checked_at.clone(),
+    };
+    db.with_store(|store| {
+        ProfileBioRepo::new(store).upsert(&owner, &stored)?;
+        Ok(())
+    })
 }
 
 pub fn profile_bio_mark_checked(
@@ -93,19 +65,20 @@ pub fn profile_bio_mark_checked(
     user_id: &str,
     checked_at: &str,
 ) -> Result<(), Error> {
-    let user_prefix = ensure_profile_bio_table(db, owner_user_id)?;
+    let owner = ensure_profile_bio_table(db, owner_user_id)?;
     let user_id = require_user_id(user_id)?;
-    db.execute_non_query(
-        &format!(
-            "INSERT INTO {user_prefix}_profile_bio (user_id, checked_at) VALUES (@user_id, @checked_at) \
-             ON CONFLICT(user_id) DO UPDATE SET checked_at = excluded.checked_at"
-        ),
-        &ParamsBuilder::new()
-            .set("user_id", user_id)
-            .set("checked_at", checked_at.to_string())
-            .build(),
-    )?;
-    Ok(())
+    db.with_store(|store| {
+        let repo = ProfileBioRepo::new(store);
+        let mut rec = repo.get(&owner, &user_id)?.unwrap_or(StoredBioRecord {
+            user_id,
+            bio: String::new(),
+            bio_links: Vec::new(),
+            checked_at: String::new(),
+        });
+        rec.checked_at = checked_at.to_string();
+        repo.upsert(&owner, &rec)?;
+        Ok(())
+    })
 }
 
 pub fn profile_bio_next_stale_friend(
@@ -113,41 +86,44 @@ pub fn profile_bio_next_stale_friend(
     owner_user_id: &OwnerId,
     checked_before: &str,
 ) -> Result<Option<String>, Error> {
-    let user_prefix = ensure_profile_bio_table(db, owner_user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    Ok(db
-        .execute(
-            &format!(
-                "SELECT friend.user_id FROM {user_prefix}_friend_log_current friend \
-                 LEFT JOIN {user_prefix}_profile_bio bio ON bio.user_id = friend.user_id \
-                 WHERE bio.checked_at IS NULL OR bio.checked_at < @checked_before \
-                 ORDER BY bio.checked_at IS NOT NULL, bio.checked_at ASC, friend.friend_number ASC, friend.user_id ASC \
-                 LIMIT 1"
-            ),
-            &ParamsBuilder::new()
-                .set("checked_before", checked_before.to_string())
-                .build(),
-        )?
-        .first()
-        .map(|row| row_string(row, 0))
-        .filter(|user_id| !user_id.is_empty()))
+    let owner = ensure_profile_bio_table(db, owner_user_id)?;
+    db.with_store(|store| {
+        let mut friends = FriendsRepo::new(store).list_current(&owner)?;
+        let bio_repo = ProfileBioRepo::new(store);
+        let mut candidates = Vec::new();
+        for friend in friends.drain(..) {
+            let checked_at = bio_repo
+                .get(&owner, &friend.user_id)?
+                .map(|r| r.checked_at)
+                .unwrap_or_default();
+            if checked_at.is_empty() || checked_at.as_str() < checked_before {
+                let has_checked = !checked_at.is_empty();
+                candidates.push((has_checked, checked_at, friend.friend_number, friend.user_id));
+            }
+        }
+        candidates.sort_by(|a, b| {
+            a.0.cmp(&b.0)
+                .then_with(|| a.1.cmp(&b.1))
+                .then_with(|| a.2.cmp(&b.2))
+                .then_with(|| a.3.cmp(&b.3))
+        });
+        Ok(candidates.into_iter().next().map(|(_, _, _, id)| id))
+    })
 }
 
 pub fn profile_bio_checked_at_list(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
 ) -> Result<Vec<(String, String)>, Error> {
-    let user_prefix = ensure_profile_bio_table(db, owner_user_id)?;
-    Ok(db
-        .execute(
-            &format!(
-                "SELECT user_id, checked_at FROM {user_prefix}_profile_bio WHERE checked_at <> ''"
-            ),
-            &Default::default(),
-        )?
-        .iter()
-        .map(|row| (row_string(row, 0), row_string(row, 1)))
-        .collect())
+    let owner = ensure_profile_bio_table(db, owner_user_id)?;
+    db.with_store(|store| {
+        Ok(ProfileBioRepo::new(store)
+            .list(&owner)?
+            .into_iter()
+            .filter(|rec| !rec.checked_at.is_empty())
+            .map(|rec| (rec.user_id, rec.checked_at))
+            .collect())
+    })
 }
 
 pub fn profile_bio_list(
@@ -157,21 +133,19 @@ pub fn profile_bio_list(
     if normalize_text(owner_user_id.as_str()).is_empty() {
         return Ok(Vec::new());
     }
-    let user_prefix = ensure_profile_bio_table(db, owner_user_id)?;
-    Ok(db
-        .execute(
-            &format!(
-                "SELECT user_id, bio, bio_links FROM {user_prefix}_profile_bio WHERE bio <> '' OR bio_links <> '[]'"
-            ),
-            &Default::default(),
-        )?
-        .iter()
-        .map(|row| ProfileBioOutput {
-            user_id: row_string(row, 0),
-            bio: row_string(row, 1),
-            bio_links: decode_bio_links(&row_string(row, 2)),
-        })
-        .collect())
+    let owner = ensure_profile_bio_table(db, owner_user_id)?;
+    db.with_store(|store| {
+        Ok(ProfileBioRepo::new(store)
+            .list(&owner)?
+            .into_iter()
+            .filter(|rec| !rec.bio.is_empty() || !rec.bio_links.is_empty())
+            .map(|rec| ProfileBioOutput {
+                user_id: rec.user_id,
+                bio: rec.bio,
+                bio_links: rec.bio_links,
+            })
+            .collect())
+    })
 }
 
 fn require_user_id(user_id: &str) -> Result<String, Error> {

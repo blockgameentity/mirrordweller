@@ -1,10 +1,11 @@
 use std::fs::{self, File};
 use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::Path;
-use std::time::Duration;
-
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use sha2::{Digest, Sha256};
+use vrcx_0_store_fjall::{
+    has_sqlite_table, is_sqlite_file, quick_check_sqlite, read_sqlite_config_value, ConfigRepo,
+    FjallStore,
+};
 
 use crate::database::schema::VRCX0_SCHEMA_VERSION;
 use crate::Error;
@@ -488,61 +489,74 @@ pub(super) fn copy_open_archive_with_budget_and_progress(
     copy_result
 }
 
+fn read_fjall_archive_version(archive_path: &Path) -> Result<i64, Error> {
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let temp_dir = std::env::temp_dir().join(format!(
+        "vrcx-0-backup-validate-{}-{nonce}",
+        std::process::id()
+    ));
+    let result = (|| -> Result<i64, Error> {
+        FjallStore::restore_archive(archive_path, &temp_dir)?;
+        let store = FjallStore::open(&temp_dir)?;
+        let key = crate::config::resolve_config_key(crate::VRCX0_SCHEMA_VERSION_KEY);
+        let value = ConfigRepo::new(&store).get_raw(&key)?;
+        value
+            .and_then(|v| v.trim().parse::<i64>().ok())
+            .ok_or_else(|| {
+                Error::InvalidData(
+                    "The snapshot does not contain a profile database version.".into(),
+                )
+            })
+    })();
+    let _ = fs::remove_dir_all(&temp_dir);
+    result
+}
+
 pub fn read_profile_database_version(db_path: &Path) -> Result<i64, Error> {
-    let conn = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(Error::sqlite)?;
-    conn.busy_timeout(Duration::from_secs(5))
-        .map_err(Error::sqlite)?;
-    let version: Option<String> = conn
-        .query_row(
-            "SELECT value FROM configs WHERE key = 'config:vrcx_0_databaseversion' LIMIT 1",
-            [],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(Error::sqlite)?;
-    version
-        .and_then(|value| value.parse::<i64>().ok())
-        .ok_or_else(|| {
-            Error::InvalidData("The snapshot does not contain a profile database version.".into())
-        })
+    if is_sqlite_file(db_path) {
+        let version = read_sqlite_config_value(db_path, "config:vrcx_0_databaseversion")?;
+        return version
+            .and_then(|value| value.parse::<i64>().ok())
+            .ok_or_else(|| {
+                Error::InvalidData(
+                    "The snapshot does not contain a profile database version.".into(),
+                )
+            });
+    }
+    read_fjall_archive_version(db_path)
 }
 
 fn validate_profile_database(
     db_path: &Path,
     manifest_db_version: i64,
 ) -> Result<(), ProfileRestoreFailureCode> {
-    let conn = Connection::open_with_flags(db_path, OpenFlags::SQLITE_OPEN_READ_ONLY)
-        .map_err(|_| ProfileRestoreFailureCode::DatabaseCheckFailed)?;
-    conn.busy_timeout(Duration::from_secs(5))
-        .map_err(|_| ProfileRestoreFailureCode::DatabaseCheckFailed)?;
-    let quick_check: String = conn
-        .query_row("PRAGMA quick_check", [], |row| row.get(0))
-        .map_err(|_| ProfileRestoreFailureCode::DatabaseCheckFailed)?;
-    if quick_check != "ok" {
-        return Err(ProfileRestoreFailureCode::DatabaseCheckFailed);
+    if is_sqlite_file(db_path) {
+        let quick_check = quick_check_sqlite(db_path)
+            .map_err(|_| ProfileRestoreFailureCode::DatabaseCheckFailed)?;
+        if quick_check.is_err() {
+            return Err(ProfileRestoreFailureCode::DatabaseCheckFailed);
+        }
+        let has_configs = has_sqlite_table(db_path, "configs")
+            .map_err(|_| ProfileRestoreFailureCode::NotProfileDatabase)?;
+        if !has_configs {
+            return Err(ProfileRestoreFailureCode::NotProfileDatabase);
+        }
+        let version = read_sqlite_config_value(db_path, "config:vrcx_0_databaseversion")
+            .map_err(|_| ProfileRestoreFailureCode::NotProfileDatabase)?;
+        let version = version
+            .and_then(|value| value.parse::<i64>().ok())
+            .ok_or(ProfileRestoreFailureCode::NotProfileDatabase)?;
+        if version != manifest_db_version {
+            return Err(ProfileRestoreFailureCode::DatabaseVersionMismatch);
+        }
+        return Ok(());
     }
-    let has_configs: bool = conn
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'configs')",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(|_| ProfileRestoreFailureCode::NotProfileDatabase)?;
-    if !has_configs {
-        return Err(ProfileRestoreFailureCode::NotProfileDatabase);
-    }
-    let version: Option<String> = conn
-        .query_row(
-            "SELECT value FROM configs WHERE key = 'config:vrcx_0_databaseversion' LIMIT 1",
-            [],
-            |row| row.get(0),
-        )
-        .optional()
-        .map_err(|_| ProfileRestoreFailureCode::NotProfileDatabase)?;
-    let version = version
-        .and_then(|value| value.parse::<i64>().ok())
-        .ok_or(ProfileRestoreFailureCode::NotProfileDatabase)?;
+
+    let version =
+        read_fjall_archive_version(db_path).map_err(|_| ProfileRestoreFailureCode::NotProfileDatabase)?;
     if version != manifest_db_version {
         return Err(ProfileRestoreFailureCode::DatabaseVersionMismatch);
     }

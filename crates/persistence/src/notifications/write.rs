@@ -1,37 +1,30 @@
 use serde_json::Value;
-
-use crate::common::{
-    affected_count, bool_field, delete_by_key_sql, insert_or_ignore_sql, insert_or_replace_sql,
-    json_string, normalize_text, now_iso, object_field, object_field_bool, object_field_json,
-    object_field_optional_string, object_field_string, update_by_key_sql, DbParams, DbWriteTarget,
-    ParamsBuilder,
-};
-use crate::database::{DatabaseService, DatabaseWriteTransaction};
-use crate::realtime::{ensure_realtime_tables, normalize_user_table_prefix};
-use crate::Error;
 use vrcx_0_contracts::notifications::AppNotification;
 use vrcx_0_contracts::realtime::{NotificationExpiration, NotificationV2Update};
 use vrcx_0_core::json::JsonExt;
 use vrcx_0_core::text::first_non_empty;
+use vrcx_0_store_fjall::keys::parse_iso_to_ms;
+use vrcx_0_store_fjall::{
+    FjallStore, NotificationQuery, NotificationRecord, NotificationVersion, NotificationsRepo,
+    WriteBatch,
+};
 
-use super::schema::{NOTIFICATION_V1_COLUMNS, NOTIFICATION_V2_COLUMNS};
+use crate::common::{
+    bool_field, json_string, normalize_text, now_iso, object_field, object_field_bool,
+    object_field_json, object_field_optional_string, object_field_string,
+};
+use crate::database::DatabaseService;
+use crate::realtime::normalize_user_table_prefix;
+use crate::Error;
 
-pub fn notification_add_v1(
-    db: &DatabaseService,
-    user_id: String,
-    notification: Value,
-) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    write_notification_v1(
-        db,
-        &user_prefix,
-        notification_v1_params(&notification, false)?,
-        false,
-    )
+fn opt_str_or_empty(value: &Value, keys: &[&str]) -> String {
+    object_field_optional_string(value, keys)
+        .as_str()
+        .map(str::to_owned)
+        .unwrap_or_default()
 }
 
-fn notification_v1_params(notification: &Value, force_active: bool) -> Result<DbParams, Error> {
+fn build_v1_record(notification: &Value, force_active: bool) -> Result<NotificationRecord, Error> {
     let id = normalize_text(object_field_string(notification, &["id"]));
     let created_at = object_field_string(notification, &["created_at", "createdAt"]);
     let notification_type = object_field_string(notification, &["type"]);
@@ -46,79 +39,62 @@ fn notification_v1_params(notification: &Value, force_active: bool) -> Result<Db
     let detail_image_url = object_field_string(details, &["imageUrl"]);
     let expired = !force_active && object_field_bool(notification, "$isExpired");
     let seen = object_field_bool(notification, "seen") || expired;
-    Ok(ParamsBuilder::new()
-        .set("id", id)
-        .set("created_at", created_at)
-        .set("type", notification_type)
-        .set(
-            "sender_user_id",
-            object_field_string(notification, &["senderUserId"]),
-        )
-        .set(
-            "sender_username",
-            object_field_string(notification, &["senderUsername"]),
-        )
-        .set(
-            "receiver_user_id",
-            object_field_string(notification, &["receiverUserId"]),
-        )
-        .set("message", object_field_string(notification, &["message"]))
-        .set("world_id", object_field_string(details, &["worldId"]))
-        .set("world_name", object_field_string(details, &["worldName"]))
-        .set(
-            "image_url",
-            if detail_image_url.is_empty() {
-                image_url
-            } else {
-                detail_image_url
-            },
-        )
-        .set(
-            "invite_message",
-            object_field_string(details, &["inviteMessage"]),
-        )
-        .set(
-            "request_message",
-            object_field_string(details, &["requestMessage"]),
-        )
-        .set(
-            "response_message",
-            object_field_string(details, &["responseMessage"]),
-        )
-        .set("location", object_field_string(notification, &["location"]))
-        .set("expired", if expired { 1 } else { 0 })
-        .set("seen", if seen { 1 } else { 0 })
-        .build())
+    let created_at_ms = parse_iso_to_ms(&created_at);
+
+    Ok(NotificationRecord {
+        id,
+        version: Some(NotificationVersion::V1),
+        seq: 0,
+        created_at,
+        created_at_ms,
+        notification_type,
+        sender_user_id: object_field_string(notification, &["senderUserId"]),
+        sender_username: object_field_string(notification, &["senderUsername"]),
+        receiver_user_id: object_field_string(notification, &["receiverUserId"]),
+        message: object_field_string(notification, &["message"]),
+        world_id: object_field_string(details, &["worldId"]),
+        world_name: object_field_string(details, &["worldName"]),
+        image_url: if detail_image_url.is_empty() {
+            image_url
+        } else {
+            detail_image_url
+        },
+        invite_message: object_field_string(details, &["inviteMessage"]),
+        request_message: object_field_string(details, &["requestMessage"]),
+        response_message: object_field_string(details, &["responseMessage"]),
+        location: object_field_string(notification, &["location"]),
+        expired,
+        seen,
+        ..NotificationRecord::default()
+    })
 }
 
-fn write_notification_v1(
-    target: &impl DbWriteTarget,
-    user_prefix: &str,
-    params: DbParams,
+fn write_v1_record(
+    store: &FjallStore,
+    owner: &str,
+    mut record: NotificationRecord,
     replace: bool,
 ) -> Result<(), Error> {
-    let table = format!("{user_prefix}_notifications");
-    let sql = if replace {
-        let insert = insert_or_replace_sql(&table, NOTIFICATION_V1_COLUMNS).replacen(
-            "INSERT OR REPLACE",
-            "INSERT",
-            1,
-        );
-        let updates = NOTIFICATION_V1_COLUMNS
-            .iter()
-            .filter(|column| **column != "id" && **column != "seen")
-            .map(|column| format!("{column} = excluded.{column}"))
-            .chain(std::iter::once(format!(
-                "seen = MAX({table}.seen, excluded.seen)"
-            )))
-            .collect::<Vec<_>>()
-            .join(", ");
-        format!("{insert} ON CONFLICT(id) DO UPDATE SET {updates}")
-    } else {
-        insert_or_ignore_sql(&table, NOTIFICATION_V1_COLUMNS)
-    };
-    target.execute_non_query(&sql, &params)?;
+    let repo = NotificationsRepo::new(store);
+    if let Some(existing) = repo.get(owner, &record.id)? {
+        if !replace {
+            return Ok(());
+        }
+        record.seen = record.seen || existing.seen;
+    }
+    repo.upsert(owner, record)?;
     Ok(())
+}
+
+pub fn notification_add_v1(
+    db: &DatabaseService,
+    user_id: String,
+    notification: Value,
+) -> Result<(), Error> {
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
+    let record = build_v1_record(&notification, false)?;
+    db.with_store(|store| write_v1_record(store, &owner, record, false))
 }
 
 pub fn notification_friend_requests_sync(
@@ -129,35 +105,45 @@ pub fn notification_friend_requests_sync(
     hidden: Vec<Value>,
     hidden_complete: bool,
 ) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let visible = visible
         .iter()
-        .map(|notification| notification_v1_params(notification, true))
+        .map(|n| build_v1_record(n, true))
         .collect::<Result<Vec<_>, _>>()?;
     let hidden = hidden
         .iter()
-        .map(|notification| notification_v1_params(notification, true))
+        .map(|n| build_v1_record(n, true))
         .collect::<Result<Vec<_>, _>>()?;
-    let table = format!("{user_prefix}_notifications");
 
-    db.write_transaction(|tx| {
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
+        let mut expire_types = Vec::new();
         if visible_complete {
-            tx.execute_non_query(
-                &format!("UPDATE {table} SET expired = 1 WHERE type = @type"),
-                &ParamsBuilder::new().set("type", "friendRequest").build(),
-            )?;
+            expire_types.push("friendRequest".to_string());
         }
         if hidden_complete {
-            tx.execute_non_query(
-                &format!("UPDATE {table} SET expired = 1 WHERE type = @type"),
-                &ParamsBuilder::new()
-                    .set("type", "ignoredFriendRequest")
-                    .build(),
-            )?;
+            expire_types.push("ignoredFriendRequest".to_string());
         }
-        for params in visible.into_iter().chain(hidden) {
-            write_notification_v1(tx, &user_prefix, params, true)?;
+        if !expire_types.is_empty() {
+            let existing = repo.query(
+                &owner,
+                &NotificationQuery {
+                    types: expire_types,
+                    version: Some(NotificationVersion::V1),
+                    limit: usize::MAX,
+                    ..NotificationQuery::default()
+                },
+            )?;
+            for mut rec in existing {
+                if !rec.expired {
+                    rec.expired = true;
+                    repo.upsert(&owner, rec)?;
+                }
+            }
+        }
+        for record in visible.into_iter().chain(hidden) {
+            write_v1_record(store, &owner, record, true)?;
         }
         Ok(())
     })
@@ -168,100 +154,45 @@ pub fn notification_add_v2(
     user_id: String,
     notification: Value,
 ) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let id = normalize_text(object_field_string(&notification, &["id"]));
     if id.is_empty() {
         return Ok(());
     }
+    let created_at = opt_str_or_empty(&notification, &["createdAt", "created_at"]);
+    let created_at_ms = parse_iso_to_ms(&created_at);
+    let mut record = NotificationRecord {
+        id,
+        version: Some(NotificationVersion::V2),
+        seq: 0,
+        created_at,
+        created_at_ms,
+        updated_at: opt_str_or_empty(&notification, &["updatedAt", "updated_at"]),
+        expires_at: opt_str_or_empty(&notification, &["expiresAt", "expires_at"]),
+        notification_type: opt_str_or_empty(&notification, &["type"]),
+        link: opt_str_or_empty(&notification, &["link"]),
+        link_text: opt_str_or_empty(&notification, &["linkText", "link_text"]),
+        message: opt_str_or_empty(&notification, &["message"]),
+        title: opt_str_or_empty(&notification, &["title"]),
+        image_url: opt_str_or_empty(&notification, &["imageUrl", "image_url"]),
+        seen: object_field_bool(&notification, "seen"),
+        sender_user_id: opt_str_or_empty(&notification, &["senderUserId", "sender_user_id"]),
+        sender_username: opt_str_or_empty(&notification, &["senderUsername", "sender_username"]),
+        data_json: object_field_json(&notification, "data", Value::Object(Default::default())),
+        responses_json: object_field_json(&notification, "responses", Value::Array(Vec::new())),
+        details_json: object_field_json(&notification, "details", Value::Object(Default::default())),
+        ..NotificationRecord::default()
+    };
 
-    let table = format!("{user_prefix}_notifications_v2");
-    let insert = insert_or_replace_sql(&table, NOTIFICATION_V2_COLUMNS).replacen(
-        "INSERT OR REPLACE",
-        "INSERT",
-        1,
-    );
-    let updates = NOTIFICATION_V2_COLUMNS
-        .iter()
-        .filter(|column| **column != "id" && **column != "seen")
-        .map(|column| format!("{column} = excluded.{column}"))
-        .chain(std::iter::once(format!(
-            "seen = MAX({table}.seen, excluded.seen)"
-        )))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let sql = format!("{insert} ON CONFLICT(id) DO UPDATE SET {updates}");
-    db.execute_non_query(
-        &sql,
-        &ParamsBuilder::new()
-            .set("id", id)
-            .set(
-                "created_at",
-                object_field_optional_string(&notification, &["createdAt", "created_at"]),
-            )
-            .set(
-                "updated_at",
-                object_field_optional_string(&notification, &["updatedAt", "updated_at"]),
-            )
-            .set(
-                "expires_at",
-                object_field_optional_string(&notification, &["expiresAt", "expires_at"]),
-            )
-            .set(
-                "type",
-                object_field_optional_string(&notification, &["type"]),
-            )
-            .set(
-                "link",
-                object_field_optional_string(&notification, &["link"]),
-            )
-            .set(
-                "link_text",
-                object_field_optional_string(&notification, &["linkText", "link_text"]),
-            )
-            .set(
-                "message",
-                object_field_optional_string(&notification, &["message"]),
-            )
-            .set(
-                "title",
-                object_field_optional_string(&notification, &["title"]),
-            )
-            .set(
-                "image_url",
-                object_field_optional_string(&notification, &["imageUrl", "image_url"]),
-            )
-            .set(
-                "seen",
-                if object_field_bool(&notification, "seen") {
-                    1
-                } else {
-                    0
-                },
-            )
-            .set(
-                "sender_user_id",
-                object_field_optional_string(&notification, &["senderUserId", "sender_user_id"]),
-            )
-            .set(
-                "sender_username",
-                object_field_optional_string(&notification, &["senderUsername", "sender_username"]),
-            )
-            .set(
-                "data",
-                object_field_json(&notification, "data", Value::Object(Default::default())),
-            )
-            .set(
-                "responses",
-                object_field_json(&notification, "responses", Value::Array(Vec::new())),
-            )
-            .set(
-                "details",
-                object_field_json(&notification, "details", Value::Object(Default::default())),
-            )
-            .build(),
-    )?;
-    Ok(())
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
+        if let Some(existing) = repo.get(&owner, &record.id)? {
+            record.seen = record.seen || existing.seen;
+        }
+        repo.upsert(&owner, record)?;
+        Ok(())
+    })
 }
 
 pub fn notification_v2_expire(
@@ -269,23 +200,24 @@ pub fn notification_v2_expire(
     user_id: String,
     id: String,
 ) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let id = normalize_text(id);
     if id.is_empty() {
         return Ok(());
     }
-    let table = format!("{user_prefix}_notifications_v2");
-    let sql = update_by_key_sql(&table, &["expires_at", "seen"], "id");
-    db.execute_non_query(
-        &sql,
-        &ParamsBuilder::new()
-            .set("id", id)
-            .set("expires_at", now_iso())
-            .set("seen", 1)
-            .build(),
-    )?;
-    Ok(())
+    let now = now_iso();
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
+        if let Some(mut rec) = repo.get(&owner, &id)? {
+            if rec.effective_version() == NotificationVersion::V2 {
+                rec.expires_at = now;
+                rec.seen = true;
+                repo.upsert(&owner, rec)?;
+            }
+        }
+        Ok(())
+    })
 }
 
 pub fn notification_v2_mark_seen(
@@ -293,19 +225,21 @@ pub fn notification_v2_mark_seen(
     user_id: String,
     id: String,
 ) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let id = normalize_text(id);
     if id.is_empty() {
         return Ok(());
     }
-    let table = format!("{user_prefix}_notifications_v2");
-    let sql = update_by_key_sql(&table, &["seen"], "id");
-    db.execute_non_query(
-        &sql,
-        &ParamsBuilder::new().set("id", id).set("seen", 1).build(),
-    )?;
-    Ok(())
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
+        if let Some(rec) = repo.get(&owner, &id)? {
+            if rec.effective_version() == NotificationVersion::V2 {
+                repo.mark_seen(&owner, &id, true)?;
+            }
+        }
+        Ok(())
+    })
 }
 
 pub fn notification_update_expired(
@@ -314,79 +248,67 @@ pub fn notification_update_expired(
     id: String,
     expired: bool,
 ) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let id = normalize_text(id);
     if id.is_empty() {
         return Ok(());
     }
-    let table = format!("{user_prefix}_notifications");
-    let params = ParamsBuilder::new().set("id", id);
-    let (sql, params) = if expired {
-        (
-            update_by_key_sql(&table, &["expired", "seen"], "id"),
-            params.set("expired", 1).set("seen", 1),
-        )
-    } else {
-        (
-            update_by_key_sql(&table, &["expired"], "id"),
-            params.set("expired", 0),
-        )
-    };
-    db.execute_non_query(&sql, &params.build())?;
-    Ok(())
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
+        if let Some(mut rec) = repo.get(&owner, &id)? {
+            if rec.effective_version() == NotificationVersion::V1 {
+                rec.expired = expired;
+                if expired {
+                    rec.seen = true;
+                }
+                repo.upsert(&owner, rec)?;
+            }
+        }
+        Ok(())
+    })
 }
 
 pub fn notification_delete(db: &DatabaseService, user_id: String, id: String) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let id = normalize_text(id);
     if id.is_empty() {
         return Ok(());
     }
-    let delete_sqls = ["notifications", "notifications_v2", "app_notification_log"]
-        .map(|table| delete_by_key_sql(&format!("{user_prefix}_{table}"), "id"));
-    db.write_transaction(|tx| {
-        for sql in &delete_sqls {
-            tx.execute_non_query(sql, &ParamsBuilder::new().set("id", id.clone()).build())?;
-        }
+    db.with_store(|store| {
+        NotificationsRepo::new(store).delete(&owner, &id)?;
         Ok(())
-    })?;
-    Ok(())
+    })
 }
 
 pub fn notification_expire(db: &DatabaseService, user_id: String, id: String) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let id = normalize_text(id);
     if id.is_empty() {
         return Ok(());
     }
     let now = now_iso();
-    let v1_table = format!("{user_prefix}_notifications");
-    let v2_table = format!("{user_prefix}_notifications_v2");
-    let expire_v1_sql = update_by_key_sql(&v1_table, &["expired", "seen"], "id");
-    let expire_v2_sql = update_by_key_sql(&v2_table, &["expires_at", "seen"], "id");
-    db.write_transaction(|tx| {
-        tx.execute_non_query(
-            &expire_v1_sql,
-            &ParamsBuilder::new()
-                .set("id", id.clone())
-                .set("expired", 1)
-                .set("seen", 1)
-                .build(),
-        )?;
-        tx.execute_non_query(
-            &expire_v2_sql,
-            &ParamsBuilder::new()
-                .set("id", id)
-                .set("expires_at", now)
-                .set("seen", 1)
-                .build(),
-        )?;
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
+        if let Some(mut rec) = repo.get(&owner, &id)? {
+            match rec.effective_version() {
+                NotificationVersion::V1 => {
+                    rec.expired = true;
+                    rec.seen = true;
+                    repo.upsert(&owner, rec)?;
+                }
+                NotificationVersion::V2 => {
+                    rec.expires_at = now;
+                    rec.seen = true;
+                    repo.upsert(&owner, rec)?;
+                }
+                NotificationVersion::AppLog => {}
+            }
+        }
         Ok(())
-    })?;
-    Ok(())
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -401,38 +323,36 @@ pub fn notification_mark_read_bulk(
     user_id: String,
     reads: Vec<NotificationRead>,
 ) -> Result<(), Error> {
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    let v1_table = format!("{user_prefix}_notifications");
-    let v2_table = format!("{user_prefix}_notifications_v2");
-    let v1_seen_sql = update_by_key_sql(&v1_table, &["seen"], "id");
-    let v1_expire_sql = update_by_key_sql(&v1_table, &["expired", "seen"], "id");
-    let v2_seen_sql = update_by_key_sql(&v2_table, &["seen"], "id");
-    let v2_expire_sql = update_by_key_sql(&v2_table, &["expires_at", "seen"], "id");
+    let owner = normalize_text(&user_id);
+    normalize_user_table_prefix(&owner)?;
     let now = now_iso();
-    db.write_transaction(|tx| {
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
         for read in &reads {
             let id = normalize_text(&read.id);
             if id.is_empty() {
                 continue;
             }
-            let params = ParamsBuilder::new().set("id", id).set("seen", 1);
-            let (sql, params) = match (read.version >= 2, read.expire) {
-                (false, false) => (&v1_seen_sql, params),
-                (false, true) => (&v1_expire_sql, params.set("expired", 1)),
-                (true, false) => (&v2_seen_sql, params),
-                (true, true) => (&v2_expire_sql, params.set("expires_at", now.clone())),
-            };
-            tx.execute_non_query(sql, &params.build())?;
+            if let Some(mut rec) = repo.get(&owner, &id)? {
+                rec.seen = true;
+                if read.expire {
+                    if read.version >= 2 {
+                        rec.expires_at = now.clone();
+                    } else {
+                        rec.expired = true;
+                    }
+                }
+                repo.upsert(&owner, rec)?;
+            }
         }
         Ok(())
-    })?;
-    Ok(())
+    })
 }
 
 pub(crate) fn insert_app_notification(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     notification: &AppNotification,
 ) -> Result<u64, Error> {
     if notification.id.is_empty()
@@ -444,30 +364,35 @@ pub(crate) fn insert_app_notification(
             "App notification requires id, createdAt, type, and messageKey.".into(),
         ));
     }
+    let repo = NotificationsRepo::new(store);
+    if repo.get(owner, &notification.id)?.is_some() {
+        return Ok(0);
+    }
     let message_params = serde_json::to_string(&notification.message_params)
         .map_err(|error| Error::InvalidData(error.to_string()))?;
-    let affected = tx.execute_non_query(
-        &insert_or_ignore_sql(
-            &format!("{user_prefix}_app_notification_log"),
-            crate::notifications::APP_NOTIFICATION_COLUMNS,
-        ),
-        &ParamsBuilder::new()
-            .set("id", notification.id.clone())
-            .set("created_at", notification.created_at.clone())
-            .set("type", notification.r#type.clone())
-            .set("subject_id", notification.subject_id.clone())
-            .set("subject_name", notification.subject_name.clone())
-            .set("image_url", notification.image_url.clone())
-            .set("message_key", notification.message_key.clone())
-            .set("message_params", message_params)
-            .build(),
-    )?;
-    Ok(affected_count(affected))
+    let rec = NotificationRecord {
+        id: notification.id.clone(),
+        version: Some(NotificationVersion::AppLog),
+        seq: store.next_live_seq()?,
+        created_at: notification.created_at.clone(),
+        created_at_ms: parse_iso_to_ms(&notification.created_at),
+        notification_type: notification.r#type.clone(),
+        subject_id: notification.subject_id.clone(),
+        subject_name: notification.subject_name.clone(),
+        image_url: notification.image_url.clone(),
+        message_key: notification.message_key.clone(),
+        message_params_json: message_params,
+        seen: true,
+        ..NotificationRecord::default()
+    };
+    repo.write_to_batch(batch, owner, &rec)?;
+    Ok(1)
 }
 
 pub(crate) fn upsert_notification_v1(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     notification: &Value,
 ) -> Result<u64, Error> {
     let id = notification.text_field("id");
@@ -481,42 +406,47 @@ pub(crate) fn upsert_notification_v1(
             "Notification v1 upsert requires id, createdAt/created_at, and type.".into(),
         ));
     }
+    let repo = NotificationsRepo::new(store);
+    if repo.get(owner, &id)?.is_some() {
+        return Ok(0);
+    }
     let details = notification.get("details").unwrap_or(&Value::Null);
     let expired =
         bool_field(notification.get("$isExpired")) || bool_field(notification.get("expired"));
     let seen = bool_field(notification.get("seen")) || expired;
-    tx.execute_non_query(
-        &format!("INSERT OR IGNORE INTO {user_prefix}_notifications (id, created_at, type, sender_user_id, sender_username, receiver_user_id, message, world_id, world_name, image_url, invite_message, request_message, response_message, location, expired, seen) VALUES (@id, @created_at, @type, @sender_user_id, @sender_username, @receiver_user_id, @message, @world_id, @world_name, @image_url, @invite_message, @request_message, @response_message, @location, @expired, @seen)"),
-        &ParamsBuilder::new()
-            .set("id", id)
-            .set("created_at", created_at)
-            .set("type", notification_type)
-            .set("sender_user_id", notification.text_field("senderUserId"))
-            .set("sender_username", notification.text_field("senderUsername"))
-            .set("receiver_user_id", notification.text_field("receiverUserId"))
-            .set("message", notification.text_field("message"))
-            .set("world_id", details.text_field("worldId"))
-            .set("world_name", details.text_field("worldName"))
-            .set("image_url", {
-                let details_image = details.text_field("imageUrl");
-                let notification_image = notification.text_field("imageUrl");
-                first_non_empty([details_image.as_str(), notification_image.as_str()])
-                    .to_string()
-            })
-            .set("invite_message", details.text_field("inviteMessage"))
-            .set("request_message", details.text_field("requestMessage"))
-            .set("response_message", details.text_field("responseMessage"))
-            .set("location", notification.text_field("location"))
-            .set("expired", if expired { 1 } else { 0 })
-            .set("seen", if seen { 1 } else { 0 })
-            .build(),
-    )
-    .map(affected_count)
+    let details_image = details.text_field("imageUrl");
+    let notification_image = notification.text_field("imageUrl");
+    let rec = NotificationRecord {
+        id,
+        version: Some(NotificationVersion::V1),
+        seq: store.next_live_seq()?,
+        created_at_ms: parse_iso_to_ms(&created_at),
+        created_at,
+        notification_type,
+        sender_user_id: notification.text_field("senderUserId"),
+        sender_username: notification.text_field("senderUsername"),
+        receiver_user_id: notification.text_field("receiverUserId"),
+        message: notification.text_field("message"),
+        world_id: details.text_field("worldId"),
+        world_name: details.text_field("worldName"),
+        image_url: first_non_empty([details_image.as_str(), notification_image.as_str()])
+            .to_string(),
+        invite_message: details.text_field("inviteMessage"),
+        request_message: details.text_field("requestMessage"),
+        response_message: details.text_field("responseMessage"),
+        location: notification.text_field("location"),
+        expired,
+        seen,
+        ..NotificationRecord::default()
+    };
+    repo.write_to_batch(batch, owner, &rec)?;
+    Ok(1)
 }
 
 pub(crate) fn upsert_notification_v2(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     notification: &Value,
 ) -> Result<u64, Error> {
     let id = notification.text_field("id");
@@ -527,56 +457,78 @@ pub(crate) fn upsert_notification_v2(
             "Notification v2 upsert requires id, createdAt, and type.".into(),
         ));
     }
-    tx.execute_non_query(
-        &format!("INSERT INTO {user_prefix}_notifications_v2 (id, created_at, updated_at, expires_at, type, link, link_text, message, title, image_url, seen, sender_user_id, sender_username, data, responses, details) VALUES (@id, @created_at, @updated_at, @expires_at, @type, @link, @link_text, @message, @title, @image_url, @seen, @sender_user_id, @sender_username, @data, @responses, @details) ON CONFLICT(id) DO UPDATE SET created_at = excluded.created_at, updated_at = excluded.updated_at, expires_at = excluded.expires_at, type = excluded.type, link = excluded.link, link_text = excluded.link_text, message = excluded.message, title = excluded.title, image_url = excluded.image_url, seen = MAX({user_prefix}_notifications_v2.seen, excluded.seen), sender_user_id = excluded.sender_user_id, sender_username = excluded.sender_username, data = excluded.data, responses = excluded.responses, details = excluded.details"),
-        &ParamsBuilder::new()
-            .set("id", id)
-            .set("created_at", created_at)
-            .set("updated_at", notification.text_field("updatedAt"))
-            .set("expires_at", notification.text_field("expiresAt"))
-            .set("type", notification_type)
-            .set("link", notification.text_field("link"))
-            .set("link_text", notification.text_field("linkText"))
-            .set("message", notification.text_field("message"))
-            .set("title", notification.text_field("title"))
-            .set("image_url", notification.text_field("imageUrl"))
-            .set("seen", if bool_field(notification.get("seen")) { 1 } else { 0 })
-            .set("sender_user_id", notification.text_field("senderUserId"))
-            .set("sender_username", notification.text_field("senderUsername"))
-            .set("data", json_string(notification.get("data"), "{}"))
-            .set("responses", json_string(notification.get("responses"), "[]"))
-            .set("details", json_string(notification.get("details"), "{}"))
-            .build(),
-    )
-    .map(affected_count)
+    let repo = NotificationsRepo::new(store);
+    let existing = repo.get(owner, &id)?;
+    let seq = existing
+        .as_ref()
+        .map(|r| r.seq)
+        .filter(|&s| s != 0)
+        .unwrap_or(store.next_live_seq()?);
+    let seen =
+        bool_field(notification.get("seen")) || existing.as_ref().is_some_and(|r| r.seen);
+    if let Some(prev) = &existing {
+        NotificationsRepo::remove_indexes(batch, owner, prev)?;
+    }
+    let rec = NotificationRecord {
+        id,
+        version: Some(NotificationVersion::V2),
+        seq,
+        created_at_ms: parse_iso_to_ms(&created_at),
+        created_at,
+        updated_at: notification.text_field("updatedAt"),
+        expires_at: notification.text_field("expiresAt"),
+        notification_type,
+        link: notification.text_field("link"),
+        link_text: notification.text_field("linkText"),
+        message: notification.text_field("message"),
+        title: notification.text_field("title"),
+        image_url: notification.text_field("imageUrl"),
+        seen,
+        sender_user_id: notification.text_field("senderUserId"),
+        sender_username: notification.text_field("senderUsername"),
+        data_json: json_string(notification.get("data"), "{}"),
+        responses_json: json_string(notification.get("responses"), "[]"),
+        details_json: json_string(notification.get("details"), "{}"),
+        ..NotificationRecord::default()
+    };
+    repo.write_to_batch(batch, owner, &rec)?;
+    Ok(1)
 }
 
 pub(crate) fn expire_notification(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     entry: &NotificationExpiration,
 ) -> Result<u64, Error> {
     let id = normalize_text(&entry.id);
     if id.is_empty() {
         return Ok(0);
     }
-    let mut affected = affected_count(tx.execute_non_query(
-        &format!("UPDATE {user_prefix}_notifications_v2 SET expires_at = @expires_at, seen = 1 WHERE id = @id"),
-        &ParamsBuilder::new()
-            .set("id", id.clone())
-            .set("expires_at", entry.expired_at.clone())
-            .build(),
-    )?);
-    affected = affected.saturating_add(affected_count(tx.execute_non_query(
-        &format!("UPDATE {user_prefix}_notifications SET expired = 1, seen = 1 WHERE id = @id"),
-        &ParamsBuilder::new().set("id", id).build(),
-    )?));
-    Ok(affected)
+    let repo = NotificationsRepo::new(store);
+    let Some(mut rec) = repo.get(owner, &id)? else {
+        return Ok(0);
+    };
+    NotificationsRepo::remove_indexes(batch, owner, &rec)?;
+    match rec.effective_version() {
+        NotificationVersion::V1 => {
+            rec.expired = true;
+            rec.seen = true;
+        }
+        NotificationVersion::V2 => {
+            rec.expires_at = entry.expired_at.clone();
+            rec.seen = true;
+        }
+        NotificationVersion::AppLog => {}
+    }
+    repo.write_to_batch(batch, owner, &rec)?;
+    Ok(1)
 }
 
 pub(crate) fn update_notification_v2(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     entry: &NotificationV2Update,
 ) -> Result<u64, Error> {
     let id = normalize_text(&entry.id);
@@ -586,53 +538,8 @@ pub(crate) fn update_notification_v2(
     if id.is_empty() || updates.is_empty() {
         return Ok(0);
     }
-
-    let mut assignments = Vec::new();
-    let mut params = ParamsBuilder::new().set("id", id.clone());
-    for (json_key, column) in [
-        ("createdAt", "created_at"),
-        ("updatedAt", "updated_at"),
-        ("expiresAt", "expires_at"),
-        ("type", "type"),
-        ("link", "link"),
-        ("linkText", "link_text"),
-        ("message", "message"),
-        ("title", "title"),
-        ("imageUrl", "image_url"),
-        ("senderUserId", "sender_user_id"),
-        ("senderUsername", "sender_username"),
-    ] {
-        if let Some(value) = updates.get(json_key) {
-            assignments.push(format!("{column} = @{column}"));
-            params = params.set(column, value.clone());
-        }
-    }
-    if let Some(value) = updates.get("seen") {
-        assignments.push("seen = @seen".to_string());
-        params = params.set("seen", if bool_field(Some(value)) { 1 } else { 0 });
-    }
-    for (json_key, column, default) in [
-        ("data", "data", "{}"),
-        ("responses", "responses", "[]"),
-        ("details", "details", "{}"),
-    ] {
-        if updates.contains_key(json_key) {
-            assignments.push(format!("{column} = @{column}"));
-            params = params.set(column, json_string(updates.get(json_key), default));
-        }
-    }
-
-    if assignments.is_empty() {
-        return Ok(0);
-    }
-    let updated = tx.execute_non_query(
-        &format!(
-            "UPDATE {user_prefix}_notifications_v2 SET {} WHERE id = @id",
-            assignments.join(", ")
-        ),
-        &params.build(),
-    )?;
-    if updated <= 0 {
+    let repo = NotificationsRepo::new(store);
+    let Some(mut rec) = repo.get(owner, &id)? else {
         let mut notification = updates.clone();
         notification.insert("id".into(), Value::String(id));
         notification
@@ -641,25 +548,65 @@ pub(crate) fn update_notification_v2(
         notification
             .entry("created_at")
             .or_insert_with(|| Value::String(entry.received_at.clone()));
-        return upsert_notification_v2(tx, user_prefix, &Value::Object(notification));
+        return upsert_notification_v2(store, batch, owner, &Value::Object(notification));
+    };
+
+    NotificationsRepo::remove_indexes(batch, owner, &rec)?;
+    for (json_key, target) in [
+        ("createdAt", &mut rec.created_at),
+        ("updatedAt", &mut rec.updated_at),
+        ("expiresAt", &mut rec.expires_at),
+        ("type", &mut rec.notification_type),
+        ("link", &mut rec.link),
+        ("linkText", &mut rec.link_text),
+        ("message", &mut rec.message),
+        ("title", &mut rec.title),
+        ("imageUrl", &mut rec.image_url),
+        ("senderUserId", &mut rec.sender_user_id),
+        ("senderUsername", &mut rec.sender_username),
+    ] {
+        if let Some(value) = updates.get(json_key) {
+            *target = value.as_str().map(ToOwned::to_owned).unwrap_or_else(|| value.to_string());
+        }
     }
-    Ok(affected_count(updated))
+    rec.created_at_ms = parse_iso_to_ms(&rec.created_at);
+    if let Some(value) = updates.get("seen") {
+        rec.seen = bool_field(Some(value));
+    }
+    if updates.contains_key("data") {
+        rec.data_json = json_string(updates.get("data"), "{}");
+    }
+    if updates.contains_key("responses") {
+        rec.responses_json = json_string(updates.get("responses"), "[]");
+    }
+    if updates.contains_key("details") {
+        rec.details_json = json_string(updates.get("details"), "{}");
+    }
+    repo.write_to_batch(batch, owner, &rec)?;
+    Ok(1)
 }
 
 pub(crate) fn mark_notification_seen(
-    tx: &mut DatabaseWriteTransaction<'_>,
-    user_prefix: &str,
+    store: &FjallStore,
+    batch: &mut WriteBatch<'_>,
+    owner: &str,
     id: &str,
 ) -> Result<u64, Error> {
     let id = normalize_text(id);
     if id.is_empty() {
         return Ok(0);
     }
-    tx.execute_non_query(
-        &format!("UPDATE {user_prefix}_notifications_v2 SET seen = 1 WHERE id = @id"),
-        &ParamsBuilder::new().set("id", id).build(),
-    )
-    .map(affected_count)
+    let repo = NotificationsRepo::new(store);
+    let Some(mut rec) = repo.get(owner, &id)? else {
+        return Ok(0);
+    };
+    if rec.effective_version() != NotificationVersion::V2 {
+        return Ok(0);
+    }
+    NotificationsRepo::remove_indexes(batch, owner, &rec)?;
+    rec.seen = true;
+    repo.write_to_batch(batch, owner, &rec)?;
+    Ok(1)
 }
 
 #[cfg(test)]

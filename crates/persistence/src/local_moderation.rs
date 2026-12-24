@@ -1,15 +1,18 @@
-use chrono::{DateTime, FixedOffset};
-use serde_json::Value;
+use std::collections::{HashMap, HashSet};
 
-use crate::common::{normalize_text, now_iso, strict_row_i64, strict_row_string, ParamsBuilder};
-use crate::database::schema::ensure_user_store_tables;
+use chrono::{DateTime, FixedOffset};
+pub use vrcx_0_contracts::local_moderation::{
+    LocalModerationInput, LocalModerationOutput, RemoteModerationInput,
+};
+use vrcx_0_store_fjall::keys::entity_key;
+use vrcx_0_store_fjall::repos::{LocalModerationRecord, LocalModerationRepo};
+use vrcx_0_store_fjall::Partition;
+
+use crate::common::{normalize_text, now_iso};
 use crate::database::DatabaseService;
 use crate::ownership::OwnerId;
 use crate::realtime::normalize_user_table_prefix;
 use crate::Error;
-pub use vrcx_0_contracts::local_moderation::{
-    LocalModerationInput, LocalModerationOutput, RemoteModerationInput,
-};
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
 struct ModerationMetadataCandidate {
@@ -17,6 +20,16 @@ struct ModerationMetadataCandidate {
     created: String,
     display_name: String,
     kind: String,
+}
+
+fn to_output(record: LocalModerationRecord) -> LocalModerationOutput {
+    LocalModerationOutput {
+        user_id: record.user_id,
+        updated_at: record.updated_at,
+        display_name: record.display_name,
+        block: record.block,
+        mute: record.mute,
+    }
 }
 
 pub fn local_moderation_list(
@@ -27,26 +40,14 @@ pub fn local_moderation_list(
     if owner_user_id.is_empty() {
         return Ok(Vec::new());
     }
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_user_store_tables(db, &user_prefix)?;
-    db.execute(
-        &format!(
-            "SELECT user_id, updated_at, display_name, block, mute FROM {user_prefix}_moderation"
-        ),
-        &Default::default(),
-    )?
-    .into_iter()
-    .map(|row| local_moderation_from_row(&row))
-    .collect()
-}
-
-fn local_moderation_from_row(row: &[Value]) -> Result<LocalModerationOutput, Error> {
-    Ok(LocalModerationOutput {
-        user_id: strict_row_string(row, 0)?,
-        updated_at: strict_row_string(row, 1)?,
-        display_name: strict_row_string(row, 2)?,
-        block: strict_row_i64(row, 3)? == 1,
-        mute: strict_row_i64(row, 4)? == 1,
+    normalize_user_table_prefix(&owner_user_id)?;
+    let owner = &owner_user_id;
+    db.with_store(|store| {
+        Ok(LocalModerationRepo::new(store)
+            .list(&owner)?
+            .into_iter()
+            .map(to_output)
+            .collect())
     })
 }
 
@@ -60,16 +61,13 @@ pub fn local_moderation_get(
     if owner_user_id.is_empty() || user_id.is_empty() {
         return Ok(None);
     }
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_user_store_tables(db, &user_prefix)?;
-    db
-        .execute(
-            &format!("SELECT user_id, updated_at, display_name, block, mute FROM {user_prefix}_moderation WHERE user_id = @user_id LIMIT 1"),
-            &ParamsBuilder::new().set("user_id", user_id).build(),
-        )?
-        .first()
-        .map(|row| local_moderation_from_row(row))
-        .transpose()
+    normalize_user_table_prefix(&owner_user_id)?;
+    let owner = &owner_user_id;
+    db.with_store(|store| {
+        Ok(LocalModerationRepo::new(store)
+            .get(&owner, &user_id)?
+            .map(to_output))
+    })
 }
 
 pub fn local_moderation_set(
@@ -93,14 +91,12 @@ pub fn local_moderation_sync_snapshot(
     owner_user_id: OwnerId,
     rows: Vec<RemoteModerationInput>,
 ) -> Result<Vec<LocalModerationOutput>, Error> {
-    use std::collections::{HashMap, HashSet};
-
     let owner_user_id = normalize_text(owner_user_id.as_str());
     if owner_user_id.is_empty() {
         return Ok(Vec::new());
     }
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_user_store_tables(db, &user_prefix)?;
+    normalize_user_table_prefix(&owner_user_id)?;
+    let owner = &owner_user_id;
 
     let mut moderation_by_user_id: HashMap<String, LocalModerationOutput> = HashMap::new();
     let mut metadata_by_user_id: HashMap<String, ModerationMetadataCandidate> = HashMap::new();
@@ -156,37 +152,32 @@ pub fn local_moderation_sync_snapshot(
     }
 
     let target_ids: HashSet<String> = moderation_by_user_id.keys().cloned().collect();
-    let existing = db.execute(
-        &format!("SELECT user_id FROM {user_prefix}_moderation"),
-        &Default::default(),
-    )?;
-
-    db.write_transaction(|tx| {
-        for row in existing {
-            let user_id = row
-                .first()
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string();
-            if !target_ids.contains(&user_id) {
-                tx.execute_non_query(
-                    &format!("DELETE FROM {user_prefix}_moderation WHERE user_id = @user_id"),
-                    &ParamsBuilder::new().set("user_id", user_id).build(),
+    db.with_store(|store| {
+        let existing = LocalModerationRepo::new(store).list(&owner)?;
+        let mut batch = store.batch();
+        for old in existing {
+            if !target_ids.contains(&old.user_id) {
+                batch.delete(
+                    Partition::LocalModeration,
+                    entity_key(&owner, &old.user_id),
                 )?;
             }
         }
         for entry in moderation_by_user_id.values() {
-            tx.execute_non_query(
-                &format!("INSERT OR REPLACE INTO {user_prefix}_moderation (user_id, updated_at, display_name, block, mute) VALUES (@user_id, @updated_at, @display_name, @block, @mute)"),
-                &ParamsBuilder::new()
-                    .set("user_id", entry.user_id.clone())
-                    .set("updated_at", entry.updated_at.clone())
-                    .set("display_name", entry.display_name.clone())
-                    .set("block", if entry.block { 1 } else { 0 })
-                    .set("mute", if entry.mute { 1 } else { 0 })
-                    .build(),
+            let rec = LocalModerationRecord {
+                user_id: entry.user_id.clone(),
+                updated_at: entry.updated_at.clone(),
+                display_name: entry.display_name.clone(),
+                block: entry.block,
+                mute: entry.mute,
+            };
+            batch.put_typed(
+                Partition::LocalModeration,
+                entity_key(&owner, &entry.user_id),
+                &rec,
             )?;
         }
+        batch.commit()?;
         Ok(())
     })?;
 
@@ -203,19 +194,19 @@ pub(crate) fn set_local_moderation_row(
     if owner_user_id.is_empty() || user_id.is_empty() {
         return Ok(());
     }
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_user_store_tables(db, &user_prefix)?;
-    db.execute_non_query(
-        &format!("INSERT OR REPLACE INTO {user_prefix}_moderation (user_id, updated_at, display_name, block, mute) VALUES (@user_id, @updated_at, @display_name, @block, @mute)"),
-        &ParamsBuilder::new()
-            .set("user_id", user_id)
-            .set("updated_at", entry.updated_at.clone())
-            .set("display_name", entry.display_name.clone())
-            .set("block", if entry.block { 1 } else { 0 })
-            .set("mute", if entry.mute { 1 } else { 0 })
-            .build(),
-    )?;
-    Ok(())
+    normalize_user_table_prefix(&owner_user_id)?;
+    let owner = &owner_user_id;
+    let rec = LocalModerationRecord {
+        user_id,
+        updated_at: entry.updated_at.clone(),
+        display_name: entry.display_name.clone(),
+        block: entry.block,
+        mute: entry.mute,
+    };
+    db.with_store(|store| {
+        LocalModerationRepo::new(store).set(&owner, &rec)?;
+        Ok(())
+    })
 }
 
 pub(crate) fn delete_local_moderation_row(
@@ -228,13 +219,12 @@ pub(crate) fn delete_local_moderation_row(
     if owner_user_id.is_empty() || user_id.is_empty() {
         return Ok(());
     }
-    let user_prefix = normalize_user_table_prefix(&owner_user_id)?;
-    ensure_user_store_tables(db, &user_prefix)?;
-    db.execute_non_query(
-        &format!("DELETE FROM {user_prefix}_moderation WHERE user_id = @user_id"),
-        &ParamsBuilder::new().set("user_id", user_id).build(),
-    )?;
-    Ok(())
+    normalize_user_table_prefix(&owner_user_id)?;
+    let owner = &owner_user_id;
+    db.with_store(|store| {
+        LocalModerationRepo::new(store).delete(&owner, &user_id)?;
+        Ok(())
+    })
 }
 
 #[cfg(test)]

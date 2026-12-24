@@ -193,7 +193,7 @@ impl<'a> FeedRepo<'a> {
     }
 
     /// Writes a pre-sequenced feed record and all secondary indexes into `batch`.
-    pub(crate) fn write_to_batch(
+    pub fn write_to_batch(
         &self,
         batch: &mut WriteBatch<'_>,
         owner: &str,

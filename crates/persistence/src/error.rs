@@ -1,3 +1,5 @@
+use vrcx_0_store_fjall::StoreError;
+
 pub use vrcx_0_contracts::SqliteErrorCategory;
 
 #[derive(Debug, thiserror::Error)]
@@ -41,18 +43,42 @@ impl vrcx_0_contracts::ApplicationErrorSource for Error {
     }
 }
 
-impl Error {
-    pub(crate) fn sqlite(error: rusqlite::Error) -> Self {
-        Self::Sqlite {
-            category: sqlite_error_category(&error),
-            message: error.to_string(),
-        }
+impl From<StoreError> for Error {
+    fn from(error: StoreError) -> Self {
+        Self::store(error)
     }
+}
 
-    pub(crate) fn sqlite_with_context(context: &str, error: rusqlite::Error) -> Self {
-        Self::Sqlite {
-            category: sqlite_error_category(&error),
-            message: format!("{context}: {error}"),
+impl Error {
+    pub(crate) fn store(error: StoreError) -> Self {
+        match error {
+            StoreError::Io(io) => {
+                let category = store_io_category(&io);
+                if let Some(category) = category {
+                    Self::Sqlite {
+                        message: io.to_string(),
+                        category: Some(category),
+                    }
+                } else {
+                    Self::Io(io)
+                }
+            }
+            StoreError::Json(json) => Self::Json(json),
+            StoreError::InvalidData(msg) | StoreError::InvalidKey(msg) => Self::InvalidData(msg),
+            StoreError::Binary(err) => Self::Database(err.to_string()),
+            StoreError::NotUtf8 { key } => {
+                Self::InvalidData(format!("stored value or key for {key:?} is not valid UTF-8"))
+            }
+            StoreError::Archive(msg) => Self::Database(format!("archive error: {msg}")),
+            StoreError::Sqlite(msg) => Self::Sqlite {
+                category: classify_sqlite_message(&msg),
+                message: msg,
+            },
+            StoreError::Fjall(err) => {
+                let msg = err.to_string();
+                let category = classify_io_message(&msg);
+                Self::database_message(msg, category)
+            }
         }
     }
 
@@ -79,19 +105,40 @@ impl Error {
     }
 }
 
-fn sqlite_error_category(error: &rusqlite::Error) -> Option<SqliteErrorCategory> {
-    use rusqlite::ErrorCode;
+fn store_io_category(error: &std::io::Error) -> Option<SqliteErrorCategory> {
+    match error.kind() {
+        std::io::ErrorKind::StorageFull => Some(SqliteErrorCategory::DiskFull),
+        std::io::ErrorKind::PermissionDenied => Some(SqliteErrorCategory::Locked),
+        _ => classify_io_message(&error.to_string()),
+    }
+}
 
-    match error.sqlite_error_code()? {
-        ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase => {
-            Some(SqliteErrorCategory::Malformed)
-        }
-        ErrorCode::DiskFull => Some(SqliteErrorCategory::DiskFull),
-        ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked | ErrorCode::ReadOnly => {
-            Some(SqliteErrorCategory::Locked)
-        }
-        ErrorCode::SystemIoFailure => Some(SqliteErrorCategory::IoError),
-        _ => None,
+fn classify_io_message(message: &str) -> Option<SqliteErrorCategory> {
+    let lower = message.to_ascii_lowercase();
+    if lower.contains("no space left") || lower.contains("disk full") {
+        Some(SqliteErrorCategory::DiskFull)
+    } else if lower.contains("corrupt") || lower.contains("malformed") {
+        Some(SqliteErrorCategory::Malformed)
+    } else if lower.contains("locked") || lower.contains("busy") {
+        Some(SqliteErrorCategory::Locked)
+    } else {
+        None
+    }
+}
+
+fn classify_sqlite_message(message: &str) -> Option<SqliteErrorCategory> {
+    let lower = message.to_ascii_lowercase();
+    if lower.contains("malformed") || lower.contains("corrupt") || lower.contains("not a database")
+    {
+        Some(SqliteErrorCategory::Malformed)
+    } else if lower.contains("disk is full") || lower.contains("no space left") {
+        Some(SqliteErrorCategory::DiskFull)
+    } else if lower.contains("locked") || lower.contains("busy") || lower.contains("readonly") {
+        Some(SqliteErrorCategory::Locked)
+    } else if lower.contains("disk i/o error") || lower.contains("i/o error") {
+        Some(SqliteErrorCategory::IoError)
+    } else {
+        None
     }
 }
 
@@ -99,37 +146,41 @@ fn sqlite_error_category(error: &rusqlite::Error) -> Option<SqliteErrorCategory>
 mod tests {
     use super::*;
 
-    fn sqlite_failure(code: i32) -> rusqlite::Error {
-        rusqlite::Error::SqliteFailure(rusqlite::ffi::Error::new(code), None)
-    }
-
     #[test]
-    fn classifies_sqlite_failures_from_stable_error_codes() {
+    fn classifies_store_io_and_sqlite_messages() {
         assert_eq!(
-            sqlite_error_category(&sqlite_failure(rusqlite::ffi::SQLITE_CORRUPT)),
+            Error::store(StoreError::Sqlite("database disk image is malformed".into()))
+                .sqlite_category(),
             Some(SqliteErrorCategory::Malformed)
         );
         assert_eq!(
-            sqlite_error_category(&sqlite_failure(rusqlite::ffi::SQLITE_FULL)),
+            Error::store(StoreError::Sqlite("database or disk is full".into())).sqlite_category(),
             Some(SqliteErrorCategory::DiskFull)
         );
         assert_eq!(
-            sqlite_error_category(&sqlite_failure(rusqlite::ffi::SQLITE_BUSY)),
+            Error::store(StoreError::Sqlite("database is locked".into())).sqlite_category(),
             Some(SqliteErrorCategory::Locked)
         );
         assert_eq!(
-            sqlite_error_category(&sqlite_failure(rusqlite::ffi::SQLITE_IOERR)),
+            Error::store(StoreError::Sqlite("disk I/O error".into())).sqlite_category(),
             Some(SqliteErrorCategory::IoError)
+        );
+        assert_eq!(
+            Error::store(StoreError::Io(std::io::Error::new(
+                std::io::ErrorKind::StorageFull,
+                "full"
+            )))
+            .sqlite_category(),
+            Some(SqliteErrorCategory::DiskFull)
         );
     }
 
     #[test]
-    fn preserves_sqlite_category_when_adding_context() {
-        let error = Error::sqlite_with_context(
-            "write screenshot index row",
-            sqlite_failure(rusqlite::ffi::SQLITE_FULL),
+    fn preserves_category_when_adding_context() {
+        let error = Error::database_with_context(
+            "write screenshot index row".into(),
+            Error::store(StoreError::Sqlite("database or disk is full".into())),
         );
-
         assert!(matches!(
             &error,
             Error::Sqlite {
@@ -143,12 +194,11 @@ mod tests {
     }
 
     #[test]
-    fn preserves_sqlite_category_through_database_context() {
+    fn preserves_category_through_database_context() {
         let error = Error::database_with_context(
             "Migration 1 failed".into(),
-            Error::sqlite(sqlite_failure(rusqlite::ffi::SQLITE_CORRUPT)),
+            Error::store(StoreError::Sqlite("file is not a database".into())),
         );
-
         assert!(matches!(
             error,
             Error::Sqlite {
@@ -158,6 +208,6 @@ mod tests {
         ));
         assert!(error
             .to_string()
-            .starts_with("Database error: Migration 1 failed: Database error:"));
+            .starts_with("Database error: Migration 1 failed:"));
     }
 }

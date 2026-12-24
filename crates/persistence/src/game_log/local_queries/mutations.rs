@@ -1,5 +1,15 @@
-use super::*;
+use std::collections::HashSet;
+
+use vrcx_0_store_fjall::keys::parse_iso_to_ms;
+use vrcx_0_store_fjall::repos::GameLogKind;
+
 use crate::ownership::OwnerId;
+
+use super::super::store_helpers::{
+    canonical_owner, query_owners, records_at_ts, remove_record_in_batch, row_id_to_seq, scan_kind,
+    scan_location,
+};
+use super::*;
 
 pub fn game_log_entries_add(
     db: &DatabaseService,
@@ -16,14 +26,20 @@ pub fn game_log_instance_delete_by_location(
     owner_user_id: &OwnerId,
     location: String,
 ) -> Result<i64, Error> {
-    ensure_game_log_tables(db)?;
-    let owner_id = owner_id_for_filter(db, owner_user_id)?;
-    db.execute_non_query(
-        "DELETE FROM gamelog_location WHERE location = @location AND owner_id IN (0, @owner_id)",
-        &scoped_params(owner_id)
-            .set("location", normalize_text(location))
-            .build(),
-    )
+    let owner = canonical_owner(owner_user_id);
+    let location = normalize_text(location);
+    db.with_store(|store| {
+        let rows = scan_location(store, &query_owners(&owner), &location, Some(GameLogKind::Location))?;
+        let count = rows.len() as i64;
+        if count > 0 {
+            let mut wb = store.batch();
+            for (scope, rec) in rows {
+                remove_record_in_batch(&mut wb, &scope, &rec)?;
+            }
+            wb.commit()?;
+        }
+        Ok(count)
+    })
 }
 
 pub fn game_log_instance_delete(
@@ -32,29 +48,27 @@ pub fn game_log_instance_delete(
     location: String,
     event_ids: Vec<i64>,
 ) -> Result<i64, Error> {
-    ensure_game_log_tables(db)?;
     let location = normalize_text(location);
-    let event_ids: Vec<i64> = event_ids.into_iter().filter(|value| *value > 0).collect();
-    if event_ids.is_empty() {
+    let target_seqs: HashSet<u64> = event_ids.into_iter().filter_map(row_id_to_seq).collect();
+    if target_seqs.is_empty() {
         return Ok(0);
     }
-    let owner_id = owner_id_for_filter(db, owner_user_id)?;
-    let (params, placeholders) = append_i64_in_params(
-        scoped_params(owner_id).set("location", location),
-        &event_ids,
-        "event_id",
-    );
-    db.execute_non_query(
-        &format!(
-            "DELETE FROM gamelog_join_leave WHERE location = @location AND id IN ({}) AND owner_id IN (0, @owner_id)",
-            placeholders
-                .iter()
-                .map(|value| format!("@{value}"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        &params.build(),
-    )
+    let owner = canonical_owner(owner_user_id);
+    db.with_store(|store| {
+        let rows = scan_location(store, &query_owners(&owner), &location, Some(GameLogKind::JoinLeave))?;
+        let mut wb = store.batch();
+        let mut deleted = 0_i64;
+        for (scope, rec) in rows {
+            if target_seqs.contains(&rec.seq) {
+                remove_record_in_batch(&mut wb, &scope, &rec)?;
+                deleted += 1;
+            }
+        }
+        if deleted > 0 {
+            wb.commit()?;
+        }
+        Ok(deleted)
+    })
 }
 
 pub fn game_log_entry_delete(
@@ -63,53 +77,66 @@ pub fn game_log_entry_delete(
     kind: GameLogEntryDeleteKind,
     entry: Value,
 ) -> Result<i64, Error> {
-    ensure_game_log_tables(db)?;
     let row_id = value_as_i64(
         object_field(&entry, "rowId")
             .or_else(|| object_field(&entry, "id"))
             .unwrap_or(&Value::Null),
     );
-    let (table_name, fallback_column, fallback_value) = match kind {
-        GameLogEntryDeleteKind::VideoPlay => (
-            "gamelog_video_play",
-            "video_url",
-            object_field_string(&entry, &["videoUrl", "video_url"]),
-        ),
-        GameLogEntryDeleteKind::Event => (
-            "gamelog_event",
-            "data",
-            object_field_string(&entry, &["data"]),
-        ),
-        GameLogEntryDeleteKind::External => (
-            "gamelog_external",
-            "message",
-            object_field_string(&entry, &["message"]),
-        ),
+    let target_kind = match kind {
+        GameLogEntryDeleteKind::VideoPlay => GameLogKind::VideoPlay,
+        GameLogEntryDeleteKind::Event => GameLogKind::Event,
+        GameLogEntryDeleteKind::External => GameLogKind::External,
         GameLogEntryDeleteKind::StringLoad
         | GameLogEntryDeleteKind::ImageLoad
-        | GameLogEntryDeleteKind::ResourceLoad => (
-            "gamelog_resource_load",
-            "resource_url",
-            object_field_string(&entry, &["resourceUrl", "resource_url"]),
-        ),
+        | GameLogEntryDeleteKind::ResourceLoad => GameLogKind::ResourceLoad,
     };
-    let owner_id = owner_id_for_filter(db, owner_user_id)?;
-    if row_id > 0 {
-        return db.execute_non_query(
-            &format!("DELETE FROM {table_name} WHERE id = @id AND owner_id IN (0, @owner_id)"),
-            &scoped_params(owner_id).set("id", row_id).build(),
-        );
-    }
-    db.execute_non_query(
-        &format!(
-            "DELETE FROM {table_name} WHERE created_at = @created_at AND {fallback_column} = @fallback_value AND owner_id IN (0, @owner_id)"
-        ),
-        &scoped_params(owner_id)
-            .set(
-                "created_at",
-                object_field_string(&entry, &["created_at", "createdAt"]),
-            )
-            .set("fallback_value", fallback_value)
-            .build(),
-    )
+    let owner = canonical_owner(owner_user_id);
+    db.with_store(|store| {
+        let owners = query_owners(&owner);
+        let mut wb = store.batch();
+        let mut deleted = 0_i64;
+        if let Some(target_seq) = row_id_to_seq(row_id) {
+            for (scope, rec) in scan_kind(store, &owners, target_kind, None)? {
+                if rec.seq == target_seq {
+                    remove_record_in_batch(&mut wb, &scope, &rec)?;
+                    deleted += 1;
+                }
+            }
+        } else {
+            let created_at = object_field_string(&entry, &["created_at", "createdAt"]);
+            let ts = parse_iso_to_ms(&created_at);
+            for scope in owners {
+                for rec in records_at_ts(store, scope, ts)? {
+                    if rec.effective_kind() != target_kind || rec.created_at != created_at {
+                        continue;
+                    }
+                    let matches = match kind {
+                        GameLogEntryDeleteKind::VideoPlay => {
+                            rec.video_url == object_field_string(&entry, &["videoUrl", "video_url"])
+                        }
+                        GameLogEntryDeleteKind::Event => {
+                            rec.data == object_field_string(&entry, &["data"])
+                        }
+                        GameLogEntryDeleteKind::External => {
+                            rec.message == object_field_string(&entry, &["message"])
+                        }
+                        GameLogEntryDeleteKind::StringLoad
+                        | GameLogEntryDeleteKind::ImageLoad
+                        | GameLogEntryDeleteKind::ResourceLoad => {
+                            rec.resource_url
+                                == object_field_string(&entry, &["resourceUrl", "resource_url"])
+                        }
+                    };
+                    if matches {
+                        remove_record_in_batch(&mut wb, scope, &rec)?;
+                        deleted += 1;
+                    }
+                }
+            }
+        }
+        if deleted > 0 {
+            wb.commit()?;
+        }
+        Ok(deleted)
+    })
 }

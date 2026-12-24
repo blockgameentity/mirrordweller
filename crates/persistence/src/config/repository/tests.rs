@@ -4,12 +4,13 @@ use std::sync::Arc;
 use crate::database::DatabaseService;
 use crate::Error;
 
-use crate::common::ParamsBuilder;
+use vrcx_0_store_fjall::repos::ConfigRepo;
+
 use crate::config::{config_list_values, migrate_sensitive_config_obfuscation, ConfigKey};
 
 use super::{
-    ensure_config_table, get_bool, get_json, get_raw, get_string, remove, set_bool, set_raw,
-    set_string, ConfigRepository,
+    get_bool, get_json, get_raw, get_string, remove, set_bool, set_raw, set_string,
+    ConfigRepository,
 };
 
 struct TestDir {
@@ -117,16 +118,16 @@ fn remove_deletes_existing_values() -> Result<(), Error> {
 }
 
 fn stored_value(db: &DatabaseService, key: &str) -> String {
-    db.execute(
-        "SELECT value FROM configs WHERE key = @key",
-        &ParamsBuilder::new()
-            .set("key", ConfigKey::new(key).as_str())
-            .build(),
-    )
-    .unwrap()[0][0]
-        .as_str()
+    db.with_store(|store| Ok(ConfigRepo::new(store).get_raw(ConfigKey::new(key).as_str())?))
         .unwrap()
-        .to_string()
+        .unwrap()
+}
+
+fn seed_raw_config(db: &DatabaseService, key: &str, value: &str) -> Result<(), Error> {
+    db.with_store(|store| {
+        ConfigRepo::new(store).set_raw(ConfigKey::new(key).as_str(), value)?;
+        Ok(())
+    })
 }
 
 #[test]
@@ -155,14 +156,7 @@ fn sensitive_config_is_obfuscated_at_rest_and_plaintext_to_callers() -> Result<(
 #[test]
 fn existing_sensitive_plaintext_is_migrated_once() -> Result<(), Error> {
     let test_db = test_db("migrate-sensitive-config")?;
-    ensure_config_table(&test_db.db)?;
-    test_db.db.execute_non_query(
-        "INSERT INTO configs (key, value) VALUES (@key, @value)",
-        &ParamsBuilder::new()
-            .set("key", ConfigKey::new("mcpServerToken").as_str())
-            .set("value", "legacy-visible-token")
-            .build(),
-    )?;
+    seed_raw_config(&test_db.db, "mcpServerToken", "legacy-visible-token")?;
     set_bool(
         &test_db.db,
         crate::secrets::CLEANUP_COMPLETED_CONFIG_KEY,
@@ -189,14 +183,7 @@ fn existing_sensitive_plaintext_is_migrated_once() -> Result<(), Error> {
 #[test]
 fn existing_assistant_obfuscation_is_wrapped_without_changing_read_value() -> Result<(), Error> {
     let test_db = test_db("migrate-assistant-sensitive-config")?;
-    ensure_config_table(&test_db.db)?;
-    test_db.db.execute_non_query(
-        "INSERT INTO configs (key, value) VALUES (@key, @value)",
-        &ParamsBuilder::new()
-            .set("key", ConfigKey::new("assistant.apiKey").as_str())
-            .set("value", "obf1:012345")
-            .build(),
-    )?;
+    seed_raw_config(&test_db.db, "assistant.apiKey", "obf1:012345")?;
 
     assert!(migrate_sensitive_config_obfuscation(&test_db.db)?);
 
@@ -211,15 +198,8 @@ fn existing_assistant_obfuscation_is_wrapped_without_changing_read_value() -> Re
 #[test]
 fn migration_wraps_legacy_plaintext_that_uses_the_reserved_prefix() -> Result<(), Error> {
     let test_db = test_db("migrate-sensitive-config-prefix-collision")?;
-    ensure_config_table(&test_db.db)?;
     let plaintext = "cfgobf1:not-an-obfuscated-frame";
-    test_db.db.execute_non_query(
-        "INSERT INTO configs (key, value) VALUES (@key, @value)",
-        &ParamsBuilder::new()
-            .set("key", ConfigKey::new("mcpServerToken").as_str())
-            .set("value", plaintext)
-            .build(),
-    )?;
+    seed_raw_config(&test_db.db, "mcpServerToken", plaintext)?;
 
     assert!(migrate_sensitive_config_obfuscation(&test_db.db)?);
     assert_ne!(stored_value(&test_db.db, "mcpServerToken"), plaintext);

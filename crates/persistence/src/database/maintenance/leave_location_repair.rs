@@ -1,11 +1,13 @@
-//! Fills empty `gamelog_join_leave.location` on timed leave rows with the
-//! `gamelog_location` instance the stay started in.
+//! Fills empty `location` on timed leave rows with the `Location` instance the stay started in.
 
-use serde_json::Value;
+use vrcx_0_store_fjall::keys::world_id_from_location;
+use vrcx_0_store_fjall::{GameLogKind, GameLogRecord, GameLogRepo};
 
 use crate::activity::{activity_iso_from_ms, parse_activity_time_ms};
-use crate::common::{row_i64, row_string, ParamsBuilder};
 use crate::game_log::ensure_game_log_tables;
+use crate::game_log::store_helpers::{
+    query_owners, remove_record_in_batch, scan_all_primary_owners, scan_kind,
+};
 use crate::Error;
 
 use super::super::DatabaseService;
@@ -14,71 +16,94 @@ const REPAIR_CHUNK_SIZE: usize = 5000;
 
 pub(super) fn repair_empty_leave_locations(db: &DatabaseService) -> Result<(), Error> {
     ensure_game_log_tables(db)?;
-    let empty_leaves = db.execute(
-        "SELECT id, created_at, time, owner_id, user_id, display_name FROM gamelog_join_leave WHERE type = 'OnPlayerLeft' AND location = '' AND time > 0",
-        &Default::default(),
-    )?;
-    for chunk in empty_leaves.chunks(REPAIR_CHUNK_SIZE) {
-        db.write_transaction(|tx| {
-            for row in chunk {
-                let id = row.first().cloned().unwrap_or(Value::Null);
-                let left_at = row_string(row, 1);
-                let Some(left_ms) = parse_activity_time_ms(&left_at)
-                    .filter(|&left_ms| activity_iso_from_ms(left_ms) == left_at)
+    db.with_store(|store| {
+        let owners = scan_all_primary_owners(store)?;
+        let owner_refs: Vec<&str> = owners.iter().map(String::as_str).collect();
+        let all_locations = scan_kind(store, &owner_refs, GameLogKind::Location, None)?;
+        let all_join_leave = scan_kind(store, &owner_refs, GameLogKind::JoinLeave, None)?;
+
+        let empty_leaves: Vec<(String, GameLogRecord)> = all_join_leave
+            .iter()
+            .filter(|(_, rec)| {
+                rec.event_type == "OnPlayerLeft" && rec.location.is_empty() && rec.time_ms > 0
+            })
+            .cloned()
+            .collect();
+
+        let repo = GameLogRepo::new(store);
+        for chunk in empty_leaves.chunks(REPAIR_CHUNK_SIZE) {
+            let mut batch = store.batch();
+            let mut changed = false;
+            for (owner, leave) in chunk {
+                let left_at = &leave.created_at;
+                let Some(left_ms) = parse_activity_time_ms(left_at)
+                    .filter(|&left_ms| activity_iso_from_ms(left_ms) == *left_at)
                 else {
                     continue;
                 };
-                let joined_ms = left_ms - row_i64(row, 2);
-                let location_rows = tx.execute(
-                    "SELECT started.location, started.created_at, started.time FROM (
-                         SELECT created_at, location, time FROM gamelog_location
-                         WHERE owner_id IN (0, @owner_id) AND created_at <= @joined_at
-                         ORDER BY created_at DESC, id DESC LIMIT 1
-                     ) started
-                     WHERE started.location LIKE 'wrld_%'
-                       AND NOT EXISTS (
-                           SELECT 1 FROM gamelog_location later
-                           WHERE later.owner_id IN (0, @owner_id)
-                             AND later.created_at > started.created_at
-                             AND later.created_at < @left_at
-                       )
-                       AND NOT EXISTS (
-                           SELECT 1 FROM gamelog_join_leave joined
-                           WHERE joined.type = 'OnPlayerJoined'
-                             AND joined.created_at = @joined_at
-                             AND ((@user_id <> '' AND joined.user_id = @user_id)
-                                  OR (@user_id = '' AND joined.display_name = @display_name))
-                             AND joined.location <> ''
-                             AND joined.location <> started.location
-                       )",
-                    &ParamsBuilder::new()
-                        .set("owner_id", row.get(3).cloned().unwrap_or(Value::Null))
-                        .set("joined_at", activity_iso_from_ms(joined_ms))
-                        .set("left_at", left_at)
-                        .set("user_id", row_string(row, 4))
-                        .set("display_name", row_string(row, 5))
-                        .build(),
-                )?;
-                let Some(started) = location_rows.first() else {
+                let joined_ms = left_ms - leave.time_ms;
+                let joined_at = activity_iso_from_ms(joined_ms);
+                let allowed_owners = query_owners(owner);
+                let in_scope = |candidate_owner: &str| {
+                    allowed_owners
+                        .iter()
+                        .any(|o| vrcx_0_store_fjall::keys::normalize_owner(o) == candidate_owner)
+                };
+
+                let Some((_, started)) = all_locations
+                    .iter()
+                    .filter(|(loc_owner, loc)| {
+                        in_scope(loc_owner) && loc.created_at <= joined_at
+                    })
+                    .max_by(|a, b| {
+                        a.1.created_at
+                            .cmp(&b.1.created_at)
+                            .then_with(|| a.1.seq.cmp(&b.1.seq))
+                    })
+                else {
                     continue;
                 };
-                let location_time = row_i64(started, 2);
-                if location_time > 0
-                    && parse_activity_time_ms(&row_string(started, 1))
-                        .is_none_or(|started_ms| started_ms + location_time < joined_ms)
+                if !started.location.starts_with("wrld_") {
+                    continue;
+                }
+                let has_later_location = all_locations.iter().any(|(loc_owner, loc)| {
+                    in_scope(loc_owner)
+                        && loc.created_at > started.created_at
+                        && loc.created_at < *left_at
+                });
+                if has_later_location {
+                    continue;
+                }
+                let has_conflicting_join = all_join_leave.iter().any(|(_, joined)| {
+                    joined.event_type == "OnPlayerJoined"
+                        && joined.created_at == joined_at
+                        && ((!leave.user_id.is_empty() && joined.user_id == leave.user_id)
+                            || (leave.user_id.is_empty()
+                                && joined.display_name == leave.display_name))
+                        && !joined.location.is_empty()
+                        && joined.location != started.location
+                });
+                if has_conflicting_join {
+                    continue;
+                }
+                if started.time_ms > 0
+                    && parse_activity_time_ms(&started.created_at)
+                        .is_none_or(|started_ms| started_ms + started.time_ms < joined_ms)
                 {
                     continue;
                 }
-                tx.execute_non_query(
-                    "UPDATE gamelog_join_leave SET location = @location WHERE id = @id",
-                    &ParamsBuilder::new()
-                        .set("location", row_string(started, 0))
-                        .set("id", id)
-                        .build(),
-                )?;
+
+                let mut updated = leave.clone();
+                updated.location = started.location.clone();
+                updated.world_id = world_id_from_location(&started.location).to_owned();
+                remove_record_in_batch(&mut batch, owner, leave)?;
+                repo.write_to_batch(&mut batch, owner, &updated)?;
+                changed = true;
             }
-            Ok(())
-        })?;
-    }
-    Ok(())
+            if changed {
+                batch.commit()?;
+            }
+        }
+        Ok(())
+    })
 }

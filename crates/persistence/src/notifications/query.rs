@@ -1,74 +1,17 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use vrcx_0_core::notification_group::{notification_group_key, NotificationGroupFacts};
 use vrcx_0_core::text::contains_lowercase_query_case_insensitive;
+use vrcx_0_store_fjall::{NotificationQuery, NotificationRecord, NotificationVersion, NotificationsRepo};
 
-use crate::common::{
-    add_list_params, normalize_text, now_iso, parse_json_value, strict_row_i64, strict_row_string,
-    value_as_string, DbParams, ParamsBuilder,
-};
+use crate::common::{normalize_text, now_iso, parse_json_value, value_as_string};
 use crate::database::DatabaseService;
-use crate::realtime::{ensure_realtime_tables, normalize_user_table_prefix};
+use crate::realtime::normalize_user_table_prefix;
 use crate::Error;
 
-use super::schema::{APP_NOTIFICATION_COLUMNS, NOTIFICATION_V1_COLUMNS, NOTIFICATION_V2_COLUMNS};
 use super::types::*;
-
-fn notification_select_sql(table: &str, columns: &[&str], where_sql: &str, limit: bool) -> String {
-    let limit_sql = if limit { " LIMIT @limit" } else { "" };
-    format!(
-        "SELECT {} FROM {table}{where_sql} ORDER BY created_at DESC, id DESC{limit_sql}",
-        columns.join(", ")
-    )
-}
-
-fn notification_unseen_v2_select_sql(table: &str) -> String {
-    notification_select_sql(
-        table,
-        NOTIFICATION_V2_COLUMNS,
-        " WHERE seen = 0 AND (expires_at IS NULL OR expires_at = '' OR expires_at > @now)",
-        false,
-    )
-}
-
-fn notification_filter_params(
-    filters: &[String],
-    search: &str,
-    search_columns: &[&str],
-) -> (String, DbParams) {
-    let mut params = HashMap::new();
-    let mut clauses = Vec::new();
-    let filters = filters
-        .iter()
-        .map(normalize_text)
-        .filter(|value| !value.is_empty())
-        .collect::<Vec<_>>();
-    let type_placeholders = add_list_params(&mut params, &filters, "notification_type");
-    if !type_placeholders.is_empty() {
-        clauses.push(format!("type IN ({})", type_placeholders.join(", ")));
-    }
-
-    let search = normalize_text(search).to_lowercase();
-    if !search.is_empty() {
-        params.insert("@search_like".into(), Value::String(format!("%{search}%")));
-        clauses.push(format!(
-            "({})",
-            search_columns
-                .iter()
-                .map(|column| format!("LOWER(COALESCE({column}, '')) LIKE @search_like"))
-                .collect::<Vec<_>>()
-                .join(" OR ")
-        ));
-    }
-
-    if clauses.is_empty() {
-        (String::new(), params)
-    } else {
-        (format!(" WHERE {}", clauses.join(" AND ")), params)
-    }
-}
 
 fn notification_date_millis(value: &str) -> i64 {
     DateTime::parse_from_rfc3339(value)
@@ -127,6 +70,61 @@ fn with_group_key(mut notification: NotificationListItemOutput) -> NotificationL
         details: &notification.details,
     });
     notification
+}
+
+fn v1_row_from_record(rec: NotificationRecord) -> NotificationV1RowOutput {
+    NotificationV1RowOutput {
+        id: rec.id,
+        created_at: rec.created_at,
+        r#type: rec.notification_type,
+        sender_user_id: rec.sender_user_id,
+        sender_username: rec.sender_username,
+        receiver_user_id: rec.receiver_user_id,
+        message: rec.message,
+        world_id: rec.world_id,
+        world_name: rec.world_name,
+        image_url: rec.image_url,
+        invite_message: rec.invite_message,
+        request_message: rec.request_message,
+        response_message: rec.response_message,
+        location: rec.location,
+        expired: i64::from(rec.expired),
+        seen: i64::from(rec.seen),
+    }
+}
+
+fn v2_row_from_record(rec: NotificationRecord) -> NotificationV2RowOutput {
+    NotificationV2RowOutput {
+        id: rec.id,
+        created_at: rec.created_at,
+        updated_at: rec.updated_at,
+        expires_at: rec.expires_at,
+        r#type: rec.notification_type,
+        link: rec.link,
+        link_text: rec.link_text,
+        message: rec.message,
+        title: rec.title,
+        image_url: rec.image_url,
+        seen: i64::from(rec.seen),
+        sender_user_id: rec.sender_user_id,
+        sender_username: rec.sender_username,
+        data: rec.data_json,
+        responses: rec.responses_json,
+        details: rec.details_json,
+    }
+}
+
+fn app_from_record(rec: NotificationRecord) -> AppNotification {
+    AppNotification {
+        id: rec.id,
+        created_at: rec.created_at,
+        r#type: rec.notification_type,
+        subject_id: rec.subject_id,
+        subject_name: rec.subject_name,
+        image_url: rec.image_url,
+        message_key: rec.message_key,
+        message_params: serde_json::from_str(&rec.message_params_json).unwrap_or_default(),
+    }
 }
 
 fn notification_v1_list_item(row: NotificationV1RowOutput) -> NotificationListItemOutput {
@@ -227,70 +225,78 @@ pub fn notification_rows_query(
     db: &DatabaseService,
     query: NotificationRowsQueryInput,
 ) -> Result<NotificationRowsOutput, Error> {
-    let user_id = normalize_text(query.user_id);
-    if user_id.is_empty() {
+    let owner = normalize_text(query.user_id);
+    if owner.is_empty() {
         return Ok(NotificationRowsOutput {
             v1_rows: Vec::new(),
             v2_rows: Vec::new(),
             unseen_v2_rows: Vec::new(),
         });
     }
-
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
+    normalize_user_table_prefix(&owner)?;
     let limit = if query.per_table_limit > 0 {
-        query.per_table_limit
+        query.per_table_limit as usize
     } else {
         500
     };
-    let NotificationTypeFilter {
-        where_sql,
-        mut params,
-    } = build_type_filter(&query.filters);
-    params.insert("@limit".into(), Value::from(limit));
+    let types: Vec<String> = query
+        .filters
+        .into_iter()
+        .map(normalize_text)
+        .filter(|v| !v.is_empty())
+        .collect();
+    let now = now_iso();
 
-    let v1_rows = db
-        .execute(
-            &notification_select_sql(
-                &format!("{user_prefix}_notifications"),
-                NOTIFICATION_V1_COLUMNS,
-                &where_sql,
-                true,
-            ),
-            &params,
-        )?
-        .into_iter()
-        .map(|row| notification_v1_from_row(&row))
-        .collect::<Result<Vec<_>, _>>()?;
-    let v2_rows = db
-        .execute(
-            &notification_select_sql(
-                &format!("{user_prefix}_notifications_v2"),
-                NOTIFICATION_V2_COLUMNS,
-                &where_sql,
-                true,
-            ),
-            &params,
-        )?
-        .into_iter()
-        .map(|row| notification_v2_from_row(&row))
-        .collect::<Result<Vec<_>, _>>()?;
-    let unseen_v2_rows = if query.include_unseen {
-        db.execute(
-            &notification_unseen_v2_select_sql(&format!("{user_prefix}_notifications_v2")),
-            &ParamsBuilder::new().set("now", now_iso()).build(),
-        )?
-        .into_iter()
-        .map(|row| notification_v2_from_row(&row))
-        .collect::<Result<Vec<_>, _>>()?
-    } else {
-        Vec::new()
-    };
-
-    Ok(NotificationRowsOutput {
-        v1_rows,
-        v2_rows,
-        unseen_v2_rows,
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
+        let v1_rows = repo
+            .query(
+                &owner,
+                &NotificationQuery {
+                    types: types.clone(),
+                    version: Some(NotificationVersion::V1),
+                    limit,
+                    ..NotificationQuery::default()
+                },
+            )?
+            .into_iter()
+            .map(v1_row_from_record)
+            .collect();
+        let v2_rows = repo
+            .query(
+                &owner,
+                &NotificationQuery {
+                    types,
+                    version: Some(NotificationVersion::V2),
+                    limit,
+                    ..NotificationQuery::default()
+                },
+            )?
+            .into_iter()
+            .map(v2_row_from_record)
+            .collect();
+        let unseen_v2_rows = if query.include_unseen {
+            repo.query(
+                &owner,
+                &NotificationQuery {
+                    version: Some(NotificationVersion::V2),
+                    unseen_only: true,
+                    limit: usize::MAX,
+                    ..NotificationQuery::default()
+                },
+            )?
+            .into_iter()
+            .filter(|rec| rec.expires_at.trim().is_empty() || rec.expires_at > now)
+            .map(v2_row_from_record)
+            .collect()
+        } else {
+            Vec::new()
+        };
+        Ok(NotificationRowsOutput {
+            v1_rows,
+            v2_rows,
+            unseen_v2_rows,
+        })
     })
 }
 
@@ -298,270 +304,128 @@ pub fn notification_has_unseen_action_required(
     db: &DatabaseService,
     user_id: impl AsRef<str>,
 ) -> Result<bool, Error> {
-    let user_id = normalize_text(user_id.as_ref());
-    if user_id.is_empty() {
+    let owner = normalize_text(user_id.as_ref());
+    if owner.is_empty() {
         return Ok(false);
     }
+    normalize_user_table_prefix(&owner)?;
+    let now = now_iso();
 
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    let rows = db.execute(
-        &format!(
-            "SELECT EXISTS(\
-                SELECT 1 FROM {user_prefix}_notifications \
-                WHERE type = 'friendRequest' AND (seen IS NULL OR seen = 0) AND (expired IS NULL OR expired = 0) \
-                UNION ALL \
-                SELECT 1 FROM {user_prefix}_notifications_v2 \
-                WHERE (seen IS NULL OR seen = 0) AND (expires_at IS NULL OR expires_at = '' OR expires_at > @now)\
-            )"
-        ),
-        &ParamsBuilder::new().set("now", now_iso()).build(),
-    )?;
-    rows.first()
-        .map(|row| strict_row_i64(row, 0).map(|value| value != 0))
-        .transpose()
-        .map(|value| value.unwrap_or(false))
-}
-
-fn query_notification_list(
-    db: &DatabaseService,
-    query: NotificationListQueryInput,
-) -> Result<Vec<NotificationListItemOutput>, Error> {
-    let user_id = normalize_text(query.user_id);
-    if user_id.is_empty() {
-        return Ok(Vec::new());
-    }
-
-    let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_realtime_tables(db, &user_prefix)?;
-    let per_table_limit = if query.per_table_limit > 0 {
-        query.per_table_limit
-    } else {
-        500
-    };
-    let final_limit = if query.limit > 0 { query.limit } else { 500 };
-    let search = normalize_text(query.search);
-    let now = Utc::now();
-
-    let v1_search_columns = [
-        "type",
-        "sender_username",
-        "sender_user_id",
-        "message",
-        "world_id",
-        "world_name",
-        "invite_message",
-        "request_message",
-        "response_message",
-    ];
-    let v2_search_columns = [
-        "type",
-        "sender_username",
-        "sender_user_id",
-        "title",
-        "message",
-        "link_text",
-        "link",
-        "data",
-        "details",
-    ];
-    let (v1_where_sql, mut v1_params) =
-        notification_filter_params(&query.filters, &search, &v1_search_columns);
-    let (v2_where_sql, mut v2_params) =
-        notification_filter_params(&query.filters, &search, &v2_search_columns);
-    let (app_where_sql, mut app_params) = notification_filter_params(
-        &query.filters,
-        &search,
-        &["type", "subject_id", "subject_name"],
-    );
-    v1_params.insert("@limit".into(), Value::from(per_table_limit));
-    v2_params.insert("@limit".into(), Value::from(per_table_limit));
-    app_params.insert("@limit".into(), Value::from(per_table_limit));
-
-    let v1_rows = db
-        .execute(
-            &notification_select_sql(
-                &format!("{user_prefix}_notifications"),
-                NOTIFICATION_V1_COLUMNS,
-                &v1_where_sql,
-                true,
-            ),
-            &v1_params,
-        )?
-        .into_iter()
-        .map(|row| notification_v1_from_row(&row))
-        .collect::<Result<Vec<_>, _>>()?;
-    let v2_rows = db
-        .execute(
-            &notification_select_sql(
-                &format!("{user_prefix}_notifications_v2"),
-                NOTIFICATION_V2_COLUMNS,
-                &v2_where_sql,
-                true,
-            ),
-            &v2_params,
-        )?
-        .into_iter()
-        .map(|row| notification_v2_from_row(&row))
-        .collect::<Result<Vec<_>, _>>()?;
-    let unseen_v2_rows = if query.include_unseen {
-        db.execute(
-            &notification_unseen_v2_select_sql(&format!("{user_prefix}_notifications_v2")),
-            &ParamsBuilder::new().set("now", now_iso()).build(),
-        )?
-        .into_iter()
-        .map(|row| notification_v2_from_row(&row))
-        .collect::<Result<Vec<_>, _>>()?
-    } else {
-        Vec::new()
-    };
-
-    let app_rows = db
-        .execute(
-            &notification_select_sql(
-                &format!("{user_prefix}_app_notification_log"),
-                APP_NOTIFICATION_COLUMNS,
-                &app_where_sql,
-                true,
-            ),
-            &app_params,
-        )?
-        .into_iter()
-        .map(|row| app_notification_from_row(&row))
-        .collect::<Result<Vec<_>, _>>()?;
-
-    let mut deduped = HashMap::new();
-    for row in app_rows {
-        notification_push_dedup(&mut deduped, row.list_item());
-    }
-    for row in v1_rows {
-        notification_push_dedup(&mut deduped, notification_v1_list_item(row));
-    }
-    for row in v2_rows {
-        notification_push_dedup(&mut deduped, notification_v2_list_item(row, now));
-    }
-    for row in unseen_v2_rows {
-        notification_push_dedup(&mut deduped, notification_v2_list_item(row, now));
-    }
-
-    let filter_set: std::collections::HashSet<String> = query
-        .filters
-        .iter()
-        .map(normalize_text)
-        .filter(|value| !value.is_empty())
-        .collect();
-    let search_lower = normalize_text(&search).to_lowercase();
-
-    let mut keyed: Vec<(i64, NotificationListItemOutput)> = deduped
-        .into_values()
-        .filter(|notification| {
-            filter_set.is_empty() || filter_set.contains(&notification.r#type)
-        })
-        .filter(|notification| notification_matches_prepared_search(notification, &search_lower))
-        .map(|notification| {
-            let millis = notification_date_millis(&notification.created_at);
-            (millis, notification)
-        })
-        .collect();
-    keyed.sort_by(|left, right| {
-        right
-            .0
-            .cmp(&left.0)
-            .then_with(|| right.1.id.cmp(&left.1.id))
-    });
-    keyed.truncate(final_limit as usize);
-    let notifications = keyed.into_iter().map(|(_, item)| item).collect();
-    Ok(notifications)
+    db.with_store(|store| {
+        let unseen = NotificationsRepo::new(store).query(
+            &owner,
+            &NotificationQuery {
+                unseen_only: true,
+                limit: usize::MAX,
+                ..NotificationQuery::default()
+            },
+        )?;
+        Ok(unseen.into_iter().any(|rec| match rec.effective_version() {
+            NotificationVersion::V1 => rec.notification_type == "friendRequest" && !rec.expired,
+            NotificationVersion::V2 => {
+                rec.expires_at.trim().is_empty() || rec.expires_at > now
+            }
+            NotificationVersion::AppLog => false,
+        }))
+    })
 }
 
 pub fn notification_list_query(
     db: &DatabaseService,
     query: NotificationListQueryInput,
 ) -> Result<Vec<NotificationListItemOutput>, Error> {
-    query_notification_list(db, query)
-}
-
-fn app_notification_from_row(row: &[Value]) -> Result<AppNotification, Error> {
-    Ok(AppNotification {
-        id: strict_row_string(row, 0)?,
-        created_at: strict_row_string(row, 1)?,
-        r#type: strict_row_string(row, 2)?,
-        subject_id: strict_row_string(row, 3)?,
-        subject_name: strict_row_string(row, 4)?,
-        image_url: strict_row_string(row, 5)?,
-        message_key: strict_row_string(row, 6)?,
-        message_params: serde_json::from_str(&strict_row_string(row, 7)?).unwrap_or_default(),
-    })
-}
-
-fn notification_v1_from_row(row: &[Value]) -> Result<NotificationV1RowOutput, Error> {
-    Ok(NotificationV1RowOutput {
-        id: strict_row_string(row, 0)?,
-        created_at: strict_row_string(row, 1)?,
-        r#type: strict_row_string(row, 2)?,
-        sender_user_id: strict_row_string(row, 3)?,
-        sender_username: strict_row_string(row, 4)?,
-        receiver_user_id: strict_row_string(row, 5)?,
-        message: strict_row_string(row, 6)?,
-        world_id: strict_row_string(row, 7)?,
-        world_name: strict_row_string(row, 8)?,
-        image_url: strict_row_string(row, 9)?,
-        invite_message: strict_row_string(row, 10)?,
-        request_message: strict_row_string(row, 11)?,
-        response_message: strict_row_string(row, 12)?,
-        location: strict_row_string(row, 13)?,
-        expired: strict_row_i64(row, 14)?,
-        seen: strict_row_i64(row, 15)?,
-    })
-}
-fn notification_v2_from_row(row: &[Value]) -> Result<NotificationV2RowOutput, Error> {
-    Ok(NotificationV2RowOutput {
-        id: strict_row_string(row, 0)?,
-        created_at: strict_row_string(row, 1)?,
-        updated_at: strict_row_string(row, 2)?,
-        expires_at: strict_row_string(row, 3)?,
-        r#type: strict_row_string(row, 4)?,
-        link: strict_row_string(row, 5)?,
-        link_text: strict_row_string(row, 6)?,
-        message: strict_row_string(row, 7)?,
-        title: strict_row_string(row, 8)?,
-        image_url: strict_row_string(row, 9)?,
-        seen: strict_row_i64(row, 10)?,
-        sender_user_id: strict_row_string(row, 11)?,
-        sender_username: strict_row_string(row, 12)?,
-        data: strict_row_string(row, 13)?,
-        responses: strict_row_string(row, 14)?,
-        details: strict_row_string(row, 15)?,
-    })
-}
-struct NotificationTypeFilter {
-    where_sql: String,
-    params: DbParams,
-}
-
-fn build_type_filter(filters: &[String]) -> NotificationTypeFilter {
-    let mut params = HashMap::new();
-    let filters = filters
+    let owner = normalize_text(query.user_id);
+    if owner.is_empty() {
+        return Ok(Vec::new());
+    }
+    normalize_user_table_prefix(&owner)?;
+    let per_table_limit = if query.per_table_limit > 0 {
+        query.per_table_limit as usize
+    } else {
+        500
+    };
+    let final_limit = if query.limit > 0 { query.limit as usize } else { 500 };
+    let search = normalize_text(query.search);
+    let search_lower = search.to_lowercase();
+    let now = Utc::now();
+    let now_str = now_iso();
+    let types: Vec<String> = query
+        .filters
         .iter()
         .map(normalize_text)
-        .filter(|value| !value.is_empty())
-        .collect::<Vec<_>>();
-    if filters.is_empty() {
-        return NotificationTypeFilter {
-            where_sql: String::new(),
-            params,
-        };
-    }
-    let mut placeholders = Vec::with_capacity(filters.len());
-    for (index, filter) in filters.into_iter().enumerate() {
-        let key = format!("@type_{index}");
-        params.insert(key.clone(), Value::String(filter));
-        placeholders.push(key);
-    }
-    NotificationTypeFilter {
-        where_sql: format!(" WHERE type IN ({})", placeholders.join(", ")),
-        params,
-    }
+        .filter(|v| !v.is_empty())
+        .collect();
+    let filter_set: HashSet<String> = types.iter().cloned().collect();
+
+    db.with_store(|store| {
+        let repo = NotificationsRepo::new(store);
+        let all = repo.query(
+            &owner,
+            &NotificationQuery {
+                types,
+                limit: usize::MAX,
+                ..NotificationQuery::default()
+            },
+        )?;
+        let mut deduped = HashMap::new();
+        let mut v1_count = 0usize;
+        let mut v2_count = 0usize;
+        let mut app_count = 0usize;
+
+        for rec in all {
+            match rec.effective_version() {
+                NotificationVersion::AppLog => {
+                    if app_count < per_table_limit {
+                        let item = app_from_record(rec).list_item();
+                        if notification_matches_prepared_search(&item, &search_lower) {
+                            notification_push_dedup(&mut deduped, item);
+                            app_count += 1;
+                        }
+                    }
+                }
+                NotificationVersion::V1 => {
+                    if v1_count < per_table_limit {
+                        let item = notification_v1_list_item(v1_row_from_record(rec));
+                        if notification_matches_prepared_search(&item, &search_lower) {
+                            notification_push_dedup(&mut deduped, item);
+                            v1_count += 1;
+                        }
+                    }
+                }
+                NotificationVersion::V2 => {
+                    let is_unseen_active = query.include_unseen
+                        && !rec.seen
+                        && (rec.expires_at.trim().is_empty() || rec.expires_at > now_str);
+                    if v2_count < per_table_limit || is_unseen_active {
+                        let item = notification_v2_list_item(v2_row_from_record(rec), now);
+                        if is_unseen_active
+                            || notification_matches_prepared_search(&item, &search_lower)
+                        {
+                            notification_push_dedup(&mut deduped, item);
+                            if !is_unseen_active {
+                                v2_count += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut keyed: Vec<(i64, NotificationListItemOutput)> = deduped
+            .into_values()
+            .filter(|n| filter_set.is_empty() || filter_set.contains(&n.r#type))
+            .filter(|n| notification_matches_prepared_search(n, &search_lower))
+            .map(|n| (notification_date_millis(&n.created_at), n))
+            .collect();
+        keyed.sort_by(|left, right| {
+            right
+                .0
+                .cmp(&left.0)
+                .then_with(|| right.1.id.cmp(&left.1.id))
+        });
+        keyed.truncate(final_limit);
+        Ok(keyed.into_iter().map(|(_, item)| item).collect())
+    })
 }
 
 #[cfg(test)]

@@ -1,34 +1,31 @@
 use vrcx_0_contracts::{SavedGroupCollection, SavedGroupFavoritesSnapshot};
 use vrcx_0_core::OwnerId;
+use vrcx_0_store_fjall::{FavoritesRepo, SavedGroupCollectionRecord};
 
-use crate::common::{normalize_text, row_string, ParamsBuilder};
-use crate::database::schema::ensure_global_store_tables;
-use crate::ownership::{owner_id_for_filter, owner_id_get_or_insert};
+use crate::common::{normalize_text, now_iso};
 use crate::{DatabaseService, Error};
 
 pub fn snapshot(
     db: &DatabaseService,
     owner: &OwnerId,
 ) -> Result<SavedGroupFavoritesSnapshot, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = owner_id_for_filter(db, owner)?.value();
-    if owner_id == 0 {
+    let owner_scope = normalize_text(owner.as_str());
+    if owner_scope.is_empty() {
         return Ok(SavedGroupFavoritesSnapshot::default());
     }
-    let collections = db
-        .execute(
-            "SELECT id, name, group_ids, created_at FROM favorite_group_collection WHERE owner_id = @owner_id ORDER BY created_at, id",
-            &ParamsBuilder::new().set("owner_id", owner_id).build(),
-        )?
-        .into_iter()
-        .map(|row| SavedGroupCollection {
-            id: row_string(&row, 0),
-            name: row_string(&row, 1),
-            group_ids: parse_group_ids(&row_string(&row, 2)),
-            created_at: row_string(&row, 3),
-        })
-        .collect();
-    Ok(SavedGroupFavoritesSnapshot { collections })
+    db.with_store(|store| {
+        let collections = FavoritesRepo::new(store)
+            .list_saved_group_collections(&owner_scope)?
+            .into_iter()
+            .map(|c| SavedGroupCollection {
+                id: c.id,
+                name: c.name,
+                group_ids: normalize_group_ids(c.group_ids),
+                created_at: c.created_at,
+            })
+            .collect();
+        Ok(SavedGroupFavoritesSnapshot { collections })
+    })
 }
 
 pub fn create_collection(
@@ -37,16 +34,18 @@ pub fn create_collection(
     collection_id: &str,
     name: &str,
 ) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = owner_id_get_or_insert(db, owner)?.value();
-    db.execute_non_query(
-        "INSERT INTO favorite_group_collection (id, owner_id, name, group_ids, created_at) VALUES (@id, @owner_id, @name, '[]', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
-        &ParamsBuilder::new()
-            .set("id", normalize_text(collection_id))
-            .set("owner_id", owner_id)
-            .set("name", normalize_text(name))
-            .build(),
-    )
+    let owner_scope = normalize_text(owner.as_str());
+    let record = SavedGroupCollectionRecord {
+        id: normalize_text(collection_id),
+        owner_scope,
+        name: normalize_text(name),
+        group_ids: Vec::new(),
+        created_at: now_iso(),
+    };
+    db.with_store(|store| {
+        FavoritesRepo::new(store).upsert_saved_group_collection(&record)?;
+        Ok(1)
+    })
 }
 
 pub fn delete_collection(
@@ -54,15 +53,21 @@ pub fn delete_collection(
     owner: &OwnerId,
     collection_id: &str,
 ) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = owner_id_for_filter(db, owner)?.value();
-    db.execute_non_query(
-        "DELETE FROM favorite_group_collection WHERE owner_id = @owner_id AND id = @id",
-        &ParamsBuilder::new()
-            .set("owner_id", owner_id)
-            .set("id", normalize_text(collection_id))
-            .build(),
-    )
+    let owner_scope = normalize_text(owner.as_str());
+    let id = normalize_text(collection_id);
+    db.with_store(|store| {
+        let repo = FavoritesRepo::new(store);
+        let existed = repo
+            .list_saved_group_collections(&owner_scope)?
+            .iter()
+            .any(|c| c.id == id);
+        if existed {
+            repo.delete_saved_group_collection(&owner_scope, &id)?;
+            Ok(1)
+        } else {
+            Ok(0)
+        }
+    })
 }
 
 pub fn add_group(
@@ -71,74 +76,54 @@ pub fn add_group(
     collection_id: &str,
     group_id: &str,
 ) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = owner_id_get_or_insert(db, owner)?.value();
+    let owner_scope = normalize_text(owner.as_str());
     let collection_id = normalize_text(collection_id);
     let group_id = normalize_text(group_id);
-    db.write_transaction(|tx| {
-        let rows = tx.execute(
-            "SELECT id, group_ids FROM favorite_group_collection WHERE owner_id = @owner_id ORDER BY created_at, id",
-            &ParamsBuilder::new().set("owner_id", owner_id).build(),
-        )?;
+    db.with_store(|store| {
+        let repo = FavoritesRepo::new(store);
+        let collections = repo.list_saved_group_collections(&owner_scope)?;
         let mut target = None;
-        for row in rows {
-            let id = row_string(&row, 0);
-            let group_ids = parse_group_ids(&row_string(&row, 1));
+        for col in collections {
+            let group_ids = normalize_group_ids(col.group_ids.clone());
             if group_ids.iter().any(|candidate| candidate == &group_id) {
                 return Err(Error::Custom("Group is already saved.".into()));
             }
-            if id == collection_id {
-                target = Some(group_ids);
+            if col.id == collection_id {
+                target = Some(SavedGroupCollectionRecord { group_ids, ..col });
             }
         }
-        let Some(mut group_ids) = target else {
+        let Some(mut target) = target else {
             return Err(Error::Custom("Saved group collection was not found.".into()));
         };
-        group_ids.push(group_id);
-        tx.execute_non_query(
-            "UPDATE favorite_group_collection SET group_ids = @group_ids WHERE owner_id = @owner_id AND id = @id",
-            &ParamsBuilder::new()
-                .set("group_ids", serde_json::to_string(&group_ids)?)
-                .set("owner_id", owner_id)
-                .set("id", collection_id)
-                .build(),
-        )
+        target.group_ids.push(group_id);
+        repo.upsert_saved_group_collection(&target)?;
+        Ok(1)
     })
 }
 
 pub fn remove_group(db: &DatabaseService, owner: &OwnerId, group_id: &str) -> Result<i64, Error> {
-    ensure_global_store_tables(db)?;
-    let owner_id = owner_id_for_filter(db, owner)?.value();
+    let owner_scope = normalize_text(owner.as_str());
     let group_id = normalize_text(group_id);
-    db.write_transaction(|tx| {
-        let rows = tx.execute(
-            "SELECT id, group_ids FROM favorite_group_collection WHERE owner_id = @owner_id ORDER BY created_at, id",
-            &ParamsBuilder::new().set("owner_id", owner_id).build(),
-        )?;
-        for row in rows {
-            let collection_id = row_string(&row, 0);
-            let mut group_ids = parse_group_ids(&row_string(&row, 1));
+    db.with_store(|store| {
+        let repo = FavoritesRepo::new(store);
+        for mut col in repo.list_saved_group_collections(&owner_scope)? {
+            let mut group_ids = normalize_group_ids(col.group_ids);
             let original_len = group_ids.len();
             group_ids.retain(|candidate| candidate != &group_id);
             if group_ids.len() == original_len {
                 continue;
             }
-            return tx.execute_non_query(
-                "UPDATE favorite_group_collection SET group_ids = @group_ids WHERE owner_id = @owner_id AND id = @id",
-                &ParamsBuilder::new()
-                    .set("group_ids", serde_json::to_string(&group_ids)?)
-                    .set("owner_id", owner_id)
-                    .set("id", collection_id)
-                    .build(),
-            );
+            col.group_ids = group_ids;
+            repo.upsert_saved_group_collection(&col)?;
+            return Ok(1);
         }
         Ok(0)
     })
 }
 
-fn parse_group_ids(value: &str) -> Vec<String> {
+fn normalize_group_ids(values: Vec<String>) -> Vec<String> {
     let mut group_ids = Vec::new();
-    for group_id in serde_json::from_str::<Vec<String>>(value).unwrap_or_default() {
+    for group_id in values {
         let group_id = normalize_text(&group_id);
         if group_id.starts_with("grp_") && !group_ids.contains(&group_id) {
             group_ids.push(group_id);

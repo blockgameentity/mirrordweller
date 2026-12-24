@@ -1,4 +1,5 @@
 use super::*;
+use rusqlite::Connection;
 
 struct TestDir {
     path: PathBuf,

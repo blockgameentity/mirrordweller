@@ -3,22 +3,19 @@ name = "vrcx-0-persistence"
 version = "0.1.0"
 edition = "2021"
 license.workspace = true
-description = "SQLite persistence layer"
+description = "Fjall persistence layer"
 
 [features]
 test-utils = []
 
 [dependencies]
 vrcx-0-contracts = { path = "../contracts" }
+vrcx-0-store-fjall = { path = "../store-fjall" }
 base64 = { workspace = true }
 chacha20poly1305 = { workspace = true }
 chrono = { workspace = true }
 dirs = { workspace = true }
 fs4 = { workspace = true }
-rusqlite = { workspace = true, features = ["bundled", "backup", "functions", "hooks"] }
-sea-query = { version = "1.0.1", default-features = false, features = [
-    "backend-sqlite"
-] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
@@ -29,3 +26,6 @@ tracing = { workspace = true }
 vrcx-0-core = { path = "../core" }
 vrcx-0-platform = { path = "../platform" }
 zstd = { workspace = true }
+
+[dev-dependencies]
+rusqlite = { workspace = true, features = ["bundled"] }

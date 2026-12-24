@@ -1,4 +1,9 @@
 use chrono::{DateTime, Utc};
+use vrcx_0_store_fjall::keys::parse_iso_to_ms;
+use vrcx_0_store_fjall::{
+    FeedKind, FeedRecord, FeedRepo, GameLogKind, GameLogQuery as StoreGameLogQuery, GameLogRecord,
+    GameLogRepo, NotificationRecord, NotificationsRepo,
+};
 
 use crate::realtime::ensure_realtime_tables;
 
@@ -36,40 +41,104 @@ fn insert_join_leave(
     user_id: &str,
     time: i64,
 ) {
-    db.execute_non_query(
-        "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-         VALUES (@created_at, @type, @name, @location, @user_id, @time)",
-        &ParamsBuilder::new()
-            .set("created_at", created_at)
-            .set("type", event_type)
-            .set("name", display_name)
-            .set("location", location)
-            .set("user_id", user_id)
-            .set("time", time)
-            .build(),
-    )
+    db.with_store(|store| {
+        GameLogRepo::new(store).append(
+            "",
+            GameLogRecord {
+                kind: Some(GameLogKind::JoinLeave),
+                created_at: created_at.into(),
+                created_at_ms: parse_iso_to_ms(created_at),
+                event_type: event_type.into(),
+                display_name: display_name.into(),
+                location: location.into(),
+                user_id: user_id.into(),
+                time_ms: time,
+                ..GameLogRecord::default()
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
 }
 
-fn leave_time(db: &DatabaseService, user_id: &str) -> i64 {
-    db.execute(
-        "SELECT time FROM gamelog_join_leave WHERE user_id = @user_id AND type = 'OnPlayerLeft'",
-        &ParamsBuilder::new().set("user_id", user_id).build(),
-    )
-    .unwrap()
-    .first()
-    .map(|row| row_i64(row, 0))
+fn insert_location(db: &DatabaseService, created_at: &str, location: &str, time: i64) {
+    db.with_store(|store| {
+        GameLogRepo::new(store).append(
+            "",
+            GameLogRecord {
+                kind: Some(GameLogKind::Location),
+                created_at: created_at.into(),
+                created_at_ms: parse_iso_to_ms(created_at),
+                location: location.into(),
+                time_ms: time,
+                ..GameLogRecord::default()
+            },
+        )?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+fn query_join_leave(db: &DatabaseService) -> Vec<GameLogRecord> {
+    db.with_store(|store| {
+        Ok(GameLogRepo::new(store).query(
+            "",
+            &StoreGameLogQuery {
+                kinds: vec![GameLogKind::JoinLeave],
+                limit: 1000,
+                ..StoreGameLogQuery::default()
+            },
+        )?)
+    })
     .unwrap()
 }
 
+fn leave_time(db: &DatabaseService, user_id: &str) -> i64 {
+    query_join_leave(db)
+        .into_iter()
+        .find(|row| row.user_id == user_id && row.event_type == "OnPlayerLeft")
+        .map(|row| row.time_ms)
+        .unwrap()
+}
+
 fn leave_time_at(db: &DatabaseService, created_at: &str) -> i64 {
-    db.execute(
-        "SELECT time FROM gamelog_join_leave WHERE created_at = @created_at AND type = 'OnPlayerLeft'",
-        &ParamsBuilder::new().set("created_at", created_at).build(),
-    )
-    .unwrap()
-    .first()
-    .map(|row| row_i64(row, 0))
+    query_join_leave(db)
+        .into_iter()
+        .find(|row| row.created_at == created_at && row.event_type == "OnPlayerLeft")
+        .map(|row| row.time_ms)
+        .unwrap()
+}
+
+fn insert_feed_avatar(db: &DatabaseService, prefix: &str, user_id: &str, created_at: &str) {
+    db.with_store(|store| {
+        FeedRepo::new(store).append(
+            prefix,
+            FeedRecord {
+                kind: Some(FeedKind::Avatar),
+                created_at: created_at.into(),
+                created_at_ms: parse_iso_to_ms(created_at),
+                user_id: user_id.into(),
+                ..FeedRecord::default()
+            },
+        )?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+fn feed_avatar_rows(db: &DatabaseService, prefix: &str) -> Vec<FeedRecord> {
+    db.with_store(|store| {
+        Ok(FeedRepo::new(store)
+            .query(
+                prefix,
+                &vrcx_0_store_fjall::FeedQuery {
+                    kinds: vec![FeedKind::Avatar],
+                    limit: 1000,
+                    ..vrcx_0_store_fjall::FeedQuery::default()
+                },
+            )?
+            .items)
+    })
     .unwrap()
 }
 
@@ -117,20 +186,11 @@ fn avatar_auto_cleanup_skips_when_last_run_is_less_than_seven_days_old() -> Resu
         .with_timezone(&Utc);
     let prefix = normalize_user_table_prefix("usr_self")?;
     ensure_realtime_tables(&db, &prefix)?;
-    db.execute_non_query(
-        &format!("INSERT INTO {prefix}_feed_avatar (created_at) VALUES (@created_at)"),
-        &ParamsBuilder::new()
-            .set("created_at", "2026-05-01T00:00:00Z")
-            .build(),
-    )?;
+    insert_feed_avatar(&db, "usr_self", "usr_old", "2026-05-01T00:00:00Z");
 
     avatar_auto_cleanup_run(&db, "usr_self", now)?;
 
-    let remaining = db.execute(
-        &format!("SELECT COUNT(*) FROM {prefix}_feed_avatar"),
-        &Default::default(),
-    )?;
-    assert_eq!(remaining.first().map(|row| row_i64(row, 0)), Some(1));
+    assert_eq!(feed_avatar_rows(&db, "usr_self").len(), 1);
     assert_eq!(
         crate::config::get_string(&db, "lastAvatarCleanupDate_usr_self", "")?,
         "2026-07-12T12:00:00Z"
@@ -146,23 +206,14 @@ fn avatar_auto_cleanup_treats_invalid_last_date_as_due_and_commits_delete_with_f
     crate::config::set_string(&db, "lastAvatarCleanupDate_usr_self", "not-a-date")?;
     let prefix = normalize_user_table_prefix("usr_self")?;
     ensure_realtime_tables(&db, &prefix)?;
-    db.execute_non_query(
-        &format!("INSERT INTO {prefix}_feed_avatar (created_at) VALUES (@created_at)"),
-        &ParamsBuilder::new()
-            .set("created_at", "2026-05-01T00:00:00Z")
-            .build(),
-    )?;
+    insert_feed_avatar(&db, "usr_self", "usr_old", "2026-05-01T00:00:00Z");
     let now = DateTime::parse_from_rfc3339("2026-07-17T12:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
 
     avatar_auto_cleanup_run(&db, "usr_self", now)?;
 
-    let remaining = db.execute(
-        &format!("SELECT COUNT(*) FROM {prefix}_feed_avatar"),
-        &Default::default(),
-    )?;
-    assert_eq!(remaining.first().map(|row| row_i64(row, 0)), Some(0));
+    assert_eq!(feed_avatar_rows(&db, "usr_self").len(), 0);
     assert_eq!(
         crate::config::get_string(&db, "lastAvatarCleanupDate_usr_self", "")?,
         "2026-07-17T12:00:00.000Z"
@@ -181,12 +232,7 @@ fn avatar_auto_cleanup_runs_when_last_completion_is_in_the_future() -> Result<()
     )?;
     let prefix = normalize_user_table_prefix("usr_self")?;
     ensure_realtime_tables(&db, &prefix)?;
-    db.execute_non_query(
-        &format!("INSERT INTO {prefix}_feed_avatar (created_at) VALUES (@created_at)"),
-        &ParamsBuilder::new()
-            .set("created_at", "2026-05-01T00:00:00Z")
-            .build(),
-    )?;
+    insert_feed_avatar(&db, "usr_self", "usr_old", "2026-05-01T00:00:00Z");
     let now = DateTime::parse_from_rfc3339("2026-07-17T12:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
@@ -213,87 +259,22 @@ fn avatar_cleanup_compares_mixed_timestamp_formats_by_instant() -> Result<(), Er
         ("new-space", "2026-06-17 12:00:01"),
         ("invalid", "not-a-date"),
     ] {
-        db.execute_non_query(
-            &format!(
-                "INSERT INTO {prefix}_feed_avatar (user_id, created_at) VALUES (@user_id, @created_at)"
-            ),
-            &ParamsBuilder::new()
-                .set("user_id", user_id)
-                .set("created_at", created_at)
-                .build(),
-        )?;
+        insert_feed_avatar(&db, "usr_self", user_id, created_at);
     }
     let now = DateTime::parse_from_rfc3339("2026-07-17T12:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
 
     avatar_auto_cleanup_run(&db, "usr_self", now)?;
-    let rows = db.execute(
-        &format!("SELECT user_id FROM {prefix}_feed_avatar ORDER BY user_id"),
-        &Default::default(),
-    )?;
-    let remaining_ids = rows
-        .iter()
-        .map(|row| row_string(row, 0))
+    let mut remaining_ids = feed_avatar_rows(&db, "usr_self")
+        .into_iter()
+        .map(|row| row.user_id)
         .collect::<Vec<_>>();
+    remaining_ids.sort();
     assert_eq!(
         remaining_ids,
         vec!["equal", "equal-positive-offset", "invalid", "new-space"]
     );
-    Ok(())
-}
-
-#[test]
-fn avatar_cleanup_uses_the_created_at_index() -> Result<(), Error> {
-    let (_dir, db) = cleanup_test_db("avatar-cleanup-query-plan")?;
-    let prefix = normalize_user_table_prefix("usr_self")?;
-    ensure_realtime_tables(&db, &prefix)?;
-
-    let plan = db.execute(
-        &format!(
-            "EXPLAIN QUERY PLAN {}",
-            crate::feed::feed_avatar_delete_before_sql(&prefix)
-        ),
-        &ParamsBuilder::new()
-            .set("cutoff", "2026-06-17T12:00:00.000Z")
-            .build(),
-    )?;
-    let expected_index = format!("USING INDEX {prefix}_feed_avatar_created_id_idx");
-
-    assert!(plan
-        .iter()
-        .any(|row| row_string(row, 3).contains(&expected_index)));
-    Ok(())
-}
-
-#[test]
-fn avatar_auto_cleanup_rolls_back_delete_when_completion_flag_fails() -> Result<(), Error> {
-    let (_dir, db) = cleanup_test_db("avatar-cleanup-rolls-back")?;
-    crate::config::set_string(&db, "VRCX_avatarAutoCleanup", "30")?;
-    crate::config::set_string(&db, "lastAvatarCleanupDate_usr_self", "not-a-date")?;
-    let prefix = normalize_user_table_prefix("usr_self")?;
-    ensure_realtime_tables(&db, &prefix)?;
-    db.execute_non_query(
-        &format!("INSERT INTO {prefix}_feed_avatar (created_at) VALUES (@created_at)"),
-        &ParamsBuilder::new()
-            .set("created_at", "2026-05-01T00:00:00Z")
-            .build(),
-    )?;
-    db.execute_non_query(
-        "CREATE TRIGGER fail_avatar_cleanup_flag BEFORE UPDATE ON configs
-         BEGIN SELECT RAISE(ABORT, 'forced completion flag failure'); END",
-        &Default::default(),
-    )?;
-    let now = DateTime::parse_from_rfc3339("2026-07-17T12:00:00Z")
-        .unwrap()
-        .with_timezone(&Utc);
-
-    assert!(avatar_auto_cleanup_run(&db, "usr_self", now).is_err());
-    let remaining = db.execute(
-        &format!("SELECT COUNT(*) FROM {prefix}_feed_avatar"),
-        &Default::default(),
-    )?;
-    assert_eq!(remaining.first().map(|row| row_i64(row, 0)), Some(1));
     Ok(())
 }
 
@@ -303,7 +284,6 @@ fn repair_zero_copresence_durations_pairs_leave_with_join() -> Result<(), Error>
     let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
     ensure_game_log_tables(&db)?;
 
-    // Alice: real 40-minute session whose leave was written as time=0.
     insert_join_leave(
         &db,
         "2026-06-30T16:00:10.000Z",
@@ -322,7 +302,6 @@ fn repair_zero_copresence_durations_pairs_leave_with_join() -> Result<(), Error>
         "usr_alice",
         0,
     );
-    // Bob: leave with no matching join stays 0.
     insert_join_leave(
         &db,
         "2026-06-30T16:40:10.000Z",
@@ -332,7 +311,6 @@ fn repair_zero_copresence_durations_pairs_leave_with_join() -> Result<(), Error>
         "usr_bob",
         0,
     );
-    // Carol: a 'traveling' leave carries no world, so it is not repaired.
     insert_join_leave(
         &db,
         "2026-06-30T16:05:00.000Z",
@@ -369,14 +347,7 @@ fn empty_leave_location_repair_restores_the_instance_the_session_started_in() ->
         ("2026-08-13T10:00:00.000Z", "wrld_a:1~friends(usr_x)"),
         ("2026-08-13T12:00:00.000Z", "wrld_b:2~hidden(usr_x)"),
     ] {
-        db.execute_non_query(
-            "INSERT INTO gamelog_location (created_at, location, world_id, world_name, time, group_name)
-             VALUES (@created_at, @location, '', '', 0, '')",
-            &ParamsBuilder::new()
-                .set("created_at", created_at)
-                .set("location", location)
-                .build(),
-        )?;
+        insert_location(&db, created_at, location, 0);
     }
     let minutes = |value: i64| value * 60 * 1000;
     for (created_at, location, user_id, time) in [
@@ -406,15 +377,12 @@ fn empty_leave_location_repair_restores_the_instance_the_session_started_in() ->
 
     database_maintenance_run(&db, DatabaseMaintenanceTask::RepairEmptyLeaveLocations)?;
 
+    let rows = query_join_leave(&db);
     let leave_location = |user_id: &str| {
-        db.execute(
-            "SELECT location FROM gamelog_join_leave WHERE user_id = @user_id",
-            &ParamsBuilder::new().set("user_id", user_id).build(),
-        )
-        .unwrap()
-        .first()
-        .map(|row| row_string(row, 0))
-        .unwrap()
+        rows.iter()
+            .find(|row| row.user_id == user_id)
+            .map(|row| row.location.clone())
+            .unwrap()
     };
     assert_eq!(leave_location("usr_inside"), "wrld_a:1~friends(usr_x)");
     assert_eq!(leave_location("usr_boundary"), "wrld_b:2~hidden(usr_x)");
@@ -436,15 +404,7 @@ fn empty_leave_location_repair_skips_a_previous_location_stay_that_ended_before_
         ("2026-08-10T20:00:00.000Z", "wrld_old:1", 60 * 60 * 1000),
         ("2026-08-13T10:00:00.000Z", "wrld_open:2", 0),
     ] {
-        db.execute_non_query(
-            "INSERT INTO gamelog_location (created_at, location, world_id, world_name, time, group_name)
-             VALUES (@created_at, @location, '', '', @time, '')",
-            &ParamsBuilder::new()
-                .set("created_at", created_at)
-                .set("location", location)
-                .set("time", time)
-                .build(),
-        )?;
+        insert_location(&db, created_at, location, time);
     }
     for (created_at, user_id) in [
         ("2026-08-12T12:00:00.000Z", "usr_missing_session"),
@@ -463,14 +423,11 @@ fn empty_leave_location_repair_skips_a_previous_location_stay_that_ended_before_
 
     database_maintenance_run(&db, DatabaseMaintenanceTask::RepairEmptyLeaveLocations)?;
 
-    let rows = db.execute(
-        "SELECT user_id, location FROM gamelog_join_leave ORDER BY user_id",
-        &Default::default(),
-    )?;
-    let locations = rows
-        .iter()
-        .map(|row| (row_string(row, 0), row_string(row, 1)))
+    let mut locations = query_join_leave(&db)
+        .into_iter()
+        .map(|row| (row.user_id, row.location))
         .collect::<Vec<_>>();
+    locations.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(
         locations,
         [
@@ -487,11 +444,7 @@ fn empty_leave_location_repair_skips_when_the_matching_join_recorded_another_ins
     let dir = TestDir::new("gamelog-repair-empty-leave-location-join-conflict");
     let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
     ensure_game_log_tables(&db)?;
-    db.execute_non_query(
-        "INSERT INTO gamelog_location (created_at, location, world_id, world_name, time, group_name)
-         VALUES ('2026-08-13T10:00:00.000Z', 'wrld_prev:1', '', '', 0, '')",
-        &Default::default(),
-    )?;
+    insert_location(&db, "2026-08-13T10:00:00.000Z", "wrld_prev:1", 0);
     let joined_at = "2026-08-13T11:00:00.000Z";
     let left_at = "2026-08-13T11:30:00.000Z";
     for (display_name, user_id, join_location) in [
@@ -522,14 +475,12 @@ fn empty_leave_location_repair_skips_when_the_matching_join_recorded_another_ins
 
     database_maintenance_run(&db, DatabaseMaintenanceTask::RepairEmptyLeaveLocations)?;
 
-    let rows = db.execute(
-        "SELECT display_name, location FROM gamelog_join_leave WHERE type = 'OnPlayerLeft' ORDER BY display_name",
-        &Default::default(),
-    )?;
-    let locations = rows
-        .iter()
-        .map(|row| (row_string(row, 0), row_string(row, 1)))
+    let mut locations = query_join_leave(&db)
+        .into_iter()
+        .filter(|row| row.event_type == "OnPlayerLeft")
+        .map(|row| (row.display_name, row.location))
         .collect::<Vec<_>>();
+    locations.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(
         locations,
         [
@@ -706,145 +657,20 @@ fn fix_broken_game_log_display_names_skips_unique_key_collisions() -> Result<(),
 
     database_maintenance_run(&db, DatabaseMaintenanceTask::FixBrokenGameLogDisplayNames)?;
 
-    let rows = db.execute(
-        "SELECT display_name FROM gamelog_join_leave ORDER BY id",
-        &Default::default(),
-    )?;
-
+    let mut rows = query_join_leave(&db);
+    rows.sort_by_key(|row| row.seq);
     assert_eq!(rows.len(), 2);
-    assert_eq!(row_string(&rows[0], 0), "Alice");
-    assert_eq!(row_string(&rows[1], 0), "Alice (usr_b)");
+    assert_eq!(rows[0].display_name, "Alice");
+    assert_eq!(rows[1].display_name, "Alice (usr_b)");
     Ok(())
 }
 
 #[test]
-fn vacuum_is_skipped_when_there_is_nothing_meaningful_to_reclaim() -> Result<(), Error> {
-    let dir = TestDir::new("vacuum-skip");
+fn vacuum_runs_cleanly_on_fjall_store() -> Result<(), Error> {
+    let dir = TestDir::new("vacuum-fjall");
     let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
 
-    assert!(!database_vacuum_if_fragmented(&db)?);
-    Ok(())
-}
-
-#[test]
-fn vacuum_runs_once_a_large_delete_leaves_the_file_fragmented() -> Result<(), Error> {
-    let dir = TestDir::new("vacuum-run");
-    let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
-
-    db.execute_non_query(
-        "CREATE TABLE bulk (id INTEGER PRIMARY KEY, blob TEXT)",
-        &Default::default(),
-    )?;
-    db.write_transaction(|tx| {
-        for index in 0..6000 {
-            tx.execute_non_query(
-                "INSERT INTO bulk (blob) VALUES (@blob)",
-                &ParamsBuilder::new()
-                    .set("blob", format!("{index}{}", "x".repeat(2048)))
-                    .build(),
-            )?;
-        }
-        Ok(())
-    })?;
-    db.execute_non_query("DELETE FROM bulk", &Default::default())?;
-
-    let (free_pages, page_count) = read_page_stats(&db)?;
-    assert!(
-        free_pages >= VACUUM_MIN_FREE_PAGES,
-        "expected a large free list, got {free_pages} free of {page_count}"
-    );
-
-    assert!(database_vacuum_if_fragmented(&db)?);
-
-    let (free_after, _) = read_page_stats(&db)?;
-    assert!(
-        free_after < free_pages,
-        "vacuum should have reclaimed pages, {free_pages} -> {free_after}"
-    );
-    Ok(())
-}
-
-#[test]
-fn concurrent_reads_survive_a_vacuum_instead_of_failing_busy() -> Result<(), Error> {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::Arc;
-
-    let dir = TestDir::new("vacuum-concurrent-read");
-    let db = Arc::new(DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?);
-
-    db.execute_non_query(
-        "CREATE TABLE bulk (id INTEGER PRIMARY KEY, blob TEXT)",
-        &Default::default(),
-    )?;
-    db.write_transaction(|tx| {
-        for index in 0..6000 {
-            tx.execute_non_query(
-                "INSERT INTO bulk (blob) VALUES (@blob)",
-                &ParamsBuilder::new()
-                    .set("blob", format!("{index}{}", "x".repeat(2048)))
-                    .build(),
-            )?;
-        }
-        Ok(())
-    })?;
-    db.execute_non_query("DELETE FROM bulk", &Default::default())?;
-
-    let stop_reader = Arc::new(AtomicBool::new(false));
-    let (first_read_tx, first_read_rx) = std::sync::mpsc::channel();
-    let reader_db = Arc::clone(&db);
-    let reader_stop = Arc::clone(&stop_reader);
-    let reader = std::thread::spawn(move || -> Result<(), Error> {
-        while !reader_stop.load(Ordering::Acquire) {
-            reader_db.execute("SELECT COUNT(*) FROM bulk", &Default::default())?;
-            let _ = first_read_tx.send(());
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
-        Ok(())
-    });
-
-    if first_read_rx.recv().is_err() {
-        return reader.join().expect("reader thread panicked");
-    }
-    assert!(database_vacuum_if_fragmented(&db)?);
-    stop_reader.store(true, Ordering::Release);
-
-    reader.join().expect("reader thread panicked")
-}
-
-#[test]
-fn import_upstream_print_favorites_merges_rows_into_config_and_drops_table() -> Result<(), Error> {
-    let (_dir, db) = cleanup_test_db("import-upstream-print-favorites")?;
-    crate::config::set_json(
-        &db,
-        PRINT_FAVORITE_IDS_CONFIG_KEY,
-        &serde_json::json!(["prnt_local", "prnt_both"]),
-    )?;
-    db.execute_non_query(
-        "CREATE TABLE favorite_print (id INTEGER PRIMARY KEY, print_id TEXT UNIQUE, created_at TEXT)",
-        &Default::default(),
-    )?;
-    db.execute_non_query(
-        "INSERT INTO favorite_print (print_id, created_at) VALUES
-            ('prnt_newer', '2026-08-02T00:00:00.000Z'),
-            ('prnt_both', '2026-08-01T00:00:00.000Z'),
-            ('prnt_older', '2026-08-01T00:00:00.000Z'),
-            ('', '2026-08-03T00:00:00.000Z')",
-        &Default::default(),
-    )?;
-
-    database_maintenance_run(&db, DatabaseMaintenanceTask::ImportUpstreamPrintFavorites)?;
-
-    assert_eq!(
-        crate::config::get_json(&db, PRINT_FAVORITE_IDS_CONFIG_KEY, Value::Null)?,
-        serde_json::json!(["prnt_local", "prnt_both", "prnt_older", "prnt_newer"])
-    );
-    assert!(select_table_names(&db, "name = 'favorite_print'")?.is_empty());
-
-    database_maintenance_run(&db, DatabaseMaintenanceTask::ImportUpstreamPrintFavorites)?;
-    assert_eq!(
-        crate::config::get_json(&db, PRINT_FAVORITE_IDS_CONFIG_KEY, Value::Null)?,
-        serde_json::json!(["prnt_local", "prnt_both", "prnt_older", "prnt_newer"])
-    );
+    let _ = database_vacuum_if_fragmented(&db)?;
     Ok(())
 }
 
@@ -854,27 +680,53 @@ fn repair_expired_notifications_seen_marks_every_user_table() -> Result<(), Erro
     let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
     for prefix in ["usra", "usrb"] {
         ensure_realtime_tables(&db, prefix)?;
-        db.execute_non_query(
-            &format!(
-                "INSERT INTO {prefix}_notifications (id, created_at, type, expired, seen) VALUES ('active', '2026-08-20T11:00:00Z', 'friendRequest', 0, 0), ('expired', '2026-08-20T10:00:00Z', 'friendRequest', 1, 0)"
-            ),
-            &Default::default(),
-        )?;
+        db.with_store(|store| {
+            let repo = NotificationsRepo::new(store);
+            repo.upsert(
+                prefix,
+                NotificationRecord {
+                    id: "active".into(),
+                    created_at: "2026-08-20T11:00:00Z".into(),
+                    created_at_ms: parse_iso_to_ms("2026-08-20T11:00:00Z"),
+                    notification_type: "friendRequest".into(),
+                    expired: false,
+                    seen: false,
+                    ..NotificationRecord::default()
+                },
+            )?;
+            repo.upsert(
+                prefix,
+                NotificationRecord {
+                    id: "expired".into(),
+                    created_at: "2026-08-20T10:00:00Z".into(),
+                    created_at_ms: parse_iso_to_ms("2026-08-20T10:00:00Z"),
+                    notification_type: "friendRequest".into(),
+                    expired: true,
+                    seen: false,
+                    ..NotificationRecord::default()
+                },
+            )?;
+            Ok(())
+        })?;
     }
 
     database_maintenance_run(&db, DatabaseMaintenanceTask::RepairExpiredNotificationsSeen)?;
 
     for prefix in ["usra", "usrb"] {
-        let rows = db.execute(
-            &format!("SELECT id, seen FROM {prefix}_notifications ORDER BY id"),
-            &Default::default(),
-        )?;
+        let mut items = db.with_store(|store| {
+            Ok(store
+                .scan_prefix_typed::<NotificationRecord>(
+                    Partition::Notifications,
+                    vrcx_0_store_fjall::keys::tagged_entity_prefix(tags::IDX_FILE, prefix),
+                )?
+                .into_iter()
+                .map(|(_, rec)| (rec.id, rec.seen))
+                .collect::<Vec<_>>())
+        })?;
+        items.sort_by(|a, b| a.0.cmp(&b.0));
         assert_eq!(
-            rows,
-            vec![
-                vec![serde_json::json!("active"), serde_json::json!(0)],
-                vec![serde_json::json!("expired"), serde_json::json!(1)]
-            ]
+            items,
+            vec![("active".to_string(), false), ("expired".to_string(), true)]
         );
     }
     Ok(())

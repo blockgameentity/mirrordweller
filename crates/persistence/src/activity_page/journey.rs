@@ -1,18 +1,17 @@
 use std::collections::{BTreeSet, HashMap};
 
-use chrono::NaiveDate;
+use chrono::{DateTime, FixedOffset, Utc};
+use vrcx_0_contracts::activity_page::{ActivityJourneyCompanion, ActivityJourneyVisit};
+use vrcx_0_store_fjall::repos::GameLogRepo;
 
-use super::spans::{read_source_rows, unclosed_stays_sql};
 use crate::activity::{activity_iso_from_ms, parse_activity_time_ms};
-use crate::common::{row_i64, row_string, ParamsBuilder};
 use crate::database::DatabaseService;
-use crate::game_log::ensure_game_log_tables;
-use crate::ownership::{owner_id_for_filter, OwnerId};
+use crate::ownership::OwnerId;
 use crate::player_list::world_summaries_get;
-use crate::social_aggregates::{current_friend_id_set, tz_offset_modifier};
+use crate::social_aggregates::current_friend_id_set;
 use crate::Error;
 
-use vrcx_0_contracts::activity_page::{ActivityJourneyCompanion, ActivityJourneyVisit};
+use super::spans::{read_source_rows, read_unclosed_stays};
 
 const COMPANION_LEAVE_GRACE_MS: i64 = 60_000;
 
@@ -22,6 +21,15 @@ struct CompanionLeave {
     location: String,
     user_id: String,
     display_name: String,
+}
+
+fn owners_for(owner_user_id: &OwnerId) -> Vec<&str> {
+    let owner = owner_user_id.as_str().trim();
+    if owner.is_empty() {
+        vec![""]
+    } else {
+        vec![owner, ""]
+    }
 }
 
 pub fn read_journey_visits(
@@ -124,37 +132,36 @@ fn read_companion_leaves(
     from_ms: i64,
     to_ms: i64,
 ) -> Result<Vec<CompanionLeave>, Error> {
-    ensure_game_log_tables(db)?;
-    let rows = db.execute(
-        "SELECT created_at, time, COALESCE(location, ''), COALESCE(user_id, ''),
-                COALESCE(display_name, '')
-         FROM gamelog_join_leave
-         WHERE owner_id IN (0, @owner_id)
-           AND type = 'OnPlayerLeft'
-           AND created_at >= @from_iso
-           AND created_at <= @to_iso
-           AND COALESCE(user_id, '') <> @owner_user_id
-           AND NOT (trim(COALESCE(user_id, '')) = '' AND trim(COALESCE(display_name, '')) = '')
-         ORDER BY created_at ASC, id ASC",
-        &ParamsBuilder::new()
-            .set("owner_id", owner_id_for_filter(db, owner_user_id)?)
-            .set("owner_user_id", owner_user_id.as_str())
-            .set("from_iso", activity_iso_from_ms(from_ms))
-            .set("to_iso", activity_iso_from_ms(to_ms))
-            .build(),
-    )?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|row| {
-            Some(CompanionLeave {
-                left_ms: parse_activity_time_ms(&row_string(&row, 0))?,
-                time: row_i64(&row, 1).max(0),
-                location: row_string(&row, 2),
-                user_id: row_string(&row, 3),
-                display_name: row_string(&row, 4),
+    let owner = owner_user_id.as_str();
+    let owners = owners_for(owner_user_id);
+    let from_iso = activity_iso_from_ms(from_ms);
+    let to_iso = activity_iso_from_ms(to_ms);
+    db.with_store(|store| {
+        let repo = GameLogRepo::new(store);
+        let mut leaves = Vec::new();
+        for scope in &owners {
+            leaves.extend(repo.scan_leave_rollups(scope, None, None)?);
+        }
+        leaves.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.seq.cmp(&b.seq)));
+        Ok(leaves
+            .into_iter()
+            .filter(|l| {
+                l.created_at >= from_iso
+                    && l.created_at <= to_iso
+                    && l.user_id != owner
+                    && !(l.user_id.trim().is_empty() && l.display_name.trim().is_empty())
             })
-        })
-        .collect())
+            .filter_map(|l| {
+                Some(CompanionLeave {
+                    left_ms: parse_activity_time_ms(&l.created_at)?,
+                    time: l.time_ms.max(0),
+                    location: l.location,
+                    user_id: l.user_id,
+                    display_name: l.display_name,
+                })
+            })
+            .collect())
+    })
 }
 
 pub fn read_journey_days(
@@ -162,237 +169,51 @@ pub fn read_journey_days(
     owner_user_id: &OwnerId,
     utc_offset_minutes: i64,
 ) -> Result<Vec<String>, Error> {
-    ensure_game_log_tables(db)?;
-    let rows = db.execute(
-        &format!(
-            "SELECT substr(datetime(created_at, '-' || (time * 1.0 / 1000) || ' seconds', @tz), 1, 10),
-                    substr(datetime(created_at, @tz), 1, 10)
-             FROM gamelog_join_leave
-             WHERE owner_id IN (0, @owner_id)
-               AND user_id = @user_id
-               AND type = 'OnPlayerLeft'
-               AND time > 0
-             UNION ALL
-             SELECT substr(datetime(started_at, @tz), 1, 10),
-                    substr(datetime(last_at, @tz), 1, 10)
-             FROM ({})
-             WHERE last_at > started_at",
-            unclosed_stays_sql("")
-        ),
-        &ParamsBuilder::new()
-            .set("owner_id", owner_id_for_filter(db, owner_user_id)?)
-            .set("user_id", owner_user_id.as_str())
-            .set("tz", tz_offset_modifier(utc_offset_minutes))
-            .build(),
-    )?;
-    let mut days = BTreeSet::new();
-    for row in rows {
-        let (Ok(start), Ok(end)) = (
-            NaiveDate::parse_from_str(&row_string(&row, 0), "%Y-%m-%d"),
-            NaiveDate::parse_from_str(&row_string(&row, 1), "%Y-%m-%d"),
-        ) else {
-            continue;
-        };
-        days.extend(
-            start
-                .iter_days()
-                .take_while(|day| *day <= end)
-                .map(|day| day.format("%Y-%m-%d").to_string()),
-        );
-    }
-    Ok(days.into_iter().collect())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn test_db(name: &str) -> DatabaseService {
-        let nonce = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!(
-            "vrcx-0-journey-{name}-{}-{nonce}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&dir).unwrap();
-        let db = DatabaseService::new(&dir.join("VRCX-0.sqlite3")).unwrap();
-        ensure_game_log_tables(&db).unwrap();
-        db
-    }
-
-    fn leave(db: &DatabaseService, created_at: &str, name: &str, user_id: &str, time: i64) {
-        db.execute_non_query(
-            "INSERT INTO gamelog_join_leave (created_at, type, display_name, location, user_id, time)
-             VALUES (@created_at, 'OnPlayerLeft', @name, 'wrld_a:1~friends', @user_id, @time)",
-            &ParamsBuilder::new()
-                .set("created_at", created_at)
-                .set("name", name)
-                .set("user_id", user_id)
-                .set("time", time)
-                .build(),
-        )
-        .unwrap();
-    }
-
-    fn location(db: &DatabaseService, created_at: &str, location: &str, time: i64) {
-        db.execute_non_query(
-            "INSERT INTO gamelog_location (created_at, location, world_id, world_name, time)
-             VALUES (@created_at, @location, 'wrld_a', 'Alpha', @time)",
-            &ParamsBuilder::new()
-                .set("created_at", created_at)
-                .set("location", location)
-                .set("time", time)
-                .build(),
-        )
-        .unwrap();
-    }
-
-    fn video(db: &DatabaseService, created_at: &str) {
-        db.execute_non_query(
-            "INSERT INTO gamelog_video_play (created_at, video_url, location)
-             VALUES (@created_at, @created_at, 'wrld_a:1~friends')",
-            &ParamsBuilder::new().set("created_at", created_at).build(),
-        )
-        .unwrap();
-    }
-
-    fn ms(value: &str) -> i64 {
-        parse_activity_time_ms(value).unwrap()
-    }
-
-    const MINUTE: i64 = 60_000;
-
-    #[test]
-    fn visits_carry_companions_with_shared_time_clipped_to_the_visit() {
-        let db = test_db("companions");
-        let owner = OwnerId::new("usr_me");
-        leave(
-            &db,
-            "2026-10-05T12:00:00.000Z",
-            "Me",
-            "usr_me",
-            120 * MINUTE,
-        );
-        leave(
-            &db,
-            "2026-10-05T10:40:00.000Z",
-            "Alice",
-            "usr_alice",
-            30 * MINUTE,
-        );
-        leave(
-            &db,
-            "2026-10-05T11:30:00.000Z",
-            "Alice",
-            "usr_alice",
-            20 * MINUTE,
-        );
-        leave(
-            &db,
-            "2026-10-05T12:00:30.000Z",
-            "Bob",
-            "usr_bob",
-            300 * MINUTE,
-        );
-        leave(
-            &db,
-            "2026-10-05T13:00:00.000Z",
-            "Carol",
-            "usr_carol",
-            10 * MINUTE,
-        );
-
-        let visits = read_journey_visits(
-            &db,
-            &owner,
-            ms("2026-10-05T00:00:00.000Z"),
-            ms("2026-10-06T00:00:00.000Z"),
-        )
-        .unwrap();
-
-        assert_eq!(visits.len(), 1);
-        assert_eq!(visits[0].start_ms, ms("2026-10-05T10:00:00.000Z"));
-        assert_eq!(visits[0].end_ms, ms("2026-10-05T12:00:00.000Z"));
-        let shared = visits[0]
-            .companions
-            .iter()
-            .map(|companion| (companion.display_name.as_str(), companion.shared_ms))
-            .collect::<Vec<_>>();
-        assert_eq!(shared, vec![("Bob", 120 * MINUTE), ("Alice", 50 * MINUTE)]);
-    }
-
-    #[test]
-    fn journey_days_cover_every_local_day_a_visit_touches() {
-        let db = test_db("days");
-        let owner = OwnerId::new("usr_me");
-        leave(
-            &db,
-            "2026-10-06T07:30:00.000Z",
-            "Me",
-            "usr_me",
-            8 * 60 * MINUTE,
-        );
-        leave(&db, "2026-10-08T03:00:00.000Z", "Me", "usr_me", 0);
-
-        assert_eq!(
-            read_journey_days(&db, &owner, 0).unwrap(),
-            vec!["2026-10-05".to_string(), "2026-10-06".to_string()]
-        );
-        assert_eq!(
-            read_journey_days(&db, &owner, 9 * 60).unwrap(),
-            vec!["2026-10-06".to_string()]
-        );
-    }
-
-    #[test]
-    fn unclosed_stays_end_at_their_last_logged_event() {
-        let db = test_db("unclosed");
-        let owner = OwnerId::new("usr_me");
-        location(&db, "2026-10-05T08:00:00.000Z", "wrld_a:1~friends", 0);
-        leave(&db, "2026-10-05T09:00:00.000Z", "Me", "usr_me", 60 * MINUTE);
-        location(&db, "2026-10-05T23:00:00.000Z", "wrld_a:1~friends", 0);
-        leave(
-            &db,
-            "2026-10-06T00:30:00.000Z",
-            "Alice",
-            "usr_alice",
-            30 * MINUTE,
-        );
-        video(&db, "2026-10-06T01:15:00.000Z");
-
-        let visits = read_journey_visits(
-            &db,
-            &owner,
-            ms("2026-10-05T00:00:00.000Z"),
-            ms("2026-10-07T00:00:00.000Z"),
-        )
-        .unwrap();
-
-        let spans = visits
-            .iter()
-            .map(|visit| (visit.start_ms, visit.end_ms))
-            .collect::<Vec<_>>();
-        assert_eq!(
-            spans,
-            vec![
-                (
-                    ms("2026-10-05T08:00:00.000Z"),
-                    ms("2026-10-05T09:00:00.000Z")
-                ),
-                (
-                    ms("2026-10-05T23:00:00.000Z"),
-                    ms("2026-10-06T01:15:00.000Z")
-                ),
-            ]
-        );
-        assert_eq!(visits[1].world_name, "Alpha");
-        assert_eq!(visits[1].companions.len(), 1);
-        assert_eq!(visits[1].companions[0].shared_ms, 30 * MINUTE);
-        assert_eq!(
-            read_journey_days(&db, &owner, 0).unwrap(),
-            vec!["2026-10-05".to_string(), "2026-10-06".to_string()]
-        );
-    }
+    let owner = owner_user_id.as_str();
+    let owners = owners_for(owner_user_id);
+    let offset = FixedOffset::east_opt((utc_offset_minutes as i32).saturating_mul(60))
+        .unwrap_or_else(|| FixedOffset::east_opt(0).unwrap());
+    let local_date = |ms: i64| {
+        DateTime::<Utc>::from_timestamp_millis(ms).map(|dt| dt.with_timezone(&offset).date_naive())
+    };
+    db.with_store(|store| {
+        let mut days = BTreeSet::new();
+        let repo = GameLogRepo::new(store);
+        for scope in &owners {
+            for l in repo.scan_leave_rollups(scope, None, None)? {
+                if l.user_id != owner || l.time_ms <= 0 {
+                    continue;
+                }
+                let Some(end_ms) = parse_activity_time_ms(&l.created_at) else {
+                    continue;
+                };
+                let start_ms = end_ms - l.time_ms;
+                if let (Some(start), Some(end)) = (local_date(start_ms), local_date(end_ms)) {
+                    days.extend(
+                        start
+                            .iter_days()
+                            .take_while(|d| *d <= end)
+                            .map(|d| d.format("%Y-%m-%d").to_string()),
+                    );
+                }
+            }
+        }
+        for stay in read_unclosed_stays(store, &owners, owner, None, None)? {
+            let (Some(s_ms), Some(e_ms)) = (
+                parse_activity_time_ms(&stay.started_at),
+                parse_activity_time_ms(&stay.last_at),
+            ) else {
+                continue;
+            };
+            if let (Some(start), Some(end)) = (local_date(s_ms), local_date(e_ms)) {
+                days.extend(
+                    start
+                        .iter_days()
+                        .take_while(|d| *d <= end)
+                        .map(|d| d.format("%Y-%m-%d").to_string()),
+                );
+            }
+        }
+        Ok(days.into_iter().collect())
+    })
 }

@@ -1,11 +1,17 @@
-use serde_json::Value;
-use vrcx_0_contracts::database_maintenance::{MaintenanceTableSizesOutput, UserTableContextOutput};
+use std::collections::{HashMap, HashSet};
 
-use crate::common::{normalize_text, row_i64, row_string, value_as_i64, ParamsBuilder};
-use crate::database::schema::{
-    add_column_if_missing, add_legacy_indexes, add_notification_indexes, add_v17_global_indexes,
-    drop_column_if_exists, ensure_global_store_tables, ensure_user_store_tables, safe_identifier,
-    select_table_names, table_column_names,
+use vrcx_0_contracts::database_maintenance::{MaintenanceTableSizesOutput, UserTableContextOutput};
+use vrcx_0_store_fjall::keys::{
+    secondary_ts_prefix, tagged_ts_key, tagged_ts_prefix, tags, world_id_from_location,
+};
+use vrcx_0_store_fjall::{
+    FeedKind, FeedRecord, FjallStore, FriendLogEventRecord, GameLogKind, GameLogRecord,
+    GameLogRepo, NotificationRecord, NotificationsRepo, Partition,
+};
+
+use crate::common::normalize_text;
+use crate::game_log::store_helpers::{
+    remove_record_in_batch, scan_all_primary_owners, scan_kind,
 };
 use crate::game_log::{claim_legacy_ownership, ensure_game_log_tables};
 use crate::ownership::OwnerId;
@@ -22,35 +28,16 @@ pub use avatar_cleanup::avatar_auto_cleanup_run;
 use copresence_repair::repair_zero_copresence_durations;
 use leave_location_repair::repair_empty_leave_locations;
 
+const FRIEND_TAG_HISTORY: u8 = b'h';
+
 pub fn vacuum_after_secret_migration(db: &DatabaseService) -> Result<(), Error> {
     db.checkpoint_and_vacuum()
 }
 
-const VACUUM_MIN_FREE_PAGE_RATIO: f64 = 0.10;
-const VACUUM_MIN_FREE_PAGES: i64 = 1024;
-
-fn read_page_stats(db: &DatabaseService) -> Result<(i64, i64), Error> {
-    let rows = db.execute(
-        "SELECT (SELECT freelist_count FROM pragma_freelist_count()), \
-         (SELECT page_count FROM pragma_page_count())",
-        &Default::default(),
-    )?;
-    let Some(row) = rows.first() else {
-        return Ok((0, 0));
-    };
-    Ok((row_i64(row, 0), row_i64(row, 1)))
-}
-
 pub fn database_vacuum_if_fragmented(db: &DatabaseService) -> Result<bool, Error> {
-    let (free_pages, page_count) = read_page_stats(db)?;
-    if free_pages < VACUUM_MIN_FREE_PAGES
-        || page_count <= 0
-        || (free_pages as f64) < (page_count as f64) * VACUUM_MIN_FREE_PAGE_RATIO
-    {
-        return Ok(false);
-    }
-    run_database_maintenance_task(db, DatabaseMaintenanceTask::Vacuum)?;
-    Ok(true)
+    // Fjall manages LSM compaction automatically; no SQLite freelist vacuum applies.
+    db.store()?;
+    Ok(false)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,7 +101,7 @@ pub fn user_tables_ensure(
 ) -> Result<UserTableContextOutput, Error> {
     let user_id = normalize_text(user_id);
     let user_prefix = normalize_user_table_prefix(&user_id)?;
-    ensure_user_store_tables(db, &user_prefix)?;
+    db.store()?;
     claim_legacy_ownership(db, &OwnerId::new(user_id.clone()))?;
     Ok(UserTableContextOutput {
         user_id,
@@ -130,8 +117,42 @@ pub fn database_maintenance_run(
 }
 
 pub fn ensure_required_database_schema(db: &DatabaseService) -> Result<(), Error> {
-    ensure_game_log_tables(db)?;
-    ensure_global_store_tables(db)
+    ensure_game_log_tables(db)
+}
+
+fn scan_owners_by_tag(
+    store: &FjallStore,
+    partition: Partition,
+    tag: u8,
+) -> Result<Vec<String>, Error> {
+    let mut owners = HashSet::new();
+    let prefix = [tag, 0u8];
+    for (k, _) in store.scan_prefix_raw(partition, prefix)? {
+        if let Some(rest) = k.strip_prefix(&prefix) {
+            if let Some(pos) = rest.iter().position(|&b| b == 0u8) {
+                if let Ok(owner) = std::str::from_utf8(&rest[..pos]) {
+                    owners.insert(owner.to_owned());
+                }
+            }
+        }
+    }
+    let mut list: Vec<String> = owners.into_iter().collect();
+    list.sort();
+    Ok(list)
+}
+
+fn rewrite_gamelog_record(
+    store: &FjallStore,
+    owner: &str,
+    old: &GameLogRecord,
+    new: &GameLogRecord,
+) -> Result<(), Error> {
+    let repo = GameLogRepo::new(store);
+    let mut batch = store.batch();
+    remove_record_in_batch(&mut batch, owner, old)?;
+    repo.write_to_batch(&mut batch, owner, new)?;
+    batch.commit()?;
+    Ok(())
 }
 
 fn run_database_maintenance_task(
@@ -140,215 +161,240 @@ fn run_database_maintenance_task(
 ) -> Result<(), Error> {
     match task {
         DatabaseMaintenanceTask::Vacuum => {
-            db.execute_non_query_exclusive("VACUUM", &Default::default())?;
-            if let Err(error) = db.checkpoint_wal() {
-                tracing::warn!("failed to truncate WAL after vacuum: {error}");
-            }
+            db.checkpoint_and_vacuum()?;
         }
         DatabaseMaintenanceTask::Optimize => {
-            db.execute_non_query("PRAGMA optimize", &Default::default())?;
+            db.with_store(|store| {
+                store.flush(false)?;
+                Ok(())
+            })?;
         }
-        DatabaseMaintenanceTask::UpdateTableForGroupNames => {
-            for table_name in select_table_names(
-                db,
-                "name LIKE '%_feed_gps' OR name LIKE '%_feed_online_offline' OR name = 'gamelog_location'",
-            )? {
-                add_column_if_missing(db, &table_name, "group_name", "TEXT DEFAULT ''")?;
-            }
-            let mut columns = table_column_names(db, "gamelog_location")?;
-            if columns.contains("groupName") {
-                if !columns.contains("group_name") {
-                    add_column_if_missing(db, "gamelog_location", "group_name", "TEXT DEFAULT ''")?;
-                    columns = table_column_names(db, "gamelog_location")?;
-                }
-                if columns.contains("group_name") {
-                    db.execute_non_query(
-                        "UPDATE gamelog_location SET group_name = groupName WHERE (group_name IS NULL OR group_name = '') AND groupName IS NOT NULL AND groupName != ''",
-                        &Default::default(),
-                    )?;
-                }
-                drop_column_if_exists(db, "gamelog_location", "groupName")?;
-            }
+        // Schema-level SQLite migrations are no-ops on Fjall's schema-free typed records.
+        DatabaseMaintenanceTask::UpdateTableForGroupNames
+        | DatabaseMaintenanceTask::AddFriendLogFriendNumber
+        | DatabaseMaintenanceTask::UpdateTableForAvatarHistory
+        | DatabaseMaintenanceTask::AddLegacyPerformanceIndexes
+        | DatabaseMaintenanceTask::AddV17GlobalPerformanceIndexes
+        | DatabaseMaintenanceTask::AddNotificationPerformanceIndexes
+        | DatabaseMaintenanceTask::ImportUpstreamPrintFavorites => {
+            db.store()?;
         }
-        DatabaseMaintenanceTask::AddFriendLogFriendNumber => {
-            for table_name in select_table_names(
-                db,
-                "name LIKE '%_friend_log_current' OR name LIKE '%_friend_log_history'",
-            )? {
-                add_column_if_missing(db, &table_name, "friend_number", "INTEGER DEFAULT 0")?;
-            }
-        }
-        DatabaseMaintenanceTask::UpdateTableForAvatarHistory => {
-            for table_name in select_table_names(db, "name LIKE '%_avatar_history'")? {
-                add_column_if_missing(db, &table_name, "time", "INTEGER DEFAULT 0")?;
-            }
-        }
-        DatabaseMaintenanceTask::AddLegacyPerformanceIndexes => add_legacy_indexes(db)?,
-        DatabaseMaintenanceTask::AddV17GlobalPerformanceIndexes => add_v17_global_indexes(db)?,
-        DatabaseMaintenanceTask::AddNotificationPerformanceIndexes => add_notification_indexes(db)?,
         DatabaseMaintenanceTask::CleanLegendFromFriendLog => {
-            for table_name in select_table_names(db, "name LIKE '%_friend_log_history'")? {
-                db.execute_non_query(
-                    &format!("DELETE FROM {table_name} WHERE type = 'TrustLevel' AND created_at > '2022-05-04T01:00:00.000Z' AND ((trust_level = 'Veteran User' AND previous_trust_level = 'Trusted User') OR (trust_level = 'Trusted User' AND previous_trust_level = 'Veteran User'))"),
-                    &Default::default(),
-                )?;
-            }
+            db.with_store(|store| {
+                let owners = scan_owners_by_tag(store, Partition::Friends, FRIEND_TAG_HISTORY)?;
+                let mut batch = store.batch();
+                let mut changed = false;
+                for owner in owners {
+                    let prefix = tagged_ts_prefix(FRIEND_TAG_HISTORY, &owner);
+                    for (key, rec) in
+                        store.scan_prefix_typed::<FriendLogEventRecord>(Partition::Friends, prefix)?
+                    {
+                        let is_legend_flip = rec.event_type == "TrustLevel"
+                            && rec.created_at.as_str() > "2022-05-04T01:00:00.000Z"
+                            && ((rec.trust_level == "Veteran User"
+                                && rec.previous_trust_level == "Trusted User")
+                                || (rec.trust_level == "Trusted User"
+                                    && rec.previous_trust_level == "Veteran User"));
+                        if is_legend_flip {
+                            batch.delete(Partition::Friends, key)?;
+                            changed = true;
+                        }
+                    }
+                }
+                if changed {
+                    batch.commit()?;
+                }
+                Ok(())
+            })?;
         }
         DatabaseMaintenanceTask::FixGameLogTraveling => {
-            let traveling = db.execute(
-                "SELECT id, created_at, display_name FROM gamelog_join_leave WHERE type = 'OnPlayerLeft' AND location = 'traveling'",
-                &Default::default(),
-            )?;
-            let mut updates = Vec::new();
-            for row in traveling.into_iter().rev() {
-                let row_id = row.first().cloned().unwrap_or(Value::Null);
-                let created_at = row.get(1).cloned().unwrap_or(Value::Null);
-                let display_name = row.get(2).cloned().unwrap_or(Value::Null);
-                let join_rows = db.execute(
-                    "SELECT location FROM gamelog_join_leave WHERE type = 'OnPlayerJoined' AND display_name = @display_name AND created_at <= @created_at ORDER BY created_at DESC LIMIT 1",
-                    &ParamsBuilder::new()
-                        .set("display_name", display_name)
-                        .set("created_at", created_at)
-                        .build(),
-                )?;
-                let Some(location) = join_rows
-                    .first()
-                    .and_then(|row| row.first())
-                    .and_then(Value::as_str)
-                    .filter(|value| !value.is_empty())
-                else {
-                    continue;
-                };
-                updates.push((row_id, location.to_string()));
-            }
-            if !updates.is_empty() {
-                db.write_transaction(|tx| {
-                    for (row_id, location) in updates {
-                        tx.execute_non_query(
-                            "UPDATE gamelog_join_leave SET location = @location WHERE id = @row_id",
-                            &ParamsBuilder::new()
-                                .set("row_id", row_id)
-                                .set("location", location)
-                                .build(),
-                        )?;
+            db.with_store(|store| {
+                let owners = scan_all_primary_owners(store)?;
+                let owner_refs: Vec<&str> = owners.iter().map(String::as_str).collect();
+                let join_leave = scan_kind(store, &owner_refs, GameLogKind::JoinLeave, None)?;
+
+                let mut joins_by_name = HashMap::<String, Vec<(String, String)>>::new();
+                for (_, rec) in &join_leave {
+                    if rec.event_type == "OnPlayerJoined" && !rec.location.is_empty() {
+                        joins_by_name
+                            .entry(rec.display_name.clone())
+                            .or_default()
+                            .push((rec.created_at.clone(), rec.location.clone()));
                     }
-                    Ok(())
-                })?;
-            }
+                }
+                for joins in joins_by_name.values_mut() {
+                    joins.sort_by(|a, b| a.0.cmp(&b.0));
+                }
+
+                let repo = GameLogRepo::new(store);
+                let mut batch = store.batch();
+                let mut changed = false;
+                for (owner, rec) in &join_leave {
+                    if rec.event_type != "OnPlayerLeft" || rec.location != "traveling" {
+                        continue;
+                    }
+                    let Some(joins) = joins_by_name.get(&rec.display_name) else {
+                        continue;
+                    };
+                    let Some((_, location)) = joins
+                        .iter()
+                        .rev()
+                        .find(|(joined_at, _)| joined_at <= &rec.created_at)
+                    else {
+                        continue;
+                    };
+                    let mut updated = rec.clone();
+                    updated.location = location.clone();
+                    updated.world_id = world_id_from_location(location).to_owned();
+                    remove_record_in_batch(&mut batch, owner, rec)?;
+                    repo.write_to_batch(&mut batch, owner, &updated)?;
+                    changed = true;
+                }
+                if changed {
+                    batch.commit()?;
+                }
+                Ok(())
+            })?;
         }
         DatabaseMaintenanceTask::FixNegativeGPS => {
-            for table_name in select_table_names(db, "name LIKE '%_gps'")? {
-                db.execute_non_query(
-                    &format!("UPDATE {table_name} SET time = 0 WHERE time < 0"),
-                    &Default::default(),
-                )?;
-            }
+            db.with_store(|store| {
+                let owners = scan_owners_by_tag(store, Partition::Feed, tags::PRIMARY)?;
+                let mut batch = store.batch();
+                let mut changed = false;
+                for owner in owners {
+                    let prefix = secondary_ts_prefix(tags::IDX_KIND, &owner, FeedKind::Gps.as_str());
+                    for (idx_key, _) in store.scan_prefix_raw(Partition::Feed, prefix)? {
+                        let Some((ts, seq)) = vrcx_0_store_fjall::keys::decode_ts_key_tail(&idx_key)
+                        else {
+                            continue;
+                        };
+                        let pk = tagged_ts_key(tags::PRIMARY, &owner, ts, seq);
+                        let Some(mut rec) = store.get_typed::<FeedRecord>(Partition::Feed, &pk)?
+                        else {
+                            continue;
+                        };
+                        if rec.time_ms < 0 {
+                            rec.time_ms = 0;
+                            batch.put_typed(Partition::Feed, pk, &rec)?;
+                            changed = true;
+                        }
+                    }
+                }
+                if changed {
+                    batch.commit()?;
+                }
+                Ok(())
+            })?;
         }
         DatabaseMaintenanceTask::FixBrokenLeaveEntries => {
-            let mut instance_times = std::collections::HashMap::<String, i64>::new();
-            for row in db.execute(
-                "SELECT location, time FROM gamelog_location",
-                &Default::default(),
-            )? {
-                let location = row
-                    .first()
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string();
-                let time = row.get(1).map(value_as_i64).unwrap_or(0);
-                *instance_times.entry(location).or_default() += time;
-            }
-            let mut ids_to_zero = Vec::new();
-            for row in db.execute("SELECT location, time, id FROM gamelog_join_leave WHERE type = 'OnPlayerLeft' AND time > 0", &Default::default())? {
-                let location = row.first().and_then(Value::as_str).unwrap_or_default();
-                let time = row.get(1).map(value_as_i64).unwrap_or(0);
-                let id = row.get(2).cloned().unwrap_or(Value::Null);
-                if instance_times.get(location).is_some_and(|instance_time| time > *instance_time) {
-                    ids_to_zero.push(id);
+            db.with_store(|store| {
+                let owners = scan_all_primary_owners(store)?;
+                let owner_refs: Vec<&str> = owners.iter().map(String::as_str).collect();
+                let mut instance_times = HashMap::<String, i64>::new();
+                for (_, rec) in scan_kind(store, &owner_refs, GameLogKind::Location, None)? {
+                    *instance_times.entry(rec.location).or_default() += rec.time_ms;
                 }
-            }
-            if !ids_to_zero.is_empty() {
-                db.write_transaction(|tx| {
-                    for id in ids_to_zero {
-                        tx.execute_non_query(
-                            "UPDATE gamelog_join_leave SET time = 0 WHERE id = @id",
-                            &ParamsBuilder::new().set("id", id).build(),
-                        )?;
+
+                let repo = GameLogRepo::new(store);
+                let mut batch = store.batch();
+                let mut changed = false;
+                for (owner, rec) in scan_kind(store, &owner_refs, GameLogKind::JoinLeave, None)? {
+                    if rec.event_type != "OnPlayerLeft" || rec.time_ms <= 0 {
+                        continue;
                     }
-                    Ok(())
-                })?;
-            }
+                    if instance_times
+                        .get(&rec.location)
+                        .is_some_and(|instance_time| rec.time_ms > *instance_time)
+                    {
+                        let mut updated = rec.clone();
+                        updated.time_ms = 0;
+                        remove_record_in_batch(&mut batch, &owner, &rec)?;
+                        repo.write_to_batch(&mut batch, &owner, &updated)?;
+                        changed = true;
+                    }
+                }
+                if changed {
+                    batch.commit()?;
+                }
+                Ok(())
+            })?;
         }
         DatabaseMaintenanceTask::FixBrokenGroupInvites => {
-            for table_name in select_table_names(db, "name LIKE '%_notifications'")? {
-                db.execute_non_query(
-                    &format!("DELETE FROM {table_name} WHERE type LIKE '%.%'"),
-                    &Default::default(),
-                )?;
-            }
+            delete_notifications_matching(db, |rec| rec.notification_type.contains('.'))?;
         }
         DatabaseMaintenanceTask::FixBrokenNotifications => {
-            for table_name in select_table_names(db, "name LIKE '%_notifications'")? {
-                db.execute_non_query(
-                    &format!(
-                        "DELETE FROM {table_name} WHERE (created_at is null or created_at = '')"
-                    ),
-                    &Default::default(),
-                )?;
-            }
+            delete_notifications_matching(db, |rec| rec.created_at.is_empty())?;
         }
         DatabaseMaintenanceTask::FixBrokenGroupChange => {
-            for table_name in select_table_names(db, "name LIKE '%_notifications'")? {
-                db.execute_non_query(&format!("DELETE FROM {table_name} WHERE type = 'groupChange' AND created_at < '2024-04-23T03:00:00.000Z'"), &Default::default())?;
-            }
+            delete_notifications_matching(db, |rec| {
+                rec.notification_type == "groupChange"
+                    && rec.created_at.as_str() < "2024-04-23T03:00:00.000Z"
+            })?;
         }
         DatabaseMaintenanceTask::FixCancelFriendRequestTypo => {
-            for table_name in select_table_names(db, "name LIKE '%_friend_log_history'")? {
-                db.execute_non_query(&format!("UPDATE {table_name} SET type = 'CancelFriendRequest' WHERE type = 'CancelFriendRequst'"), &Default::default())?;
-            }
+            db.with_store(|store| {
+                let owners = scan_owners_by_tag(store, Partition::Friends, FRIEND_TAG_HISTORY)?;
+                let mut batch = store.batch();
+                let mut changed = false;
+                for owner in owners {
+                    let prefix = tagged_ts_prefix(FRIEND_TAG_HISTORY, &owner);
+                    for (key, mut rec) in
+                        store.scan_prefix_typed::<FriendLogEventRecord>(Partition::Friends, prefix)?
+                    {
+                        if rec.event_type == "CancelFriendRequst" {
+                            rec.event_type = "CancelFriendRequest".to_owned();
+                            batch.put_typed(Partition::Friends, key, &rec)?;
+                            changed = true;
+                        }
+                    }
+                }
+                if changed {
+                    batch.commit()?;
+                }
+                Ok(())
+            })?;
         }
         DatabaseMaintenanceTask::FixBrokenGameLogDisplayNames => {
-            let mut updates = Vec::new();
-            for row in db.execute(
-                "SELECT id, created_at, type, display_name FROM gamelog_join_leave WHERE display_name LIKE '% (%' ORDER BY id",
-                &Default::default(),
-            )? {
-                let id = row.first().cloned().unwrap_or(Value::Null);
-                let created_at = row_string(&row, 1);
-                let event_type = row_string(&row, 2);
-                let display_name = row.get(3).and_then(Value::as_str).unwrap_or_default();
-                let new_display_name = display_name
-                    .split(" (")
-                    .next()
-                    .unwrap_or_default()
-                    .to_string();
-                updates.push((id, created_at, event_type, new_display_name));
-            }
-            if !updates.is_empty() {
-                db.write_transaction(|tx| {
-                    for (id, created_at, event_type, new_display_name) in updates {
-                        tx.execute_non_query(
-                            "UPDATE gamelog_join_leave
-                             SET display_name = @new_display_name
-                             WHERE id = @id
-                               AND NOT EXISTS (
-                                   SELECT 1 FROM gamelog_join_leave
-                                   WHERE id <> @id
-                                     AND created_at = @created_at
-                                     AND type = @type
-                                     AND display_name = @new_display_name
-                               )",
-                            &ParamsBuilder::new()
-                                .set("new_display_name", new_display_name)
-                                .set("created_at", created_at)
-                                .set("type", event_type)
-                                .set("id", id)
-                                .build(),
-                        )?;
+            db.with_store(|store| {
+                let owners = scan_all_primary_owners(store)?;
+                let owner_refs: Vec<&str> = owners.iter().map(String::as_str).collect();
+                let mut rows = scan_kind(store, &owner_refs, GameLogKind::JoinLeave, None)?;
+                rows.sort_by(|a, b| a.1.seq.cmp(&b.1.seq));
+
+                let mut existing = HashSet::<(String, String, String)>::new();
+                for (_, rec) in &rows {
+                    existing.insert((
+                        rec.created_at.clone(),
+                        rec.event_type.clone(),
+                        rec.display_name.clone(),
+                    ));
+                }
+
+                for (owner, rec) in rows {
+                    if !rec.display_name.contains(" (") {
+                        continue;
                     }
-                    Ok(())
-                })?;
-            }
+                    let new_display_name = rec
+                        .display_name
+                        .split(" (")
+                        .next()
+                        .unwrap_or_default()
+                        .to_string();
+                    let new_key = (
+                        rec.created_at.clone(),
+                        rec.event_type.clone(),
+                        new_display_name.clone(),
+                    );
+                    if existing.contains(&new_key) {
+                        continue;
+                    }
+                    let mut updated = rec.clone();
+                    updated.display_name = new_display_name;
+                    rewrite_gamelog_record(store, &owner, &rec, &updated)?;
+                    existing.insert(new_key);
+                }
+                Ok(())
+            })?;
         }
         DatabaseMaintenanceTask::RepairZeroCopresenceDurations => {
             repair_zero_copresence_durations(db)?;
@@ -357,23 +403,64 @@ fn run_database_maintenance_task(
             repair_empty_leave_locations(db)?;
         }
         DatabaseMaintenanceTask::RepairExpiredNotificationsSeen => {
-            for table_name in select_table_names(db, "name LIKE '%_notifications'")? {
-                if table_column_names(db, &table_name)?.contains("seen") {
-                    db.execute_non_query(
-                        &format!("UPDATE {table_name} SET seen = 1 WHERE expired = 1 AND seen = 0"),
-                        &Default::default(),
-                    )?;
+            db.with_store(|store| {
+                let owners = scan_owners_by_tag(store, Partition::Notifications, tags::IDX_FILE)?;
+                for owner in owners {
+                    let prefix = vrcx_0_store_fjall::keys::tagged_entity_prefix(tags::IDX_FILE, &owner);
+                    let mut batch = store.batch();
+                    let mut changed = false;
+                    for (id_key, mut rec) in store
+                        .scan_prefix_typed::<NotificationRecord>(Partition::Notifications, prefix)?
+                    {
+                        if rec.expired && !rec.seen {
+                            rec.seen = true;
+                            batch.put_typed(Partition::Notifications, id_key, &rec)?;
+                            batch.delete(
+                                Partition::Notifications,
+                                tagged_ts_key(tags::IDX_SEEN, &owner, rec.created_at_ms, rec.seq),
+                            )?;
+                            changed = true;
+                        }
+                    }
+                    if changed {
+                        batch.commit()?;
+                    }
                 }
-            }
-        }
-        DatabaseMaintenanceTask::ImportUpstreamPrintFavorites => {
-            import_upstream_print_favorites(db)?;
+                Ok(())
+            })?;
         }
         DatabaseMaintenanceTask::ImportUpstreamHmdNotificationSettings => {
             import_upstream_hmd_notification_settings(db)?;
         }
     }
     Ok(())
+}
+
+fn delete_notifications_matching(
+    db: &DatabaseService,
+    predicate: impl Fn(&NotificationRecord) -> bool,
+) -> Result<(), Error> {
+    db.with_store(|store| {
+        let owners = scan_owners_by_tag(store, Partition::Notifications, tags::IDX_FILE)?;
+        for owner in owners {
+            let prefix = vrcx_0_store_fjall::keys::tagged_entity_prefix(tags::IDX_FILE, &owner);
+            let mut batch = store.batch();
+            let mut changed = false;
+            for (id_key, rec) in
+                store.scan_prefix_typed::<NotificationRecord>(Partition::Notifications, prefix)?
+            {
+                if predicate(&rec) {
+                    NotificationsRepo::remove_indexes(&mut batch, &owner, &rec)?;
+                    batch.delete(Partition::Notifications, id_key)?;
+                    changed = true;
+                }
+            }
+            if changed {
+                batch.commit()?;
+            }
+        }
+        Ok(())
+    })
 }
 
 const HMD_NOTIFICATION_POSITION_CONFIG_KEY: &str = "hmdNotificationPosition";
@@ -409,82 +496,67 @@ fn import_upstream_hmd_notification_settings(db: &DatabaseService) -> Result<(),
 
 pub const PRINT_FAVORITE_IDS_CONFIG_KEY: &str = "autoDeletePrintsFavoriteIds";
 
-fn import_upstream_print_favorites(db: &DatabaseService) -> Result<(), Error> {
-    if select_table_names(db, "name = 'favorite_print'")?.is_empty() {
-        return Ok(());
-    }
-    let existing = crate::config::get_json(db, PRINT_FAVORITE_IDS_CONFIG_KEY, Value::Null)?;
-    let imported = db.execute(
-        "SELECT print_id FROM favorite_print ORDER BY created_at, id",
-        &Default::default(),
-    )?;
-    let mut ids: Vec<String> = Vec::new();
-    for value in existing
-        .as_array()
-        .into_iter()
-        .flatten()
-        .chain(imported.iter().filter_map(|row| row.first()))
-    {
-        let Some(id) = value.as_str().map(str::trim).filter(|id| !id.is_empty()) else {
-            continue;
-        };
-        if !ids.iter().any(|seen| seen == id) {
-            ids.push(id.to_string());
-        }
-    }
-    crate::config::set_json(db, PRINT_FAVORITE_IDS_CONFIG_KEY, &Value::from(ids))?;
-    db.execute_non_query("DROP TABLE favorite_print", &Default::default())?;
-    Ok(())
-}
-
 pub fn database_maintenance_table_sizes_get(
     db: &DatabaseService,
     user_id: String,
 ) -> Result<MaintenanceTableSizesOutput, Error> {
     ensure_game_log_tables(db)?;
-    ensure_global_store_tables(db)?;
 
     let user_id = normalize_text(user_id);
-    let mut output = MaintenanceTableSizesOutput {
-        gps: 0,
-        status: 0,
-        bio: 0,
-        avatar: 0,
-        online_offline: 0,
-        friend_log_history: 0,
-        notification: 0,
-        location: count_table(db, "gamelog_location")?,
-        join_leave: count_table(db, "gamelog_join_leave")?,
-        portal_spawn: count_table(db, "gamelog_portal_spawn")?,
-        video_play: count_table(db, "gamelog_video_play")?,
-        event: count_table(db, "gamelog_event")?,
-        external: count_table(db, "gamelog_external")?,
-        resource_load: count_table(db, "gamelog_resource_load")?,
-    };
-    if !user_id.is_empty() {
-        let user_prefix = normalize_user_table_prefix(&user_id)?;
-        ensure_user_store_tables(db, &user_prefix)?;
-        output.gps = count_table(db, &format!("{user_prefix}_feed_gps"))?;
-        output.status = count_table(db, &format!("{user_prefix}_feed_status"))?;
-        output.bio = count_table(db, &format!("{user_prefix}_feed_bio"))?;
-        output.avatar = count_table(db, &format!("{user_prefix}_feed_avatar"))?;
-        output.online_offline = count_table(db, &format!("{user_prefix}_feed_online_offline"))?;
-        output.friend_log_history = count_table(db, &format!("{user_prefix}_friend_log_history"))?;
-        output.notification = count_table(db, &format!("{user_prefix}_notifications"))?;
-    }
-    Ok(output)
-}
+    db.with_store(|store| {
+        let owners = scan_all_primary_owners(store)?;
+        let count_gamelog = |kind: GameLogKind| -> Result<i64, Error> {
+            let mut total = 0usize;
+            for owner in &owners {
+                total += store.count_prefix(
+                    Partition::GameLog,
+                    secondary_ts_prefix(tags::IDX_KIND, owner, kind.as_str()),
+                )?;
+            }
+            Ok(total as i64)
+        };
 
-pub(crate) fn count_table(db: &DatabaseService, table_name: &str) -> Result<i64, Error> {
-    let table_name = safe_identifier(table_name, "Table name")?;
-    Ok(db
-        .execute(
-            &format!("SELECT COUNT(*) FROM {table_name}"),
-            &Default::default(),
-        )?
-        .first()
-        .map(|row| row_i64(row, 0))
-        .unwrap_or(0))
+        let mut output = MaintenanceTableSizesOutput {
+            gps: 0,
+            status: 0,
+            bio: 0,
+            avatar: 0,
+            online_offline: 0,
+            friend_log_history: 0,
+            notification: 0,
+            location: count_gamelog(GameLogKind::Location)?,
+            join_leave: count_gamelog(GameLogKind::JoinLeave)?,
+            portal_spawn: count_gamelog(GameLogKind::PortalSpawn)?,
+            video_play: count_gamelog(GameLogKind::VideoPlay)?,
+            event: count_gamelog(GameLogKind::Event)?,
+            external: count_gamelog(GameLogKind::External)?,
+            resource_load: count_gamelog(GameLogKind::ResourceLoad)?,
+        };
+
+        if !user_id.is_empty() {
+            normalize_user_table_prefix(&user_id)?;
+            let count_feed = |kind: FeedKind| -> Result<i64, Error> {
+                Ok(store.count_prefix(
+                    Partition::Feed,
+                    secondary_ts_prefix(tags::IDX_KIND, &user_id, kind.as_str()),
+                )? as i64)
+            };
+            output.gps = count_feed(FeedKind::Gps)?;
+            output.status = count_feed(FeedKind::Status)?;
+            output.bio = count_feed(FeedKind::Bio)?;
+            output.avatar = count_feed(FeedKind::Avatar)?;
+            output.online_offline = count_feed(FeedKind::OnlineOffline)?;
+            output.friend_log_history = store.count_prefix(
+                Partition::Friends,
+                tagged_ts_prefix(FRIEND_TAG_HISTORY, &user_id),
+            )? as i64;
+            output.notification = store.count_prefix(
+                Partition::Notifications,
+                tagged_ts_prefix(tags::PRIMARY, &user_id),
+            )? as i64;
+        }
+        Ok(output)
+    })
 }
 
 #[cfg(test)]

@@ -1,15 +1,14 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use crate::common::{row_string, ParamsBuilder};
+use vrcx_0_store_fjall::keys::{decode_ts_key_tail, secondary_ts_prefix, tagged_ts_key, tags};
+use vrcx_0_store_fjall::repos::{FriendsRepo, GameLogKind, GameLogRecord};
+use vrcx_0_store_fjall::Partition;
+
 use crate::database::DatabaseService;
-use crate::ownership::{owner_id_for_filter, OwnerId};
-use crate::realtime::normalize_user_table_prefix;
+use crate::ownership::OwnerId;
 use crate::Error;
 
-use super::types::TimeWindow;
-
-/// Resolve the latest known world name for each world id from the global game
-/// log, so aggregations can surface readable world names instead of raw ids.
+/// Resolve the latest known world name for each world id from the global game log.
 pub(crate) fn world_names_for_ids(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
@@ -18,169 +17,87 @@ pub(crate) fn world_names_for_ids(
     if world_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let mut placeholders = Vec::with_capacity(world_ids.len());
-    let mut params = ParamsBuilder::new().set("owner_id", owner_id_for_filter(db, owner_user_id)?);
-    for (index, world_id) in world_ids.iter().enumerate() {
-        let key = format!("w{index}");
-        placeholders.push(format!("@{key}"));
-        params = params.set(&key, world_id.clone());
-    }
-    let sql = format!(
-        "SELECT world_id, world_name
-         FROM (
-             SELECT
-                 world_id,
-                 world_name,
-                 ROW_NUMBER() OVER (PARTITION BY world_id ORDER BY id DESC) AS rn
-             FROM gamelog_location
-             WHERE owner_id IN (0, @owner_id)
-               AND world_id IN ({}) AND trim(world_name) <> ''
-         )
-         WHERE rn = 1",
-        placeholders.join(", ")
-    );
-    let mut names = HashMap::new();
-    for row in db.execute(&sql, &params.build())? {
-        let world_id = row_string(&row, 0);
-        if !world_id.is_empty() {
-            names.insert(world_id, row_string(&row, 1));
-        }
-    }
-    Ok(names)
-}
-
-/// Name of the owner's current-friends table, or `None` when the owner is
-/// unknown or the table has not been created yet.
-pub(crate) fn friend_current_table_name(
-    db: &DatabaseService,
-    owner_user_id: &OwnerId,
-) -> Result<Option<String>, Error> {
     let owner = owner_user_id.as_str().trim();
-    if owner.is_empty() {
-        return Ok(None);
-    }
-    let user_prefix = normalize_user_table_prefix(owner)?;
-    let table_name = format!("{user_prefix}_friend_log_current");
-    Ok(table_exists(db, &table_name)?.then_some(table_name))
+    let owners: Vec<&str> = if owner.is_empty() {
+        vec![""]
+    } else {
+        vec![owner, ""]
+    };
+    db.with_store(|store| {
+        let mut names = HashMap::new();
+        for wid in world_ids {
+            let mut best: Option<(u64, String)> = None;
+            for scope in &owners {
+                let pfx = secondary_ts_prefix(tags::IDX_WORLD, scope, wid);
+                for (k, _) in store.scan_prefix_raw(Partition::GameLog, pfx)? {
+                    let Some((ts, seq)) = decode_ts_key_tail(&k) else {
+                        continue;
+                    };
+                    let pk = tagged_ts_key(tags::PRIMARY, scope, ts, seq);
+                    if let Some(rec) = store.get_typed::<GameLogRecord>(Partition::GameLog, pk)? {
+                        if rec.effective_kind() == GameLogKind::Location
+                            && !rec.world_name.trim().is_empty()
+                        {
+                            let rank = if rec.seq & (1u64 << 63) != 0 {
+                                (0x4000_u64 << 48) | (rec.seq & 0x0000_FFFF_FFFF_FFFF)
+                            } else {
+                                rec.seq & (i64::MAX as u64)
+                            };
+                            if best.as_ref().is_none_or(|(b, _)| rank > *b) {
+                                best = Some((rank, rec.world_name));
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some((_, name)) = best {
+                names.insert(wid.clone(), name);
+            }
+        }
+        Ok(names)
+    })
 }
 
 pub(crate) fn current_friend_id_set(
     db: &DatabaseService,
     owner_user_id: &OwnerId,
 ) -> Result<HashSet<String>, Error> {
-    let Some(table_name) = friend_current_table_name(db, owner_user_id)? else {
+    let owner = owner_user_id.as_str().trim();
+    if owner.is_empty() {
         return Ok(HashSet::new());
-    };
-    let rows = db.execute(
-        &format!("SELECT user_id FROM {table_name}"),
-        &ParamsBuilder::new().build(),
-    )?;
-    Ok(rows
-        .into_iter()
-        .map(|row| row_string(&row, 0))
-        .filter(|value| !value.is_empty())
-        .collect())
-}
-
-/// SQLite `strftime` modifier that shifts a UTC timestamp into a local zone, so
-/// hour/weekday buckets are computed in the caller's timezone instead of UTC.
-pub(crate) fn tz_offset_modifier(utc_offset_minutes: i64) -> String {
-    let sign = if utc_offset_minutes < 0 { '-' } else { '+' };
-    format!("{sign}{} minutes", utc_offset_minutes.unsigned_abs())
-}
-
-pub(crate) fn table_exists(db: &DatabaseService, table_name: &str) -> Result<bool, Error> {
-    Ok(!db
-        .execute(
-            "SELECT name FROM sqlite_schema WHERE type = 'table' AND name = @name LIMIT 1",
-            &ParamsBuilder::new().set("name", table_name).build(),
-        )?
-        .is_empty())
-}
-
-fn window_bound_ms_sql(param: &str) -> String {
-    format!("(CAST(strftime('%s', @{param}) AS INTEGER) * 1000)")
-}
-
-/// Co-presence rows carry the whole shared interval, so a window has to clip the
-/// stored duration instead of counting rows that merely end inside it.
-pub(crate) fn clipped_millis_sql(time_window: &TimeWindow) -> String {
-    let leave_ms = "(CAST(strftime('%s', g.created_at) AS INTEGER) * 1000)";
-    let enter_ms = format!("({leave_ms} - COALESCE(g.time, 0))");
-    let mut start = enter_ms.clone();
-    let mut end = leave_ms.to_string();
-    if window_bound(time_window, WindowBound::From).is_some() {
-        start = format!("MAX({start}, {})", window_bound_ms_sql("from"));
     }
-    if window_bound(time_window, WindowBound::To).is_some() {
-        end = format!("MIN({end}, {})", window_bound_ms_sql("to"));
-    }
-    if start == enter_ms && end == leave_ms {
-        return "COALESCE(g.time, 0)".to_string();
-    }
-    format!("MAX(0, {end} - {start})")
+    db.with_store(|store| {
+        Ok(FriendsRepo::new(store)
+            .current_id_set(owner)?
+            .into_iter()
+            .collect())
+    })
 }
 
-pub(crate) fn append_copresence_window_filter(
-    sql: &mut String,
-    params: &mut ParamsBuilder,
-    time_window: &TimeWindow,
-) {
-    let leave_ms = "(CAST(strftime('%s', g.created_at) AS INTEGER) * 1000)";
-    let enter_ms = format!("({leave_ms} - COALESCE(g.time, 0))");
-    if let Some(from) = window_bound(time_window, WindowBound::From) {
-        sql.push_str(&format!(
-            " AND {leave_ms} > {}",
-            window_bound_ms_sql("from")
-        ));
-        *params = std::mem::take(params).set("from", from);
-    }
-    if let Some(to) = window_bound(time_window, WindowBound::To) {
-        sql.push_str(&format!(" AND {enter_ms} < {}", window_bound_ms_sql("to")));
-        *params = std::mem::take(params).set("to", to);
+pub(crate) fn classify_access_bucket(location: &str) -> &'static str {
+    if location.contains("~private(") && location.contains("~canRequestInvite") {
+        "invitePlus"
+    } else if location.contains("~private(") {
+        "invite"
+    } else if location.contains("~friends(") {
+        "friends"
+    } else if location.contains("~hidden(") {
+        "friendsPlus"
+    } else if location.contains("~group(") {
+        "group"
+    } else if location.starts_with("wrld_") && location.contains(':') {
+        "public"
+    } else {
+        "unknown"
     }
 }
 
-enum WindowBound {
-    From,
-    To,
-}
-
-fn window_bound(time_window: &TimeWindow, bound: WindowBound) -> Option<&str> {
-    let value = match bound {
-        WindowBound::From => &time_window.from,
-        WindowBound::To => &time_window.to,
-    };
-    value
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-}
-
-pub(crate) fn access_bucket_sql(location_column: &str) -> String {
-    format!(
-        "CASE
-            WHEN {location_column} LIKE '%~private(%' AND {location_column} LIKE '%~canRequestInvite%' THEN 'invitePlus'
-            WHEN {location_column} LIKE '%~private(%' THEN 'invite'
-            WHEN {location_column} LIKE '%~friends(%' THEN 'friends'
-            WHEN {location_column} LIKE '%~hidden(%' THEN 'friendsPlus'
-            WHEN {location_column} LIKE '%~group(%' THEN 'group'
-            WHEN substr({location_column}, 1, 5) = 'wrld_' AND instr({location_column}, ':') > 0 THEN 'public'
-            ELSE 'unknown'
-         END"
-    )
-}
-
-pub(crate) fn world_id_from_location_sql(location_column: &str) -> String {
-    format!(
-        "CASE
-            WHEN substr({location_column}, 1, 5) = 'wrld_' AND instr({location_column}, ':') > 0
-                THEN substr({location_column}, 1, instr({location_column}, ':') - 1)
-            WHEN substr({location_column}, 1, 5) = 'wrld_' AND instr({location_column}, ':') = 0
-                THEN {location_column}
-            ELSE ''
-         END"
-    )
+pub(crate) fn world_id_from_location(location: &str) -> &str {
+    if location.starts_with("wrld_") {
+        location.split(':').next().unwrap_or(location)
+    } else {
+        ""
+    }
 }
 
 pub fn normalize_access_bucket(access_type: &str) -> String {

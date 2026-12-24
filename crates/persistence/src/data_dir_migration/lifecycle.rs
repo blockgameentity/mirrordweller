@@ -22,7 +22,9 @@ pub fn inspect_data_dir_migration_target(target_dir: &Path) -> Result<DataDirMig
             target_dir.display()
         )));
     }
-    if target_dir.join(PROFILE_DATABASE_FILE).is_file() {
+    if target_dir.join(PROFILE_DATABASE_FILE).is_file()
+        || target_dir.join("VRCX-0.fjall").is_dir()
+    {
         return Ok(DataDirMigrationTargetState::ExistingProfile);
     }
     if fs::read_dir(target_dir)?.next().transpose()?.is_none() {

@@ -35,15 +35,21 @@ fn test_db(name: &str) -> (TestDir, DatabaseService) {
 #[test]
 fn memo_list_users_page_returns_ordered_cursor_page() {
     let (_dir, db) = test_db("page");
-    ensure_global_store_tables(&db).unwrap();
-    db.execute_non_query(
-        "INSERT INTO memos (user_id, edited_at, memo)
-             VALUES
-                ('usr_a', '2026-06-01T10:00:00Z', 'A'),
-                ('usr_b', '2026-06-03T10:00:00Z', 'B'),
-                ('usr_c', '2026-06-02T10:00:00Z', 'C')",
-        &Default::default(),
-    )
+    db.with_store(|store| {
+        let repo = MemosRepo::new(store);
+        for (user_id, edited_at, memo) in [
+            ("usr_a", "2026-06-01T10:00:00Z", "A"),
+            ("usr_b", "2026-06-03T10:00:00Z", "B"),
+            ("usr_c", "2026-06-02T10:00:00Z", "C"),
+        ] {
+            repo.save_user_memo(&MemoRecord {
+                id: user_id.into(),
+                edited_at: edited_at.into(),
+                memo: memo.into(),
+            })?;
+        }
+        Ok(())
+    })
     .unwrap();
 
     assert_eq!(memo_count_users(&db).unwrap(), 3);
@@ -177,14 +183,18 @@ fn memo_list_user_notes_returns_empty_for_blank_owner_without_touching_db() {
 fn memo_list_user_notes_reads_the_owners_notes_table() {
     let (_dir, db) = test_db("notes-list");
     let prefix = normalize_user_table_prefix("usr_self").unwrap();
-    ensure_user_store_tables(&db, &prefix).unwrap();
-    db.execute_non_query(
-        &format!(
-            "INSERT INTO {prefix}_notes (user_id, display_name, note, created_at)
-                 VALUES ('usr_alice', 'Alice', 'met at a concert', '2026-06-01T00:00:00Z')"
-        ),
-        &Default::default(),
-    )
+    db.with_store(|store| {
+        MemosRepo::new(store).save_user_note(
+            &prefix,
+            &vrcx_0_store_fjall::repos::UserNoteRecord {
+                user_id: "usr_alice".into(),
+                display_name: "Alice".into(),
+                note: "met at a concert".into(),
+                created_at: "2026-06-01T00:00:00Z".into(),
+            },
+        )?;
+        Ok(())
+    })
     .unwrap();
 
     let notes = memo_list_user_notes(&db, OwnerId::new("usr_self")).unwrap();

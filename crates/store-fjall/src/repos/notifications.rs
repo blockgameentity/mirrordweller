@@ -130,7 +130,7 @@ impl<'a> NotificationsRepo<'a> {
     }
 
     /// Writes a notification record and all secondary indexes into `batch`.
-    pub(crate) fn write_to_batch(
+    pub fn write_to_batch(
         &self,
         batch: &mut WriteBatch<'_>,
         owner: &str,
@@ -162,7 +162,7 @@ impl<'a> NotificationsRepo<'a> {
         Ok(())
     }
 
-    fn remove_indexes(
+    pub fn remove_indexes(
         batch: &mut WriteBatch<'_>,
         owner: &str,
         record: &NotificationRecord,

@@ -77,19 +77,15 @@ fn test_runtime(dir: &TestDir) -> LocalProfileBackupPort {
 }
 
 fn create_restore_archive(dir: &TestDir, name: &str) -> PathBuf {
-    let database = dir.0.join(format!("{name}.sqlite3"));
-    let connection = rusqlite::Connection::open(&database).unwrap();
-    connection
-        .execute_batch(
-            "CREATE TABLE configs (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-             INSERT INTO configs (key, value) VALUES
-             ('config:vrcx_0_databaseversion', '18');",
-        )
-        .unwrap();
-    drop(connection);
+    let db_path = dir.0.join(format!("{name}.sqlite3"));
+    let db = DatabaseService::new(&db_path).unwrap();
+    vrcx_0_persistence::config::set_string(&db, DATABASE_VERSION_KEY, "18").unwrap();
+    let snapshot = dir.0.join(format!("{name}.fjall.tar.zst"));
+    db.vacuum_into(&snapshot).unwrap();
+    drop(db);
     let archive = dir.0.join(format!("{name}.vrcx0backup"));
     create_backup_archive(
-        &database,
+        &snapshot,
         &archive,
         ProfileBackupManifestMetadata {
             app_version: "2.13.0".into(),
