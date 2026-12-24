@@ -99,15 +99,23 @@ debug = false
 opt-level = 1
 
 [profile.test]
+incremental = true
 debug = false
 opt-level = 0
 
 [profile.release]
-codegen-units = 1
-lto = true
+incremental = true
+codegen-units = 16
+lto = false
 opt-level = 3
 panic = "abort"
 strip = true
+
+[profile.dist]
+inherits = "release"
+incremental = false
+codegen-units = 1
+lto = true
 
 # Rune's own forks of winit/naga/wgpu-hal and the accesskit crates. Rune is a git
 # dependency pinned to one rev, and Cargo applies these patches only from the

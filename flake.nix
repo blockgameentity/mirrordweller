@@ -54,6 +54,7 @@
           packages = with pkgs; [
             rustToolchain
             cargo-nextest
+            mold
             nodejs_24
             cargo-deny
             cargo-audit
@@ -61,6 +62,8 @@
 
           env = {
             RUST_BACKTRACE = "1";
+            CARGO_INCREMENTAL = "1";
+            CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS = "-C target-cpu=x86-64-v2 -C link-arg=-fuse-ld=mold";
             LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath runtimeLibs;
           };
 
