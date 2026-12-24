@@ -1,4 +1,4 @@
-//! The chatbox page: what VRCX-0 writes into the in-game chatbox over OSC.
+//! The chatbox page: what Mirrordweller writes into the in-game chatbox over OSC.
 
 mod composer;
 mod demo;

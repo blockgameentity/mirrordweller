@@ -1,5 +1,5 @@
 {
-    "name": "VRCX-0",
+    "name": "mirrordweller",
     "private": true,
     "description": "A fast, lightweight VRChat companion built with Rust and Rune.",
     "keywords": [
@@ -11,7 +11,7 @@
     "author": "Map1en <maplenagisa@gmail.com>",
     "repository": {
         "type": "git",
-        "url": "https://github.com/Map1en/VRCX-0"
+        "url": "https://github.com/blockgameentity/mirrordweller"
     },
     "type": "module",
     "scripts": {

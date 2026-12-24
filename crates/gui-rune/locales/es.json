@@ -5,19 +5,19 @@
         "theme_catalog_title": "No hay temas disponibles ahora mismo",
         "theme_catalog_description": "Los temas de la comunidad aparecerán aquí cuando el catálogo esté disponible.",
         "installed_themes_title": "Todavía no has instalado temas de la comunidad",
-        "installed_themes_description": "Explora el catálogo e instala un tema para darle otro aspecto a VRCX-0.",
+        "installed_themes_description": "Explora el catálogo e instala un tema para darle otro aspecto a Mirrordweller.",
         "browse_themes": "Explorar temas",
         "app_launcher_title": "Elige qué se inicia con VRChat",
         "app_launcher_description": "Añade una aplicación o un acceso directo y elige cuándo quieres que se abra.",
         "app_launcher_selection_title": "Elige una aplicación o un acceso directo",
         "app_launcher_selection_description": "Selecciona una app para editar cuándo se inicia.",
         "feed_title": "Todavía no hay actividad de amigos",
-        "feed_description": "Mientras VRCX-0 esté en ejecución, aquí aparecerá cuando tus amigos se conecten, cambien de mundo o actualicen su perfil.",
+        "feed_description": "Mientras Mirrordweller esté en ejecución, aquí aparecerá cuando tus amigos se conecten, cambien de mundo o actualicen su perfil.",
         "game_log_title": "Todavía no hay actividad de VRChat",
-        "game_log_description": "Mantén VRCX-0 en ejecución e inicia VRChat. Los mundos que visites, los jugadores y otras actividades aparecerán aquí mientras juegas.",
+        "game_log_description": "Mantén Mirrordweller en ejecución e inicia VRChat. Los mundos que visites, los jugadores y otras actividades aparecerán aquí mientras juegas.",
         "game_log_disabled_description": "El guardado del registro del juego está desactivado, así que la nueva actividad no se guarda.",
         "game_log_enable_action": "Activar en Ajustes",
-        "game_log_unavailable_description": "VRCX-0 no encontró la carpeta de logs de VRChat en este equipo, así que no se está registrando la nueva actividad. Aun así, puedes importar archivos de log manualmente.",
+        "game_log_unavailable_description": "Mirrordweller no encontró la carpeta de logs de VRChat en este equipo, así que no se está registrando la nueva actividad. Aun así, puedes importar archivos de log manualmente.",
         "game_log_unsupported_description": "Este sistema no permite leer los logs de VRChat, así que aquí no se puede registrar la actividad del juego.",
         "my_avatars_title": "Todavía no has subido avatares",
         "my_avatars_description": "Los avatares que subas a VRChat aparecerán aquí.",
@@ -155,7 +155,7 @@
                 "title": "¿Importar colección de mundos?",
                 "description": "«{title}» de {author} · {count} mundos",
                 "worlds_preview": "Incluye: {names}",
-                "confirm": "Importar a VRCX-0",
+                "confirm": "Importar a Mirrordweller",
                 "cancel": "Cancelar"
             },
             "toast": {
@@ -173,7 +173,7 @@
         "title": "Cambiar carpeta de datos",
         "description": "Elige qué datos usar en la nueva carpeta.",
         "completed_title": "Reinicia para completar el cambio",
-        "completed_description": "Reinicia VRCX-0 para empezar a usar la nueva carpeta.",
+        "completed_description": "Reinicia Mirrordweller para empezar a usar la nueva carpeta.",
         "error_short": "No se pudo cambiar la carpeta de datos",
         "start": "Copiar y cambiar",
         "restart_now": "Reiniciar ahora",
@@ -190,8 +190,8 @@
         },
         "target": {
             "empty": "La carpeta seleccionada está vacía.",
-            "existingProfile": "Se reemplazarán los datos de VRCX-0 de esta carpeta. Antes se guardará una copia.",
-            "foreignContent": "Esta carpeta también contiene otros archivos. VRCX-0 solo modificará los suyos."
+            "existingProfile": "Se reemplazarán los datos de Mirrordweller de esta carpeta. Antes se guardará una copia.",
+            "foreignContent": "Esta carpeta también contiene otros archivos. Mirrordweller solo modificará los suyos."
         },
         "phase": {
             "preparing": "Preparando los datos",
@@ -203,17 +203,17 @@
         "error": {
             "operationBusy": "Ya hay otra copia, restauración o traslado en curso.",
             "databaseUnavailable": "Ahora mismo no se pueden copiar los datos. Inténtalo de nuevo más tarde.",
-            "databaseInUse": "Otro programa está usando los datos de VRCX-0. Ciérralo e inténtalo de nuevo.",
+            "databaseInUse": "Otro programa está usando los datos de Mirrordweller. Ciérralo e inténtalo de nuevo.",
             "pendingRestore": "Termina o cancela primero la restauración pendiente.",
-            "pendingLegacyMigration": "Hay una migración de datos de VRCX pendiente. Reinicia VRCX-0 para completarla primero.",
-            "pendingMigration": "Hay un traslado de datos pendiente. Reinicia VRCX-0.",
+            "pendingLegacyMigration": "Hay una migración de datos de VRCX pendiente. Reinicia Mirrordweller para completarla primero.",
+            "pendingMigration": "Hay un traslado de datos pendiente. Reinicia Mirrordweller.",
             "cleanupConflict": "Limpia los datos antiguos de esa carpeta, o elige conservarlos, antes de volver a ella.",
             "insufficientSpace": "No hay suficiente espacio libre para trasladar los datos.",
-            "invalidAdoptionTarget": "Esta carpeta no contiene datos de VRCX-0 que se puedan usar. Elige otra carpeta.",
-            "invalidFreshStartTarget": "Esta carpeta ya contiene datos de VRCX-0. Elige otra para empezar de cero.",
-            "copyFailed": "No se pudieron copiar los datos. VRCX-0 sigue usando la carpeta original.",
-            "commitFailed": "No se pudieron guardar los datos copiados. VRCX-0 sigue usando la carpeta original.",
-            "pointerCommitFailed": "No se pudo activar la nueva carpeta. Reinicia VRCX-0 para reintentarlo de forma segura.",
+            "invalidAdoptionTarget": "Esta carpeta no contiene datos de Mirrordweller que se puedan usar. Elige otra carpeta.",
+            "invalidFreshStartTarget": "Esta carpeta ya contiene datos de Mirrordweller. Elige otra para empezar de cero.",
+            "copyFailed": "No se pudieron copiar los datos. Mirrordweller sigue usando la carpeta original.",
+            "commitFailed": "No se pudieron guardar los datos copiados. Mirrordweller sigue usando la carpeta original.",
+            "pointerCommitFailed": "No se pudo activar la nueva carpeta. Reinicia Mirrordweller para reintentarlo de forma segura.",
             "io": "No se pudo leer o escribir un archivo de la carpeta de datos."
         },
         "warning": {
@@ -224,27 +224,27 @@
         "result": {
             "succeeded": "Carpeta de datos cambiada",
             "failed_title": "No se pudo usar la nueva carpeta de datos",
-            "database_open_failed": "VRCX-0 sigue usando la carpeta original. Tus datos no se han visto afectados.",
+            "database_open_failed": "Mirrordweller sigue usando la carpeta original. Tus datos no se han visto afectados.",
             "interrupted_title": "Se interrumpió el cambio de carpeta",
-            "interrupted": "VRCX-0 sigue usando la carpeta original. Puedes volver a intentarlo."
+            "interrupted": "Mirrordweller sigue usando la carpeta original. Puedes volver a intentarlo."
         },
         "cleanup": {
             "ready_title": "Carpeta de datos cambiada",
             "ready_description": "Los datos antiguos siguen en {path}.",
             "action": "Limpiar datos antiguos",
             "action_with_size": "Limpiar datos antiguos ({size})",
-            "confirm_title": "¿Eliminar definitivamente los datos antiguos de VRCX-0?",
-            "confirm_description": "Se eliminarán unos {size} de archivos conocidos de VRCX-0 de {path}. Los archivos desconocidos no se tocarán. Esta acción no se puede deshacer.",
-            "completed": "Datos antiguos de VRCX-0 eliminados",
+            "confirm_title": "¿Eliminar definitivamente los datos antiguos de Mirrordweller?",
+            "confirm_description": "Se eliminarán unos {size} de archivos conocidos de Mirrordweller de {path}. Los archivos desconocidos no se tocarán. Esta acción no se puede deshacer.",
+            "completed": "Datos antiguos de Mirrordweller eliminados",
             "freed": "Se liberaron {size}.",
             "completed_with_skipped": "Se liberaron {size}; no se pudieron eliminar {count} elementos.",
             "settings_title": "Puedes limpiar los datos antiguos",
-            "settings_description": "Los datos antiguos de VRCX-0 siguen en {path} ({size}).",
+            "settings_description": "Los datos antiguos de Mirrordweller siguen en {path} ({size}).",
             "dismiss": "Conservarlos y no volver a avisar",
             "dismissed": "Avisos de limpieza desactivados"
         },
         "running_title": "Cambiando la carpeta de datos",
-        "running_description": "No cierres VRCX-0 hasta que termine.",
+        "running_description": "No cierres Mirrordweller hasta que termine.",
         "start_existing": "Usar datos existentes",
         "start_fresh": "Empezar de cero",
         "new_folder": "Nueva carpeta",
@@ -256,7 +256,7 @@
     },
     "profile_backup": {
         "header": "Copia de seguridad y restauración",
-        "tools_description": "Copia de seguridad y restauración de datos de VRCX-0",
+        "tools_description": "Copia de seguridad y restauración de datos de Mirrordweller",
         "automatic": "Copias de seguridad automáticas",
         "automatic_description": "Guarda copias de seguridad periódicamente en la carpeta seleccionada.",
         "automatic_on": "Activadas",
@@ -279,9 +279,9 @@
         "backup_now": "Crear copia ahora",
         "backup_now_confirm": "Crear copia",
         "restore": "Restaurar datos",
-        "restore_description": "Selecciona un archivo de copia de VRCX-0 para restaurar. Se comprobará y la aplicación se reiniciará.",
+        "restore_description": "Selecciona un archivo de copia de Mirrordweller para restaurar. Se comprobará y la aplicación se reiniciará.",
         "restore_from_backup": "Restaurar desde una copia",
-        "file_filter": "Copias de VRCX-0",
+        "file_filter": "Copias de Mirrordweller",
         "automatic_running": "Copia automática en curso",
         "manual_running": "Copia de seguridad en curso",
         "retryable_short": "No se guardó la copia",
@@ -292,19 +292,19 @@
         "discard_backup": "Descartar esta copia",
         "dismiss_error": "Descartar",
         "validating_restore": "Comprobando la copia",
-        "restore_validation_description": "VRCX-0 está copiando y comprobando la copia antes de restaurarla.",
+        "restore_validation_description": "Mirrordweller está copiando y comprobando la copia antes de restaurarla.",
         "restore_progress_copy": "Copiando la copia de seguridad",
         "restore_progress_extract": "Extrayendo la base de datos",
         "restore_progress_database_check": "Comprobando la integridad de la base de datos",
         "restore_progress_verify_staging": "Verificando los datos preparados",
         "preparing_restore": "Preparando la restauración",
-        "restore_prepare_description": "VRCX-0 está verificando los datos preparados antes de reiniciarse.",
+        "restore_prepare_description": "Mirrordweller está verificando los datos preparados antes de reiniciarse.",
         "restore_confirm_title": "¿Restaurar desde esta copia?",
-        "restore_confirm_description": "Tus datos actuales se sustituirán y VRCX-0 se reiniciará. Se conserva una copia por si algo sale mal.",
+        "restore_confirm_description": "Tus datos actuales se sustituirán y Mirrordweller se reiniciará. Se conserva una copia por si algo sale mal.",
         "restore_and_restart": "Restaurar y reiniciar",
-        "restarting_to_restore": "VRCX-0 se está reiniciando para restaurar la copia",
+        "restarting_to_restore": "Mirrordweller se está reiniciando para restaurar la copia",
         "created_at": "Creada",
-        "app_version": "Versión de VRCX-0",
+        "app_version": "Versión de Mirrordweller",
         "database_version": "Versión de la base de datos",
         "source_file": "Archivo de copia",
         "backup_verified": "Copia verificada",
@@ -321,22 +321,22 @@
         "rollback_cleanup_succeeded": "Datos conservados eliminados",
         "restore_failed_title": "No se pudo restaurar la copia",
         "restore_failed_unchanged": "Tus datos actuales no se modificaron.",
-        "restore_failed_rolled_back": "VRCX-0 ha recuperado los datos anteriores a la restauración.",
+        "restore_failed_rolled_back": "Mirrordweller ha recuperado los datos anteriores a la restauración.",
         "settings_load_failed": "No se pudieron cargar los ajustes de las copias de seguridad",
         "settings_save_failed": "No se pudieron guardar los ajustes de las copias de seguridad",
         "folder_selection_failed": "No se pudo seleccionar la carpeta de copias",
         "file_selection_failed": "No se pudo seleccionar un archivo de copia",
         "backup_start_failed": "No se pudo iniciar la copia",
         "restore_validation_failed": "No se pudo comprobar la copia",
-        "restore_request_failed": "No se pudo reiniciar VRCX-0 para restaurar la copia",
+        "restore_request_failed": "No se pudo reiniciar Mirrordweller para restaurar la copia",
         "action_failed": "No se pudo completar la operación de copia",
         "error": {
             "busy": "Ya hay otra copia o restauración en curso.",
             "delivery_pending": "La copia de seguridad anterior sigue pendiente de guardarse. Reinténtala o descártala antes de iniciar una nueva.",
-            "pending_restore": "Hay una restauración lista para completarse cuando se reinicie VRCX-0.",
+            "pending_restore": "Hay una restauración lista para completarse cuando se reinicie Mirrordweller.",
             "directory_unavailable": "No se puede acceder a la ubicación de las copias. Comprueba la unidad o la conexión de red.",
-            "permission_denied": "VRCX-0 no tiene permiso para guardar en esta ubicación. Elige otra carpeta.",
-            "local_disk_full": "No hay suficiente espacio libre en la ubicación de datos de VRCX-0 para crear la copia.",
+            "permission_denied": "Mirrordweller no tiene permiso para guardar en esta ubicación. Elige otra carpeta.",
+            "local_disk_full": "No hay suficiente espacio libre en la ubicación de datos de Mirrordweller para crear la copia.",
             "target_disk_full": "No hay suficiente espacio libre en la ubicación de las copias.",
             "device_removed": "Se desconectó la ubicación de las copias. Vuelve a conectar la unidad e inténtalo de nuevo.",
             "already_exists": "Ya existe una copia con el mismo nombre. Inténtalo de nuevo dentro de un momento.",
@@ -345,14 +345,14 @@
             "package_failed": "No se pudo crear el archivo de copia.",
             "io": "No se pudo leer o escribir el archivo de copia.",
             "unknown": "Se produjo un error inesperado en la copia de seguridad.",
-            "invalid_archive": "Este archivo no es una copia válida de VRCX-0.",
-            "unsupported_manifest": "Esta versión de VRCX-0 no admite el formato de esta copia.",
+            "invalid_archive": "Este archivo no es una copia válida de Mirrordweller.",
+            "unsupported_manifest": "Esta versión de Mirrordweller no admite el formato de esta copia.",
             "checksum_mismatch": "La copia está dañada o ha sido modificada.",
             "validation_expired": "Esta comprobación de la copia ha caducado. Vuelve a seleccionar la copia.",
-            "newer_app_version": "Esta copia se creó con una versión más reciente de VRCX-0. Actualiza VRCX-0 e inténtalo de nuevo.",
-            "newer_database_version": "Esta copia usa un formato de base de datos más reciente. Actualiza VRCX-0 e inténtalo de nuevo.",
+            "newer_app_version": "Esta copia se creó con una versión más reciente de Mirrordweller. Actualiza Mirrordweller e inténtalo de nuevo.",
+            "newer_database_version": "Esta copia usa un formato de base de datos más reciente. Actualiza Mirrordweller e inténtalo de nuevo.",
             "database_corrupt": "La base de datos de esta copia está dañada.",
-            "not_vrcx0_profile": "Este archivo no contiene datos de copia de VRCX-0."
+            "not_vrcx0_profile": "Este archivo no contiene datos de copia de Mirrordweller."
         },
         "rollback_error": {
             "busy": "Hay otra operación de copia o restauración en curso. Inténtalo de nuevo cuando termine.",
@@ -445,7 +445,7 @@
         },
         "error": {
             "realtime_event_failed": "No se pudo aplicar una actualización en tiempo real",
-            "runtime_bootstrap_failed": "VRCX-0 no pudo terminar de iniciarse",
+            "runtime_bootstrap_failed": "Mirrordweller no pudo terminar de iniciarse",
             "language_sync_failed": "No se pudo cambiar el idioma de la interfaz",
             "action_failed": "No se pudo completar la acción",
             "failed_to_load_data": "No se pudieron cargar los datos",
@@ -569,7 +569,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "Abrir VRCX-0",
+            "open": "Abrir Mirrordweller",
             "backgroundMode": "Modo en segundo plano",
             "lock": "Bloquear",
             "doNotDisturb": "No molestar",
@@ -587,7 +587,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "Modo en segundo plano iniciado",
-                "body": "VRCX-0 se está ejecutando en modo en segundo plano."
+                "body": "Mirrordweller se está ejecutando en modo en segundo plano."
             },
             "authFailure": {
                 "title": "El inicio de sesión de VRChat caducó",
@@ -596,13 +596,13 @@
         },
         "menu": {
             "app": {
-                "about": "Acerca de VRCX-0",
+                "about": "Acerca de Mirrordweller",
                 "settings": "Ajustes",
                 "checkUpdates": "Buscar actualizaciones",
-                "restart": "Reiniciar VRCX-0",
+                "restart": "Reiniciar Mirrordweller",
                 "startBackgroundMode": "Cambiar a modo en segundo plano",
                 "logout": "Cerrar sesión",
-                "quit": "Salir de VRCX-0"
+                "quit": "Salir de Mirrordweller"
             },
             "view": {
                 "title": "Ver",
@@ -792,10 +792,10 @@
         "devkit_build_badge": "Dev Kit",
         "settings": "Ajustes",
         "check_updates": "Buscar actualizaciones",
-        "restart": "Reiniciar VRCX-0",
+        "restart": "Reiniciar Mirrordweller",
         "start_background_mode": "Cambiar al modo en segundo plano",
         "logout": "Cerrar sesión",
-        "quit": "Salir de VRCX-0",
+        "quit": "Salir de Mirrordweller",
         "quick_search": "Búsqueda rápida",
         "keyboard_shortcuts": "Atajos de teclado",
         "show_friends_sidebar": "Mostrar barra lateral de amigos",
@@ -809,7 +809,7 @@
             "unseen": "{count} sin leer",
             "open_notification_center": "Abrir centro de notificaciones",
             "open_notification_history": "Ver historial de notificaciones",
-            "always_on_top": "Mantiene la ventana de VRCX-0 por encima de las demás.",
+            "always_on_top": "Mantiene la ventana de Mirrordweller por encima de las demás.",
             "sidebar_mode": "Reduce la ventana a una franja estrecha con solo la lista de amigos, ideal para dejarla en un lado de la pantalla mientras estás AFK.",
             "sidebar_mode_blocked": "Hay una tarea en curso. Podrás cambiar cuando termine."
         },
@@ -821,12 +821,12 @@
         "report_issue": "Reportar problema en GitHub",
         "community": "Comunidad",
         "open_source_licenses": "Avisos de terceros",
-        "about": "Acerca de VRCX-0",
+        "about": "Acerca de Mirrordweller",
         "messages": {
             "zoom_failed": "No se pudo aplicar el zoom",
             "zoom_level": "Zoom: {value}",
-            "logout_failed": "No se pudo cerrar sesión en VRCX-0",
-            "restart_failed": "No se pudo reiniciar VRCX-0",
+            "logout_failed": "No se pudo cerrar sesión en Mirrordweller",
+            "restart_failed": "No se pudo reiniciar Mirrordweller",
             "open_devtools_failed": "No se pudo abrir DevTools"
         },
         "label": {
@@ -849,8 +849,8 @@
             "checking": "Comprobando el atajo",
             "background_hint": "Al ocultar la ventana, se aplican los ajustes del modo en segundo plano y del retraso.",
             "global": "Global",
-            "title": "Mostrar / Ocultar VRCX-0",
-            "description": "Muestra u oculta VRCX-0 desde cualquier aplicación. VRCX-0 sigue ejecutándose en segundo plano al ocultarlo.",
+            "title": "Mostrar / Ocultar Mirrordweller",
+            "description": "Muestra u oculta Mirrordweller desde cualquier aplicación. Mirrordweller sigue ejecutándose en segundo plano al ocultarlo.",
             "configure": "Configurar atajo global",
             "unset": "Sin configurar",
             "inactive": "Inactivo",
@@ -909,14 +909,14 @@
         },
         "setup": {
             "create_title": "Establecer una contraseña de bloqueo",
-            "create_description": "El bloqueo oculta VRCX-0 tras esta contraseña de 4 dígitos mientras sigue funcionando. No es cifrado: solo evita que alguien que use tu PC curiosee.",
+            "create_description": "El bloqueo oculta Mirrordweller tras esta contraseña de 4 dígitos mientras sigue funcionando. No es cifrado: solo evita que alguien que use tu PC curiosee.",
             "change_title": "Cambiar la contraseña de bloqueo",
             "change_description": "Introduce tu contraseña de bloqueo actual y elige una nueva.",
             "clear_title": "Quitar la contraseña de bloqueo",
-            "clear_description": "Confirma que eres tú con la contraseña de tu cuenta de VRChat o con un código QR para quitar la contraseña de bloqueo. La contraseña de la cuenta solo se compara con la guardada localmente en VRCX-0; no se envía nada a los servidores de VRChat."
+            "clear_description": "Confirma que eres tú con la contraseña de tu cuenta de VRChat o con un código QR para quitar la contraseña de bloqueo. La contraseña de la cuenta solo se compara con la guardada localmente en Mirrordweller; no se envía nada a los servidores de VRChat."
         },
         "recover": {
-            "description": "Introduce la contraseña de tu cuenta de VRChat para quitar el bloqueo. Solo se compara con la contraseña guardada localmente en VRCX-0; no se envía nada a los servidores de VRChat.",
+            "description": "Introduce la contraseña de tu cuenta de VRChat para quitar el bloqueo. Solo se compara con la contraseña guardada localmente en Mirrordweller; no se envía nada a los servidores de VRChat.",
             "method_password": "Contraseña de la cuenta",
             "method_qr": "Verificar con código QR",
             "password_unavailable": "Esta cuenta no tiene contraseña guardada. Verifica con un código QR.",
@@ -924,7 +924,7 @@
         },
         "settings": {
             "label": "Bloqueo de privacidad",
-            "description": "Oculta la ventana tras una contraseña de bloqueo mientras VRCX-0 sigue registrando. Bloquea desde el menú de la bandeja o el menú de cuenta de la barra lateral.",
+            "description": "Oculta la ventana tras una contraseña de bloqueo mientras Mirrordweller sigue registrando. Bloquea desde el menú de la bandeja o el menú de cuenta de la barra lateral.",
             "status_set": "Contraseña establecida",
             "status_unset": "Sin contraseña"
         },
@@ -1150,7 +1150,7 @@
             },
             "expired_account": {
                 "title": "La sesión de {name} ha caducado",
-                "description": "Esta cuenta no tiene contraseña guardada, así que VRCX-0 no volverá a iniciar sesión automáticamente. Introduce la contraseña o escanea un código QR nuevo."
+                "description": "Esta cuenta no tiene contraseña guardada, así que Mirrordweller no volverá a iniciar sesión automáticamente. Introduce la contraseña o escanea un código QR nuevo."
             },
             "tagline": "Compañero de escritorio para VRChat: feed de amigos, registro de juego y favoritos",
             "unofficial": "No es un producto oficial de VRChat",
@@ -1260,9 +1260,9 @@
                 "no_feed_rows_match_the_current_filters": "Ninguna entrada del feed coincide con los filtros actuales"
             },
             "first_run_tip": {
-                "title": "Te damos la bienvenida a VRCX-0",
-                "description": "La actividad de amigos y el historial del juego solo se guardan mientras VRCX-0 está en ejecución. Para traer tu historial anterior, importa tus datos de VRCX o los archivos de log de VRChat.",
-                "description_without_logs": "La actividad de amigos solo se guarda mientras VRCX-0 está en ejecución. Para traer tu historial anterior, importa tus datos de VRCX.",
+                "title": "Te damos la bienvenida a Mirrordweller",
+                "description": "La actividad de amigos y el historial del juego solo se guardan mientras Mirrordweller está en ejecución. Para traer tu historial anterior, importa tus datos de VRCX o los archivos de log de VRChat.",
+                "description_without_logs": "La actividad de amigos solo se guarda mientras Mirrordweller está en ejecución. Para traer tu historial anterior, importa tus datos de VRCX.",
                 "dismiss": "Entendido"
             },
             "toast": {
@@ -1696,7 +1696,7 @@
                     "listed_description": "Permite que otras personas descubran esta colección en la página de inicio. Si lo desactivas, seguirá disponible mediante el enlace para compartir.",
                     "include_notes": "Incluir mis notas",
                     "include_notes_description": "Copiar tus notas locales de mundos como comentarios en la página compartida. Podrás editarlas después en la web.",
-                    "account_connection": "Las colecciones compartidas se vinculan a la cuenta de VRChat que tenga la sesión iniciada en VRCX-0. No hace falta iniciar sesión por separado en la web; el servicio lo proporciona VRCX-0, no VRChat.",
+                    "account_connection": "Las colecciones compartidas se vinculan a la cuenta de VRChat que tenga la sesión iniciada en Mirrordweller. No hace falta iniciar sesión por separado en la web; el servicio lo proporciona VRCX-0, no VRChat.",
                     "worlds": "{count}/{total} mundos listos para compartir",
                     "truncated": "Solo se subirán los primeros {cap} mundos.",
                     "share_url": "Enlace para compartir",
@@ -1893,7 +1893,7 @@
             },
             "action_scope": {
                 "vrchat": "Se aplica en VRChat",
-                "local": "Solo cambia los datos locales de VRCX-0"
+                "local": "Solo cambia los datos locales de Mirrordweller"
             },
             "success": {
                 "friend_request_accepted": "Solicitud de amistad aceptada",
@@ -2176,7 +2176,7 @@
             "export": {
                 "header": "Exportar",
                 "export_notes": "Exportar notas locales a VRChat",
-                "export_notes_description": "Exporta tus notas de VRCX-0 a las notas de VRChat",
+                "export_notes_description": "Exporta tus notas de Mirrordweller a las notas de VRChat",
                 "discord_names": "Nombres de Discord",
                 "export_friend_list": "Exportar lista de amigos",
                 "export_own_avatars": "Exportar mis avatares"
@@ -2198,8 +2198,8 @@
             },
             "shortcuts": {
                 "header": "Carpetas",
-                "vrcx_data": "Datos de VRCX-0",
-                "vrcx_data_description": "Abre la carpeta de datos de VRCX-0",
+                "vrcx_data": "Datos de Mirrordweller",
+                "vrcx_data_description": "Abre la carpeta de datos de Mirrordweller",
                 "vrchat_data": "Datos de VRChat",
                 "vrchat_data_description": "Abre la carpeta de datos de VRChat",
                 "crash_dumps": "Volcados de fallos",
@@ -2568,7 +2568,7 @@
             "llm_endpoints": {
                 "title": "Endpoints LLM",
                 "description": "Conexiones compatibles con OpenAI para la traducción.",
-                "follow_custom_proxy": "Usar el proxy personalizado de VRCX-0",
+                "follow_custom_proxy": "Usar el proxy personalizado de Mirrordweller",
                 "follow_custom_proxy_description": "Las solicitudes al LLM lo usan cuando está configurado; de lo contrario, se usa el proxy del sistema.",
                 "add": "Añadir endpoint",
                 "empty_description": "Añade un endpoint compatible con OpenAI para traducir con él.",
@@ -2822,7 +2822,7 @@
                 "interaction": {
                     "header": "Interacción",
                     "auto_decline_friend_requests": "Rechazar automáticamente solicitudes de amistad de personas que no conoces",
-                    "auto_decline_friend_requests_description": "Rechaza una solicitud de amistad cuando el registro del juego de VRCX-0 no tiene constancia de que hayas coincidido en una instancia con quien la envía. Los encuentros anteriores a usar VRCX-0 o con el registro del juego desactivado no quedan guardados, así que alguien a quien sí conoces podría ser rechazado."
+                    "auto_decline_friend_requests_description": "Rechaza una solicitud de amistad cuando el registro del juego de Mirrordweller no tiene constancia de que hayas coincidido en una instancia con quien la envía. Los encuentros anteriores a usar Mirrordweller o con el registro del juego desactivado no quedan guardados, así que alguien a quien sí conoces podría ser rechazado."
                 },
                 "favorites": {
                     "header": "Favoritos"
@@ -2894,7 +2894,7 @@
                 },
                 "test_mode": {
                     "header": "Prueba de overlay",
-                    "description": "Fuerza el overlay de muñeca y la notificación del visor a mostrar una tarjeta de prueba para que puedas comprobar la posición, el tamaño y la opacidad con el visor puesto. No se guarda y se desactiva al reiniciar VRCX-0.",
+                    "description": "Fuerza el overlay de muñeca y la notificación del visor a mostrar una tarjeta de prueba para que puedas comprobar la posición, el tamaño y la opacidad con el visor puesto. No se guarda y se desactiva al reiniciar Mirrordweller.",
                     "force_display": "Forzar la visualización del overlay",
                     "requires_steamvr": "Requiere que SteamVR esté en ejecución."
                 }
@@ -2913,11 +2913,11 @@
             "integrations": {
                 "mcp_server": {
                     "header": "Servidor MCP",
-                    "description": "Permite que clientes MCP de confianza accedan a tus datos de VRCX-0. Solo localhost de forma predeterminada.",
+                    "description": "Permite que clientes MCP de confianza accedan a tus datos de Mirrordweller. Solo localhost de forma predeterminada.",
                     "enable": "Activar el servidor MCP",
                     "enable_description": "Inicia un servidor MCP protegido por token en localhost.",
                     "connect_client": "Conectar herramientas de IA",
-                    "connect_client_description": "Añade VRCX-0 a Claude, Cherry Studio, Codex y otras herramientas de IA para que puedan leer tus datos sociales.",
+                    "connect_client_description": "Añade Mirrordweller a Claude, Cherry Studio, Codex y otras herramientas de IA para que puedan leer tus datos sociales.",
                     "connect_client_action": "Conectar",
                     "connect_dialog_description": "Elige la herramienta de IA que usas y sigue los pasos.",
                     "client_other": "Otros clientes",
@@ -2960,7 +2960,7 @@
                 },
                 "integration_api": {
                     "header": "API de integración",
-                    "description": "Comparte información seleccionada de VRCX-0 con aplicaciones de confianza. El puerto solo permanece abierto mientras VRChat está en ejecución.",
+                    "description": "Comparte información seleccionada de Mirrordweller con aplicaciones de confianza. El puerto solo permanece abierto mientras VRChat está en ejecución.",
                     "enable": "Activar la API de integración",
                     "enable_description": "Inicia un flujo WebSocket protegido por token mientras VRChat está en ejecución.",
                     "information_types": "Información compartida",
@@ -3021,13 +3021,13 @@
                     "network_header": "Inicio de sesión y red",
                     "startup": "Iniciar al arrancar Windows",
                     "startup_system": "Iniciar al arrancar el sistema",
-                    "startup_system_description": "Crea una entrada de inicio automático (.desktop) que inicia VRCX-0 con --autostart.",
+                    "startup_system_description": "Crea una entrada de inicio automático (.desktop) que inicia Mirrordweller con --autostart.",
                     "minimized": "Iniciar minimizado",
                     "tray": "Minimizar a la bandeja al cerrar",
                     "tray_description": "Minimiza a la bandeja del sistema en lugar de cerrar la aplicación.",
                     "system_window_frame": "Modo de compatibilidad de ventana",
                     "system_window_frame_description": "Usa el estilo de ventana estándar del sistema. Actívalo si la ventana parpadea o deja ver el escritorio.",
-                    "system_window_frame_saved": "Guardado. Reinicia VRCX-0 para aplicarlo.",
+                    "system_window_frame_saved": "Guardado. Reinicia Mirrordweller para aplicarlo.",
                     "system_window_frame_restart_now": "Reiniciar ahora",
                     "background_mode": "Modo en segundo plano en la bandeja",
                     "background_mode_description": "Ahorra ~90 % de memoria en la bandeja. Algunos estados de página pueden restablecerse al restaurar.",
@@ -3038,7 +3038,7 @@
                     "auto_install_updates_on_startup_description": "Descarga e instala actualizaciones automáticamente al iniciar la app.",
                     "check_for_updates_and_update": "Buscar e instalar actualizaciones",
                     "update_check_disabled": "Desactivado",
-                    "update_check_disabled_build_description": "Esta versión especial tiene desactivada la búsqueda de actualizaciones. Usa el gestor de paquetes o contacta con el responsable del mantenimiento para actualizar VRCX-0.",
+                    "update_check_disabled_build_description": "Esta versión especial tiene desactivada la búsqueda de actualizaciones. Usa el gestor de paquetes o contacta con el responsable del mantenimiento para actualizar Mirrordweller.",
                     "proxy": "Ajustes del proxy"
                 },
                 "favorites": {
@@ -3077,7 +3077,7 @@
                     "font_family_custom_secondary": "Fuente alternativa (opcional)",
                     "font_family_custom_secondary_description": "Se usa cuando la fuente de la aplicación no contiene un carácter.",
                     "font_family_custom_detection_unavailable_title": "Fuentes instaladas no disponibles",
-                    "font_family_custom_detection_unavailable": "VRCX-0 no pudo leer las fuentes instaladas en este dispositivo. Introduce una pila de fuentes CSS en su lugar.",
+                    "font_family_custom_detection_unavailable": "Mirrordweller no pudo leer las fuentes instaladas en este dispositivo. Introduce una pila de fuentes CSS en su lugar.",
                     "font_family_custom_detection_unavailable_toast": "Las fuentes instaladas no están disponibles. Usa una pila de fuentes CSS.",
                     "font_family_custom_mode_label": "Origen de la fuente",
                     "font_family_custom_mode_installed": "Fuentes instaladas",
@@ -3116,7 +3116,7 @@
                     "table_page_sizes_error": "El tamaño de página debe ser un número entre 1 y 1000",
                     "show_notification_icon_dot": "Punto de notificación en la bandeja",
                     "show_taskbar_icon_dot": "Punto de notificación en la barra de tareas",
-                    "show_taskbar_icon_dot_description": "Muestra un punto rojo en el botón de VRCX-0 de la barra de tareas mientras haya notificaciones sin leer.",
+                    "show_taskbar_icon_dot_description": "Muestra un punto rojo en el botón de Mirrordweller de la barra de tareas mientras haya notificaciones sin leer.",
                     "striped_data_table_mode": "Tablas con franjas",
                     "reduced_motion_and_blur": "Reducir efectos",
                     "reduced_motion_and_blur_description": "Desactiva las animaciones, transiciones y el desenfoque de fondo para mejorar el rendimiento en equipos menos potentes.",
@@ -3175,8 +3175,8 @@
                     "header": "Ventana de usuario",
                     "vrchat_notes": "Notas de VRChat",
                     "vrchat_notes_description": "Muestra las notas guardadas en VRChat",
-                    "vrcx_memos": "Notas locales de VRCX-0",
-                    "vrcx_memos_description": "Muestra las notas locales guardadas en VRCX-0",
+                    "vrcx_memos": "Notas locales de Mirrordweller",
+                    "vrcx_memos_description": "Muestra las notas locales guardadas en Mirrordweller",
                     "recent_action_cooldown": "Icono de acción reciente",
                     "recent_action_cooldown_description": "Muestra un icono de reloj en las invitaciones y solicitudes recientes."
                 },
@@ -3229,7 +3229,7 @@
                     },
                     "do_not_disturb": {
                         "header": "No molestar",
-                        "description": "Pausa temporalmente las notificaciones del escritorio, TTS, XSOverlay, OVR Toolkit y los avisos del visor de VRCX-0. El feed del overlay de muñeca y el historial de notificaciones siguen funcionando. Los webhooks se siguen enviando salvo que actives «Pausar con «No molestar»» en Notificaciones por webhook.",
+                        "description": "Pausa temporalmente las notificaciones del escritorio, TTS, XSOverlay, OVR Toolkit y los avisos del visor de Mirrordweller. El feed del overlay de muñeca y el historial de notificaciones siguen funcionando. Los webhooks se siguen enviando salvo que actives «Pausar con «No molestar»» en Notificaciones por webhook.",
                         "end_on_game_start": "Desactivar al iniciar VRChat",
                         "end_on_game_start_description": "Solo se aplica cuando VRChat pasa de estar cerrado a ejecutarse. Puedes volver a activar No molestar mientras juegas.",
                         "busy_status": "Activar con el estado «No molestar»",
@@ -3284,7 +3284,7 @@
                         "pause_with_do_not_disturb": "Pausar con «No molestar»",
                         "pause_with_do_not_disturb_description": "Mientras «No molestar» esté activado, los webhooks de notificaciones tampoco se envían. El estado «No molestar» de VRChat y el bloqueo de privacidad no detienen los webhooks. Las notificaciones de fallo de inicio de sesión se siguen enviando.",
                         "auth_events_enabled": "Enviar notificaciones de fallo del inicio de sesión automático",
-                        "auth_events_description": "Envía una notificación cuando VRCX-0 no puede restaurar automáticamente una sesión en segundo plano interrumpida.",
+                        "auth_events_description": "Envía una notificación cuando Mirrordweller no puede restaurar automáticamente una sesión en segundo plano interrumpida.",
                         "url": "URL del webhook",
                         "url_placeholder": "https://example.com/webhook",
                         "format": "Formato del payload",
@@ -3304,10 +3304,10 @@
                         "delivery_contract_title": "Cómo funciona la entrega",
                         "delivery_contract_http": "Solo las respuestas HTTP 2xx cuentan como correctas. Cada intento caduca a los 10 segundos, el cuerpo de la respuesta se limita a 64 KiB y los fallos transitorios se reintentan hasta dos veces.",
                         "delivery_contract_auth": "La selección de campos y los filtros de actividad solo afectan a las notificaciones de actividad. Las alertas de fallo del inicio de sesión automático siempre usan un payload fijo y mínimo, y tienen su propio interruptor.",
-                        "delivery_contract_queue": "Las entregas pendientes solo se guardan en memoria. Si se acumulan demasiadas, algunos eventos pueden descartarse, y nada se reintenta tras reiniciar VRCX-0. El estado de entrega también se restablece al reiniciar.",
-                        "delivery_contract_secret": "Las URL de webhook suelen contener credenciales. Trata esta URL como un secreto y protege el perfil local de VRCX-0 y sus copias de seguridad.",
+                        "delivery_contract_queue": "Las entregas pendientes solo se guardan en memoria. Si se acumulan demasiadas, algunos eventos pueden descartarse, y nada se reintenta tras reiniciar Mirrordweller. El estado de entrega también se restablece al reiniciar.",
+                        "delivery_contract_secret": "Las URL de webhook suelen contener credenciales. Trata esta URL como un secreto y protege el perfil local de Mirrordweller y sus copias de seguridad.",
                         "examples_title": "Campos del payload del webhook y ejemplos",
-                        "examples_description": "Elige los campos del JSON genérico y revisa lo que VRCX-0 envía en cada formato de payload del webhook.",
+                        "examples_description": "Elige los campos del JSON genérico y revisa lo que Mirrordweller envía en cada formato de payload del webhook.",
                         "comments_note": "Los ejemplos muestran la estructura del cuerpo de la solicitud; las notas de los campos aquí explican su uso y no se envían.",
                         "generic_example": "Ejemplo de JSON genérico",
                         "discord_example": "Ejemplo de Discord",
@@ -3385,7 +3385,7 @@
                         "focus_on_join_header": "Traer VRChat al frente",
                         "focus_on_join_description": "Cambia a VRChat al unirte a una instancia. Solo en modo escritorio.",
                         "deep_link_registration": "Abrir enlaces de VRCX-0",
-                        "deep_link_registered": "Los enlaces de VRCX-0 se abren con VRCX-0 para este usuario.",
+                        "deep_link_registered": "Los enlaces de VRCX-0 se abren con Mirrordweller para este usuario.",
                         "deep_link_not_registered": "Falta la configuración del sistema para abrir los enlaces de VRCX-0 o apunta a una instalación no válida.",
                         "deep_link_repair": "Reparar",
                         "deep_link_repair_success": "Se ha reparado la apertura de enlaces de VRCX-0",
@@ -3400,7 +3400,7 @@
                         "cache_header": "Limpiar automáticamente la caché de VRChat",
                         "cache_description": "Elimina los datos antiguos de la caché de recursos al cerrar VRChat.",
                         "keep_avatar_data": "Conservar el historial de avatares durante",
-                        "avatar_cleanup_description": "Se comprueba semanalmente al iniciar VRCX-0."
+                        "avatar_cleanup_description": "Se comprueba semanalmente al iniciar Mirrordweller."
                     },
                     "troubleshooting": {
                         "header": "Solución de problemas",
@@ -3421,11 +3421,11 @@
                     "import_recovery": {
                         "header": "Importación y recuperación",
                         "import_from_vrcx": "Importar desde VRCX",
-                        "description": "Reemplaza la configuración y la base de datos actuales de VRCX-0 con los datos de la carpeta predeterminada de VRCX.",
+                        "description": "Reemplaza la configuración y la base de datos actuales de Mirrordweller con los datos de la carpeta predeterminada de VRCX.",
                         "review": "Revisar importación",
                         "game_log": {
                             "label": "Importar registro del juego desde logs de VRChat",
-                            "description": "Restaura el historial del registro del juego de los periodos en que VRCX-0 no estaba en ejecución, a partir de los archivos de log locales de VRChat. Los registros existentes se omiten.",
+                            "description": "Restaura el historial del registro del juego de los periodos en que Mirrordweller no estaba en ejecución, a partir de los archivos de log locales de VRChat. Los registros existentes se omiten.",
                             "select": "Elegir archivos de log",
                             "dialog_title": "Importar registro del juego",
                             "integrity_notice": "Selecciona los archivos de log originales generados por VRChat en este equipo. Los logs modificados, incompletos o creados en otra zona horaria tendrán marcas de tiempo desplazadas y no se podrán detectar registros duplicados.",
@@ -3498,7 +3498,7 @@
                     },
                     "delete_all_screenshot_metadata": {
                         "button": "Eliminar metadatos de capturas",
-                        "ask": "¿Seguro que quieres eliminar todos los metadatos de capturas de VRChat y VRCX-0 de tu carpeta de imágenes de VRChat?",
+                        "ask": "¿Seguro que quieres eliminar todos los metadatos de capturas de VRChat y Mirrordweller de tu carpeta de imágenes de VRChat?",
                         "confirm": "Se eliminarán de forma permanente todos los metadatos de las capturas y no se puede deshacer. Esto incluye todos los prints, subcarpetas y demás archivos de tu carpeta de imágenes de VRChat. Haz una copia de seguridad de lo importante antes de continuar.",
                         "confirm_yes": "Sí",
                         "confirm_no": "No"
@@ -3538,13 +3538,13 @@
                         "choose": "Elegir carpeta",
                         "reset": "Restablecer a predeterminado",
                         "restart": "Reiniciar",
-                        "restart_hint": "Los cambios se aplican tras reiniciar VRCX-0.",
+                        "restart_hint": "Los cambios se aplican tras reiniciar Mirrordweller.",
                         "source_cli": "Anulación por línea de comandos",
                         "source_persisted": "carpeta personalizada",
                         "source_default": "carpeta predeterminada",
                         "cli_override": "Este inicio usa --data-dir. Inicia sin la anulación por línea de comandos para cambiar el directorio guardado.",
-                        "saved_restart_required": "Directorio de datos guardado. Reinicia VRCX-0 para aplicarlo.",
-                        "reset_saved": "Directorio de datos restablecido. Reinicia VRCX-0 para aplicarlo.",
+                        "saved_restart_required": "Directorio de datos guardado. Reinicia Mirrordweller para aplicarlo.",
+                        "reset_saved": "Directorio de datos restablecido. Reinicia Mirrordweller para aplicarlo.",
                         "failed_to_load": "No se pudieron cargar los ajustes del directorio de datos."
                     },
                     "cache_debug": {
@@ -3590,19 +3590,19 @@
                         "purge_confirm_title": "Purgar historial de avatares",
                         "purge_confirm_description_1": "Esto eliminará permanentemente el historial de avatares de la base de datos y liberará espacio en disco.",
                         "purge_confirm_description_2": "¡Esta acción no se puede deshacer!",
-                        "purge_confirm_description_3": "VRCX-0 se reiniciará cuando finalice la operación.",
+                        "purge_confirm_description_3": "Mirrordweller se reiniciará cuando finalice la operación.",
                         "purge_confirm_alert": "¡Se recomienda encarecidamente hacer una copia de seguridad del archivo de tu base de datos antes de continuar!",
                         "purge_confirm_button": "Purgar y reiniciar",
                         "purge_complete": "Historial de avatares purgado. Reiniciando",
                         "purge_failed": "Error al purgar: {error}",
                         "purge_optimization_failed": "El historial de avatares se purgó, pero no se pudo optimizar la base de datos: {error}",
                         "legacy_migration": "Migrar datos de VRCX",
-                        "legacy_migration_description": "Reemplaza la configuración y la base de datos actuales de VRCX-0 con los datos de la carpeta de datos de VRCX indicada.",
-                        "legacy_migration_confirm_title": "¿Reemplazar los datos de VRCX-0 con los de VRCX?",
-                        "legacy_migration_confirm_description": "Se eliminarán la configuración y la base de datos local actuales de VRCX-0 y se reemplazarán con los datos de esta ubicación:\n{path}\n\nVRCX-0 se reiniciará para completar la migración. Los datos originales de VRCX no se modificarán.",
+                        "legacy_migration_description": "Reemplaza la configuración y la base de datos actuales de Mirrordweller con los datos de la carpeta de datos de VRCX indicada.",
+                        "legacy_migration_confirm_title": "¿Reemplazar los datos de Mirrordweller con los de VRCX?",
+                        "legacy_migration_confirm_description": "Se eliminarán la configuración y la base de datos local actuales de Mirrordweller y se reemplazarán con los datos de esta ubicación:\n{path}\n\nMirrordweller se reiniciará para completar la migración. Los datos originales de VRCX no se modificarán.",
                         "legacy_migration_confirm": "Migrar y reiniciar",
                         "legacy_migration_not_available": "No se encontró ninguna base de datos de VRCX compatible.",
-                        "legacy_migration_restart_manually": "La migración está lista. Reinicia VRCX-0 para completarla.",
+                        "legacy_migration_restart_manually": "La migración está lista. Reinicia Mirrordweller para completarla.",
                         "legacy_migration_failed": "Error al iniciar la migración de VRCX: {error}"
                     },
                     "user_content": {
@@ -3655,7 +3655,7 @@
                 "value_value": "{value} {value2}"
             },
             "restart_pending": {
-                "description": "Algunos cambios se aplicarán cuando reinicies VRCX-0.",
+                "description": "Algunos cambios se aplicarán cuando reinicies Mirrordweller.",
                 "restart_now": "Reiniciar ahora"
             },
             "field": {
@@ -3777,8 +3777,8 @@
                 "no_players_reconstructed_for_this_instance_yet": "Aún no se encontraron jugadores actuales",
                 "enable_game_log_ingestion_in_settings_before_current_players_can_be_reconstructed": "Activa el registro del juego en Ajustes para ver los jugadores actuales.",
                 "start_vrchat_and_let_vrcx_receive_game_log_events_before_this_page_can_rebuild_the_current_instance": "Inicia VRChat y entra en una instancia. Aquí aparecerán los jugadores que estén contigo, y la lista se actualizará cuando alguien entre o salga.",
-                "stay_in_the_instance_until_local_join_leave_events_are_recorded": "Permanece en la instancia hasta que VRCX-0 detecte actividad de jugadores. Esta lista se actualizará automáticamente.",
-                "current_players_follow_live_instance_locations": "Los jugadores actuales aparecerán cuando VRCX-0 detecte tu próxima ubicación.",
+                "stay_in_the_instance_until_local_join_leave_events_are_recorded": "Permanece en la instancia hasta que Mirrordweller detecte actividad de jugadores. Esta lista se actualizará automáticamente.",
+                "current_players_follow_live_instance_locations": "Los jugadores actuales aparecerán cuando Mirrordweller detecte tu próxima ubicación.",
                 "local_join_leave_history_has_no_current_players": "El historial local de entradas/salidas aún no tiene jugadores actuales para la ubicación activa."
             },
             "label": {
@@ -4078,7 +4078,7 @@
             },
             "source": {
                 "built_in": "Predeterminado",
-                "built_in_description": "Usa los temas claro y oscuro predeterminados de VRCX-0.",
+                "built_in_description": "Usa los temas claro y oscuro predeterminados de Mirrordweller.",
                 "background": "Imagen de fondo",
                 "community": "Tema de la comunidad"
             },
@@ -4209,16 +4209,16 @@
             },
             "empty": {
                 "title": "Aún no hay registros",
-                "description": "Deja VRCX-0 abierto mientras juegas a VRChat y tu actividad aparecerá aquí.",
+                "description": "Deja Mirrordweller abierto mientras juegas a VRChat y tu actividad aparecerá aquí.",
                 "window_title": "Nada registrado en este periodo",
-                "unsupported": "En esta plataforma VRCX-0 no puede leer los registros del juego de VRChat, así que aquí no se registra actividad.",
-                "unavailable": "VRCX-0 no encontró la carpeta de logs de VRChat, así que ahora no puede registrar actividad nueva. Puedes importar archivos de log existentes."
+                "unsupported": "En esta plataforma Mirrordweller no puede leer los registros del juego de VRChat, así que aquí no se registra actividad.",
+                "unavailable": "Mirrordweller no encontró la carpeta de logs de VRChat, así que ahora no puede registrar actividad nueva. Puedes importar archivos de log existentes."
             },
             "error": {
                 "failed_to_load": "No se pudo cargar tu actividad"
             },
             "caveat": {
-                "recorded_since": "Solo se registra mientras VRCX-0 está abierto (desde {date})."
+                "recorded_since": "Solo se registra mientras Mirrordweller está abierto (desde {date})."
             },
             "worlds": {
                 "visit_count": "{count} visitas",
@@ -4271,7 +4271,7 @@
                 "photo_count_other": "{count} capturas",
                 "empty": {
                     "title": "Aún no hay visitas",
-                    "description": "Deja VRCX-0 abierto mientras juegas a VRChat. Cada visita aparece aquí cuando sales del mundo.",
+                    "description": "Deja Mirrordweller abierto mientras juegas a VRChat. Cada visita aparece aquí cuando sales del mundo.",
                     "filtered_title": "Sin visitas en este periodo"
                 },
                 "all_dates": "Todas las fechas",
@@ -4371,8 +4371,8 @@
             "run_error_elevation_required": "Se requiere permiso de administrador (error de Windows {code}). Activa «Ejecutar como administrador».",
             "run_error_elevation_cancelled": "Se canceló la solicitud de permisos de administrador (error de Windows {code}).",
             "run_error_failed": "No se pudo iniciar la aplicación.",
-            "stop_locked_steam": "La inicia Steam; VRCX-0 no puede cerrarla.",
-            "stop_locked_admin": "Se ejecuta como administrador; VRCX-0 no puede cerrarla.",
+            "stop_locked_steam": "La inicia Steam; Mirrordweller no puede cerrarla.",
+            "stop_locked_admin": "Se ejecuta como administrador; Mirrordweller no puede cerrarla.",
             "remove_app": "Quitar app",
             "remove_confirm": "¿Quitar {name} del lanzador de apps?",
             "name_required": "El nombre es obligatorio",
@@ -5835,14 +5835,14 @@
         },
         "note_export": {
             "header": "Exportar notas",
-            "description1": "Este proceso exportará todas tus notas locales de VRCX-0 y las importará en las notas de VRChat.",
+            "description1": "Este proceso exportará todas tus notas locales de Mirrordweller y las importará en las notas de VRChat.",
             "description2": "Ten en cuenta las siguientes limitaciones:",
             "description3": "- VRChat limita la rapidez con la que se pueden actualizar las notas, así que la exportación puede tardar un rato.",
             "description4": "- Límite de 256 caracteres por nota.",
             "description5": "- Se aplica el filtro de palabras malsonantes.",
             "description6": "- No se admiten saltos de línea; se reemplazarán por espacios.",
             "description7": "- Esto sobrescribirá cualquier nota existente de VRChat para estos usuarios.",
-            "description8": "- Cualquier edición hecha aquí no afectará a las notas locales de VRCX-0, pero sí a las notas de VRChat una vez exportadas.",
+            "description8": "- Cualquier edición hecha aquí no afectará a las notas locales de Mirrordweller, pero sí a las notas de VRChat una vez exportadas.",
             "refresh": "Actualizar",
             "export": "Exportar",
             "cancel": "Cancelar",
@@ -6043,7 +6043,7 @@
             "people_match_all": "Juntos",
             "people_match_any": "Cualquiera",
             "without_people": "{count} sin lista de jugadores",
-            "without_people_hint": "Estas capturas se tomaron con VRCX-0 cerrado, así que no registran quién estaba y nunca aparecen al filtrar por personas.",
+            "without_people_hint": "Estas capturas se tomaron con Mirrordweller cerrado, así que no registran quién estaba y nunca aparecen al filtrar por personas.",
             "fullscreen": "Ver en pantalla completa",
             "filmstrip": "Tira de miniaturas",
             "timeline": "Cronología",
@@ -6059,7 +6059,7 @@
             "world_album_count": "{count} mundos",
             "people_album_count": "{count} personas",
             "empty_albums": "Aún no hay nada que agrupar",
-            "empty_albums_description": "Las capturas tomadas con VRCX-0 abierto guardan el mundo y quién estaba contigo."
+            "empty_albums_description": "Las capturas tomadas con Mirrordweller abierto guardan el mundo y quién estaba contigo."
         },
         "set_avatar_styles": {
             "header": "Establecer estilos del avatar",
@@ -6548,13 +6548,13 @@
             "failed_to_load_emojis": "No se pudieron cargar los emojis"
         },
         "vrcx_updater": {
-            "latest_version": "VRCX-0 está actualizado.",
+            "latest_version": "Mirrordweller está actualizado.",
             "ready_for_update": "La actualización {value} está lista",
             "channel": {
                 "label": "Canal de actualizaciones",
                 "stable": "Estable",
                 "beta": "Beta",
-                "description": "VRCX-0 solo busca actualizaciones en el canal instalado.",
+                "description": "Mirrordweller solo busca actualizaciones en el canal instalado.",
                 "switch_description": "Para cambiar a {channel}, descarga e instala la versión más reciente de ese canal.",
                 "download_stable": "Descargar la última versión estable",
                 "download_beta": "Descargar la última beta",
@@ -6669,7 +6669,7 @@
         },
         "system": {
             "label": {
-                "vrcx_0_update": "Actualización de VRCX-0",
+                "vrcx_0_update": "Actualización de Mirrordweller",
                 "fps_144": "--fps=144"
             },
             "action": {
@@ -6845,13 +6845,13 @@
             "description": "Introduce la dirección y el puerto del servidor proxy. Admite los formatos 127.0.0.1:7890, http://127.0.0.1:7890 y socks5://127.0.0.1:7890.",
             "restart": "Guardar y reiniciar",
             "enabled": "Activar proxy",
-            "enabled_description": "Si se activa sin ninguna dirección, VRCX-0 se conecta directamente y mantiene el interruptor de proxy activado.",
+            "enabled_description": "Si se activa sin ninguna dirección, Mirrordweller se conecta directamente y mantiene el interruptor de proxy activado.",
             "address": "Dirección del proxy",
             "address_description": "Déjalo en blanco para conectarte directamente sin desactivar el interruptor de proxy.",
             "test": "Probar",
             "configure": "Configurar",
             "configure_empty": "Configurar dirección",
-            "saved_restart_required": "Configuración de proxy guardada. Reinicia VRCX-0 para aplicar los cambios de proxy de red.",
+            "saved_restart_required": "Configuración de proxy guardada. Reinicia Mirrordweller para aplicar los cambios de proxy de red.",
             "test_success": "La prueba de proxy se realizó correctamente (HTTP {status}).",
             "test_failed": "Error en la prueba de proxy: {message}"
         },
@@ -6864,7 +6864,7 @@
         },
         "table_entries_settings": {
             "header": "Límites de tamaño de tabla",
-            "description": "Limita la cantidad de entradas que VRCX-0 carga desde la base de datos a la interfaz. Los valores altos pueden afectar el uso de RAM y el rendimiento.",
+            "description": "Limita la cantidad de entradas que Mirrordweller carga desde la base de datos a la interfaz. Los valores altos pueden afectar el uso de RAM y el rendimiento.",
             "table_max_entries": "Máximo de entradas por tabla",
             "table_max_entries_error": "Introduce un número entre {min} y {max}",
             "table_max_entries_hint": "Rango válido: {min} – {max}",
@@ -6884,9 +6884,9 @@
             "auto_login_success": "Sesión iniciada automáticamente",
             "auto_login_failed": "No se pudo iniciar sesión automáticamente",
             "session_expired": "La sesión de VRChat ha caducado. Volviendo al inicio de sesión.",
-            "session_restore_available": "Si hay una cuenta guardada disponible, VRCX-0 intentará iniciar sesión de nuevo automáticamente.",
+            "session_restore_available": "Si hay una cuenta guardada disponible, Mirrordweller intentará iniciar sesión de nuevo automáticamente.",
             "offline": "Estás sin conexión",
-            "session_requires_login": "Esta cuenta no tiene contraseña guardada, así que VRCX-0 no volverá a iniciar sesión automáticamente. Escanea un código QR nuevo o introduce la contraseña."
+            "session_requires_login": "Esta cuenta no tiene contraseña guardada, así que Mirrordweller no volverá a iniciar sesión automáticamente. Escanea un código QR nuevo o introduce la contraseña."
         },
         "vrcx_updater": {
             "failed": "No se pudo buscar actualizaciones: {message}",
@@ -6912,14 +6912,14 @@
         },
         "database": {
             "migration_found_title": "Base de datos de VRCX existente detectada",
-            "migration_found_description": "Se encontró una base de datos de VRCX existente en este equipo. ¿Quieres migrarla a VRCX-0? Los datos originales de VRCX no se modificarán. Antes de migrar, asegúrate de que VRCX esté completamente cerrado, incluido su icono en la bandeja del sistema.",
+            "migration_found_description": "Se encontró una base de datos de VRCX existente en este equipo. ¿Quieres migrarla a Mirrordweller? Los datos originales de VRCX no se modificarán. Antes de migrar, asegúrate de que VRCX esté completamente cerrado, incluido su icono en la bandeja del sistema.",
             "legacy_vrcx_running_title": "VRCX sigue en ejecución",
-            "legacy_vrcx_running_description": "VRCX-0 ha detectado que VRCX sigue en ejecución. Ciérralo y selecciona «Reintentar». Forzar la migración puede provocar que falle.",
+            "legacy_vrcx_running_description": "Mirrordweller ha detectado que VRCX sigue en ejecución. Ciérralo y selecciona «Reintentar». Forzar la migración puede provocar que falle.",
             "legacy_vrcx_check_again": "Reintentar",
             "legacy_vrcx_force_migration": "Forzar migración",
             "migration_skip": "Omitir",
             "migration_restarting_title": "Migrando datos",
-            "migration_restarting": "VRCX-0 se reiniciará para completar la migración",
+            "migration_restarting": "Mirrordweller se reiniciará para completar la migración",
             "upgrade_in_progress_title": "Actualización de la base de datos en curso",
             "maintenance_in_progress_title": "Mantenimiento de la base de datos en curso",
             "maintenance_in_progress_description": "Se está liberando espacio en disco. El acceso a la base de datos se pausa hasta que termine.",
@@ -6948,18 +6948,18 @@
             "preserved_work_database": "Copia de la base de datos de la actualización fallida",
             "database_upload_warning": "Esta base de datos puede contener datos privados de la cuenta y la actividad. No la subas a GitHub.",
             "use_new_database": "Usar una base de datos nueva",
-            "newer_schema_title": "Esta base de datos es de una versión más reciente de VRCX-0",
+            "newer_schema_title": "Esta base de datos es de una versión más reciente de Mirrordweller",
             "update_to_latest": "Actualizar a la última versión",
             "updating_to_latest": "Actualizando…",
             "contact_discord": "Contáctanos en Discord",
             "update_opened_download_page": "No se pudo actualizar desde la aplicación. Se abrió la página de descarga en el navegador.",
             "fresh_start_confirm_title": "¿Usar una nueva base de datos?",
-            "fresh_start_confirm_description": "VRCX-0 conservará la base de datos actual y los archivos del fallo en una carpeta de recuperación y después se reiniciará con una base de datos nueva y vacía. La configuración, el historial local y los datos de cuentas guardados no se transferirán a la nueva base de datos.",
-            "fresh_start_restarting": "Archivando la base de datos actual y reiniciando VRCX-0",
+            "fresh_start_confirm_description": "Mirrordweller conservará la base de datos actual y los archivos del fallo en una carpeta de recuperación y después se reiniciará con una base de datos nueva y vacía. La configuración, el historial local y los datos de cuentas guardados no se transferirán a la nueva base de datos.",
+            "fresh_start_restarting": "Archivando la base de datos actual y reiniciando Mirrordweller",
             "fresh_start_failed": "No se pudo crear una nueva base de datos.",
-            "upgrade_keep_open": "Mantén VRCX-0 abierto hasta que termine.",
+            "upgrade_keep_open": "Mantén Mirrordweller abierto hasta que termine.",
             "failure_reason": "Motivo",
-            "restart_app": "Reiniciar VRCX-0"
+            "restart_app": "Reiniciar Mirrordweller"
         },
         "file": {
             "not_image": "El archivo no es una imagen",
@@ -7517,7 +7517,7 @@
             "modal": {
                 "launch_vrchat": "Iniciar VRChat",
                 "launch": "Iniciar",
-                "vrchat_is_already_running_continue_launching_this_instance": "VRChat ya está en ejecución. VRCX-0 enviará otra solicitud de inicio al cliente en ejecución. Si hay varios clientes abiertos, el registro del juego, la ubicación actual, la lista de jugadores y algunos servicios en segundo plano pueden volverse poco fiables. ¿Continuar?"
+                "vrchat_is_already_running_continue_launching_this_instance": "VRChat ya está en ejecución. Mirrordweller enviará otra solicitud de inicio al cliente en ejecución. Si hay varios clientes abiertos, el registro del juego, la ubicación actual, la lista de jugadores y algunos servicios en segundo plano pueden volverse poco fiables. ¿Continuar?"
             },
             "dynamic": {
                 "value_copied": "{value} copiado"
@@ -7603,15 +7603,15 @@
             },
             "error": {
                 "failed_upgrade_description": "La actualización anterior de la base de datos falló. Esta base de datos no puede usarse hasta que se repare manualmente.",
-                "apply_upgrade_failed": "VRCX-0 no pudo aplicar una actualización de la base de datos local",
-                "legacy_migration_restart_failed": "VRCX-0 no pudo reiniciarse para migrar tus datos existentes de VRCX. Puedes volver a intentarlo u omitir para continuar con la base de datos actual.",
-                "newer_schema_requires_newer_app": "Una versión más reciente de VRCX-0 ya abrió esta base de datos (versión de esquema {value}) y esta versión solo admite hasta la {value2}. Actualiza a la última versión para abrirla. Si sigue sin abrirse después de actualizar, contáctanos en Discord."
+                "apply_upgrade_failed": "Mirrordweller no pudo aplicar una actualización de la base de datos local",
+                "legacy_migration_restart_failed": "Mirrordweller no pudo reiniciarse para migrar tus datos existentes de VRCX. Puedes volver a intentarlo u omitir para continuar con la base de datos actual.",
+                "newer_schema_requires_newer_app": "Una versión más reciente de Mirrordweller ya abrió esta base de datos (versión de esquema {value}) y esta versión solo admite hasta la {value2}. Actualiza a la última versión para abrirla. Si sigue sin abrirse después de actualizar, contáctanos en Discord."
             },
             "success": {
                 "database_update_complete": "Actualización de la base de datos completada"
             },
             "action": {
-                "refresh_config_failed_after_upgrade": "VRCX-0 actualizó la base de datos, pero no pudo recargar la configuración local. Reinicia la aplicación",
+                "refresh_config_failed_after_upgrade": "Mirrordweller actualizó la base de datos, pero no pudo recargar la configuración local. Reinicia la aplicación",
                 "requesting_legacy_migration": "Preparando la migración de tus datos existentes de VRCX",
                 "skipping_legacy_migration": "Omitiendo la migración y configurando tu base de datos"
             }
@@ -7631,7 +7631,7 @@
         "background_maintenance": {
             "label": {
                 "vrchat_registry_backup": "Copia de seguridad del registro de VRChat",
-                "vrcx_update_available": "Actualización de VRCX-0 disponible"
+                "vrcx_update_available": "Actualización de Mirrordweller disponible"
             },
             "description": {
                 "registry_backup_restore_description": "Falta la configuración del registro de VRChat y hay una copia de seguridad guardada. Restáurala antes de iniciar VRChat."
@@ -7641,7 +7641,7 @@
     "repository": {
         "sqlite_repository": {
             "modal": {
-                "please_repair_or_delete_your_database_file_by_fo": "Repara o elimina el archivo de tu base de datos siguiendo las instrucciones de reparación de la base de datos de VRCX-0",
+                "please_repair_or_delete_your_database_file_by_fo": "Repara o elimina el archivo de tu base de datos siguiendo las instrucciones de reparación de la base de datos de Mirrordweller",
                 "your_database_is_corrupted": "Tu base de datos está dañada",
                 "disk_full_description": "El disco que contiene la base de datos está lleno",
                 "disk_full_title": "El disco que contiene la base de datos está lleno",
@@ -7743,11 +7743,11 @@
     },
     "linux_rendering": {
         "title": "Aceleración por hardware (experimental)",
-        "description": "Se aplica tras reiniciar VRCX-0. Después de activarla, confirma en los 30 segundos siguientes al inicio; de lo contrario, la aceleración se desactiva y VRCX-0 se reinicia.",
-        "saved": "Guardado. Reinicia VRCX-0 para aplicarlo.",
+        "description": "Se aplica tras reiniciar Mirrordweller. Después de activarla, confirma en los 30 segundos siguientes al inicio; de lo contrario, la aceleración se desactiva y Mirrordweller se reinicia.",
+        "saved": "Guardado. Reinicia Mirrordweller para aplicarlo.",
         "restart_now": "Reiniciar ahora",
         "confirm_title": "¿La interfaz se muestra correctamente?",
-        "confirm_description": "Si no confirmas en los 30 segundos siguientes al inicio, VRCX-0 desactiva la aceleración por hardware y se reinicia.",
+        "confirm_description": "Si no confirmas en los 30 segundos siguientes al inicio, Mirrordweller desactiva la aceleración por hardware y se reinicia.",
         "restore": "Restaurar y reiniciar",
         "keep": "Se ve bien, conservar",
         "failed": "No se pudo cambiar la configuración gráfica. Vuelve a intentarlo."

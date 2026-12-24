@@ -110,7 +110,7 @@ impl OpenVrVulkanState {
         let inst_ext_ptrs: Vec<*const i8> = inst_ext_names.iter().map(|s| s.as_ptr()).collect();
 
         let app_info = vk::ApplicationInfo::default()
-            .application_name(c"VRCX-0")
+            .application_name(c"Mirrordweller")
             .api_version(vk::API_VERSION_1_1);
         let instance = unsafe {
             entry.create_instance(

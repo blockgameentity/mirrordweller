@@ -3333,6 +3333,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "mirrordweller"
+version = "2.35.0"
+dependencies = [
+ "chrono",
+ "iana-time-zone",
+ "regex",
+ "rune",
+ "rune-kit",
+ "rustls",
+ "serde",
+ "serde_json",
+ "tauri-winres",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "vrcx-0-application",
+ "vrcx-0-application-activity",
+ "vrcx-0-application-core",
+ "vrcx-0-application-game",
+ "vrcx-0-application-realtime",
+ "vrcx-0-contracts",
+ "vrcx-0-core",
+ "vrcx-0-host-desktop",
+ "vrcx-0-i18n",
+ "vrcx-0-media",
+ "vrcx-0-persistence",
+ "vrcx-0-platform",
+ "vrcx-0-runtime-host-desktop",
+]
+
+[[package]]
+name = "mirrordweller-headless"
+version = "2.35.0"
+dependencies = [
+ "rpassword",
+ "rustls",
+ "serde_json",
+ "tokio",
+ "tracing-subscriber",
+ "vrcx-0-application-core",
+ "vrcx-0-composition",
+ "vrcx-0-platform",
+]
+
+[[package]]
 name = "moka"
 version = "0.12.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7115,52 +7161,6 @@ dependencies = [
  "serde",
  "serde_json",
  "specta",
-]
-
-[[package]]
-name = "vrcx-0-gui-rune"
-version = "2.35.0"
-dependencies = [
- "chrono",
- "iana-time-zone",
- "regex",
- "rune",
- "rune-kit",
- "rustls",
- "serde",
- "serde_json",
- "tauri-winres",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tracing",
- "vrcx-0-application",
- "vrcx-0-application-activity",
- "vrcx-0-application-core",
- "vrcx-0-application-game",
- "vrcx-0-application-realtime",
- "vrcx-0-contracts",
- "vrcx-0-core",
- "vrcx-0-host-desktop",
- "vrcx-0-i18n",
- "vrcx-0-media",
- "vrcx-0-persistence",
- "vrcx-0-platform",
- "vrcx-0-runtime-host-desktop",
-]
-
-[[package]]
-name = "vrcx-0-headless"
-version = "2.35.0"
-dependencies = [
- "rpassword",
- "rustls",
- "serde_json",
- "tokio",
- "tracing-subscriber",
- "vrcx-0-application-core",
- "vrcx-0-composition",
- "vrcx-0-platform",
 ]
 
 [[package]]

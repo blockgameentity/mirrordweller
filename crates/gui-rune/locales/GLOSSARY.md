@@ -21,7 +21,7 @@ The user name is shown in its own slot (wrist feed, desktop overlay, HMD, deskto
 
 Put a half-width space between Japanese text (kana/kanji) and half-width words or placeholders, on both sides. This matches the VRChat client (`VRChat を終了`, `URL をコピー`).
 
-- Latin words, including ones with digits or symbols: `VRChat のサーバー`, `この PC で`, `VRCX-0 を表示`, `BAN 済み`, `100MB まで`.
+- Latin words, including ones with digits or symbols: `VRChat のサーバー`, `この PC で`, `Mirrordweller を表示`, `BAN 済み`, `100MB まで`.
 - Placeholders: `{name} から {count} 件`, `{value} をコピーしました`.
 - No space next to full-width punctuation or brackets (`、。・「」（）：`): `このリンク・ID`, `（{count} 件）`.
 - No space in katakana + `ID`/`URL` compounds: `ユーザーID`, `ワールドURL`. A particle after them still gets one: `ユーザーID を検索`.
@@ -294,7 +294,7 @@ Put a half-width space between Japanese text (kana/kanji) and half-width words o
 | World Stores                   | 世界商品                 | 世界商店                | ワールドストア                       | 월드 스토어                      |
 | Worlds                         | 世界                     | 世界                    | ワールド                             | —                                |
 
-## VRCX-0 (this project's own terms)
+## Mirrordweller (this project's own terms)
 
 | English                            | Chinese (Simplified)       | Chinese (Traditional) | Japanese                           |
 | ---------------------------------- | -------------------------- | --------------------- | ---------------------------------- |

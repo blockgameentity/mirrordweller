@@ -1,4 +1,4 @@
-# VRCX-0 desktop interface
+# Mirrordweller desktop interface
 
 The interface is written in Rust and drawn with Rune. This file says how it
 looks and where things live. It replaced a React app; where comments say what

@@ -121,7 +121,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "VRCX-0 öffnen",
+            "open": "Mirrordweller öffnen",
             "backgroundMode": "Hintergrundmodus",
             "lock": "Sperren",
             "doNotDisturb": "Nicht stören",
@@ -139,7 +139,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "Hintergrundmodus gestartet",
-                "body": "VRCX-0 läuft im Hintergrundmodus."
+                "body": "Mirrordweller läuft im Hintergrundmodus."
             },
             "authFailure": {
                 "title": "VRChat-Anmeldung abgelaufen",
@@ -148,13 +148,13 @@
         },
         "menu": {
             "app": {
-                "about": "Über VRCX-0",
+                "about": "Über Mirrordweller",
                 "settings": "Einstellungen",
                 "checkUpdates": "Nach Updates suchen",
-                "restart": "VRCX-0 neu starten",
+                "restart": "Mirrordweller neu starten",
                 "startBackgroundMode": "In den Hintergrundmodus wechseln",
                 "logout": "Abmelden",
-                "quit": "VRCX-0 beenden"
+                "quit": "Mirrordweller beenden"
             },
             "view": {
                 "title": "Ansicht",

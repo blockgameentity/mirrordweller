@@ -57,7 +57,7 @@ pub fn await_predecessor() {
     // Not for anything this process starts.
     std::env::remove_var(HANDOVER);
     if !closed_within(std::io::stdin(), LIMIT) {
-        eprintln!("VRCX-0: the previous process did not end in time; starting anyway.");
+        eprintln!("Mirrordweller: the previous process did not end in time; starting anyway.");
     }
 }
 

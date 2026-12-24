@@ -1,12 +1,12 @@
 [package]
-name = "vrcx-0-gui-rune"
+name = "mirrordweller"
 version = "2.35.0"
 edition = "2021"
 license.workspace = true
-description = "Rune-rendered desktop interface for VRCX-0"
+description = "Rune-rendered desktop interface for Mirrordweller"
 
 [[bin]]
-name = "vrcx-0-gui"
+name = "mirrordweller"
 path = "src/main.rs"
 
 [lib]

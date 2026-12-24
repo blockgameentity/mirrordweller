@@ -150,7 +150,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "打开 VRCX-0",
+            "open": "打开 Mirrordweller",
             "backgroundMode": "后台模式",
             "lock": "锁定",
             "doNotDisturb": "勿扰模式",
@@ -168,7 +168,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "后台模式已启动",
-                "body": "VRCX-0 正在后台模式中运行。"
+                "body": "Mirrordweller 正在后台模式中运行。"
             },
             "authFailure": {
                 "title": "VRChat 登录已失效",
@@ -177,13 +177,13 @@
         },
         "menu": {
             "app": {
-                "about": "关于 VRCX-0",
+                "about": "关于 Mirrordweller",
                 "settings": "设置",
                 "checkUpdates": "检查更新",
-                "restart": "重启 VRCX-0",
+                "restart": "重启 Mirrordweller",
                 "startBackgroundMode": "切换到后台模式",
                 "logout": "退出登录",
-                "quit": "退出 VRCX-0"
+                "quit": "退出 Mirrordweller"
             },
             "view": {
                 "title": "视图",

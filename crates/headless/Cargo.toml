@@ -1,12 +1,12 @@
 [package]
-name = "vrcx-0-headless"
+name = "mirrordweller-headless"
 version = "2.35.0"
 edition = "2021"
 license.workspace = true
 description = "Headless data runtime"
 
 [[bin]]
-name = "vrcx-0-headless"
+name = "mirrordweller-headless"
 path = "src/main.rs"
 
 [dependencies]

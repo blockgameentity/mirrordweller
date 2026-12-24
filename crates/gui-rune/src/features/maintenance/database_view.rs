@@ -8,7 +8,7 @@ use super::database::{self, Phase};
 use super::gate;
 use crate::state::State;
 
-const ISSUES: &str = "https://github.com/Map1en/VRCX-0/issues/new?template=bug_report.yml";
+const ISSUES: &str = "https://github.com/blockgameentity/mirrordweller/issues/new?template=bug_report.yml";
 const DISCORD: &str = "https://discord.gg/fehKP3SVPN";
 const OPEN: &str = "maintenance:database";
 

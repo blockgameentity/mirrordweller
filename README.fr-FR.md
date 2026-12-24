@@ -1,26 +1,16 @@
 <div align="center">
 
-# <img src="images/brand/VRCX-0.png" alt="VRCX-0 Logo" width="25"> VRCX-0
+# <img src="images/brand/VRCX-0.png" alt="Mirrordweller Logo" width="25"> Mirrordweller
 
-### VRCX, plus léger et plus rapide.
+### Observe vos amis pendant que vous vous observez.
 
 [English](README.md) | Français | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-Hant.md) | [日本語](README.ja-JP.md) | [한국어](README.ko-KR.md)
 
-[![Version](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Map1en/VRCX-0/badge-data/version.json&style=flat&color=4340a2&labelColor=1f2328&logo=github&logoColor=white)](https://github.com/Map1en/VRCX-0/releases/latest)
-[![Téléchargements](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Map1en/VRCX-0/badge-data/downloads.json&style=flat&color=4340a2&labelColor=1f2328)](https://github.com/Map1en/VRCX-0)
-[![Installer](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Map1en/VRCX-0/badge-data/windows-installer-size.json&style=flat&label=installer&color=4340a2&labelColor=1f2328&logo=github&logoColor=white)](https://github.com/Map1en/VRCX-0/releases/latest)
-[![Discord](https://img.shields.io/discord/1494343220467994644?style=flat&logo=discord&logoColor=white&label=discord&color=5865f2&labelColor=1f2328)](https://discord.gg/fehKP3SVPN)
-<br>
-[![CI](https://img.shields.io/github/actions/workflow/status/Map1en/VRCX-0/ci.yml?branch=master&label=CI&style=flat&labelColor=1f2328)](https://github.com/Map1en/VRCX-0/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Map1en/VRCX-0/badge-data/coverage.json&style=flat&color=brightgreen&labelColor=1f2328)](https://github.com/Map1en/VRCX-0)
 [![License](https://img.shields.io/badge/license-GPL--3.0-4c566a?style=flat&labelColor=1f2328)](LICENSE)
-[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2FMap1en%2FVRCX-0.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2FMap1en%2FVRCX-0?ref=badge_shield)
-
-[![Télécharger](https://img.shields.io/badge/Download%20VRCX--0-4340a2?style=for-the-badge)](https://github.com/Map1en/VRCX-0/releases/latest)
 
 Windows · macOS · Linux
 
-![VRCX-0](images/screenshots/now.webp)
+![Mirrordweller](images/screenshots/now.webp)
 
 </div>
 
@@ -28,8 +18,8 @@ Windows · macOS · Linux
 > Cette traduction n'est peut-être pas à jour. Consultez la
 > [version anglaise](README.md) pour les informations les plus récentes.
 
-VRCX-0 est une réécriture de [VRCX](https://github.com/vrcx-team/VRCX) sur une base native Rust, interface comprise, par
-l'un de ses anciens mainteneurs, permettant de meilleures performances : Des
+Mirrordweller est un fork de [VRCX-0](https://github.com/Map1en/VRCX-0), une réécriture de [VRCX](https://github.com/vrcx-team/VRCX)
+sur une base native Rust, interface comprise, par l'un de ses anciens mainteneurs, permettant de meilleures performances : Des
 années de données maintenues, ainsi qu'une utilisation mémoire et taille
 d'installation bien plus petites que l'originel.
 
@@ -42,30 +32,17 @@ nouvelles fonctionnalités sont créées.
 
 ## Installation
 
-Récupérez la
-[dernière version](https://github.com/Map1en/VRCX-0/releases/latest) pour
-votre plateforme :
-
-| Platforme             | Fichier                                     |
-| --------------------- | ------------------------------------------- |
-| Windows               | `VRCX-0_<version>_windows_x86_64_setup.exe` |
-| macOS (Apple Silicon) | `VRCX-0_<version>_macos_aarch64.dmg`        |
-| macOS (Intel)         | `VRCX-0_<version>_macos_x86_64.dmg`         |
-| Linux                 | `.AppImage`, `.deb`, or `.rpm`              |
-
-Ces téléchargements contiennent encore l'ancienne interface. La nouvelle,
-dessinée avec [Rune](https://github.com/anomalyco/rune), n'a pas encore
-d'installateur : lancez-la avec Nix, ou compilez-la (voir
+Il n'y a pas encore d'installateur : lancez l'application avec Nix, ou compilez-la (voir
 [Contribuer](#contribuer)).
 
 ```bash
-nix run github:blockgameentity/vrcx-rune
+nix run github:blockgameentity/mirrordweller
 ```
 
 ## L'important
 
 - **Des années de données ne le ralentiront pas** — Les données qui
-  ralentissaient VRCX n'affectent pas VRCX-0. Celui-ci fonctionne tout aussi
+  ralentissaient VRCX n'affectent pas Mirrordweller. Celui-ci fonctionne tout aussi
   bien sur un PC bas de gamme que sur un serveur personnel.
 - **Utilisation mémoire 50% à 70% inférieure à VRCX** lors d'une utilisation
   normale
@@ -107,13 +84,11 @@ De plus :
 
 ## Licence
 
-VRCX-0 est sous Licence publique générale GNU v3.0 (GPLv3).
-
-[![Statut FOSSA](https://app.fossa.com/api/projects/git%2Bgithub.com%2FMap1en%2FVRCX-0.svg?type=large)](https://app.fossa.com/projects/git%2Bgithub.com%2FMap1en%2FVRCX-0?ref=badge_large)
+Mirrordweller est sous Licence publique générale GNU v3.0 (GPLv3).
 
 ## Contribuer
 
-Suivez ces étapes pour contribuer ou créer VRCX-0 localement. Veuillez lire
+Suivez ces étapes pour contribuer ou créer Mirrordweller localement. Veuillez lire
 [CONTRIBUTING.md](CONTRIBUTING.md) avant de contribuer.
 
 Configuration requise : une chaîne d'outils Rust stable via rustup.
@@ -122,8 +97,8 @@ Sur Windows, installez **Visual Studio** avec la charge de travail
 Sur Linux, installez aussi (noms Debian et Ubuntu) : `clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`.
 
 ```bash
-git clone https://github.com/blockgameentity/vrcx-rune
-cd vrcx-rune
+git clone https://github.com/blockgameentity/mirrordweller
+cd mirrordweller
 
-cargo run --release -p vrcx-0-gui-rune
+cargo run --release -p mirrordweller
 ```

@@ -5,19 +5,19 @@
         "theme_catalog_title": "Momentálně nejsou dostupné žádné motivy",
         "theme_catalog_description": "Komunitní motivy se zde zobrazí, jakmile bude katalog dostupný.",
         "installed_themes_title": "Zatím nejsou nainstalované žádné komunitní motivy",
-        "installed_themes_description": "Vyberte si motiv z katalogu a dejte VRCX-0 nový vzhled.",
+        "installed_themes_description": "Vyberte si motiv z katalogu a dejte Mirrordweller nový vzhled.",
         "browse_themes": "Procházet motivy",
         "app_launcher_title": "Vyberte, co se spustí s VRChatem",
         "app_launcher_description": "Přidejte aplikaci nebo zástupce a určete, kdy se má otevřít.",
         "app_launcher_selection_title": "Vyberte aplikaci nebo zástupce",
         "app_launcher_selection_description": "Vyberte aplikaci a upravte, kdy se spouští.",
         "feed_title": "Zatím žádná aktivita přátel",
-        "feed_description": "Dokud běží VRCX-0, zobrazí se tu, když se přátelé připojí, změní svět nebo upraví profil.",
+        "feed_description": "Dokud běží Mirrordweller, zobrazí se tu, když se přátelé připojí, změní svět nebo upraví profil.",
         "game_log_title": "Zatím žádná aktivita ve VRChatu",
-        "game_log_description": "Nechte VRCX-0 spuštěné a zapněte VRChat. Navštívené světy, hráči a další aktivita se tu budou zobrazovat během hraní.",
+        "game_log_description": "Nechte Mirrordweller spuštěné a zapněte VRChat. Navštívené světy, hráči a další aktivita se tu budou zobrazovat během hraní.",
         "game_log_disabled_description": "Ukládání herního záznamu je vypnuté, takže se nová aktivita neukládá.",
         "game_log_enable_action": "Zapnout v nastavení",
-        "game_log_unavailable_description": "VRCX-0 na tomto počítači nenašlo složku s logy VRChatu, takže se nová aktivita nezaznamenává. Logy ale můžete importovat ručně.",
+        "game_log_unavailable_description": "Mirrordweller na tomto počítači nenašlo složku s logy VRChatu, takže se nová aktivita nezaznamenává. Logy ale můžete importovat ručně.",
         "game_log_unsupported_description": "V tomto systému nelze číst logy VRChatu, takže se tu herní aktivita nemůže zaznamenávat.",
         "my_avatars_title": "Zatím žádné nahrané avatary",
         "my_avatars_description": "Avatary, které nahrajete do VRChatu, se zobrazí zde.",
@@ -155,7 +155,7 @@
                 "title": "Importovat kolekci světů?",
                 "description": "„{title}“ od {author} · {count} světů",
                 "worlds_preview": "Obsahuje: {names}",
-                "confirm": "Importovat do VRCX-0",
+                "confirm": "Importovat do Mirrordweller",
                 "cancel": "Zrušit"
             },
             "toast": {
@@ -173,7 +173,7 @@
         "title": "Změnit složku s daty",
         "description": "Vyberte, která data chcete v nové složce používat.",
         "completed_title": "Dokončete změnu restartem",
-        "completed_description": "Restartujte VRCX-0, aby začal používat novou složku.",
+        "completed_description": "Restartujte Mirrordweller, aby začal používat novou složku.",
         "error_short": "Složku s daty se nepodařilo změnit",
         "start": "Zkopírovat a přepnout",
         "restart_now": "Restartovat nyní",
@@ -190,8 +190,8 @@
         },
         "target": {
             "empty": "Vybraná složka je prázdná.",
-            "existingProfile": "Data VRCX-0 v této složce budou nahrazena. Před nahrazením se uchová jejich kopie.",
-            "foreignContent": "Tato složka obsahuje i další soubory. VRCX-0 změní pouze své vlastní soubory."
+            "existingProfile": "Data Mirrordweller v této složce budou nahrazena. Před nahrazením se uchová jejich kopie.",
+            "foreignContent": "Tato složka obsahuje i další soubory. Mirrordweller změní pouze své vlastní soubory."
         },
         "phase": {
             "preparing": "Příprava dat",
@@ -203,17 +203,17 @@
         "error": {
             "operationBusy": "Již probíhá jiné zálohování, obnovení nebo přesun.",
             "databaseUnavailable": "Data teď nelze zkopírovat. Zkuste to později.",
-            "databaseInUse": "Data VRCX-0 právě používá jiný program. Zavřete ho a zkuste to znovu.",
+            "databaseInUse": "Data Mirrordweller právě používá jiný program. Zavřete ho a zkuste to znovu.",
             "pendingRestore": "Nejprve dokončete nebo zrušte čekající obnovení.",
             "pendingLegacyMigration": "Nejprve dokončete čekající převod starých dat.",
-            "pendingMigration": "Čeká změna datové složky. Restartujte VRCX-0.",
+            "pendingMigration": "Čeká změna datové složky. Restartujte Mirrordweller.",
             "cleanupConflict": "Před návratem do této složky nejprve vyřešte stará data.",
             "insufficientSpace": "Pro přesun dat není dostatek volného místa.",
-            "invalidAdoptionTarget": "V této složce nejsou žádná použitelná data VRCX-0. Vyberte jinou složku.",
-            "invalidFreshStartTarget": "Tato složka již obsahuje data VRCX-0. Pokud chcete začít znovu, vyberte jinou složku.",
-            "copyFailed": "Data se nepodařilo zkopírovat. VRCX-0 stále používá původní složku.",
-            "commitFailed": "Zkopírovaná data se nepodařilo uložit. VRCX-0 stále používá původní složku.",
-            "pointerCommitFailed": "Novou datovou složku se nepodařilo aktivovat. Restartujte VRCX-0 a zkuste to bezpečně znovu.",
+            "invalidAdoptionTarget": "V této složce nejsou žádná použitelná data Mirrordweller. Vyberte jinou složku.",
+            "invalidFreshStartTarget": "Tato složka již obsahuje data Mirrordweller. Pokud chcete začít znovu, vyberte jinou složku.",
+            "copyFailed": "Data se nepodařilo zkopírovat. Mirrordweller stále používá původní složku.",
+            "commitFailed": "Zkopírovaná data se nepodařilo uložit. Mirrordweller stále používá původní složku.",
+            "pointerCommitFailed": "Novou datovou složku se nepodařilo aktivovat. Restartujte Mirrordweller a zkuste to bezpečně znovu.",
             "io": "Soubor v datové složce se nepodařilo přečíst nebo zapsat."
         },
         "warning": {
@@ -224,27 +224,27 @@
         "result": {
             "succeeded": "Složka s daty změněna",
             "failed_title": "Novou datovou složku nebylo možné použít",
-            "database_open_failed": "VRCX-0 nadále používá původní složku. Vaše data nebyla ovlivněna.",
+            "database_open_failed": "Mirrordweller nadále používá původní složku. Vaše data nebyla ovlivněna.",
             "interrupted_title": "Změna složky byla přerušena",
-            "interrupted": "VRCX-0 nadále používá původní složku. Můžete to zkusit znovu."
+            "interrupted": "Mirrordweller nadále používá původní složku. Můžete to zkusit znovu."
         },
         "cleanup": {
             "ready_title": "Složka s daty změněna",
             "ready_description": "Stará data jsou stále v {path}.",
             "action": "Vyčistit stará data",
             "action_with_size": "Vyčistit stará data ({size})",
-            "confirm_title": "Trvale odstranit stará data VRCX-0?",
-            "confirm_description": "Z {path} se odstraní přibližně {size} známých souborů VRCX-0. Neznámé soubory zůstanou zachovány. Tuto akci nelze vrátit.",
-            "completed": "Stará data VRCX-0 byla vyčištěna",
+            "confirm_title": "Trvale odstranit stará data Mirrordweller?",
+            "confirm_description": "Z {path} se odstraní přibližně {size} známých souborů Mirrordweller. Neznámé soubory zůstanou zachovány. Tuto akci nelze vrátit.",
+            "completed": "Stará data Mirrordweller byla vyčištěna",
             "freed": "Uvolněno {size}.",
             "completed_with_skipped": "Uvolněno {size}; {count} položek se nepodařilo odstranit.",
             "settings_title": "Stará data lze vyčistit",
-            "settings_description": "Stará data VRCX-0 jsou stále v {path} ({size} bajtů).",
+            "settings_description": "Stará data Mirrordweller jsou stále v {path} ({size} bajtů).",
             "dismiss": "Ponechat a již nepřipomínat",
             "dismissed": "Připomínky čištění byly vypnuty"
         },
         "running_title": "Probíhá změna složky",
-        "running_description": "Nezavírejte VRCX-0, dokud se změna nedokončí.",
+        "running_description": "Nezavírejte Mirrordweller, dokud se změna nedokončí.",
         "start_existing": "Použít stávající data",
         "start_fresh": "Použít novou složku",
         "new_folder": "Nová složka",
@@ -256,7 +256,7 @@
     },
     "profile_backup": {
         "header": "Zálohování a obnovení",
-        "tools_description": "Záloha a obnova dat VRCX-0",
+        "tools_description": "Záloha a obnova dat Mirrordweller",
         "automatic": "Automatické zálohy",
         "automatic_description": "Pravidelně ukládejte zálohy do vybrané složky.",
         "automatic_on": "Zapnuto",
@@ -279,9 +279,9 @@
         "backup_now": "Zálohovat nyní",
         "backup_now_confirm": "Vytvořit zálohu",
         "restore": "Obnovit data",
-        "restore_description": "Vyberte záložní soubor VRCX-0 k obnovení. VRCX-0 ho zkontroluje a restartuje se.",
+        "restore_description": "Vyberte záložní soubor Mirrordweller k obnovení. Mirrordweller ho zkontroluje a restartuje se.",
         "restore_from_backup": "Obnovit ze zálohy",
-        "file_filter": "Zálohy VRCX-0",
+        "file_filter": "Zálohy Mirrordweller",
         "automatic_running": "Probíhá automatické zálohování",
         "manual_running": "Probíhá zálohování",
         "retryable_short": "Záloha nebyla uložena",
@@ -292,19 +292,19 @@
         "discard_backup": "Zahodit tuto zálohu",
         "dismiss_error": "Skrýt",
         "validating_restore": "Probíhá kontrola zálohy",
-        "restore_validation_description": "VRCX-0 kopíruje a kontroluje zálohu před jejím obnovením.",
+        "restore_validation_description": "Mirrordweller kopíruje a kontroluje zálohu před jejím obnovením.",
         "restore_progress_copy": "Kopírování zálohy",
         "restore_progress_extract": "Rozbalování databáze",
         "restore_progress_database_check": "Kontrola integrity databáze",
         "restore_progress_verify_staging": "Ověřování připravených dat",
         "preparing_restore": "Příprava obnovení",
-        "restore_prepare_description": "VRCX-0 před restartováním kontroluje připravená data.",
+        "restore_prepare_description": "Mirrordweller před restartováním kontroluje připravená data.",
         "restore_confirm_title": "Obnovit data z této zálohy?",
-        "restore_confirm_description": "Vaše současná data budou nahrazena a VRCX-0 se restartuje. Kopie se ponechá pro případ, že by se něco pokazilo.",
+        "restore_confirm_description": "Vaše současná data budou nahrazena a Mirrordweller se restartuje. Kopie se ponechá pro případ, že by se něco pokazilo.",
         "restore_and_restart": "Obnovit a restartovat",
-        "restarting_to_restore": "VRCX-0 se restartuje a obnoví data ze zálohy",
+        "restarting_to_restore": "Mirrordweller se restartuje a obnoví data ze zálohy",
         "created_at": "Vytvořeno",
-        "app_version": "Verze VRCX-0",
+        "app_version": "Verze Mirrordweller",
         "database_version": "Verze databáze",
         "source_file": "Soubor zálohy",
         "backup_verified": "Záloha ověřena",
@@ -321,22 +321,22 @@
         "rollback_cleanup_succeeded": "Zachovaná data byla odstraněna",
         "restore_failed_title": "Zálohu se nepodařilo obnovit",
         "restore_failed_unchanged": "Vaše současná data nebyla změněna.",
-        "restore_failed_rolled_back": "VRCX-0 se vrátil k datům před obnovením.",
+        "restore_failed_rolled_back": "Mirrordweller se vrátil k datům před obnovením.",
         "settings_load_failed": "Nastavení zálohování se nepodařilo načíst",
         "settings_save_failed": "Nastavení zálohování se nepodařilo uložit",
         "folder_selection_failed": "Složku pro zálohy se nepodařilo vybrat",
         "file_selection_failed": "Soubor zálohy se nepodařilo vybrat",
         "backup_start_failed": "Zálohování se nepodařilo spustit",
         "restore_validation_failed": "Zálohu se nepodařilo zkontrolovat",
-        "restore_request_failed": "VRCX-0 se nepodařilo restartovat kvůli obnovení zálohy",
+        "restore_request_failed": "Mirrordweller se nepodařilo restartovat kvůli obnovení zálohy",
         "action_failed": "Operaci se zálohou se nepodařilo dokončit",
         "error": {
             "busy": "Již probíhá jiné zálohování nebo obnovení.",
             "delivery_pending": "Předchozí záloha stále čeká na uložení. Před spuštěním nové zálohy ji zopakujte, nebo ji zahoďte.",
-            "pending_restore": "Obnovení je připravené a dokončí se po restartu VRCX-0.",
+            "pending_restore": "Obnovení je připravené a dokončí se po restartu Mirrordweller.",
             "directory_unavailable": "Umístění záloh není dostupné. Zkontrolujte disk nebo síťové připojení.",
-            "permission_denied": "VRCX-0 nemá oprávnění ukládat do tohoto umístění. Vyberte jinou složku.",
-            "local_disk_full": "V umístění dat VRCX-0 není dostatek volného místa pro vytvoření zálohy.",
+            "permission_denied": "Mirrordweller nemá oprávnění ukládat do tohoto umístění. Vyberte jinou složku.",
+            "local_disk_full": "V umístění dat Mirrordweller není dostatek volného místa pro vytvoření zálohy.",
             "target_disk_full": "V umístění záloh není dostatek volného místa.",
             "device_removed": "Umístění záloh bylo odpojeno. Připojte disk a zkuste to znovu.",
             "already_exists": "Záloha se stejným názvem již existuje. Zkuste to za chvíli znovu.",
@@ -345,14 +345,14 @@
             "package_failed": "Soubor zálohy se nepodařilo vytvořit.",
             "io": "Soubor zálohy se nepodařilo přečíst nebo zapsat.",
             "unknown": "Při zálohování došlo k neočekávané chybě.",
-            "invalid_archive": "Tento soubor není platná záloha VRCX-0.",
-            "unsupported_manifest": "Tato verze VRCX-0 nepodporuje formát této zálohy.",
+            "invalid_archive": "Tento soubor není platná záloha Mirrordweller.",
+            "unsupported_manifest": "Tato verze Mirrordweller nepodporuje formát této zálohy.",
             "checksum_mismatch": "Záloha je poškozená nebo byla změněna.",
             "validation_expired": "Ověřená data pro obnovení již nejsou dostupná. Vyberte zálohu znovu.",
-            "newer_app_version": "Tato záloha byla vytvořena v novější verzi VRCX-0. Aktualizujte VRCX-0 a zkuste to znovu.",
-            "newer_database_version": "Tato záloha používá novější formát databáze. Aktualizujte VRCX-0 a zkuste to znovu.",
+            "newer_app_version": "Tato záloha byla vytvořena v novější verzi Mirrordweller. Aktualizujte Mirrordweller a zkuste to znovu.",
+            "newer_database_version": "Tato záloha používá novější formát databáze. Aktualizujte Mirrordweller a zkuste to znovu.",
             "database_corrupt": "Databáze v této záloze je poškozená.",
-            "not_vrcx0_profile": "Tento soubor neobsahuje zálohu dat VRCX-0."
+            "not_vrcx0_profile": "Tento soubor neobsahuje zálohu dat Mirrordweller."
         },
         "rollback_error": {
             "busy": "Probíhá jiná operace zálohování nebo obnovení. Zkuste to znovu po jejím dokončení.",
@@ -445,7 +445,7 @@
         },
         "error": {
             "realtime_event_failed": "Živou aktualizaci se nepodařilo použít",
-            "runtime_bootstrap_failed": "VRCX-0 se nepodařilo úplně spustit",
+            "runtime_bootstrap_failed": "Mirrordweller se nepodařilo úplně spustit",
             "language_sync_failed": "Jazyk rozhraní se nepodařilo přepnout",
             "action_failed": "Akci se nepodařilo dokončit",
             "failed_to_load_data": "Data se nepodařilo načíst",
@@ -577,7 +577,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "Otevřít VRCX-0",
+            "open": "Otevřít Mirrordweller",
             "backgroundMode": "Režim na pozadí",
             "lock": "Zamknout",
             "doNotDisturb": "Nerušit",
@@ -595,7 +595,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "Režim na pozadí spuštěn",
-                "body": "VRCX-0 běží v režimu na pozadí."
+                "body": "Mirrordweller běží v režimu na pozadí."
             },
             "authFailure": {
                 "title": "Přihlášení do VRChat vypršelo",
@@ -604,13 +604,13 @@
         },
         "menu": {
             "app": {
-                "about": "O aplikaci VRCX-0",
+                "about": "O aplikaci Mirrordweller",
                 "settings": "Nastavení",
                 "checkUpdates": "Zkontrolovat aktualizace",
-                "restart": "Restartovat VRCX-0",
+                "restart": "Restartovat Mirrordweller",
                 "startBackgroundMode": "Přepnout do režimu na pozadí",
                 "logout": "Odhlásit se",
-                "quit": "Ukončit VRCX-0"
+                "quit": "Ukončit Mirrordweller"
             },
             "view": {
                 "title": "Zobrazit",
@@ -800,10 +800,10 @@
         "devkit_build_badge": "Vývojářská sada",
         "settings": "Nastavení",
         "check_updates": "Zkontrolovat aktualizace",
-        "restart": "Restartovat VRCX-0",
+        "restart": "Restartovat Mirrordweller",
         "start_background_mode": "Přepnout do režimu na pozadí",
         "logout": "Odhlásit se",
-        "quit": "Ukončit VRCX-0",
+        "quit": "Ukončit Mirrordweller",
         "quick_search": "Rychlé vyhledávání",
         "keyboard_shortcuts": "Klávesové zkratky",
         "show_friends_sidebar": "Zobrazit postranní panel přátel",
@@ -817,7 +817,7 @@
             "unseen": "Nepřečteno: {count}",
             "open_notification_center": "Otevřít centrum oznámení",
             "open_notification_history": "Zobrazit historii oznámení",
-            "always_on_top": "Udržuje okno VRCX-0 nad ostatními okny.",
+            "always_on_top": "Udržuje okno Mirrordweller nad ostatními okny.",
             "sidebar_mode": "Zmenší okno na úzký pruh jen se seznamem přátel – hodí se nechat ho na okraji obrazovky, když jste AFK.",
             "sidebar_mode_blocked": "Probíhá úloha. Přepnout můžete, až skončí."
         },
@@ -829,12 +829,12 @@
         "report_issue": "Nahlásit problém na GitHubu",
         "community": "Komunita",
         "open_source_licenses": "Licence třetích stran",
-        "about": "O aplikaci VRCX-0",
+        "about": "O aplikaci Mirrordweller",
         "messages": {
             "zoom_failed": "Nepodařilo se použít přiblížení",
             "zoom_level": "Přiblížení: {value}",
-            "logout_failed": "Nepodařilo se odhlásit z VRCX-0",
-            "restart_failed": "Nepodařilo se restartovat VRCX-0",
+            "logout_failed": "Nepodařilo se odhlásit z Mirrordweller",
+            "restart_failed": "Nepodařilo se restartovat Mirrordweller",
             "open_devtools_failed": "Nepodařilo se otevřít DevTools"
         },
         "label": {
@@ -857,8 +857,8 @@
             "checking": "Kontrola zkratky",
             "background_hint": "Při skrytí se použije nastavení režimu na pozadí a zpoždění.",
             "global": "Globální",
-            "title": "Zobrazit / Skrýt VRCX-0",
-            "description": "Zobrazte nebo skryjte VRCX-0 z libovolné aplikace. Po skrytí VRCX-0 běží dál na pozadí.",
+            "title": "Zobrazit / Skrýt Mirrordweller",
+            "description": "Zobrazte nebo skryjte Mirrordweller z libovolné aplikace. Po skrytí Mirrordweller běží dál na pozadí.",
             "configure": "Nastavit globální zkratku",
             "unset": "Nenastaveno",
             "inactive": "Neaktivní",
@@ -917,14 +917,14 @@
         },
         "setup": {
             "create_title": "Nastavit heslo zámku",
-            "create_description": "Zámek skryje VRCX-0 za tento 4místný kód, zatímco záznam pokračuje. Nejde o šifrování – jen zabrání někomu u vašeho PC, aby se v aplikaci hrabal.",
+            "create_description": "Zámek skryje Mirrordweller za tento 4místný kód, zatímco záznam pokračuje. Nejde o šifrování – jen zabrání někomu u vašeho PC, aby se v aplikaci hrabal.",
             "change_title": "Změnit heslo zámku",
             "change_description": "Zadejte aktuální heslo zámku a poté zvolte nové.",
             "clear_title": "Odebrat heslo zámku",
-            "clear_description": "Potvrďte svou totožnost heslem k účtu VRChat nebo QR kódem a kód zámku se odebere. Heslo k účtu se porovnává pouze s heslem uloženým lokálně ve VRCX-0; na servery VRChat se nic neposílá."
+            "clear_description": "Potvrďte svou totožnost heslem k účtu VRChat nebo QR kódem a kód zámku se odebere. Heslo k účtu se porovnává pouze s heslem uloženým lokálně ve Mirrordweller; na servery VRChat se nic neposílá."
         },
         "recover": {
-            "description": "Zadejte heslo k účtu VRChat, aby se zámek odebral. Porovnává se pouze s heslem uloženým lokálně ve VRCX-0; na servery VRChat se nic neposílá.",
+            "description": "Zadejte heslo k účtu VRChat, aby se zámek odebral. Porovnává se pouze s heslem uloženým lokálně ve Mirrordweller; na servery VRChat se nic neposílá.",
             "method_password": "Heslo k účtu",
             "method_qr": "Ověření QR kódem",
             "password_unavailable": "U tohoto účtu není uložené heslo. Použijte ověření QR kódem.",
@@ -932,7 +932,7 @@
         },
         "settings": {
             "label": "Zámek soukromí",
-            "description": "Skryje okno za heslo zámku, zatímco VRCX-0 dál zaznamenává. Zamknout lze z nabídky v oznamovací oblasti nebo z nabídky účtu v postranním panelu.",
+            "description": "Skryje okno za heslo zámku, zatímco Mirrordweller dál zaznamenává. Zamknout lze z nabídky v oznamovací oblasti nebo z nabídky účtu v postranním panelu.",
             "status_set": "Heslo nastaveno",
             "status_unset": "Bez hesla"
         },
@@ -1162,7 +1162,7 @@
             },
             "expired_account": {
                 "title": "Relace účtu {name} vypršela",
-                "description": "U tohoto účtu není uložené heslo, proto se VRCX-0 automaticky znovu nepřihlásí. Zadejte heslo nebo naskenujte nový QR kód."
+                "description": "U tohoto účtu není uložené heslo, proto se Mirrordweller automaticky znovu nepřihlásí. Zadejte heslo nebo naskenujte nový QR kód."
             },
             "tagline": "Desktopový společník pro VRChat: přehled přátel, herní záznam, oblíbené",
             "unofficial": "Nejde o oficiální produkt VRChatu",
@@ -1272,9 +1272,9 @@
                 "no_feed_rows_match_the_current_filters": "Žádné řádky Zdroje neodpovídají aktuálním filtrům"
             },
             "first_run_tip": {
-                "title": "Vítejte ve VRCX-0",
-                "description": "Aktivita přátel a herní historie se ukládají jen tehdy, když běží VRCX-0. Starší historii přenesete importem dat z VRCX nebo logů VRChatu.",
-                "description_without_logs": "Aktivita přátel se ukládá jen tehdy, když běží VRCX-0. Starší historii přenesete importem dat z VRCX.",
+                "title": "Vítejte ve Mirrordweller",
+                "description": "Aktivita přátel a herní historie se ukládají jen tehdy, když běží Mirrordweller. Starší historii přenesete importem dat z VRCX nebo logů VRChatu.",
+                "description_without_logs": "Aktivita přátel se ukládá jen tehdy, když běží Mirrordweller. Starší historii přenesete importem dat z VRCX.",
                 "dismiss": "Rozumím"
             },
             "toast": {
@@ -1721,7 +1721,7 @@
                     "listed_description": "Umožní ostatním objevit tuto sbírku na domovské stránce. Po vypnutí ji lze stále zobrazit pomocí odkazu ke sdílení.",
                     "include_notes": "Zahrnout moje poznámky",
                     "include_notes_description": "Zkopírovat místní poznámky ke světům na sdílenou stránku jako komentáře. Později je lze upravit na webu.",
-                    "account_connection": "Sdílení jsou propojena s účtem VRChat, který je právě přihlášený ve VRCX-0. Další přihlášení na webu není potřeba; sdílení poskytuje VRCX-0, nikoli VRChat.",
+                    "account_connection": "Sdílení jsou propojena s účtem VRChat, který je právě přihlášený ve Mirrordweller. Další přihlášení na webu není potřeba; sdílení poskytuje VRCX-0, nikoli VRChat.",
                     "worlds": "Ke sdílení připraveno {count}/{total} světů",
                     "truncated": "Nahraje se pouze prvních {cap} světů.",
                     "share_url": "Odkaz ke sdílení",
@@ -1917,7 +1917,7 @@
             },
             "action_scope": {
                 "vrchat": "Provede se ve VRChatu",
-                "local": "Mění jen místní data VRCX-0"
+                "local": "Mění jen místní data Mirrordweller"
             },
             "success": {
                 "friend_request_accepted": "Žádost o přátelství přijata",
@@ -2202,7 +2202,7 @@
             "export": {
                 "header": "Export",
                 "export_notes": "Export lokálních poznámek uživatelů",
-                "export_notes_description": "Exportujte své poznámky VRCX-0 do poznámek VRChat",
+                "export_notes_description": "Exportujte své poznámky Mirrordweller do poznámek VRChat",
                 "discord_names": "Discord Jména",
                 "export_friend_list": "Exportovat seznam přátel",
                 "export_own_avatars": "Exportovat vlastní avatary"
@@ -2224,8 +2224,8 @@
             },
             "shortcuts": {
                 "header": "Složky",
-                "vrcx_data": "Data VRCX-0",
-                "vrcx_data_description": "Otevřít datovou složku VRCX-0",
+                "vrcx_data": "Data Mirrordweller",
+                "vrcx_data_description": "Otevřít datovou složku Mirrordweller",
                 "vrchat_data": "Data VRChat",
                 "vrchat_data_description": "Otevřít datovou složku VRChat",
                 "crash_dumps": "Výpisy pádů",
@@ -2596,8 +2596,8 @@
             "llm_endpoints": {
                 "title": "LLM endpointy",
                 "description": "Připojení kompatibilní s OpenAI pro překlad.",
-                "follow_custom_proxy": "Používat vlastní proxy VRCX-0",
-                "follow_custom_proxy_description": "Je-li ve VRCX-0 nastavená vlastní proxy, požadavky LLM ji použijí; jinak se použije systémová proxy.",
+                "follow_custom_proxy": "Používat vlastní proxy Mirrordweller",
+                "follow_custom_proxy_description": "Je-li ve Mirrordweller nastavená vlastní proxy, požadavky LLM ji použijí; jinak se použije systémová proxy.",
                 "add": "Přidat endpoint",
                 "empty_description": "Přidejte endpoint kompatibilní s OpenAI, přes který se bude překládat.",
                 "preset": "Předvolba",
@@ -2850,7 +2850,7 @@
                 "interaction": {
                     "header": "Interakce",
                     "auto_decline_friend_requests": "Automaticky odmítat žádosti o přátelství od lidí, které jste nepotkali",
-                    "auto_decline_friend_requests_description": "Odmítne žádost o přátelství, pokud záznam hry ve VRCX-0 neobsahuje žádný společný pobyt s odesílatelem ve stejné instanci. Setkání z doby před používáním VRCX-0 nebo s vypnutým záznamem hry se nezaznamenávají, takže může být odmítnut i někdo, koho jste už potkali."
+                    "auto_decline_friend_requests_description": "Odmítne žádost o přátelství, pokud záznam hry ve Mirrordweller neobsahuje žádný společný pobyt s odesílatelem ve stejné instanci. Setkání z doby před používáním Mirrordweller nebo s vypnutým záznamem hry se nezaznamenávají, takže může být odmítnut i někdo, koho jste už potkali."
                 },
                 "favorites": {
                     "header": "Oblíbené"
@@ -2922,7 +2922,7 @@
                 },
                 "test_mode": {
                     "header": "Test overlaye",
-                    "description": "Vynutí v zápěstním overlayi a v oznámení v headsetu zobrazení testovací karty, abys mohl s nasazeným headsetem zkontrolovat pozici, velikost a průhlednost. Nastavení se neukládá a po restartu VRCX-0 se vypne.",
+                    "description": "Vynutí v zápěstním overlayi a v oznámení v headsetu zobrazení testovací karty, abys mohl s nasazeným headsetem zkontrolovat pozici, velikost a průhlednost. Nastavení se neukládá a po restartu Mirrordweller se vypne.",
                     "force_display": "Vynutit zobrazení overlaye",
                     "requires_steamvr": "Vyžaduje spuštěný SteamVR."
                 }
@@ -2941,11 +2941,11 @@
             "integrations": {
                 "mcp_server": {
                     "header": "MCP server",
-                    "description": "Umožní důvěryhodným MCP klientům přístup k datům VRCX-0. Ve výchozím nastavení pouze localhost.",
+                    "description": "Umožní důvěryhodným MCP klientům přístup k datům Mirrordweller. Ve výchozím nastavení pouze localhost.",
                     "enable": "Povolit MCP server",
                     "enable_description": "Spustí MCP server chráněný tokenem na localhost.",
                     "connect_client": "Připojit nástroje AI",
-                    "connect_client_description": "Přidejte VRCX-0 do Claude, Cherry Studio, Codex a dalších nástrojů AI, aby mohly číst vaše sociální data.",
+                    "connect_client_description": "Přidejte Mirrordweller do Claude, Cherry Studio, Codex a dalších nástrojů AI, aby mohly číst vaše sociální data.",
                     "connect_client_action": "Připojit",
                     "connect_dialog_description": "Vyberte nástroj AI, který používáte, a postupujte podle kroků.",
                     "client_other": "Ostatní klienti",
@@ -2988,7 +2988,7 @@
                 },
                 "integration_api": {
                     "header": "Integrační API",
-                    "description": "Sdílí vybrané informace z VRCX-0 s důvěryhodnými aplikacemi. Server naslouchá pouze při spuštěném VRChatu.",
+                    "description": "Sdílí vybrané informace z Mirrordweller s důvěryhodnými aplikacemi. Server naslouchá pouze při spuštěném VRChatu.",
                     "enable": "Povolit integrační API",
                     "enable_description": "Při spuštěném VRChatu spustí WebSocket stream chráněný tokenem.",
                     "information_types": "Sdílené informace",
@@ -3049,13 +3049,13 @@
                     "network_header": "Přihlášení a síť",
                     "startup": "Spustit při startu Windows",
                     "startup_system": "Spustit při startu systému",
-                    "startup_system_description": "Vytvoří položku automatického spouštění na ploše, která spustí VRCX-0 s parametrem --autostart.",
+                    "startup_system_description": "Vytvoří položku automatického spouštění na ploše, která spustí Mirrordweller s parametrem --autostart.",
                     "minimized": "Spustit minimalizované",
                     "tray": "Minimalizovat do systémové lišty při zavření",
                     "tray_description": "Při zavření minimalizovat do systémové lišty místo ukončení.",
                     "system_window_frame": "Režim kompatibility okna",
                     "system_window_frame_description": "Použije standardní systémový styl okna. Zapněte, pokud okno bliká nebo skrz něj prosvítá plocha.",
-                    "system_window_frame_saved": "Uloženo. Restartujte VRCX-0, aby se změna projevila.",
+                    "system_window_frame_saved": "Uloženo. Restartujte Mirrordweller, aby se změna projevila.",
                     "system_window_frame_restart_now": "Restartovat nyní",
                     "background_mode": "Režim na pozadí v liště",
                     "background_mode_description": "Šetří ~90 % paměti v liště. Po obnovení se stav některých stránek může resetovat.",
@@ -3066,7 +3066,7 @@
                     "auto_install_updates_on_startup_description": "Automaticky stáhne a nainstaluje aktualizace při spuštění.",
                     "check_for_updates_and_update": "Vyhledat a nainstalovat aktualizace",
                     "update_check_disabled": "Vypnuto",
-                    "update_check_disabled_build_description": "V této speciální verzi je kontrola aktualizací vypnutá. VRCX-0 aktualizujte pomocí správce balíčků nebo se obraťte na správce balíčku.",
+                    "update_check_disabled_build_description": "V této speciální verzi je kontrola aktualizací vypnutá. Mirrordweller aktualizujte pomocí správce balíčků nebo se obraťte na správce balíčku.",
                     "proxy": "Nastavení proxy"
                 },
                 "favorites": {
@@ -3105,7 +3105,7 @@
                     "font_family_custom_secondary": "Náhradní písmo (volitelné)",
                     "font_family_custom_secondary_description": "Použije se, pokud písmo aplikace neobsahuje daný znak.",
                     "font_family_custom_detection_unavailable_title": "Nainstalovaná písma nejsou dostupná",
-                    "font_family_custom_detection_unavailable": "VRCX-0 nemohl načíst písma nainstalovaná v tomto zařízení. Zadejte místo nich zásobník písem CSS.",
+                    "font_family_custom_detection_unavailable": "Mirrordweller nemohl načíst písma nainstalovaná v tomto zařízení. Zadejte místo nich zásobník písem CSS.",
                     "font_family_custom_detection_unavailable_toast": "Nainstalovaná písma nejsou dostupná. Použijte zásobník písem CSS.",
                     "font_family_custom_mode_label": "Zdroj písma",
                     "font_family_custom_mode_installed": "Nainstalovaná písma",
@@ -3144,7 +3144,7 @@
                     "table_page_sizes_error": "Velikost stránky musí být číslo mezi 1 a 1000",
                     "show_notification_icon_dot": "Tečka oznámení v liště",
                     "show_taskbar_icon_dot": "Tečka oznámení na hlavním panelu",
-                    "show_taskbar_icon_dot_description": "Zobrazí červenou tečku na tlačítku VRCX-0 na hlavním panelu, dokud jsou nepřečtená oznámení.",
+                    "show_taskbar_icon_dot_description": "Zobrazí červenou tečku na tlačítku Mirrordweller na hlavním panelu, dokud jsou nepřečtená oznámení.",
                     "striped_data_table_mode": "Pruhované tabulky",
                     "reduced_motion_and_blur": "Omezit efekty",
                     "reduced_motion_and_blur_description": "Vypne animace, přechody a rozmazání pozadí pro lepší výkon na slabších zařízeních.",
@@ -3203,8 +3203,8 @@
                     "header": "Dialog uživatele",
                     "vrchat_notes": "VRChat poznámky",
                     "vrchat_notes_description": "Zobrazuje poznámky uložené ve VRChat",
-                    "vrcx_memos": "VRCX-0 poznámky",
-                    "vrcx_memos_description": "Zobrazuje lokální poznámky uložené ve VRCX-0",
+                    "vrcx_memos": "Mirrordweller poznámky",
+                    "vrcx_memos_description": "Zobrazuje lokální poznámky uložené ve Mirrordweller",
                     "recent_action_cooldown": "Ikona nedávné akce",
                     "recent_action_cooldown_description": "Zobrazí ikonu hodin u nedávných akcí pozvání a žádostí."
                 },
@@ -3257,7 +3257,7 @@
                     },
                     "do_not_disturb": {
                         "header": "Nerušit",
-                        "description": "Dočasně pozastaví oznámení na ploše, TTS, XSOverlay, OVR Toolkit a vyskakovací oznámení VRCX-0 v headsetu. Aktivita na zápěstí a historie oznámení pokračují. Webhooky se odesílají dál, pokud v Oznámeních webhooku nezapnete Pozastavit při režimu Nerušit.",
+                        "description": "Dočasně pozastaví oznámení na ploše, TTS, XSOverlay, OVR Toolkit a vyskakovací oznámení Mirrordweller v headsetu. Aktivita na zápěstí a historie oznámení pokračují. Webhooky se odesílají dál, pokud v Oznámeních webhooku nezapnete Pozastavit při režimu Nerušit.",
                         "end_on_game_start": "Vypnout při spuštění VRChat",
                         "end_on_game_start_description": "Platí pouze při přechodu VRChat z vypnutého do spuštěného stavu. Během hraní lze režim Nerušit znovu zapnout.",
                         "busy_status": "Zapnout při stavu Busy",
@@ -3312,7 +3312,7 @@
                         "pause_with_do_not_disturb": "Pozastavit při režimu Nerušit",
                         "pause_with_do_not_disturb_description": "Když je zapnutý režim Nerušit, neodesílají se ani webhooky oznámení. Stav Busy ve VRChatu ani zámek soukromí webhooky nezastaví. Oznámení o selhání přihlášení se odesílají dál.",
                         "auth_events_enabled": "Posílat oznámení o selhání automatického přihlášení",
-                        "auth_events_description": "Pošle oznámení, když VRCX-0 nedokáže automaticky obnovit přerušené přihlášení na pozadí.",
+                        "auth_events_description": "Pošle oznámení, když Mirrordweller nedokáže automaticky obnovit přerušené přihlášení na pozadí.",
                         "url": "URL webhooku",
                         "url_placeholder": "https://example.com/webhook",
                         "format": "Formát payloadu",
@@ -3332,10 +3332,10 @@
                         "delivery_contract_title": "Pravidla doručení",
                         "delivery_contract_http": "Za úspěch se považuje pouze stav HTTP 2xx. Každý pokus vyprší po 10 sekundách, tělo odpovědi je omezeno na 64 KiB a dočasná selhání se opakují nejvýše dvakrát.",
                         "delivery_contract_auth": "Výběr polí a filtry aktivit platí pouze pro oznámení o aktivitě. Selhání automatického přihlášení používají pevně daný bezpečný payload a samostatný přepínač.",
-                        "delivery_contract_queue": "Doručování používá omezené fronty v paměti bez trvalého úložiště pro opakování. Události mohou být zahozeny a stav doručení se po restartu VRCX-0 vynuluje.",
-                        "delivery_contract_secret": "Adresy URL webhooků často obsahují přihlašovací údaje. Zacházejte s touto adresou jako s tajným údajem a chraňte místní profil VRCX-0 i jeho zálohy.",
+                        "delivery_contract_queue": "Doručování používá omezené fronty v paměti bez trvalého úložiště pro opakování. Události mohou být zahozeny a stav doručení se po restartu Mirrordweller vynuluje.",
+                        "delivery_contract_secret": "Adresy URL webhooků často obsahují přihlašovací údaje. Zacházejte s touto adresou jako s tajným údajem a chraňte místní profil Mirrordweller i jeho zálohy.",
                         "examples_title": "Pole a příklady payloadu webhooku",
-                        "examples_description": "Vyberte pole obecného JSON a prohlédněte si, co VRCX-0 odesílá pro jednotlivé formáty payloadu webhooku.",
+                        "examples_description": "Vyberte pole obecného JSON a prohlédněte si, co Mirrordweller odesílá pro jednotlivé formáty payloadu webhooku.",
                         "comments_note": "Příklady ukazují tvar těla požadavku; poznámky k polím zde vysvětlují jejich použití a samy se neodesílají.",
                         "generic_example": "Příklad obecného JSON",
                         "discord_example": "Příklad pro Discord",
@@ -3413,7 +3413,7 @@
                         "focus_on_join_header": "Přepnout na VRChat",
                         "focus_on_join_description": "Při připojení k instanci přepne na VRChat. Pouze v režimu desktop.",
                         "deep_link_registration": "Otevírání odkazů VRCX-0",
-                        "deep_link_registered": "Odkazy VRCX-0 se pro tohoto uživatele otevírají v aplikaci VRCX-0.",
+                        "deep_link_registered": "Odkazy VRCX-0 se pro tohoto uživatele otevírají v aplikaci Mirrordweller.",
                         "deep_link_not_registered": "Nastavení systému pro otevírání odkazů VRCX-0 chybí nebo odkazuje na neplatnou instalaci.",
                         "deep_link_repair": "Opravit",
                         "deep_link_repair_success": "Otevírání odkazů VRCX-0 bylo opraveno",
@@ -3428,7 +3428,7 @@
                         "cache_header": "Automaticky čistit mezipaměť VRChat",
                         "cache_description": "Při ukončení VRChatu odstraní stará data z mezipaměti prostředků.",
                         "keep_avatar_data": "Uchovávat data avatarů po dobu",
-                        "avatar_cleanup_description": "Kontroluje se týdně při spuštění VRCX-0."
+                        "avatar_cleanup_description": "Kontroluje se týdně při spuštění Mirrordweller."
                     },
                     "troubleshooting": {
                         "header": "Řešení potíží",
@@ -3449,11 +3449,11 @@
                     "import_recovery": {
                         "header": "Import a obnovení",
                         "import_from_vrcx": "Importovat z VRCX",
-                        "description": "Nahradí aktuální konfiguraci a databázi VRCX-0 daty z pevné datové složky VRCX.",
+                        "description": "Nahradí aktuální konfiguraci a databázi Mirrordweller daty z pevné datové složky VRCX.",
                         "review": "Zkontrolovat import",
                         "game_log": {
                             "label": "Importovat herní záznam z logů VRChatu",
-                            "description": "Obnoví historii herního záznamu z období, kdy VRCX-0 neběželo, z místních logů VRChatu. Existující záznamy se přeskočí.",
+                            "description": "Obnoví historii herního záznamu z období, kdy Mirrordweller neběželo, z místních logů VRChatu. Existující záznamy se přeskočí.",
                             "select": "Vybrat soubory logů",
                             "dialog_title": "Importovat herní záznam",
                             "integrity_notice": "Vyberte původní logy vytvořené VRChatem na tomto počítači. Upravené či neúplné logy nebo logy z jiného časového pásma budou mít posunuté časy a duplicitní záznamy nepůjde rozpoznat.",
@@ -3526,7 +3526,7 @@
                     },
                     "delete_all_screenshot_metadata": {
                         "button": "Odstranit metadata snímků obrazovky",
-                        "ask": "Opravdu chcete odstranit veškerá metadata snímků obrazovky VRChat a VRCX-0 ze složky VRChat Pictures?",
+                        "ask": "Opravdu chcete odstranit veškerá metadata snímků obrazovky VRChat a Mirrordweller ze složky VRChat Pictures?",
                         "confirm": "Odstranění veškerých metadat snímků obrazovky je velmi destruktivní akce a nelze ji vrátit zpět! Týká se to všech tisků, podsložek a dalších nesouvisejících obrázků ve složce VRChat Pictures. Pokud jsou pro vás tyto fotografie cenné, před pokračováním si je prosím zálohujte.",
                         "confirm_yes": "Ano",
                         "confirm_no": "Ne"
@@ -3566,13 +3566,13 @@
                         "choose": "Vybrat složku",
                         "reset": "Obnovit výchozí",
                         "restart": "Restartovat",
-                        "restart_hint": "Změny se projeví po restartu VRCX-0.",
+                        "restart_hint": "Změny se projeví po restartu Mirrordweller.",
                         "source_cli": "Přepsáno příkazovým řádkem",
                         "source_persisted": "vlastní složka",
                         "source_default": "výchozí složka",
                         "cli_override": "Toto spuštění používá parametr --data-dir. Chcete-li změnit uložený adresář, spusťte aplikaci bez tohoto přepsání příkazovým řádkem.",
-                        "saved_restart_required": "Datový adresář uložen. Restartujte VRCX-0, aby se změna projevila.",
-                        "reset_saved": "Datový adresář obnoven na výchozí. Restartujte VRCX-0, aby se změna projevila.",
+                        "saved_restart_required": "Datový adresář uložen. Restartujte Mirrordweller, aby se změna projevila.",
+                        "reset_saved": "Datový adresář obnoven na výchozí. Restartujte Mirrordweller, aby se změna projevila.",
                         "failed_to_load": "Nepodařilo se načíst nastavení datového adresáře."
                     },
                     "cache_debug": {
@@ -3618,19 +3618,19 @@
                         "purge_confirm_title": "Vymazat data zdroje avatarů",
                         "purge_confirm_description_1": "Tímto trvale odstraníte záznamy o změnách avatarů z databáze a uvolníte místo na disku.",
                         "purge_confirm_description_2": "Tuto akci nelze vrátit zpět!",
-                        "purge_confirm_description_3": "Po dokončení operace se VRCX-0 restartuje.",
+                        "purge_confirm_description_3": "Po dokončení operace se Mirrordweller restartuje.",
                         "purge_confirm_alert": "Před pokračováním se důrazně doporučuje zálohovat soubor databáze!",
                         "purge_confirm_button": "Vymazat a restartovat",
                         "purge_complete": "Data avatarů byla úspěšně vymazána. Restartuji",
                         "purge_failed": "Mazání se nezdařilo: {error}",
                         "purge_optimization_failed": "Data avatarů byla vymazána, ale databázi se nepodařilo optimalizovat: {error}",
                         "legacy_migration": "Migrovat data VRCX",
-                        "legacy_migration_description": "Nahradí aktuální konfiguraci a databázi VRCX-0 daty z pevné datové složky VRCX.",
-                        "legacy_migration_confirm_title": "Nahradit data VRCX-0 daty z VRCX?",
-                        "legacy_migration_confirm_description": "Aktuální nastavení a místní databáze VRCX-0 se odstraní a nahradí daty z tohoto umístění:\n{path}\n\nVRCX-0 se pro dokončení migrace restartuje. Původní data VRCX zůstanou nezměněna.",
+                        "legacy_migration_description": "Nahradí aktuální konfiguraci a databázi Mirrordweller daty z pevné datové složky VRCX.",
+                        "legacy_migration_confirm_title": "Nahradit data Mirrordweller daty z VRCX?",
+                        "legacy_migration_confirm_description": "Aktuální nastavení a místní databáze Mirrordweller se odstraní a nahradí daty z tohoto umístění:\n{path}\n\nMirrordweller se pro dokončení migrace restartuje. Původní data VRCX zůstanou nezměněna.",
                         "legacy_migration_confirm": "Migrovat a restartovat",
                         "legacy_migration_not_available": "Nebyla nalezena žádná podporovaná databáze VRCX.",
-                        "legacy_migration_restart_manually": "Migrace je připravena. Restartujte VRCX-0, aby se dokončila.",
+                        "legacy_migration_restart_manually": "Migrace je připravena. Restartujte Mirrordweller, aby se dokončila.",
                         "legacy_migration_failed": "Nepodařilo se spustit migraci VRCX: {error}"
                     },
                     "user_content": {
@@ -3683,7 +3683,7 @@
                 "value_value": "{value} {value2}"
             },
             "restart_pending": {
-                "description": "Některé změny se projeví až po restartu VRCX-0.",
+                "description": "Některé změny se projeví až po restartu Mirrordweller.",
                 "restart_now": "Restartovat nyní"
             },
             "field": {
@@ -3805,8 +3805,8 @@
                 "no_players_reconstructed_for_this_instance_yet": "Zatím nebyli nalezeni žádní aktuální hráči",
                 "enable_game_log_ingestion_in_settings_before_current_players_can_be_reconstructed": "Chcete-li zobrazit aktuální hráče, povolte v nastavení záznam hry.",
                 "start_vrchat_and_let_vrcx_receive_game_log_events_before_this_page_can_rebuild_the_current_instance": "Spusťte VRChat a připojte se k instanci. Hráči ve stejné instanci se zobrazí zde a seznam se automaticky aktualizuje, když se někdo připojí nebo odejde.",
-                "stay_in_the_instance_until_local_join_leave_events_are_recorded": "Zůstaňte v instanci, dokud VRCX-0 nezaznamená aktivitu hráčů. Seznam se aktualizuje automaticky.",
-                "current_players_follow_live_instance_locations": "Aktuální hráči se zobrazí, až VRCX-0 zjistí vaši další lokaci.",
+                "stay_in_the_instance_until_local_join_leave_events_are_recorded": "Zůstaňte v instanci, dokud Mirrordweller nezaznamená aktivitu hráčů. Seznam se aktualizuje automaticky.",
+                "current_players_follow_live_instance_locations": "Aktuální hráči se zobrazí, až Mirrordweller zjistí vaši další lokaci.",
                 "local_join_leave_history_has_no_current_players": "Místní historie připojení/odchodů zatím neobsahuje žádné aktuální hráče pro aktivní lokaci."
             },
             "label": {
@@ -4110,7 +4110,7 @@
             },
             "source": {
                 "built_in": "Výchozí",
-                "built_in_description": "Použít výchozí světlý a tmavý motiv VRCX-0.",
+                "built_in_description": "Použít výchozí světlý a tmavý motiv Mirrordweller.",
                 "background": "Obrázek na pozadí",
                 "community": "Komunitní motiv"
             },
@@ -4241,10 +4241,10 @@
             },
             "empty": {
                 "title": "Zatím nic zaznamenáno",
-                "description": "Nech VRCX-0 spuštěné, když hraješ VRChat, a aktivita se objeví tady.",
+                "description": "Nech Mirrordweller spuštěné, když hraješ VRChat, a aktivita se objeví tady.",
                 "window_title": "V tomto období nic nezaznamenáno",
-                "unsupported": "Na této platformě VRCX-0 neumí číst herní logy VRChatu, takže se tu aktivita nezaznamenává.",
-                "unavailable": "VRCX-0 nenašel složku s logy VRChatu, takže teď nezaznamenává novou aktivitu. Existující logy můžeš importovat."
+                "unsupported": "Na této platformě Mirrordweller neumí číst herní logy VRChatu, takže se tu aktivita nezaznamenává.",
+                "unavailable": "Mirrordweller nenašel složku s logy VRChatu, takže teď nezaznamenává novou aktivitu. Existující logy můžeš importovat."
             },
             "error": {
                 "failed_to_load": "Aktivitu se nepodařilo načíst"
@@ -4311,7 +4311,7 @@
                 "photo_count_other": "{count} snímků",
                 "empty": {
                     "title": "Zatím žádné návštěvy",
-                    "description": "Nech VRCX-0 spuštěné, když hraješ VRChat. Návštěva se tu zobrazí, jakmile opustíš svět.",
+                    "description": "Nech Mirrordweller spuštěné, když hraješ VRChat. Návštěva se tu zobrazí, jakmile opustíš svět.",
                     "filtered_title": "V tomto období žádné návštěvy"
                 },
                 "all_dates": "Všechna data",
@@ -4411,8 +4411,8 @@
             "run_error_elevation_required": "Je vyžadováno oprávnění správce (chyba Windows {code}). Zapněte „Spustit jako správce“.",
             "run_error_elevation_cancelled": "Požadavek na oprávnění správce byl zrušen (chyba Windows {code}).",
             "run_error_failed": "Aplikaci se nepodařilo spustit.",
-            "stop_locked_steam": "Spouští ji Steam; VRCX-0 ji nemůže zavřít.",
-            "stop_locked_admin": "Běží jako správce; VRCX-0 ji nemůže zavřít.",
+            "stop_locked_steam": "Spouští ji Steam; Mirrordweller ji nemůže zavřít.",
+            "stop_locked_admin": "Běží jako správce; Mirrordweller ji nemůže zavřít.",
             "remove_app": "Odebrat aplikaci",
             "remove_confirm": "Odebrat {name} z App Launcheru?",
             "name_required": "Název je povinný",
@@ -5875,14 +5875,14 @@
         },
         "note_export": {
             "header": "Export poznámek",
-            "description1": "This process will export all of your VRCX-0 memos and import them into VRChat notes.",
+            "description1": "This process will export all of your Mirrordweller memos and import them into VRChat notes.",
             "description2": "Mějte na paměti následující omezení:",
             "description3": "- API endpoint má limit počtu požadavků, mezi kterými je nutná dlouhá prodleva.",
             "description4": "- Limit 256 znaků na poznámku.",
             "description5": "- Filtr sprostých slov (žádná legrace).",
             "description6": "- Bez nových řádků (budou nahrazeny mezerou).",
             "description7": "- Toto přepíše veškeré existující VRChat poznámky u těchto uživatelů.",
-            "description8": "- Any edits made here wont affect VRCX-0 memos but will affect VRChat notes once exported.",
+            "description8": "- Any edits made here wont affect Mirrordweller memos but will affect VRChat notes once exported.",
             "refresh": "Obnovit",
             "export": "Exportovat",
             "cancel": "Zrušit",
@@ -6083,7 +6083,7 @@
             "people_match_all": "Společně",
             "people_match_any": "Kdokoli z nich",
             "without_people": "{count} bez seznamu hráčů",
-            "without_people_hint": "Tyto snímky vznikly, když VRCX-0 neběželo. Neobsahují seznam přítomných, a proto se ve filtru podle lidí nikdy neobjeví.",
+            "without_people_hint": "Tyto snímky vznikly, když Mirrordweller neběželo. Neobsahují seznam přítomných, a proto se ve filtru podle lidí nikdy neobjeví.",
             "fullscreen": "Zobrazit na celou obrazovku",
             "filmstrip": "Pás náhledů",
             "timeline": "Časová osa",
@@ -6099,7 +6099,7 @@
             "world_album_count": "Světů: {count}",
             "people_album_count": "Lidí: {count}",
             "empty_albums": "Zatím není co seskupit",
-            "empty_albums_description": "Snímky pořízené se spuštěným VRCX-0 zaznamenávají svět a lidi kolem."
+            "empty_albums_description": "Snímky pořízené se spuštěným Mirrordweller zaznamenávají svět a lidi kolem."
         },
         "set_avatar_styles": {
             "header": "Nastavit styly avatara",
@@ -6588,13 +6588,13 @@
             "failed_to_load_emojis": "Nepodařilo se načíst emoji"
         },
         "vrcx_updater": {
-            "latest_version": "VRCX-0 is up to date.",
+            "latest_version": "Mirrordweller is up to date.",
             "ready_for_update": "Aktualizace {value} je připravena",
             "channel": {
                 "label": "Kanál aktualizací",
                 "stable": "Stabilní",
                 "beta": "Beta",
-                "description": "VRCX-0 kontroluje aktualizace pouze v nainstalovaném kanálu.",
+                "description": "Mirrordweller kontroluje aktualizace pouze v nainstalovaném kanálu.",
                 "switch_description": "Chcete-li přejít na kanál {channel}, stáhněte a nainstalujte jeho nejnovější verzi.",
                 "download_stable": "Stáhnout nejnovější stabilní verzi",
                 "download_beta": "Stáhnout nejnovější beta verzi",
@@ -6709,7 +6709,7 @@
         },
         "system": {
             "label": {
-                "vrcx_0_update": "Aktualizace VRCX-0",
+                "vrcx_0_update": "Aktualizace Mirrordweller",
                 "fps_144": "--fps=144"
             },
             "action": {
@@ -6885,13 +6885,13 @@
             "description": "Enter proxy server address and port",
             "restart": "Uložit a restartovat",
             "enabled": "Povolit proxy",
-            "enabled_description": "Když je povoleno bez zadané adresy, VRCX-0 se připojuje přímo a přepínač proxy zůstává zapnutý.",
+            "enabled_description": "Když je povoleno bez zadané adresy, Mirrordweller se připojuje přímo a přepínač proxy zůstává zapnutý.",
             "address": "Adresa proxy",
             "address_description": "Ponechte prázdné pro přímé připojení při zachování zapnutého přepínače proxy.",
             "test": "Test",
             "configure": "Nastavit",
             "configure_empty": "Nastavit adresu",
-            "saved_restart_required": "Nastavení proxy uloženo. Restartujte VRCX-0, aby se změny síťové proxy projevily.",
+            "saved_restart_required": "Nastavení proxy uloženo. Restartujte Mirrordweller, aby se změny síťové proxy projevily.",
             "test_success": "Test proxy byl úspěšný (HTTP {status}).",
             "test_failed": "Test proxy selhal: {message}"
         },
@@ -6924,9 +6924,9 @@
             "auto_login_success": "Automaticky přihlášeno",
             "auto_login_failed": "Automatické přihlášení se nezdařilo",
             "session_expired": "Relace VRChat vypršela. Návrat na přihlašovací obrazovku.",
-            "session_restore_available": "Pokud je k dispozici uložený účet, VRCX-0 se pokusí znovu automaticky přihlásit.",
+            "session_restore_available": "Pokud je k dispozici uložený účet, Mirrordweller se pokusí znovu automaticky přihlásit.",
             "offline": "Jste offline",
-            "session_requires_login": "U tohoto účtu není uložené heslo, proto se VRCX-0 automaticky znovu nepřihlásí. Naskenujte nový QR kód nebo zadejte heslo."
+            "session_requires_login": "U tohoto účtu není uložené heslo, proto se Mirrordweller automaticky znovu nepřihlásí. Naskenujte nový QR kód nebo zadejte heslo."
         },
         "vrcx_updater": {
             "failed": "Nepodařilo se zkontrolovat aktualizace: {message}",
@@ -6952,14 +6952,14 @@
         },
         "database": {
             "migration_found_title": "Zjištěna existující databáze VRCX",
-            "migration_found_description": "V tomto počítači byla nalezena existující databáze VRCX. Chcete ji migrovat do VRCX-0? Původní data VRCX nebudou změněna. Před migrací se ujistěte, že je VRCX zcela ukončen, včetně ikony v oznamovací oblasti.",
+            "migration_found_description": "V tomto počítači byla nalezena existující databáze VRCX. Chcete ji migrovat do Mirrordweller? Původní data VRCX nebudou změněna. Před migrací se ujistěte, že je VRCX zcela ukončen, včetně ikony v oznamovací oblasti.",
             "legacy_vrcx_running_title": "VRCX je stále spuštěný",
-            "legacy_vrcx_running_description": "VRCX-0 zjistil, že VRCX je stále spuštěný. Ukončete jej a potom vyberte „Zkusit znovu“. Vynucená migrace může selhat.",
+            "legacy_vrcx_running_description": "Mirrordweller zjistil, že VRCX je stále spuštěný. Ukončete jej a potom vyberte „Zkusit znovu“. Vynucená migrace může selhat.",
             "legacy_vrcx_check_again": "Zkusit znovu",
             "legacy_vrcx_force_migration": "Vynutit migraci",
             "migration_skip": "Přeskočit",
             "migration_restarting_title": "Migrace dat",
-            "migration_restarting": "VRCX-0 se restartuje, aby dokončil migraci",
+            "migration_restarting": "Mirrordweller se restartuje, aby dokončil migraci",
             "upgrade_in_progress_title": "Probíhá aktualizace databáze",
             "maintenance_in_progress_title": "Probíhá údržba databáze",
             "maintenance_in_progress_description": "Uvolňuje se místo na disku. Přístup k databázi je pozastaven, dokud operace neskončí.",
@@ -6988,18 +6988,18 @@
             "preserved_work_database": "Zachovaná pracovní databáze aktualizace",
             "database_upload_warning": "Tato databáze může obsahovat soukromé údaje o účtu a aktivitě. Nenahrávejte ji na GitHub.",
             "use_new_database": "Použít novou databázi",
-            "newer_schema_title": "Tato databáze pochází z novější verze VRCX-0",
+            "newer_schema_title": "Tato databáze pochází z novější verze Mirrordweller",
             "update_to_latest": "Aktualizovat na nejnovější verzi",
             "updating_to_latest": "Aktualizace…",
             "contact_discord": "Kontaktujte nás na Discordu",
             "update_opened_download_page": "Aktualizace v aplikaci se nezdařila. Stránka ke stažení byla otevřena v prohlížeči.",
             "fresh_start_confirm_title": "Použít novou databázi?",
-            "fresh_start_confirm_description": "VRCX-0 zachová současnou databázi a soubory neúspěšné aktualizace ve složce pro obnovení a poté se restartuje s novou prázdnou databází. Nastavení, místní historie a uložené údaje účtů se do nové databáze nepřenesou.",
-            "fresh_start_restarting": "Současná databáze se archivuje a VRCX-0 se restartuje",
+            "fresh_start_confirm_description": "Mirrordweller zachová současnou databázi a soubory neúspěšné aktualizace ve složce pro obnovení a poté se restartuje s novou prázdnou databází. Nastavení, místní historie a uložené údaje účtů se do nové databáze nepřenesou.",
+            "fresh_start_restarting": "Současná databáze se archivuje a Mirrordweller se restartuje",
             "fresh_start_failed": "Novou databázi se nepodařilo vytvořit.",
-            "upgrade_keep_open": "Nechte VRCX-0 otevřené, dokud se aktualizace nedokončí.",
+            "upgrade_keep_open": "Nechte Mirrordweller otevřené, dokud se aktualizace nedokončí.",
             "failure_reason": "Důvod",
-            "restart_app": "Restartovat VRCX-0"
+            "restart_app": "Restartovat Mirrordweller"
         },
         "file": {
             "not_image": "Soubor není obrázek",
@@ -7549,7 +7549,7 @@
             "modal": {
                 "launch_vrchat": "Spustit VRChat",
                 "launch": "Spustit",
-                "vrchat_is_already_running_continue_launching_this_instance": "VRChat už běží. VRCX-0 odešle běžícímu klientovi další žádost o spuštění. Pokud je otevřeno více klientů, GameLog, aktuální poloha, seznam hráčů a některé služby na pozadí mohou být nespolehlivé. Pokračovat?"
+                "vrchat_is_already_running_continue_launching_this_instance": "VRChat už běží. Mirrordweller odešle běžícímu klientovi další žádost o spuštění. Pokud je otevřeno více klientů, GameLog, aktuální poloha, seznam hráčů a některé služby na pozadí mohou být nespolehlivé. Pokračovat?"
             },
             "dynamic": {
                 "value_copied": "{value} zkopírováno"
@@ -7635,15 +7635,15 @@
             },
             "error": {
                 "failed_upgrade_description": "Předchozí aktualizace databáze se nezdařila. Tuto databázi nelze použít, dokud nebude ručně opravena.",
-                "apply_upgrade_failed": "Aplikaci VRCX-0 se nepodařilo provést místní aktualizaci databáze",
-                "legacy_migration_restart_failed": "Aplikaci VRCX-0 se nepodařilo restartovat kvůli migraci stávajících dat VRCX. Můžete to zkusit znovu, nebo migraci přeskočit a pokračovat se stávající databází.",
-                "newer_schema_requires_newer_app": "Tuto databázi už otevřela novější verze VRCX-0 (verze schématu {value}) a tato verze podporuje pouze verze do {value2}. Aktualizujte na nejnovější verzi a otevřete ji znovu. Pokud se ani po aktualizaci neotevře, kontaktujte nás na Discordu."
+                "apply_upgrade_failed": "Aplikaci Mirrordweller se nepodařilo provést místní aktualizaci databáze",
+                "legacy_migration_restart_failed": "Aplikaci Mirrordweller se nepodařilo restartovat kvůli migraci stávajících dat VRCX. Můžete to zkusit znovu, nebo migraci přeskočit a pokračovat se stávající databází.",
+                "newer_schema_requires_newer_app": "Tuto databázi už otevřela novější verze Mirrordweller (verze schématu {value}) a tato verze podporuje pouze verze do {value2}. Aktualizujte na nejnovější verzi a otevřete ji znovu. Pokud se ani po aktualizaci neotevře, kontaktujte nás na Discordu."
             },
             "success": {
                 "database_update_complete": "Aktualizace databáze dokončena"
             },
             "action": {
-                "refresh_config_failed_after_upgrade": "VRCX-0 databázi aktualizoval, ale nepodařilo se obnovit místní konfiguraci. Restartujte prosím aplikaci",
+                "refresh_config_failed_after_upgrade": "Mirrordweller databázi aktualizoval, ale nepodařilo se obnovit místní konfiguraci. Restartujte prosím aplikaci",
                 "requesting_legacy_migration": "Připravuje se migrace stávajících dat VRCX",
                 "skipping_legacy_migration": "Migrace se přeskakuje, databáze se nastavuje"
             }
@@ -7663,7 +7663,7 @@
         "background_maintenance": {
             "label": {
                 "vrchat_registry_backup": "Záloha registru VRChat",
-                "vrcx_update_available": "K dispozici je aktualizace VRCX-0"
+                "vrcx_update_available": "K dispozici je aktualizace Mirrordweller"
             },
             "description": {
                 "registry_backup_restore_description": "Složka registru VRChat chybí a je k dispozici uložená záloha registru. Před spuštěním VRChat obnovte zálohu"
@@ -7673,7 +7673,7 @@
     "repository": {
         "sqlite_repository": {
             "modal": {
-                "please_repair_or_delete_your_database_file_by_fo": "Opravte nebo odstraňte soubor databáze. Podrobnosti najdete v pokynech VRCX-0 k opravě databáze.",
+                "please_repair_or_delete_your_database_file_by_fo": "Opravte nebo odstraňte soubor databáze. Podrobnosti najdete v pokynech Mirrordweller k opravě databáze.",
                 "your_database_is_corrupted": "Vaše databáze je poškozená",
                 "disk_full_description": "Disk obsahující databázi je plný",
                 "disk_full_title": "Disk s databází je plný",
@@ -7775,11 +7775,11 @@
     },
     "linux_rendering": {
         "title": "Hardwarová akcelerace (experimentální)",
-        "description": "Projeví se po restartu VRCX-0. Po zapnutí potvrďte do 30 sekund od spuštění; jinak se akcelerace vypne a VRCX-0 se restartuje.",
-        "saved": "Uloženo. Restartujte VRCX-0, aby se změna projevila.",
+        "description": "Projeví se po restartu Mirrordweller. Po zapnutí potvrďte do 30 sekund od spuštění; jinak se akcelerace vypne a Mirrordweller se restartuje.",
+        "saved": "Uloženo. Restartujte Mirrordweller, aby se změna projevila.",
         "restart_now": "Restartovat nyní",
         "confirm_title": "Zobrazuje se rozhraní správně?",
-        "confirm_description": "Bez potvrzení do 30 sekund od spuštění VRCX-0 vypne hardwarovou akceleraci a restartuje se.",
+        "confirm_description": "Bez potvrzení do 30 sekund od spuštění Mirrordweller vypne hardwarovou akceleraci a restartuje se.",
         "restore": "Obnovit a restartovat",
         "keep": "Zobrazení je správné, ponechat",
         "failed": "Nepodařilo se změnit nastavení vykreslování. Zkus to znovu."
@@ -7802,10 +7802,10 @@
         "failed_title": "Přihlášení QR kódem se nezdařilo",
         "retry": "Zkusit znovu",
         "denied": "Přihlášení bylo na druhém zařízení zamítnuto.",
-        "no_auto_relogin": "Při přihlášení QR kódem se VRCX-0 automaticky znovu nepřihlásí. Když relace spadne, je potřeba naskenovat nový QR kód. Pro automatické opětovné přihlášení použijte přihlášení heslem.",
+        "no_auto_relogin": "Při přihlášení QR kódem se Mirrordweller automaticky znovu nepřihlásí. Když relace spadne, je potřeba naskenovat nový QR kód. Pro automatické opětovné přihlášení použijte přihlášení heslem.",
         "saved_password": {
             "title": "Tento účet má uložené heslo",
-            "description": "Smazat ho? Po výpadku relace se VRCX-0 už automaticky znovu nepřihlásí.",
+            "description": "Smazat ho? Po výpadku relace se Mirrordweller už automaticky znovu nepřihlásí.",
             "clear": "Smazat",
             "cleared": "Uložené heslo bylo smazáno"
         }

@@ -1,4 +1,4 @@
-//! VRCX-0's desktop window, rendered with Rune.
+//! Mirrordweller's desktop window, rendered with Rune.
 
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]

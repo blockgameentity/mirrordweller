@@ -8,7 +8,7 @@ use crate::i18n::display;
 use crate::state::State;
 use crate::ui;
 
-const SOURCE: &str = "https://github.com/Map1en/VRCX-0";
+const SOURCE: &str = "https://github.com/blockgameentity/mirrordweller";
 const DISCORD: &str = "https://discord.gg/fehKP3SVPN";
 
 fn opens(k: &Kit, key: &str, words: &str, dialog: &'static str) -> El {
@@ -29,7 +29,7 @@ fn line(buttons: impl IntoIterator<Item = El>) -> El {
 
 #[must_use]
 pub fn card(k: &Kit) -> El {
-    let title = format!("VRCX-0 {}", env!("CARGO_PKG_VERSION"));
+    let title = format!("{} {}", crate::TITLE, env!("CARGO_PKG_VERSION"));
     let title = crate::release::build_label().map_or(title.clone(), |label| format!("{title} ({label})"));
     let about = line([
         opens(k, "app-updates", "app_menu.check_updates", "maintenance:updater"),

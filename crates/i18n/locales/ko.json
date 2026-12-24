@@ -150,7 +150,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "VRCX-0 열기",
+            "open": "Mirrordweller 열기",
             "backgroundMode": "백그라운드 모드",
             "lock": "잠금",
             "doNotDisturb": "방해 금지",
@@ -168,7 +168,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "백그라운드 모드 시작됨",
-                "body": "VRCX-0이 백그라운드 모드에서 실행 중입니다."
+                "body": "Mirrordweller가 백그라운드 모드에서 실행 중입니다."
             },
             "authFailure": {
                 "title": "VRChat 로그인 만료",
@@ -177,13 +177,13 @@
         },
         "menu": {
             "app": {
-                "about": "VRCX-0 정보",
+                "about": "Mirrordweller 정보",
                 "settings": "설정",
                 "checkUpdates": "업데이트 확인",
-                "restart": "VRCX-0 다시 시작",
+                "restart": "Mirrordweller 다시 시작",
                 "startBackgroundMode": "백그라운드 모드로 전환",
                 "logout": "로그아웃",
-                "quit": "VRCX-0 종료"
+                "quit": "Mirrordweller 종료"
             },
             "view": {
                 "title": "보기",

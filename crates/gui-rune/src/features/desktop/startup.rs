@@ -30,7 +30,7 @@ pub fn quarantine(data_dir: &Path) -> std::io::Result<PathBuf> {
 pub fn quarantine_warning(aside: &Path) -> String {
     format!(
         "The local database was corrupted and could not be opened.\n\nIt was moved to:\n{}\n\n\
-         VRCX-0 created a fresh database; please sign in again.",
+         Mirrordweller created a fresh database; please sign in again.",
         aside.display()
     )
 }

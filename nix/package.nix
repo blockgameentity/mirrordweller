@@ -17,7 +17,7 @@ let
     libxrandr
   ];
   common = {
-    pname = "vrcx-rune";
+    pname = "mirrordweller";
     inherit (craneLib.crateNameFromCargoToml { cargoToml = ../crates/gui-rune/Cargo.toml; }) version;
     src = lib.fileset.toSource {
       root = ../.;
@@ -69,7 +69,7 @@ let
           drv;
     };
     strictDeps = true;
-    cargoExtraArgs = "--locked -p vrcx-0-gui-rune";
+    cargoExtraArgs = "--locked -p mirrordweller";
     # Tests run from a checkout; some need a display and system fonts.
     doCheck = false;
     nativeBuildInputs = with pkgs; [
@@ -91,10 +91,10 @@ craneLib.buildPackage (
     buildInputs = common.buildInputs ++ [ pkgs.libxkbcommon ];
     nativeBuildInputs = common.nativeBuildInputs ++ [ pkgs.nodejs_24 ];
     postInstall = ''
-      node scripts/generate-third-party-licenses.ts --app $out/share/vrcx-0/licenses \
+      node scripts/generate-third-party-licenses.ts --app $out/share/mirrordweller/licenses \
         --target ${pkgs.stdenv.hostPlatform.rust.rustcTarget}
-      cp -r LICENSE NOTICE DISCLAIMER.txt LICENSES $out/share/vrcx-0/licenses/
-      wrapProgram $out/bin/vrcx-0-gui \
+      cp -r LICENSE NOTICE DISCLAIMER.txt LICENSES $out/share/mirrordweller/licenses/
+      wrapProgram $out/bin/mirrordweller \
         --prefix PATH : ${lib.makeBinPath [ pkgs.fontconfig.bin ]} \
         --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath runtimeLibs} \
         --suffix LD_LIBRARY_PATH : /run/opengl-driver/lib
@@ -102,7 +102,7 @@ craneLib.buildPackage (
     meta = {
       description = "VRChat companion app, drawn with Rune";
       license = lib.licenses.gpl3Only;
-      mainProgram = "vrcx-0-gui";
+      mainProgram = "mirrordweller";
       platforms = lib.platforms.linux;
     };
   }

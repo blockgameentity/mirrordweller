@@ -1,4 +1,4 @@
-//! The VRCX-0 interface, rendered with Rune instead of a web view.
+//! The Mirrordweller interface, rendered with Rune instead of a web view.
 //!
 //! How it looks and where things live is described in `DESIGN.md`.
 
@@ -75,7 +75,7 @@ pub use state::{Renderer, Route, State};
 pub use shell::view;
 
 /// The window title.
-pub const TITLE: &str = "VRCX-0";
+pub const TITLE: &str = "Mirrordweller";
 
 /// The window size the app opens at.
 pub const SIZE: (f32, f32) = (1280.0, 800.0);

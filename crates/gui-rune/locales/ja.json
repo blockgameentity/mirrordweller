@@ -5,16 +5,16 @@
         "theme_catalog_title": "現在利用できるテーマはありません",
         "theme_catalog_description": "カタログが利用できるようになると、コミュニティテーマがここに表示されます。",
         "installed_themes_title": "コミュニティテーマはまだありません",
-        "installed_themes_description": "カタログからテーマをインストールして、VRCX-0 の見た目を変えてみましょう。",
+        "installed_themes_description": "カタログからテーマをインストールして、Mirrordweller の見た目を変えてみましょう。",
         "browse_themes": "テーマを探す",
         "app_launcher_title": "VRChat と一緒に起動するものを選びましょう",
         "app_launcher_description": "アプリまたはショートカットを追加し、起動するタイミングを選びます。",
         "app_launcher_selection_title": "アプリまたはショートカットを選択",
         "app_launcher_selection_description": "アプリを選ぶと、起動タイミングを編集できます。",
         "feed_title": "フレンドのアクティビティはまだありません",
-        "feed_description": "VRCX-0 の起動中は、フレンドのオンラインやワールド移動、プロフィールの更新などがここに表示されます。",
+        "feed_description": "Mirrordweller の起動中は、フレンドのオンラインやワールド移動、プロフィールの更新などがここに表示されます。",
         "game_log_title": "VRChat のアクティビティはまだありません",
-        "game_log_description": "VRCX-0 を起動したまま VRChat を始めると、訪れたワールドや一緒になったプレイヤーなどがここに表示されます。",
+        "game_log_description": "Mirrordweller を起動したまま VRChat を始めると、訪れたワールドや一緒になったプレイヤーなどがここに表示されます。",
         "game_log_disabled_description": "ゲームログの記録がオフのため、新しいアクティビティは保存されません。",
         "game_log_enable_action": "設定でオンにする",
         "game_log_unavailable_description": "この PC で VRChat のログフォルダが見つからないため、新しいアクティビティを記録できません。ログファイルを手動でインポートすることはできます。",
@@ -155,7 +155,7 @@
                 "title": "ワールドコレクションをインポートしますか？",
                 "description": "「{title}」・作者 {author}・{count} 件のワールド",
                 "worlds_preview": "含まれるワールド: {names}",
-                "confirm": "VRCX-0 にインポート",
+                "confirm": "Mirrordweller にインポート",
                 "cancel": "キャンセル"
             },
             "toast": {
@@ -173,7 +173,7 @@
         "title": "データの保存先を変更",
         "description": "新しい保存先で使うデータを選んでください。",
         "completed_title": "再起動して変更を完了",
-        "completed_description": "VRCX-0 を再起動すると、新しい保存先に切り替わります。",
+        "completed_description": "Mirrordweller を再起動すると、新しい保存先に切り替わります。",
         "error_short": "保存先を変更できませんでした",
         "start": "コピーして切り替え",
         "restart_now": "今すぐ再起動",
@@ -190,8 +190,8 @@
         },
         "target": {
             "empty": "選択したフォルダは空です。",
-            "existingProfile": "このフォルダにある VRCX-0 のデータは置き換えられます。置き換える前にコピーを残します。",
-            "foreignContent": "このフォルダには他のファイルもあります。VRCX-0 に関係のないファイルは変更しません。"
+            "existingProfile": "このフォルダにある Mirrordweller のデータは置き換えられます。置き換える前にコピーを残します。",
+            "foreignContent": "このフォルダには他のファイルもあります。Mirrordweller に関係のないファイルは変更しません。"
         },
         "phase": {
             "preparing": "データを準備中",
@@ -203,16 +203,16 @@
         "error": {
             "operationBusy": "別のバックアップ、復元、またはデータ移動が実行中です。",
             "databaseUnavailable": "今はデータをコピーできません。しばらくしてからもう一度お試しください。",
-            "databaseInUse": "別のプログラムが VRCX-0 のデータを使用しています。そのプログラムを閉じてから、もう一度お試しください。",
+            "databaseInUse": "別のプログラムが Mirrordweller のデータを使用しています。そのプログラムを閉じてから、もう一度お試しください。",
             "pendingRestore": "保留中のプロファイル復元を先に完了またはキャンセルしてください。",
-            "pendingLegacyMigration": "VRCX データの移行が保留中です。先に VRCX-0 を再起動して移行を完了してください。",
-            "pendingMigration": "保存先の変更が保留中です。VRCX-0 を再起動して完了してください。",
+            "pendingLegacyMigration": "VRCX データの移行が保留中です。先に Mirrordweller を再起動して移行を完了してください。",
+            "pendingMigration": "保存先の変更が保留中です。Mirrordweller を再起動して完了してください。",
             "cleanupConflict": "このフォルダに戻す前に、古いデータを削除するか保持するかを決めてください。",
             "insufficientSpace": "データを移動するための空き容量が不足しています。",
-            "invalidAdoptionTarget": "このフォルダには使用できる VRCX-0 のデータがありません。別のフォルダを選んでください。",
-            "invalidFreshStartTarget": "このフォルダには VRCX-0 のデータがあります。最初から始めるには、別のフォルダを選んでください。",
-            "copyFailed": "データをコピーできませんでした。VRCX-0 は引き続き元のフォルダを使用しています。",
-            "commitFailed": "コピーしたデータを保存できませんでした。VRCX-0 は引き続き元のフォルダを使用しています。",
+            "invalidAdoptionTarget": "このフォルダには使用できる Mirrordweller のデータがありません。別のフォルダを選んでください。",
+            "invalidFreshStartTarget": "このフォルダには Mirrordweller のデータがあります。最初から始めるには、別のフォルダを選んでください。",
+            "copyFailed": "データをコピーできませんでした。Mirrordweller は引き続き元のフォルダを使用しています。",
+            "commitFailed": "コピーしたデータを保存できませんでした。Mirrordweller は引き続き元のフォルダを使用しています。",
             "pointerCommitFailed": "新しい保存先を有効にできませんでした。再起動して安全に再試行してください。",
             "io": "保存先のファイルを読み書きできませんでした。"
         },
@@ -233,18 +233,18 @@
             "ready_description": "古いデータは {path} に残っています。",
             "action": "古いデータを削除",
             "action_with_size": "古いデータを削除（{size}）",
-            "confirm_title": "古い VRCX-0 データを完全に削除しますか？",
-            "confirm_description": "{path} から既知の VRCX-0 ファイル約 {size} を削除します。不明なファイルは残されます。この操作は取り消せません。",
-            "completed": "古い VRCX-0 データを削除しました",
+            "confirm_title": "古い Mirrordweller データを完全に削除しますか？",
+            "confirm_description": "{path} から既知の Mirrordweller ファイル約 {size} を削除します。不明なファイルは残されます。この操作は取り消せません。",
+            "completed": "古い Mirrordweller データを削除しました",
             "freed": "{size} を解放しました。",
             "completed_with_skipped": "{size} を解放しました。{count} 件は削除できませんでした。",
             "settings_title": "古いデータを削除できます",
-            "settings_description": "古い VRCX-0 データが {path} に残っています（{size}）。",
+            "settings_description": "古い Mirrordweller データが {path} に残っています（{size}）。",
             "dismiss": "保持して今後通知しない",
             "dismissed": "削除の通知を無効にしました"
         },
         "running_title": "保存先を変更中",
-        "running_description": "完了するまで VRCX-0 を閉じずにお待ちください。",
+        "running_description": "完了するまで Mirrordweller を閉じずにお待ちください。",
         "start_existing": "既存のデータを使う",
         "start_fresh": "新しく始める",
         "new_folder": "新しい保存先",
@@ -256,7 +256,7 @@
     },
     "profile_backup": {
         "header": "バックアップと復元",
-        "tools_description": "VRCX-0 データのバックアップと復元",
+        "tools_description": "Mirrordweller データのバックアップと復元",
         "automatic": "自動バックアップ",
         "automatic_description": "選択したフォルダに定期的にバックアップを保存します。",
         "automatic_on": "オン",
@@ -279,9 +279,9 @@
         "backup_now": "今すぐバックアップ",
         "backup_now_confirm": "バックアップを作成",
         "restore": "データの復元",
-        "restore_description": "バックアップファイルを選択して復元します。確認後、VRCX-0 が再起動します。",
+        "restore_description": "バックアップファイルを選択して復元します。確認後、Mirrordweller が再起動します。",
         "restore_from_backup": "バックアップから復元",
-        "file_filter": "VRCX-0 バックアップ",
+        "file_filter": "Mirrordweller バックアップ",
         "automatic_running": "自動バックアップ中",
         "manual_running": "バックアップ中",
         "retryable_short": "バックアップを保存できませんでした",
@@ -300,11 +300,11 @@
         "preparing_restore": "復元の準備をしています",
         "restore_prepare_description": "再起動する前に、復元用データを最終確認しています。",
         "restore_confirm_title": "このバックアップから復元しますか？",
-        "restore_confirm_description": "現在のデータがバックアップに置き換えられ、VRCX-0 が再起動します。問題が起きた場合に備え、現在のデータのコピーが保存されます。",
+        "restore_confirm_description": "現在のデータがバックアップに置き換えられ、Mirrordweller が再起動します。問題が起きた場合に備え、現在のデータのコピーが保存されます。",
         "restore_and_restart": "復元して再起動",
-        "restarting_to_restore": "バックアップから復元するため VRCX-0 を再起動しています",
+        "restarting_to_restore": "バックアップから復元するため Mirrordweller を再起動しています",
         "created_at": "作成日時",
-        "app_version": "VRCX-0 のバージョン",
+        "app_version": "Mirrordweller のバージョン",
         "database_version": "データベースのバージョン",
         "source_file": "バックアップファイル",
         "backup_verified": "バックアップを確認しました",
@@ -333,10 +333,10 @@
         "error": {
             "busy": "別のバックアップまたは復元を処理中です。完了してから、もう一度お試しください。",
             "delivery_pending": "前回のバックアップの保存が完了していません。再試行するか破棄してから、新しいバックアップを開始してください。",
-            "pending_restore": "復元の準備ができています。VRCX-0 を再起動すると復元が完了します。",
+            "pending_restore": "復元の準備ができています。Mirrordweller を再起動すると復元が完了します。",
             "directory_unavailable": "バックアップ先を使用できません。ドライブやネットワーク接続を確認してください。",
             "permission_denied": "この場所に保存する権限がありません。別のフォルダを選択してください。",
-            "local_disk_full": "バックアップを作成するための空き容量が VRCX-0 のデータ保存先にありません。",
+            "local_disk_full": "バックアップを作成するための空き容量が Mirrordweller のデータ保存先にありません。",
             "target_disk_full": "バックアップ先の空き容量が不足しています。",
             "device_removed": "バックアップ先が切断されました。ドライブを接続し直してから再試行してください。",
             "already_exists": "同じ名前のバックアップがすでにあります。少し待ってから、もう一度お試しください。",
@@ -345,14 +345,14 @@
             "package_failed": "バックアップファイルを作成できませんでした。",
             "io": "バックアップファイルを読み書きできませんでした。",
             "unknown": "バックアップ中に予期しないエラーが発生しました。",
-            "invalid_archive": "このファイルは有効な VRCX-0 バックアップではありません。",
-            "unsupported_manifest": "このバージョンの VRCX-0 では、このバックアップ形式に対応していません。",
+            "invalid_archive": "このファイルは有効な Mirrordweller バックアップではありません。",
+            "unsupported_manifest": "このバージョンの Mirrordweller では、このバックアップ形式に対応していません。",
             "checksum_mismatch": "バックアップファイルが破損しているか、変更されています。",
             "validation_expired": "バックアップの確認結果の有効期限が切れました。バックアップを選び直してください。",
-            "newer_app_version": "このバックアップは新しいバージョンの VRCX-0 で作成されています。VRCX-0 を更新してから、もう一度お試しください。",
-            "newer_database_version": "このバックアップは新しいデータベース形式を使用しています。VRCX-0 を更新してから、もう一度お試しください。",
+            "newer_app_version": "このバックアップは新しいバージョンの Mirrordweller で作成されています。Mirrordweller を更新してから、もう一度お試しください。",
+            "newer_database_version": "このバックアップは新しいデータベース形式を使用しています。Mirrordweller を更新してから、もう一度お試しください。",
             "database_corrupt": "バックアップ内のデータベースが破損しています。",
-            "not_vrcx0_profile": "このファイルに VRCX-0 のバックアップデータがありません。"
+            "not_vrcx0_profile": "このファイルに Mirrordweller のバックアップデータがありません。"
         },
         "rollback_error": {
             "busy": "別のバックアップまたは復元処理が進行中です。完了してからもう一度お試しください。",
@@ -445,7 +445,7 @@
         },
         "error": {
             "realtime_event_failed": "リアルタイム更新を反映できませんでした",
-            "runtime_bootstrap_failed": "VRCX-0 の起動処理を完了できませんでした",
+            "runtime_bootstrap_failed": "Mirrordweller の起動処理を完了できませんでした",
             "language_sync_failed": "表示言語を切り替えられませんでした",
             "action_failed": "操作を完了できませんでした",
             "failed_to_load_data": "データを読み込めませんでした",
@@ -569,7 +569,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "VRCX-0 を開く",
+            "open": "Mirrordweller を開く",
             "backgroundMode": "バックグラウンドモード",
             "lock": "ロック",
             "doNotDisturb": "通知を一時停止",
@@ -587,7 +587,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "バックグラウンドモードに切り替えました",
-                "body": "VRCX-0 はバックグラウンドモードで実行中です。"
+                "body": "Mirrordweller はバックグラウンドモードで実行中です。"
             },
             "authFailure": {
                 "title": "VRChat ログインの有効期限が切れました",
@@ -596,13 +596,13 @@
         },
         "menu": {
             "app": {
-                "about": "VRCX-0 について",
+                "about": "Mirrordweller について",
                 "settings": "設定",
                 "checkUpdates": "アップデートを確認",
-                "restart": "VRCX-0 を再起動",
+                "restart": "Mirrordweller を再起動",
                 "startBackgroundMode": "バックグラウンドモードへ切り替える",
                 "logout": "ログアウト",
-                "quit": "VRCX-0 を終了"
+                "quit": "Mirrordweller を終了"
             },
             "view": {
                 "title": "表示",
@@ -792,10 +792,10 @@
         "devkit_build_badge": "Dev Kit",
         "settings": "設定",
         "check_updates": "アップデートを確認",
-        "restart": "VRCX-0 を再起動",
+        "restart": "Mirrordweller を再起動",
         "start_background_mode": "バックグラウンドモードへ切り替える",
         "logout": "ログアウト",
-        "quit": "VRCX-0 を終了",
+        "quit": "Mirrordweller を終了",
         "quick_search": "クイック検索",
         "keyboard_shortcuts": "キーボードショートカット",
         "show_friends_sidebar": "フレンドサイドバーを表示",
@@ -809,7 +809,7 @@
             "unseen": "未読 {count} 件",
             "open_notification_center": "通知センターを開く",
             "open_notification_history": "通知履歴を見る",
-            "always_on_top": "VRCX-0 のウィンドウを常にほかのウィンドウより手前に表示します。",
+            "always_on_top": "Mirrordweller のウィンドウを常にほかのウィンドウより手前に表示します。",
             "sidebar_mode": "ウィンドウをフレンド一覧だけの細い帯に縮めます。放置中に画面の端に置いておくのに便利です。",
             "sidebar_mode_blocked": "処理中のタスクがあります。完了すると切り替えられます。"
         },
@@ -821,12 +821,12 @@
         "report_issue": "GitHub で問題を報告",
         "community": "コミュニティ",
         "open_source_licenses": "オープンソースライセンス",
-        "about": "VRCX-0 について",
+        "about": "Mirrordweller について",
         "messages": {
             "zoom_failed": "ズームの適用に失敗しました",
             "zoom_level": "ズーム：{value}",
-            "logout_failed": "VRCX-0 からのログアウトに失敗しました",
-            "restart_failed": "VRCX-0 の再起動に失敗しました",
+            "logout_failed": "Mirrordweller からのログアウトに失敗しました",
+            "restart_failed": "Mirrordweller の再起動に失敗しました",
             "open_devtools_failed": "DevTools を開けませんでした"
         },
         "label": {
@@ -849,8 +849,8 @@
             "checking": "ショートカットを確認中",
             "background_hint": "非表示にすると、バックグラウンドモードと遅延の設定が適用されます。",
             "global": "グローバル",
-            "title": "VRCX-0 を表示 / 非表示",
-            "description": "他のアプリを使用中でも VRCX-0 を表示・非表示にできます。非表示にしてもバックグラウンドで動作します。",
+            "title": "Mirrordweller を表示 / 非表示",
+            "description": "他のアプリを使用中でも Mirrordweller を表示・非表示にできます。非表示にしてもバックグラウンドで動作します。",
             "configure": "グローバルショートカットを設定",
             "unset": "未設定",
             "inactive": "無効",
@@ -909,7 +909,7 @@
         },
         "setup": {
             "create_title": "ロックパスワードを設定",
-            "create_description": "ロック中は VRCX-0 の画面がこの 4 桁のパスワードで保護され、動作はそのまま続きます。暗号化ではなく、PC を使う他の人にのぞかれないようにするための機能です。",
+            "create_description": "ロック中は Mirrordweller の画面がこの 4 桁のパスワードで保護され、動作はそのまま続きます。暗号化ではなく、PC を使う他の人にのぞかれないようにするための機能です。",
             "change_title": "ロックパスワードを変更",
             "change_description": "現在のロックパスワードを入力してから、新しいパスワードを設定します。",
             "clear_title": "ロックパスワードを削除",
@@ -924,7 +924,7 @@
         },
         "settings": {
             "label": "プライバシーロック",
-            "description": "VRCX-0 が記録を続けたまま、ウィンドウをロックパスワードで隠します。トレイメニューかサイドバーのアカウントメニューからロックできます。",
+            "description": "Mirrordweller が記録を続けたまま、ウィンドウをロックパスワードで隠します。トレイメニューかサイドバーのアカウントメニューからロックできます。",
             "status_set": "パスワード設定済み",
             "status_unset": "パスワード未設定"
         },
@@ -1260,9 +1260,9 @@
                 "no_feed_rows_match_the_current_filters": "現在のフィルターに一致するフィードはありません"
             },
             "first_run_tip": {
-                "title": "VRCX-0 へようこそ",
-                "description": "フレンドのアクティビティやゲームの履歴は、VRCX-0 の起動中にだけ記録されます。それ以前の履歴は、VRCX のデータや VRChat のログファイルをインポートすれば取り込めます。",
-                "description_without_logs": "フレンドのアクティビティは、VRCX-0 の起動中にだけ記録されます。それ以前の履歴は、VRCX のデータをインポートすれば取り込めます。",
+                "title": "Mirrordweller へようこそ",
+                "description": "フレンドのアクティビティやゲームの履歴は、Mirrordweller の起動中にだけ記録されます。それ以前の履歴は、VRCX のデータや VRChat のログファイルをインポートすれば取り込めます。",
+                "description_without_logs": "フレンドのアクティビティは、Mirrordweller の起動中にだけ記録されます。それ以前の履歴は、VRCX のデータをインポートすれば取り込めます。",
                 "dismiss": "了解"
             },
             "toast": {
@@ -1695,7 +1695,7 @@
                     "listed_description": "ほかの人がトップページでこのコレクションを見つけられるようにします。オフにしても、共有リンクから引き続き閲覧できます。",
                     "include_notes": "自分のノートを含める",
                     "include_notes_description": "ワールドのローカルノートをコメントとして共有ページにコピーします。後からウェブで編集できます。",
-                    "account_connection": "共有は、現在 VRCX-0 でログインしている VRChat アカウントに関連付けられます。ウェブサイトでの別途ログインは不要です。この共有機能は VRCX-0 が提供するもので、VRChat 公式のサービスではありません。",
+                    "account_connection": "共有は、現在 Mirrordweller でログインしている VRChat アカウントに関連付けられます。ウェブサイトでの別途ログインは不要です。この共有機能は VRCX-0 が提供するもので、VRChat 公式のサービスではありません。",
                     "worlds": "{count}/{total} ワールドを準備済み",
                     "truncated": "最初の {cap} ワールドのみアップロードします。",
                     "share_url": "共有リンク",
@@ -1891,7 +1891,7 @@
             },
             "action_scope": {
                 "vrchat": "VRChat 上で実行",
-                "local": "VRCX-0 のローカルデータだけを変更"
+                "local": "Mirrordweller のローカルデータだけを変更"
             },
             "success": {
                 "friend_request_accepted": "フレンドリクエストを承認しました",
@@ -2174,7 +2174,7 @@
             "export": {
                 "header": "エクスポート",
                 "export_notes": "ローカルノートを VRChat にエクスポート",
-                "export_notes_description": "VRCX-0 のノートを VRChat のノートにエクスポート",
+                "export_notes_description": "Mirrordweller のノートを VRChat のノートにエクスポート",
                 "discord_names": "Discord のユーザー名",
                 "export_friend_list": "フレンドリストをエクスポート",
                 "export_own_avatars": "自分のアバターをエクスポート"
@@ -2196,8 +2196,8 @@
             },
             "shortcuts": {
                 "header": "フォルダ",
-                "vrcx_data": "VRCX-0 のデータ",
-                "vrcx_data_description": "VRCX-0 のデータフォルダを開く",
+                "vrcx_data": "Mirrordweller のデータ",
+                "vrcx_data_description": "Mirrordweller のデータフォルダを開く",
                 "vrchat_data": "VRChat のデータ",
                 "vrchat_data_description": "VRChat のデータフォルダを開く",
                 "crash_dumps": "クラッシュダンプ",
@@ -2566,7 +2566,7 @@
             "llm_endpoints": {
                 "title": "LLM エンドポイント",
                 "description": "翻訳で使う OpenAI 互換の接続です。",
-                "follow_custom_proxy": "VRCX-0 のカスタムプロキシを使用",
+                "follow_custom_proxy": "Mirrordweller のカスタムプロキシを使用",
                 "follow_custom_proxy_description": "設定されている場合は LLM リクエストに使用し、それ以外はシステムのプロキシ設定に従います。",
                 "add": "エンドポイントを追加",
                 "empty_description": "翻訳で使う OpenAI 互換エンドポイントを追加します。",
@@ -2820,7 +2820,7 @@
                 "interaction": {
                     "header": "インタラクション",
                     "auto_decline_friend_requests": "会ったことのない人のフレンドリクエストを自動で断る",
-                    "auto_decline_friend_requests_description": "VRCX-0 のゲームログに相手と同じインスタンスにいた記録がない場合、フレンドリクエストを自動で断ります。VRCX-0 を使う前やゲームログをオフにしていた間の出会いは記録されないため、会ったことのある人でも断ってしまうことがあります。"
+                    "auto_decline_friend_requests_description": "Mirrordweller のゲームログに相手と同じインスタンスにいた記録がない場合、フレンドリクエストを自動で断ります。Mirrordweller を使う前やゲームログをオフにしていた間の出会いは記録されないため、会ったことのある人でも断ってしまうことがあります。"
                 },
                 "favorites": {
                     "header": "お気に入り"
@@ -2892,7 +2892,7 @@
                 },
                 "test_mode": {
                     "header": "オーバーレイのテスト",
-                    "description": "手首のオーバーレイとヘッドセット通知にテスト用のカードを常時表示します。ヘッドセットをかぶったまま位置・サイズ・不透明度を確認できます。設定は保存されず、VRCX-0 を再起動するとオフに戻ります。",
+                    "description": "手首のオーバーレイとヘッドセット通知にテスト用のカードを常時表示します。ヘッドセットをかぶったまま位置・サイズ・不透明度を確認できます。設定は保存されず、Mirrordweller を再起動するとオフに戻ります。",
                     "force_display": "オーバーレイを強制表示",
                     "requires_steamvr": "SteamVR が起動している必要があります。"
                 }
@@ -2911,11 +2911,11 @@
             "integrations": {
                 "mcp_server": {
                     "header": "MCP サーバー",
-                    "description": "信頼済み MCP クライアントが VRCX-0 のデータにアクセスできるようにします。既定では localhost のみです。",
+                    "description": "信頼済み MCP クライアントが Mirrordweller のデータにアクセスできるようにします。既定では localhost のみです。",
                     "enable": "MCP サーバーを有効にする",
                     "enable_description": "トークンで保護された MCP サーバーを localhost で起動します。",
                     "connect_client": "AI ツールと連携",
-                    "connect_client_description": "Claude、Cherry Studio、Codex などの AI ツールに VRCX-0 を追加し、ソーシャルデータを参照できるようにします。",
+                    "connect_client_description": "Claude、Cherry Studio、Codex などの AI ツールに Mirrordweller を追加し、ソーシャルデータを参照できるようにします。",
                     "connect_client_action": "連携する",
                     "connect_dialog_description": "使っている AI ツールを選び、手順に沿って追加してください。",
                     "client_other": "その他のクライアント",
@@ -2958,7 +2958,7 @@
                 },
                 "integration_api": {
                     "header": "アプリ連携 API",
-                    "description": "選択した VRCX-0 の情報を、信頼できる連携アプリに提供します。ポートを開くのは VRChat の実行中だけです。",
+                    "description": "選択した Mirrordweller の情報を、信頼できる連携アプリに提供します。ポートを開くのは VRChat の実行中だけです。",
                     "enable": "アプリ連携 API を有効にする",
                     "enable_description": "VRChat の実行中に、トークンで保護された WebSocket ストリームを起動します。",
                     "information_types": "提供する情報",
@@ -3019,13 +3019,13 @@
                     "network_header": "ログインとネットワーク",
                     "startup": "Windows と一緒に起動",
                     "startup_system": "システム起動時に開始",
-                    "startup_system_description": "--autostart 付きで VRCX-0 を起動するデスクトップ自動起動エントリを作成します。",
+                    "startup_system_description": "--autostart 付きで Mirrordweller を起動するデスクトップ自動起動エントリを作成します。",
                     "minimized": "システム起動時に最小化して起動",
                     "tray": "閉じるときにタスクトレイへ最小化",
                     "tray_description": "終了せずにシステムトレイへ格納します。",
                     "system_window_frame": "ウィンドウ互換モード",
                     "system_window_frame_description": "システム標準のウィンドウスタイルを使用します。ちらつきやデスクトップが透けて見える場合はオンにしてください。",
-                    "system_window_frame_saved": "保存しました。VRCX-0 を再起動すると反映されます。",
+                    "system_window_frame_saved": "保存しました。Mirrordweller を再起動すると反映されます。",
                     "system_window_frame_restart_now": "今すぐ再起動",
                     "background_mode": "トレイ格納時にバックグラウンドモード",
                     "background_mode_description": "トレイ格納中のメモリ使用量を約 90% 削減します。復元時に一部のページがリセットされることがあります。",
@@ -3036,7 +3036,7 @@
                     "auto_install_updates_on_startup_description": "起動時にアップデートを自動でダウンロード・インストールします。",
                     "check_for_updates_and_update": "アップデートを確認してインストール",
                     "update_check_disabled": "無効",
-                    "update_check_disabled_build_description": "この特別版では更新チェックが無効になっています。VRCX-0 の更新にはパッケージマネージャーを使用するか、メンテナーにお問い合わせください。",
+                    "update_check_disabled_build_description": "この特別版では更新チェックが無効になっています。Mirrordweller の更新にはパッケージマネージャーを使用するか、メンテナーにお問い合わせください。",
                     "proxy": "プロキシ設定"
                 },
                 "favorites": {
@@ -3075,7 +3075,7 @@
                     "font_family_custom_secondary": "代替フォント（任意）",
                     "font_family_custom_secondary_description": "アプリのフォントに文字が含まれていない場合に使用します。",
                     "font_family_custom_detection_unavailable_title": "インストール済みフォントを利用できません",
-                    "font_family_custom_detection_unavailable": "VRCX-0 はこのデバイスにインストールされているフォントを読み取れませんでした。代わりに CSS フォントスタックを入力してください。",
+                    "font_family_custom_detection_unavailable": "Mirrordweller はこのデバイスにインストールされているフォントを読み取れませんでした。代わりに CSS フォントスタックを入力してください。",
                     "font_family_custom_detection_unavailable_toast": "インストール済みフォントを利用できません。CSS フォントスタックを使用してください。",
                     "font_family_custom_mode_label": "フォントの指定方法",
                     "font_family_custom_mode_installed": "インストール済みフォント",
@@ -3114,7 +3114,7 @@
                     "table_page_sizes_error": "1〜1000の数字を入力してください",
                     "show_notification_icon_dot": "トレイ通知ドットを表示",
                     "show_taskbar_icon_dot": "タスクバー通知ドットを表示",
-                    "show_taskbar_icon_dot_description": "未読の通知があるあいだ、タスクバーの VRCX-0 ボタンに赤いドットを表示します。",
+                    "show_taskbar_icon_dot_description": "未読の通知があるあいだ、タスクバーの Mirrordweller ボタンに赤いドットを表示します。",
                     "striped_data_table_mode": "テーブルの行に交互に色を付ける",
                     "reduced_motion_and_blur": "エフェクトを減らす",
                     "reduced_motion_and_blur_description": "アニメーション、トランジション、背景のぼかしを無効にして、低スペック環境での動作を軽くします。",
@@ -3174,7 +3174,7 @@
                     "vrchat_notes": "VRChat のノート",
                     "vrchat_notes_description": "VRChat のノートを表示",
                     "vrcx_memos": "ローカルノート",
-                    "vrcx_memos_description": "VRCX-0 に保存されたローカルノートを表示",
+                    "vrcx_memos_description": "Mirrordweller に保存されたローカルノートを表示",
                     "recent_action_cooldown": "最近のアクションアイコン",
                     "recent_action_cooldown_description": "招待または招待リクエストを最近送信した場合、時計のアイコンが表示されます。"
                 },
@@ -3227,7 +3227,7 @@
                     },
                     "do_not_disturb": {
                         "header": "通知を一時停止",
-                        "description": "デスクトップ通知、TTS、XSOverlay、OVR Toolkit、VRCX-0 のヘッドセット通知を一時停止します。手首オーバーレイのフィードと通知履歴は引き続き動作します。Webhook は「Webhook 通知」で「通知の一時停止中は送信しない」をオンにした場合のみ止まります。",
+                        "description": "デスクトップ通知、TTS、XSOverlay、OVR Toolkit、Mirrordweller のヘッドセット通知を一時停止します。手首オーバーレイのフィードと通知履歴は引き続き動作します。Webhook は「Webhook 通知」で「通知の一時停止中は送信しない」をオンにした場合のみ止まります。",
                         "end_on_game_start": "VRChat の起動時に一時停止を解除",
                         "end_on_game_start_description": "VRChat が停止中から起動中に変わったときだけ解除します。プレイ中にもう一度一時停止することもできます。",
                         "busy_status": "ステータスが「取り込み中」の間も一時停止",
@@ -3282,7 +3282,7 @@
                         "pause_with_do_not_disturb": "通知の一時停止中は送信しない",
                         "pause_with_do_not_disturb_description": "通知を一時停止している間は、通知の Webhook も送信しません。VRChat のステータス「取り込み中」やプライバシーロックでは止まりません。自動ログイン失敗の通知は送信されます。",
                         "auth_events_enabled": "自動ログイン失敗時に通知を送信",
-                        "auth_events_description": "VRCX-0 がバックグラウンドで切断されたログインを自動復旧できなかったときに通知を送信します。",
+                        "auth_events_description": "Mirrordweller がバックグラウンドで切断されたログインを自動復旧できなかったときに通知を送信します。",
                         "url": "Webhook の URL",
                         "url_placeholder": "https://example.com/webhook",
                         "format": "ペイロード形式",
@@ -3302,10 +3302,10 @@
                         "delivery_contract_title": "配信の仕組み",
                         "delivery_contract_http": "成功として扱うのは HTTP 2xx のみです。各試行は 10 秒でタイムアウトし、レスポンス本文は 64 KiB に制限され、一時的な失敗は最大 2 回再試行されます。",
                         "delivery_contract_auth": "フィールド選択とアクティビティフィルターはアクティビティ通知にのみ適用されます。自動ログイン失敗の通知は、常に最小限の固定ペイロードと専用スイッチを使用します。",
-                        "delivery_contract_queue": "未配信のデータはメモリ内にのみ保持されます。溜まりすぎると一部のイベントが破棄されることがあり、VRCX-0 の再起動後は再送されません。配信状況も再起動時にリセットされます。",
-                        "delivery_contract_secret": "Webhook URL には認証情報が含まれることがあります。この URL は機密情報として扱い、VRCX-0 のローカルプロファイルとバックアップを保護してください。",
+                        "delivery_contract_queue": "未配信のデータはメモリ内にのみ保持されます。溜まりすぎると一部のイベントが破棄されることがあり、Mirrordweller の再起動後は再送されません。配信状況も再起動時にリセットされます。",
+                        "delivery_contract_secret": "Webhook URL には認証情報が含まれることがあります。この URL は機密情報として扱い、Mirrordweller のローカルプロファイルとバックアップを保護してください。",
                         "examples_title": "Webhook ペイロードフィールドと例",
-                        "examples_description": "汎用 JSON のフィールドを選択し、VRCX-0 が各 Webhook ペイロード形式で送信するリクエスト本文を確認できます。",
+                        "examples_description": "汎用 JSON のフィールドを選択し、Mirrordweller が各 Webhook ペイロード形式で送信するリクエスト本文を確認できます。",
                         "comments_note": "例はリクエスト本文の形を示します。ここにあるフィールド説明は注釈であり、実際のリクエストには送信されません。",
                         "generic_example": "汎用 JSON の例",
                         "discord_example": "Discord の例",
@@ -3382,8 +3382,8 @@
                         "quit_description": "VRChat の終了後も動作している VRChat プロセスを閉じます。",
                         "focus_on_join_header": "参加後に VRChat を前面に表示",
                         "focus_on_join_description": "インスタンスへの参加時に VRChat ウィンドウを前面に表示します。デスクトップモードのみ。",
-                        "deep_link_registration": "共有リンクを VRCX-0 で開く",
-                        "deep_link_registered": "このユーザーでは、VRCX-0 の共有リンクが VRCX-0 で開くように設定されています。",
+                        "deep_link_registration": "共有リンクを Mirrordweller で開く",
+                        "deep_link_registered": "このユーザーでは、VRCX-0 の共有リンクが Mirrordweller で開くように設定されています。",
                         "deep_link_not_registered": "このシステムでは、VRCX-0 の共有リンクを開く設定が見つからないか、正しくありません。",
                         "deep_link_repair": "修復",
                         "deep_link_repair_success": "共有リンクを開く設定を修復しました",
@@ -3398,7 +3398,7 @@
                         "cache_header": "VRChat のキャッシュを自動的に整理",
                         "cache_description": "VRChat の終了時に古いアセットキャッシュを削除します。",
                         "keep_avatar_data": "アバター履歴の保存期間",
-                        "avatar_cleanup_description": "VRCX-0 の起動時に週 1 回確認します。"
+                        "avatar_cleanup_description": "Mirrordweller の起動時に週 1 回確認します。"
                     },
                     "troubleshooting": {
                         "header": "トラブルシューティング",
@@ -3419,11 +3419,11 @@
                     "import_recovery": {
                         "header": "インポートと復元",
                         "import_from_vrcx": "VRCX からインポート",
-                        "description": "既定の VRCX データフォルダにあるデータで、現在の VRCX-0 の設定とデータベースを置き換えます。",
+                        "description": "既定の VRCX データフォルダにあるデータで、現在の Mirrordweller の設定とデータベースを置き換えます。",
                         "review": "インポート内容を確認",
                         "game_log": {
                             "label": "VRChat のログからゲームログを補完",
-                            "description": "VRCX-0 を起動していなかった期間のゲームログを、VRChat のローカルログファイルから補完します。既存の記録はスキップされます。",
+                            "description": "Mirrordweller を起動していなかった期間のゲームログを、VRChat のローカルログファイルから補完します。既存の記録はスキップされます。",
                             "select": "ログファイルを選択",
                             "dialog_title": "ゲームログを補完",
                             "integrity_notice": "この PC で VRChat が生成した元のログファイルを選択してください。編集済み・不完全なログや、別のタイムゾーンで生成されたログは時刻がずれ、重複した記録を判別できません。",
@@ -3496,7 +3496,7 @@
                     },
                     "delete_all_screenshot_metadata": {
                         "button": "スクリーンショットのメタデータを削除",
-                        "ask": "VRChat の写真フォルダ内のすべての VRChat と VRCX-0 スクリーンショットメタデータを本当に削除しますか？",
+                        "ask": "VRChat の写真フォルダ内のすべての VRChat と Mirrordweller スクリーンショットメタデータを本当に削除しますか？",
                         "confirm": "すべてのスクリーンショットメタデータを削除する操作は元に戻せません！プリント、サブフォルダ、その他無関係な画像も含まれます。大切な写真がある場合は、削除する前にバックアップしてください。",
                         "confirm_yes": "削除する",
                         "confirm_no": "いいえ"
@@ -3536,13 +3536,13 @@
                         "choose": "フォルダを選択",
                         "reset": "既定に戻す",
                         "restart": "再起動",
-                        "restart_hint": "変更は VRCX-0 の再起動後に適用されます。",
+                        "restart_hint": "変更は Mirrordweller の再起動後に適用されます。",
                         "source_cli": "コマンドライン指定",
                         "source_persisted": "指定したフォルダ",
                         "source_default": "標準のフォルダ",
                         "cli_override": "この起動では --data-dir が使われています。保存済みディレクトリを変更するには、コマンドライン指定なしで起動してください。",
-                        "saved_restart_required": "データディレクトリを保存しました。適用するには VRCX-0 を再起動してください。",
-                        "reset_saved": "データディレクトリを既定に戻しました。適用するには VRCX-0 を再起動してください。",
+                        "saved_restart_required": "データディレクトリを保存しました。適用するには Mirrordweller を再起動してください。",
+                        "reset_saved": "データディレクトリを既定に戻しました。適用するには Mirrordweller を再起動してください。",
                         "failed_to_load": "データディレクトリ設定の読み込みに失敗しました。"
                     },
                     "cache_debug": {
@@ -3588,19 +3588,19 @@
                         "purge_confirm_title": "アバター履歴を削除",
                         "purge_confirm_description_1": "データベースからアバター履歴を完全に削除し、ディスク容量を解放します。",
                         "purge_confirm_description_2": "削除されたデータは復元できません。",
-                        "purge_confirm_description_3": "VRCX-0 は、完了後に自動的に再起動します。",
+                        "purge_confirm_description_3": "Mirrordweller は、完了後に自動的に再起動します。",
                         "purge_confirm_alert": "データベースのファイルをバックアップすることを、強くお勧めします。",
                         "purge_confirm_button": "削除して再起動",
                         "purge_complete": "アバター履歴を削除しました。再起動しています",
                         "purge_failed": "削除に失敗しました: {error}",
                         "purge_optimization_failed": "アバター履歴は削除されましたが、データベースを最適化できませんでした: {error}",
                         "legacy_migration": "VRCX データを移行",
-                        "legacy_migration_description": "固定の VRCX データフォルダにあるデータで、現在の VRCX-0 の設定とデータベースを置き換えます。",
-                        "legacy_migration_confirm_title": "VRCX-0 のデータを VRCX のデータで置き換えますか？",
-                        "legacy_migration_confirm_description": "現在の VRCX-0 の設定とローカルデータベースを削除し、次の場所のデータに置き換えます。\n{path}\n\n移行を完了するため VRCX-0 は再起動します。元の VRCX のデータは変更されません。",
+                        "legacy_migration_description": "固定の VRCX データフォルダにあるデータで、現在の Mirrordweller の設定とデータベースを置き換えます。",
+                        "legacy_migration_confirm_title": "Mirrordweller のデータを VRCX のデータで置き換えますか？",
+                        "legacy_migration_confirm_description": "現在の Mirrordweller の設定とローカルデータベースを削除し、次の場所のデータに置き換えます。\n{path}\n\n移行を完了するため Mirrordweller は再起動します。元の VRCX のデータは変更されません。",
                         "legacy_migration_confirm": "移行して再起動",
                         "legacy_migration_not_available": "対応する VRCX データベースが見つかりません。",
-                        "legacy_migration_restart_manually": "移行の準備ができました。完了するには VRCX-0 を再起動してください。",
+                        "legacy_migration_restart_manually": "移行の準備ができました。完了するには Mirrordweller を再起動してください。",
                         "legacy_migration_failed": "VRCX 移行の開始に失敗しました: {error}"
                     },
                     "user_content": {
@@ -3653,7 +3653,7 @@
                 "value_value": "{value} {value2}"
             },
             "restart_pending": {
-                "description": "一部の設定は VRCX-0 を再起動すると反映されます。",
+                "description": "一部の設定は Mirrordweller を再起動すると反映されます。",
                 "restart_now": "今すぐ再起動"
             },
             "field": {
@@ -3775,8 +3775,8 @@
                 "no_players_reconstructed_for_this_instance_yet": "現在のプレイヤーはまだ見つかっていません",
                 "enable_game_log_ingestion_in_settings_before_current_players_can_be_reconstructed": "現在のプレイヤーを表示するには、設定でゲームログを有効にしてください。",
                 "start_vrchat_and_let_vrcx_receive_game_log_events_before_this_page_can_rebuild_the_current_instance": "VRChat を起動してインスタンスに入ると、同じ場所にいるプレイヤーがここに表示されます。参加・退出に合わせて自動で更新されます。",
-                "stay_in_the_instance_until_local_join_leave_events_are_recorded": "VRCX-0 がプレイヤーの動きを検出するまでインスタンスに留まってください。この一覧は自動的に更新されます。",
-                "current_players_follow_live_instance_locations": "VRCX-0 が次の移動先を検出すると、現在のプレイヤーが表示されます。",
+                "stay_in_the_instance_until_local_join_leave_events_are_recorded": "Mirrordweller がプレイヤーの動きを検出するまでインスタンスに留まってください。この一覧は自動的に更新されます。",
+                "current_players_follow_live_instance_locations": "Mirrordweller が次の移動先を検出すると、現在のプレイヤーが表示されます。",
                 "local_join_leave_history_has_no_current_players": "ローカルの参加/退出履歴には、現在の場所のプレイヤーがまだありません。"
             },
             "label": {
@@ -4076,7 +4076,7 @@
             },
             "source": {
                 "built_in": "既定テーマ",
-                "built_in_description": "VRCX-0 既定のライト/ダークテーマを使用します。",
+                "built_in_description": "Mirrordweller 既定のライト/ダークテーマを使用します。",
                 "background": "背景画像",
                 "community": "コミュニティテーマ"
             },
@@ -4207,16 +4207,16 @@
             },
             "empty": {
                 "title": "まだ記録がありません",
-                "description": "VRCX-0 を起動したまま VRChat で遊ぶと、ここにアクティビティが表示されます。",
+                "description": "Mirrordweller を起動したまま VRChat で遊ぶと、ここにアクティビティが表示されます。",
                 "window_title": "この期間の記録はありません",
-                "unsupported": "このプラットフォームでは VRCX-0 が VRChat のゲームログを読み取れないため、アクティビティは記録されません。",
+                "unsupported": "このプラットフォームでは Mirrordweller が VRChat のゲームログを読み取れないため、アクティビティは記録されません。",
                 "unavailable": "VRChat のログフォルダが見つからないため、新しいアクティビティを記録できません。手元のログファイルから補完できます。"
             },
             "error": {
                 "failed_to_load": "アクティビティを読み込めませんでした"
             },
             "caveat": {
-                "recorded_since": "VRCX-0 の起動中のみ記録されます（{date} 以降）。"
+                "recorded_since": "Mirrordweller の起動中のみ記録されます（{date} 以降）。"
             },
             "worlds": {
                 "visit_count": "{count} 回",
@@ -4269,7 +4269,7 @@
                 "photo_count_other": "スクリーンショット {count} 枚",
                 "empty": {
                     "title": "まだ記録がありません",
-                    "description": "VRCX-0 を起動したまま VRChat で遊ぶと、ワールドを出たあとにここへ記録されます。",
+                    "description": "Mirrordweller を起動したまま VRChat で遊ぶと、ワールドを出たあとにここへ記録されます。",
                     "filtered_title": "この期間の記録はありません"
                 },
                 "all_dates": "すべての日付",
@@ -4369,8 +4369,8 @@
             "run_error_elevation_required": "管理者権限が必要です（Windows エラー {code}）。「管理者として実行」をオンにしてください。",
             "run_error_elevation_cancelled": "管理者権限の確認がキャンセルされました（Windows エラー {code}）。",
             "run_error_failed": "アプリを起動できませんでした。",
-            "stop_locked_steam": "Steam が起動するため VRCX-0 からは閉じられません。",
-            "stop_locked_admin": "管理者として実行中のため VRCX-0 からは閉じられません。",
+            "stop_locked_steam": "Steam が起動するため Mirrordweller からは閉じられません。",
+            "stop_locked_admin": "管理者として実行中のため Mirrordweller からは閉じられません。",
             "remove_app": "アプリを削除",
             "remove_confirm": "{name} をアプリランチャーから削除しますか？",
             "name_required": "名前を入力してください",
@@ -5833,14 +5833,14 @@
         },
         "note_export": {
             "header": "ノートをエクスポート",
-            "description1": "これにより、VRCX-0 のローカルノートがすべて VRChat のノートにインポートされます。",
+            "description1": "これにより、Mirrordweller のローカルノートがすべて VRChat のノートにインポートされます。",
             "description2": "以下の制限にご注意ください:",
             "description3": "- VRChat ではノートを更新できる頻度が制限されているため、エクスポートに時間がかかる場合があります。",
             "description4": "- ノート1つにつき256文字の制限があります。",
             "description5": "- 不適切な表現はフィルタリングされます。",
             "description6": "- 改行はできません。スペースに置き換えられます。",
             "description7": "- 対象ユーザーにすでに VRChat のノートがある場合は上書きされます。",
-            "description8": "- ここで編集した内容は VRCX-0 のローカルノートには影響しませんが、エクスポートされた VRChat のノートには影響します。",
+            "description8": "- ここで編集した内容は Mirrordweller のローカルノートには影響しませんが、エクスポートされた VRChat のノートには影響します。",
             "refresh": "更新",
             "export": "エクスポート",
             "cancel": "キャンセル",
@@ -6041,7 +6041,7 @@
             "people_match_all": "全員が写っている",
             "people_match_any": "誰かが写っている",
             "without_people": "{count} 枚はプレイヤー情報なし",
-            "without_people_hint": "VRCX-0 が起動していないときに撮影したため、その場にいた人が記録されておらず、人物での絞り込みには出てきません。",
+            "without_people_hint": "Mirrordweller が起動していないときに撮影したため、その場にいた人が記録されておらず、人物での絞り込みには出てきません。",
             "fullscreen": "全画面で表示",
             "filmstrip": "サムネイル一覧",
             "timeline": "タイムライン",
@@ -6057,7 +6057,7 @@
             "world_album_count": "{count} ワールド",
             "people_album_count": "{count} 人",
             "empty_albums": "まとめられるスクリーンショットはまだありません",
-            "empty_albums_description": "VRCX-0 の起動中に撮ったスクリーンショットには、ワールドと一緒にいた人が記録されます。"
+            "empty_albums_description": "Mirrordweller の起動中に撮ったスクリーンショットには、ワールドと一緒にいた人が記録されます。"
         },
         "set_avatar_styles": {
             "header": "アバタースタイルを設定",
@@ -6546,13 +6546,13 @@
             "failed_to_load_emojis": "絵文字を読み込めませんでした"
         },
         "vrcx_updater": {
-            "latest_version": "VRCX-0 は最新版です。",
+            "latest_version": "Mirrordweller は最新版です。",
             "ready_for_update": "アップデート {value} の準備ができました",
             "channel": {
                 "label": "アップデートチャンネル",
                 "stable": "安定版",
                 "beta": "ベータ版",
-                "description": "VRCX-0 は、現在インストールされているチャンネルのアップデートのみ確認します。",
+                "description": "Mirrordweller は、現在インストールされているチャンネルのアップデートのみ確認します。",
                 "switch_description": "{channel} に切り替えるには、最新リリースをダウンロードしてインストールします。",
                 "download_stable": "最新の安定版をダウンロード",
                 "download_beta": "最新のベータ版をダウンロード",
@@ -6667,7 +6667,7 @@
         },
         "system": {
             "label": {
-                "vrcx_0_update": "VRCX-0 のアップデート",
+                "vrcx_0_update": "Mirrordweller のアップデート",
                 "fps_144": "--fps=144"
             },
             "action": {
@@ -6843,13 +6843,13 @@
             "description": "プロキシサーバーのアドレスとポートを入力してください。127.0.0.1:7890、http://127.0.0.1:7890、socks5://127.0.0.1:7890 に対応しています。",
             "restart": "保存して再起動",
             "enabled": "プロキシを有効化",
-            "enabled_description": "アドレスを入力せずに有効化すると、VRCX-0 は直接接続を行い、プロキシのスイッチはオンのままになります。",
+            "enabled_description": "アドレスを入力せずに有効化すると、Mirrordweller は直接接続を行い、プロキシのスイッチはオンのままになります。",
             "address": "プロキシアドレス",
             "address_description": "空欄のままにすると、プロキシのスイッチを有効にしたまま直接接続します。",
             "test": "テスト",
             "configure": "設定",
             "configure_empty": "アドレスを設定",
-            "saved_restart_required": "プロキシ設定を保存しました。ネットワークプロキシの変更を適用するには VRCX-0 を再起動してください。",
+            "saved_restart_required": "プロキシ設定を保存しました。ネットワークプロキシの変更を適用するには Mirrordweller を再起動してください。",
             "test_success": "プロキシのテストに成功しました（HTTP {status}）。",
             "test_failed": "プロキシのテストに失敗しました：{message}"
         },
@@ -6869,7 +6869,7 @@
             "search_limit_returns": "検索の上限",
             "search_limit_returns_error": "{min}〜{max} の数字を入力してください。",
             "search_limit_returns_hint": "{min}〜{max} の数字を入力してください。",
-            "search_limit_returns_warning": "値が大きすぎると VRCX-0 がフリーズする可能性があります。",
+            "search_limit_returns_warning": "値が大きすぎると Mirrordweller がフリーズする可能性があります。",
             "cancel": "キャンセル",
             "save": "保存"
         }
@@ -6882,7 +6882,7 @@
             "auto_login_success": "自動的にログインしました",
             "auto_login_failed": "自動ログインに失敗しました",
             "session_expired": "VRChat セッションの有効期限が切れました。ログイン画面に戻ります。",
-            "session_restore_available": "保存済みアカウントがある場合、VRCX-0 は自動的に再ログインを試みます。",
+            "session_restore_available": "保存済みアカウントがある場合、Mirrordweller は自動的に再ログインを試みます。",
             "offline": "オフラインです",
             "session_requires_login": "このアカウントはパスワードが保存されていないため、自動では再ログインしません。QR コードを読み取り直すか、パスワードを入力してください。"
         },
@@ -6910,14 +6910,14 @@
         },
         "database": {
             "migration_found_title": "既存の VRCX データベースが検出されました",
-            "migration_found_description": "このコンピューターで既存の VRCX データベースが見つかりました。VRCX-0 に移行しますか？元の VRCX データは変更されません。移行する前に、タスクトレイも含めて VRCX が完全に終了していることを確認してください。",
+            "migration_found_description": "このコンピューターで既存の VRCX データベースが見つかりました。Mirrordweller に移行しますか？元の VRCX データは変更されません。移行する前に、タスクトレイも含めて VRCX が完全に終了していることを確認してください。",
             "legacy_vrcx_running_title": "VRCX が実行中です",
-            "legacy_vrcx_running_description": "VRCX が実行中であることを VRCX-0 が検出しました。終了してから「再試行」を選択してください。強制的に移行すると失敗する可能性があります。",
+            "legacy_vrcx_running_description": "VRCX が実行中であることを Mirrordweller が検出しました。終了してから「再試行」を選択してください。強制的に移行すると失敗する可能性があります。",
             "legacy_vrcx_check_again": "再試行",
             "legacy_vrcx_force_migration": "強制的に移行",
             "migration_skip": "スキップ",
             "migration_restarting_title": "データを移行中",
-            "migration_restarting": "VRCX-0 を再起動して移行を完了します",
+            "migration_restarting": "Mirrordweller を再起動して移行を完了します",
             "upgrade_in_progress_title": "データベースのアップグレードが進行中",
             "maintenance_in_progress_title": "データベースのメンテナンス中",
             "maintenance_in_progress_description": "ディスク領域を解放しています。完了するまでデータベースへのアクセスは一時停止します。",
@@ -6952,12 +6952,12 @@
             "contact_discord": "Discord で問い合わせる",
             "update_opened_download_page": "アプリ内でアップデートできなかったため、ブラウザでダウンロードページを開きました。",
             "fresh_start_confirm_title": "新しいデータベースを使用しますか？",
-            "fresh_start_confirm_description": "VRCX-0 は現在のデータベースとアップグレード失敗時のファイルを復旧フォルダに保存し、新しい空のデータベースで再起動します。新しいデータベースには設定、ローカル履歴、保存済みアカウント情報は引き継がれません。",
-            "fresh_start_restarting": "現在のデータベースを保存して VRCX-0 を再起動しています",
+            "fresh_start_confirm_description": "Mirrordweller は現在のデータベースとアップグレード失敗時のファイルを復旧フォルダに保存し、新しい空のデータベースで再起動します。新しいデータベースには設定、ローカル履歴、保存済みアカウント情報は引き継がれません。",
+            "fresh_start_restarting": "現在のデータベースを保存して Mirrordweller を再起動しています",
             "fresh_start_failed": "新しいデータベースを作成できませんでした。",
-            "upgrade_keep_open": "完了するまで VRCX-0 を閉じないでください。",
+            "upgrade_keep_open": "完了するまで Mirrordweller を閉じないでください。",
             "failure_reason": "原因",
-            "restart_app": "VRCX-0 を再起動"
+            "restart_app": "Mirrordweller を再起動"
         },
         "file": {
             "not_image": "ファイルが画像ではありません",
@@ -7351,7 +7351,7 @@
         "realtime_retry_now": "クリックですぐに再試行",
         "zoom": "ズーム",
         "zoom_tooltip": "クリックしてズームレベルを調整",
-        "app_uptime": "VRCX-0 の稼働時間",
+        "app_uptime": "Mirrordweller の稼働時間",
         "app_uptime_short": "稼働時間",
         "clocks": "時計",
         "clock": "時計",
@@ -7530,7 +7530,7 @@
             "modal": {
                 "launch_vrchat": "VRChat を起動",
                 "launch": "起動",
-                "vrchat_is_already_running_continue_launching_this_instance": "VRChat はすでに実行中です。VRCX-0 は実行中のクライアントへ起動リクエストを再送信します。複数のクライアントが開いている場合、ゲームログ、現在地、プレイヤーリスト、一部のバックグラウンドサービスが不安定になる可能性があります。続行しますか？"
+                "vrchat_is_already_running_continue_launching_this_instance": "VRChat はすでに実行中です。Mirrordweller は実行中のクライアントへ起動リクエストを再送信します。複数のクライアントが開いている場合、ゲームログ、現在地、プレイヤーリスト、一部のバックグラウンドサービスが不安定になる可能性があります。続行しますか？"
             },
             "dynamic": {
                 "value_copied": "{value} をコピーしました"
@@ -7616,15 +7616,15 @@
             },
             "error": {
                 "failed_upgrade_description": "前回のデータベースアップグレードに失敗しました。手動で修復するまで、このデータベースは使用できません。",
-                "apply_upgrade_failed": "VRCX-0 はローカルデータベースのアップグレードを適用できませんでした",
-                "legacy_migration_restart_failed": "既存の VRCX データを移行するための VRCX-0 の再起動に失敗しました。もう一度お試しいただくか、スキップして現在のデータベースのまま続行できます。",
-                "newer_schema_requires_newer_app": "このデータベースは新しいバージョンの VRCX-0 で開かれています（スキーマバージョン {value}）。現在のバージョンが対応しているのは {value2} までです。最新版にアップデートしてから開いてください。アップデート後も開けない場合は、Discord でお問い合わせください。"
+                "apply_upgrade_failed": "Mirrordweller はローカルデータベースのアップグレードを適用できませんでした",
+                "legacy_migration_restart_failed": "既存の VRCX データを移行するための Mirrordweller の再起動に失敗しました。もう一度お試しいただくか、スキップして現在のデータベースのまま続行できます。",
+                "newer_schema_requires_newer_app": "このデータベースは新しいバージョンの Mirrordweller で開かれています（スキーマバージョン {value}）。現在のバージョンが対応しているのは {value2} までです。最新版にアップデートしてから開いてください。アップデート後も開けない場合は、Discord でお問い合わせください。"
             },
             "success": {
                 "database_update_complete": "データベース更新が完了しました"
             },
             "action": {
-                "refresh_config_failed_after_upgrade": "VRCX-0 はデータベースをアップグレードしましたが、ローカル設定の更新に失敗しました。アプリを再起動してください",
+                "refresh_config_failed_after_upgrade": "Mirrordweller はデータベースをアップグレードしましたが、ローカル設定の更新に失敗しました。アプリを再起動してください",
                 "requesting_legacy_migration": "既存の VRCX データの移行を準備しています",
                 "skipping_legacy_migration": "移行をスキップして、データベースを初期化しています"
             }
@@ -7644,7 +7644,7 @@
         "background_maintenance": {
             "label": {
                 "vrchat_registry_backup": "VRChat レジストリバックアップ",
-                "vrcx_update_available": "VRCX-0 のアップデートがあります"
+                "vrcx_update_available": "Mirrordweller のアップデートがあります"
             },
             "description": {
                 "registry_backup_restore_description": "VRChat のレジストリ設定が見つからず、保存済みのバックアップがあります。VRChat を起動する前に復元してください。"
@@ -7654,7 +7654,7 @@
     "repository": {
         "sqlite_repository": {
             "modal": {
-                "please_repair_or_delete_your_database_file_by_fo": "VRCX-0 のデータベース修復手順に従って、データベースファイルを修復または削除してください",
+                "please_repair_or_delete_your_database_file_by_fo": "Mirrordweller のデータベース修復手順に従って、データベースファイルを修復または削除してください",
                 "your_database_is_corrupted": "データベースが破損しています",
                 "disk_full_description": "データベースを含むディスクがいっぱいです",
                 "disk_full_title": "データベースを含むディスクがいっぱいです",
@@ -7756,11 +7756,11 @@
     },
     "linux_rendering": {
         "title": "ハードウェアアクセラレーション（試験的）",
-        "description": "VRCX-0 を再起動すると反映されます。オンにしたあとは、起動から 30 秒以内に表示を確認してください。確認がないとハードウェアアクセラレーションをオフにして再起動します。",
-        "saved": "保存しました。VRCX-0 を再起動すると反映されます。",
+        "description": "Mirrordweller を再起動すると反映されます。オンにしたあとは、起動から 30 秒以内に表示を確認してください。確認がないとハードウェアアクセラレーションをオフにして再起動します。",
+        "saved": "保存しました。Mirrordweller を再起動すると反映されます。",
         "restart_now": "今すぐ再起動",
         "confirm_title": "画面は正常に表示されていますか？",
-        "confirm_description": "起動から 30 秒以内に確認がないと、VRCX-0 はハードウェアアクセラレーションをオフにして再起動します。",
+        "confirm_description": "起動から 30 秒以内に確認がないと、Mirrordweller はハードウェアアクセラレーションをオフにして再起動します。",
         "restore": "互換モードに戻して再起動",
         "keep": "正常なのでこのまま使う",
         "failed": "描画設定を変更できませんでした。もう一度お試しください。"

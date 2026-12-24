@@ -110,7 +110,7 @@ pub fn refresh_tray(s: &State) {
     LAST_STATE_KEY.set(Some(state_desktop_key(s)));
 }
 
-/// Takes the one-instance lock. False means another VRCX-0 has it and was told about
+/// Takes the one-instance lock. False means another Mirrordweller has it and was told about
 /// this launch, so this process should end.
 pub fn claim_instance() -> bool {
     super::restart::await_predecessor();

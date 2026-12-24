@@ -101,7 +101,7 @@ fn public_fields(source: &str, declaration: &str) -> bool {
 
 #[test]
 fn gui_does_not_depend_on_concrete_infrastructure_crates() {
-    let violations = dependency_violations(&normal_dependency_names("vrcx-0-gui-rune"));
+    let violations = dependency_violations(&normal_dependency_names("mirrordweller"));
     assert!(violations.is_empty(), "{}", violations.join("\n"));
 }
 

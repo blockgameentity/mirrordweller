@@ -121,7 +121,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "Ouvrir VRCX-0",
+            "open": "Ouvrir Mirrordweller",
             "backgroundMode": "Mode arrière-plan",
             "lock": "Verrouiller",
             "doNotDisturb": "Ne pas déranger",
@@ -139,7 +139,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "Mode arrière-plan démarré",
-                "body": "VRCX-0 s'exécute en mode arrière-plan."
+                "body": "Mirrordweller s'exécute en mode arrière-plan."
             },
             "authFailure": {
                 "title": "La connexion VRChat a expiré",
@@ -148,13 +148,13 @@
         },
         "menu": {
             "app": {
-                "about": "À propos de VRCX-0",
+                "about": "À propos de Mirrordweller",
                 "settings": "Paramètres...",
                 "checkUpdates": "Rechercher des mises à jour",
-                "restart": "Redémarrer VRCX-0",
+                "restart": "Redémarrer Mirrordweller",
                 "startBackgroundMode": "Passer en mode arrière-plan",
                 "logout": "Se déconnecter",
-                "quit": "Quitter VRCX-0"
+                "quit": "Quitter Mirrordweller"
             },
             "view": {
                 "title": "Affichage",

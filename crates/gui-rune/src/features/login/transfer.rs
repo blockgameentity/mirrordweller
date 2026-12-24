@@ -50,7 +50,7 @@ pub fn restart_after_task(s: &mut State, _tx: &mut Tx) {
                 "{} {error}",
                 i18n::t(
                     "ui.login.restart_failed",
-                    "Restart VRCX-0 yourself to finish."
+                    "Restart Mirrordweller yourself to finish."
                 )
             )),
         },

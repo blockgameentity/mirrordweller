@@ -1,5 +1,5 @@
 {
-  description = "VRCX-0, a VRChat companion app";
+  description = "Mirrordweller, a VRChat companion app";
 
   # The public cache at nix.desu.re. Nix asks before it uses a flake's nixConfig.
   nixConfig = {
@@ -69,8 +69,8 @@
           };
 
           shellHook = ''
-            echo "VRCX-0 dev shell (nixos-unstable)"
-            echo "  cargo run -p vrcx-0-gui-rune"
+            echo "Mirrordweller dev shell (nixos-unstable)"
+            echo "  cargo run -p mirrordweller"
           '';
         };
 

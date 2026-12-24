@@ -132,7 +132,7 @@ jobs:
             - name: Build the app
               env:
                   RUST_TARGET: ${{ matrix.rust_target }}
-              run: cargo build --locked -p vrcx-0-gui-rune ${RUST_TARGET:+--target "$RUST_TARGET"}
+              run: cargo build --locked -p mirrordweller ${RUST_TARGET:+--target "$RUST_TARGET"}
 
     rust-coverage:
         name: Rust Coverage

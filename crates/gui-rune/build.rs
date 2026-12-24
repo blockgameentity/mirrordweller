@@ -9,8 +9,8 @@ fn main() {
     let mut resource = tauri_winres::WindowsResource::new();
     resource
         .set_icon("assets/icons/icon.ico")
-        .set("ProductName", "VRCX-0")
-        .set("FileDescription", "VRCX-0");
+        .set("ProductName", "Mirrordweller")
+        .set("FileDescription", "Mirrordweller");
     // A check without a resource compiler still has to work; a release must not miss it.
     if let Err(error) = resource.compile() {
         if std::env::var("PROFILE").as_deref() == Ok("release") {

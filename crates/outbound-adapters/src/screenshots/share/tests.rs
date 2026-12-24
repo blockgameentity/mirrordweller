@@ -53,11 +53,11 @@ fn attachment_names_are_ascii_with_spoiler_prefix_and_suffix() {
     );
     assert_eq!(
         attachment_name("/p/a.png", false, true, None, "png"),
-        "VRCX-0_print_a.png"
+        "Mirrordweller_print_a.png"
     );
     assert_eq!(
         print_file_stem("/p/VRChat_2026-04-12_23-41-00.123_3840x2160.png"),
-        "VRCX-0_print_2026-04-12_23-41-00.123_3840x2160"
+        "Mirrordweller_print_2026-04-12_23-41-00.123_3840x2160"
     );
 }
 

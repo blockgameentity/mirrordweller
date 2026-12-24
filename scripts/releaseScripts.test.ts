@@ -49,7 +49,7 @@ describe('third-party notices', () => {
     it('lists each crate the app builds once, whatever cargo tree marks it with', () => {
         const packages = parseCargoTreePackages(
             [
-                'vrcx-0-headless v2.32.0 (D:\\Code\\VRCX-0\\crates\\headless)',
+                'mirrordweller-headless v2.32.0 (D:\\Code\\VRCX-0\\crates\\headless)',
                 'rustls v0.23.1',
                 'ring v0.17.8',
                 'rustls v0.23.1 (*)',
@@ -59,10 +59,10 @@ describe('third-party notices', () => {
         );
 
         expect([...packages].sort()).toEqual([
+            'mirrordweller-headless 2.32.0',
             'ring 0.17.8',
             'rustls 0.23.1',
-            'specta-macros 2.0.0-rc.18',
-            'vrcx-0-headless 2.32.0'
+            'specta-macros 2.0.0-rc.18'
         ]);
     });
 
@@ -80,6 +80,11 @@ describe('third-party notices', () => {
     });
 });
 
+const versionedCrates = [
+    ['gui-rune', 'mirrordweller'],
+    ['headless', 'mirrordweller-headless']
+];
+
 describe('release version', () => {
     function releaseCheckout() {
         const root = createTemporaryDirectory();
@@ -93,17 +98,21 @@ describe('release version', () => {
             });
             fs.writeFileSync(path.join(root, ...segments), content);
         };
-        for (const name of ['gui-rune', 'headless']) {
-            write(manifest(`vrcx-0-${name}`), 'crates', name, 'Cargo.toml');
+        for (const [name, crate] of versionedCrates) {
+            write(manifest(crate), 'crates', name, 'Cargo.toml');
         }
         write(
-            manifest('vrcx-0-headless-tools'),
+            manifest('mirrordweller-headless-tools'),
             'crates',
             'headless-tools',
             'Cargo.toml'
         );
         write(
-            ['vrcx-0-headless-tools', 'vrcx-0-gui-rune', 'vrcx-0-headless']
+            [
+                'mirrordweller-headless-tools',
+                'mirrordweller',
+                'mirrordweller-headless'
+            ]
                 .map(lockEntry)
                 .join('\n'),
             'Cargo.lock'
@@ -118,12 +127,12 @@ describe('release version', () => {
 
         syncVersionToManifests('2.32.0-beta.1', root);
 
-        for (const name of ['gui-rune', 'headless']) {
+        for (const [name, crate] of versionedCrates) {
             expect(read('crates', name, 'Cargo.toml')).toContain(
                 'version = "2.32.0-beta.1"'
             );
             expect(read('Cargo.lock')).toContain(
-                `name = "vrcx-0-${name}"\nversion = "2.32.0-beta.1"`
+                `name = "${crate}"\nversion = "2.32.0-beta.1"`
             );
         }
     });
@@ -134,13 +143,16 @@ describe('release version', () => {
         syncVersionToManifests('2.32.0-beta.1', root);
 
         expect(read('crates', 'headless-tools', 'Cargo.toml')).toBe(
-            manifest('vrcx-0-headless-tools')
+            manifest('mirrordweller-headless-tools')
         );
         expect(read('Cargo.lock')).toBe(
             [
-                lockEntry('vrcx-0-headless-tools'),
-                lockEntry('vrcx-0-gui-rune').replace('0.1.0', '2.32.0-beta.1'),
-                lockEntry('vrcx-0-headless').replace('0.1.0', '2.32.0-beta.1')
+                lockEntry('mirrordweller-headless-tools'),
+                lockEntry('mirrordweller').replace('0.1.0', '2.32.0-beta.1'),
+                lockEntry('mirrordweller-headless').replace(
+                    '0.1.0',
+                    '2.32.0-beta.1'
+                )
             ].join('\n')
         );
     });

@@ -121,7 +121,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "Otevřít VRCX-0",
+            "open": "Otevřít Mirrordweller",
             "backgroundMode": "Režim na pozadí",
             "lock": "Zamknout",
             "doNotDisturb": "Nerušit",
@@ -139,7 +139,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "Režim na pozadí spuštěn",
-                "body": "VRCX-0 běží v režimu na pozadí."
+                "body": "Mirrordweller běží v režimu na pozadí."
             },
             "authFailure": {
                 "title": "Přihlášení do VRChat vypršelo",
@@ -148,13 +148,13 @@
         },
         "menu": {
             "app": {
-                "about": "O aplikaci VRCX-0",
+                "about": "O aplikaci Mirrordweller",
                 "settings": "Nastavení",
                 "checkUpdates": "Zkontrolovat aktualizace",
-                "restart": "Restartovat VRCX-0",
+                "restart": "Restartovat Mirrordweller",
                 "startBackgroundMode": "Přepnout do režimu na pozadí",
                 "logout": "Odhlásit se",
-                "quit": "Ukončit VRCX-0"
+                "quit": "Ukončit Mirrordweller"
             },
             "view": {
                 "title": "Zobrazit",

@@ -6,7 +6,10 @@ pub(crate) fn copresence_caveats() -> Vec<String> {
 }
 
 pub(crate) fn favorite_local_caveats() -> Vec<String> {
-    vec!["This writes only VRCX-0 local favorites and does not change the VRChat account.".into()]
+    vec![
+        "This writes only Mirrordweller local favorites and does not change the VRChat account."
+            .into(),
+    ]
 }
 
 pub(crate) fn fading_friends_caveats() -> Vec<String> {

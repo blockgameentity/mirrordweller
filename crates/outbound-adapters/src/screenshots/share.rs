@@ -725,7 +725,7 @@ pub fn print_file_stem(path: &str) -> String {
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_else(|| "screenshot".into());
     let stem = stem.strip_prefix("VRChat_").unwrap_or(&stem);
-    format!("VRCX-0_print_{stem}")
+    format!("Mirrordweller_print_{stem}")
 }
 
 fn attachment_name(

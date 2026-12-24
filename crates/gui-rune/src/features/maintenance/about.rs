@@ -83,7 +83,7 @@ pub(super) fn show_licences(s: &mut State, _tx: &mut Tx) {
             let exe = std::env::current_exe().map_err(|error| error.to_string())?;
             let folder = exe.parent().ok_or("the program has no folder")?;
             // Linux packages keep it in share/ next to bin/.
-            read_manifest(folder).or_else(|_| read_manifest(&folder.join("../share/vrcx-0")))
+            read_manifest(folder).or_else(|_| read_manifest(&folder.join("../share/mirrordweller")))
         },
         |s, result, _tx| {
             let manifest = result.map_err(|_| ());

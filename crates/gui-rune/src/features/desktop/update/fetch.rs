@@ -73,7 +73,7 @@ fn command(request: &Request<'_>) -> Command {
         .arg("-q")
         .args(["--fail", "--location", "--silent", "--show-error"])
         .args(["--connect-timeout", "30", "--speed-limit", "1", "--speed-time", "60"])
-        .args(["--user-agent", concat!("VRCX-0/", env!("CARGO_PKG_VERSION"))])
+        .args(["--user-agent", concat!("Mirrordweller/", env!("CARGO_PKG_VERSION"))])
         .args(["--proto", request.protocols, "--proto-redir", request.protocols])
         .stdin(Stdio::null())
         .stdout(Stdio::null());

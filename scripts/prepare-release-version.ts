@@ -4,8 +4,11 @@ import { pathToFileURL } from 'node:url';
 
 const rootDir = path.join(import.meta.dirname, '..');
 const VERSIONED_CRATES = [
-    { manifest: 'crates/gui-rune/Cargo.toml', lockName: 'vrcx-0-gui-rune' },
-    { manifest: 'crates/headless/Cargo.toml', lockName: 'vrcx-0-headless' }
+    { manifest: 'crates/gui-rune/Cargo.toml', lockName: 'mirrordweller' },
+    {
+        manifest: 'crates/headless/Cargo.toml',
+        lockName: 'mirrordweller-headless'
+    }
 ];
 const RELEASE_VERSION_PATTERN =
     /^v?(?<major>[1-9][0-9]{0,1})\.(?<minor>0|[1-9][0-9]{0,2})\.(?<patch>0|[1-9][0-9]{0,2})(?:-beta\.(?<beta>[1-9][0-9]{0,5}))?$/;

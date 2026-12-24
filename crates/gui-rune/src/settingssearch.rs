@@ -136,7 +136,7 @@ mod tests {
             Document::new(
                 "startup",
                 &["Start at Windows Startup"],
-                &["Launch VRCX-0 when you sign in"],
+                &["Launch Mirrordweller when you sign in"],
                 &["System"],
             ),
             Document::new(

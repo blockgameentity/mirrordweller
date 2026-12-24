@@ -67,7 +67,7 @@ pub fn repair() -> Result<(), String> {
     {
         use super::super::autostart::reg;
         let key = format!(r"HKCU\Software\Classes\{SCHEME}");
-        run(reg(), &["add", &key, "/ve", "/d", "URL:VRCX-0", "/f"])?;
+        run(reg(), &["add", &key, "/ve", "/d", "URL:Mirrordweller", "/f"])?;
         run(reg(), &["add", &key, "/v", "URL Protocol", "/d", "", "/f"])?;
         let command = format!(r"{key}\shell\open\command");
         run(reg(), &["add", &command, "/ve", "/d", &format!("\"{exe}\" \"%1\""), "/f"])
@@ -82,7 +82,7 @@ pub fn repair() -> Result<(), String> {
         match javascript(&script)?.as_str() {
             "0" => Ok(()),
             status => Err(format!(
-                "macOS failed to register the VRCX-0 link handler: OSStatus {status}"
+                "macOS failed to register the vrcx-0:// link handler: OSStatus {status}"
             )),
         }
     }
@@ -108,7 +108,7 @@ fn run(mut command: Command, args: &[&str]) -> Result<(), String> {
 fn desktop_entry(exe: &str) -> String {
     let quoted = exe.replace('\\', "\\\\").replace('"', "\\\"");
     format!(
-        "[Desktop Entry]\nType=Application\nName=VRCX-0\nExec=\"{quoted}\" %u\n\
+        "[Desktop Entry]\nType=Application\nName=Mirrordweller\nExec=\"{quoted}\" %u\n\
          Terminal=false\nNoDisplay=true\nMimeType=x-scheme-handler/{SCHEME};\n"
     )
 }

@@ -1,4 +1,4 @@
-//! "Start at system startup": the login entry that launches VRCX-0 with
+//! "Start at system startup": the login entry that launches Mirrordweller with
 //! `--autostart`, under the same names the previous build registered.
 
 use std::path::Path;
@@ -9,6 +9,8 @@ use super::hydrate;
 use crate::backend::Host;
 use crate::state::State;
 
+/// What the entry is registered as. It keeps the earlier name, so an entry made
+/// before the rename is updated instead of starting a second copy.
 const NAME: &str = "VRCX-0";
 const KEY: &str = "StartAtWindowsStartup";
 
@@ -92,7 +94,8 @@ fn desktop_entry(exe: &Path) -> String {
         .replace('$', "\\\\$")
         .replace('%', "%%");
     format!(
-        "[Desktop Entry]\nType=Application\nVersion=1.0\nName={NAME}\nExec=\"{path}\" --autostart\nStartupNotify=false\nTerminal=false\n"
+        "[Desktop Entry]\nType=Application\nVersion=1.0\nName={}\nExec=\"{path}\" --autostart\nStartupNotify=false\nTerminal=false\n",
+        crate::TITLE
     )
 }
 
@@ -166,7 +169,7 @@ mod tests {
 
     #[test]
     fn the_entry_starts_the_program_with_the_autostart_flag() {
-        let entry = desktop_entry(Path::new("/opt/My Apps/VRCX-0"));
-        assert!(entry.contains("Exec=\"/opt/My Apps/VRCX-0\" --autostart\n"));
+        let entry = desktop_entry(Path::new("/opt/My Apps/mirrordweller"));
+        assert!(entry.contains("Exec=\"/opt/My Apps/mirrordweller\" --autostart\n"));
     }
 }

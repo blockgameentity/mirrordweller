@@ -148,7 +148,7 @@ fn actions() -> Vec<Entry> {
             i18n::display("side_panel.refresh_tooltip"),
             "reload sync update",
         ),
-        (Command::Lock, i18n::t("ui.command.lock", "Lock VRCX-0"), "privacy lock password"),
+        (Command::Lock, i18n::t("ui.command.lock", "Lock Mirrordweller"), "privacy lock password"),
         (Command::Shortcuts, i18n::display("app_menu.keyboard_shortcuts"), "keys hotkeys help"),
         (Command::Updates, i18n::display("app_menu.check_updates"), "update version upgrade"),
         (Command::Changelog, i18n::display("nav_menu.changelog"), "release notes what's new"),

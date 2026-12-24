@@ -31,7 +31,7 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
     }
     if phone {
         return bar
-            .child(text("VRCX-0").font(k.ty.ui_medium).color(k.c.text_base))
+            .child(text(crate::TITLE).font(k.ty.ui_medium).color(k.c.text_base))
             .child(search(k, None))
             .children(update_slot(s, k, true))
             .child(actions(s, k, true));
@@ -44,7 +44,7 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
     } else {
         460.0
     };
-    bar.child(text("VRCX-0").font(k.ty.ui_medium).color(k.c.text_base))
+    bar.child(text(crate::TITLE).font(k.ty.ui_medium).color(k.c.text_base))
         .children(crate::release::build_label().map(|label| {
             text(label.to_owned()).font(k.ty.small).color(k.c.text_faint)
         }))

@@ -66,7 +66,7 @@ function entryLabel(entry: ThirdPartyLicenseEntry): string {
 
 function createThirdPartyNoticeText(
     entries: readonly ThirdPartyLicenseEntry[],
-    title = 'VRCX-0 Third-Party Notices'
+    title = 'Mirrordweller Third-Party Notices'
 ): string {
     const lines = [title, '', `Generated: ${new Date().toISOString()}`, ''];
 
@@ -345,7 +345,7 @@ function writeAppLicenses(directory: string, target?: string): void {
         ...bundledAssetEntries(),
         ...rustEntries(
             readCargoMetadata(target),
-            readShippedPackages('vrcx-0-gui-rune', target)
+            readShippedPackages('mirrordweller', target)
         )
     ].sort((left, right) => left.name.localeCompare(right.name));
     const manifest = createLicenseManifest(entries);

@@ -133,7 +133,7 @@ fn test_payload(format: NotificationWebhookFormat, fields: &str) -> Value {
         return json!({
             "content": null,
             "embeds": [{
-                "title": "VRCX-0 webhook test",
+                "title": "Mirrordweller webhook test",
                 "description": "Webhook delivery is configured.",
                 "timestamp": &timestamp,
             }]
@@ -143,13 +143,13 @@ fn test_payload(format: NotificationWebhookFormat, fields: &str) -> Value {
         "version": 1,
         "event": "test",
         "category": "systemSafety",
-        "title": "VRCX-0 webhook test",
+        "title": "Mirrordweller webhook test",
         "message": "Webhook delivery is configured.",
-        "user": { "id": "", "displayName": "VRCX-0" },
-        "location": "VRCX-0 test world public",
+        "user": { "id": "", "displayName": "Mirrordweller" },
+        "location": "Mirrordweller test world public",
         "locationId": "wrld_00000000-0000-0000-0000-000000000000:12345",
         "worldId": "wrld_00000000-0000-0000-0000-000000000000",
-        "worldName": "VRCX-0 test world",
+        "worldName": "Mirrordweller test world",
         "timestamp": &timestamp,
         "localTime": webhook_local_time_string(&timestamp),
     });

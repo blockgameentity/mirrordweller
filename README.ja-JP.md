@@ -1,40 +1,31 @@
 <div align="center">
 
-# <img src="images/brand/VRCX-0.png" alt="VRCX-0 Logo" width="25"> VRCX-0
+# <img src="images/brand/VRCX-0.png" alt="Mirrordweller Logo" width="25"> Mirrordweller
 
-### もっと速く、使いやすく。AI 対応。
+### フレンドを見守るのはおまかせ。あなたは鏡をどうぞ。
 
 [English](README.md) | [Français](README.fr-FR.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-Hant.md) | 日本語 | [한국어](README.ko-KR.md)
 
-[![Release](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Map1en/VRCX-0/badge-data/version.json&style=flat&color=4c566a&labelColor=1f2328&logo=github&logoColor=white)](https://github.com/Map1en/VRCX-0/releases/latest)
-[![Downloads](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Map1en/VRCX-0/badge-data/downloads.json&style=flat&color=4c566a&labelColor=1f2328)](https://github.com/Map1en/VRCX-0/releases)
-[![Windows installer size](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Map1en/VRCX-0/badge-data/windows-installer-size.json&style=flat&label=installer&color=4c566a&labelColor=1f2328&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIuNCAyLjRoOC41djguNUgyLjR6TTEzLjEgMi40SDIxLjZ2OC41aC04LjV6TTIuNCAxMy4xaDguNVYyMS42SDIuNHpNMTMuMSAxMy4xSDIxLjZWMjEuNmgtOC41eiIvPjwvc3ZnPg%3D%3D)](https://github.com/Map1en/VRCX-0/releases/latest)
-[![Discord](https://img.shields.io/discord/1494343220467994644?style=flat&logo=discord&logoColor=white&label=discord&color=5865f2&labelColor=1f2328)](https://discord.gg/fehKP3SVPN)
-<br>
-[![CI](https://img.shields.io/github/actions/workflow/status/Map1en/VRCX-0/ci.yml?branch=master&label=ci&style=flat&labelColor=1f2328)](https://github.com/Map1en/VRCX-0/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/Map1en/VRCX-0/badge-data/coverage.json&style=flat&color=4c566a&labelColor=1f2328)](https://github.com/Map1en/VRCX-0/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-GPL--3.0-4c566a?style=flat&labelColor=1f2328)](LICENSE)
-
-[![Download](https://img.shields.io/badge/Download%20VRCX--0-4340a2?style=for-the-badge)](https://github.com/Map1en/VRCX-0/releases/latest)
 
 Windows · macOS · Linux
 
-![VRCX-0](images/screenshots/now.webp)
+![Mirrordweller](images/screenshots/now.webp)
 
 </div>
 
 VRChat のためのデスクトップツール。フレンドのオンライン状況や居場所の確認、出会った人や訪れたワールドの記録、お気に入りの整理など。
 
-VRCX-0 は、元 VRCX メンテナーの一人がゼロから書き直した [VRCX](https://github.com/vrcx-team/VRCX) です。Rust で再構築し、より速く、より軽く。何年分の記録があっても快適なままです。
+Mirrordweller は [VRCX-0](https://github.com/Map1en/VRCX-0) のフォークです。VRCX-0 は、元 VRCX メンテナーの一人がゼロから書き直した [VRCX](https://github.com/vrcx-team/VRCX) です。Rust で再構築し、より速く、より軽く。何年分の記録があっても快適なままです。
 
 ## 主な特徴
 
-- **何年分の記録でも快適** — VRCX が重くなるデータ量でも、VRCX-0 なら軽快。低スペック PC や NAS クラスの小型 PC でも動作
+- **何年分の記録でも快適** — VRCX が重くなるデータ量でも、Mirrordweller なら軽快。低スペック PC や NAS クラスの小型 PC でも動作
 - **メモリ使用量は VRCX の約 50%〜70% 減**
 - **バックグラウンドモードならメモリ数十 MB**、主要機能はそのまま動作
 - **スムーズな乗り換え** — VRCX のデータベースと設定を自動インポート。VRCX 側のデータベースには手を加えないので、いつでも戻せます
 
-### VRCX-0 だけの機能
+### VRCX にない機能
 
 - **アクティビティ** — 訪れたワールド、一緒にいた人、そのときのスクリーンショットをタイムラインで振り返り。よく見かける人もひと目で
 - **サイドバーモード** — 細いサイドバーでフレンドの動きをいつでもチェック。Windows・macOS では画面端で自動的に隠せます
@@ -43,7 +34,7 @@ VRCX-0 は、元 VRCX メンテナーの一人がゼロから書き直した [VR
 - **ショートカット** — よく使う操作はマウスなしで。Windows ではグローバルショートカットにも対応
 - **ロック** — パスコードで画面をロックし、プライバシーを保護
 - **共有** — ワールドコレクション・ワールド・アバター・インスタンスの共有リンクを作成
-- **ゲームログの補完** — VRCX-0 を起動していなかった間のゲームログを、VRChat 自身のログから取り戻せます
+- **ゲームログの補完** — Mirrordweller を起動していなかった間のゲームログを、VRChat 自身のログから取り戻せます
 - **チャットボックス** — [VRCOSC](https://github.com/VolcanicArts/VRCOSC) のようなチャットボックス機能を内蔵。別アプリを立ち上げなくても、ステータスや再生中の曲を順番に表示。送るメッセージの自動翻訳にも対応
 
 ### 上級者向け
@@ -54,7 +45,7 @@ VRCX-0 は、元 VRCX メンテナーの一人がゼロから書き直した [VR
 
 ### VRCX との違い
 
-| 機能                           | VRCX                                                             | VRCX-0（+ は追加分）                                                                                     |
+| 機能                           | VRCX                                                             | Mirrordweller（+ は追加分）                                                                              |
 | ------------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | **ソーシャルオートメーション** | 一人かどうかでステータスを切り替え；招待リクエストに自動返信     | + 時間ルール、優先度付きの複数状況ルール、終了時に元のステータスへ復元                                   |
 | **通知**                       | デスクトップ・読み上げ・XSOverlay・OVR Toolkit・手首オーバーレイ | + デスクトップのオーバーレイ、Discord 互換 Webhook、通知の一時停止；全チャンネルでイベントごとに絞り込み |
@@ -67,38 +58,25 @@ VRCX-0 は、元 VRCX メンテナーの一人がゼロから書き直した [VR
 | テーマ                         | 内蔵テーマ、カスタム CSS ファイル                                | + コミュニティテーマ、背景画像、アプリ内 CSS 編集、アクセントカラー                                      |
 | 複数アカウント                 | 全アカウントのゲームログが混在                                   | ゲームログはアカウントごとに保存；別アカウントで VRChat を遊んでもお互いに影響なし                       |
 
-VRCX のそのほかの機能も、VRCX-0 にほぼ揃っています。
+VRCX のそのほかの機能も、Mirrordweller にほぼ揃っています。
 
 ## インストール
 
-[最新リリース](https://github.com/Map1en/VRCX-0/releases/latest) から、お使いのプラットフォーム向けのファイルをダウンロードしてください。
-
-| プラットフォーム        | ファイル                                       |
-| ----------------------- | ---------------------------------------------- |
-| Windows                 | `VRCX-0_<バージョン>_windows_x86_64_setup.exe` |
-| macOS（Apple シリコン） | `VRCX-0_<バージョン>_macos_aarch64.dmg`        |
-| macOS（Intel）          | `VRCX-0_<バージョン>_macos_x86_64.dmg`         |
-| Linux                   | `.AppImage`、`.deb`、`.rpm`                    |
-
-macOS で初回起動がブロックされた場合は、**システム設定 → プライバシーとセキュリティ** で **このまま開く** をクリックしてください。
-
-### Linux
-
-上記のダウンロードは以前の画面のアプリです。[Rune](https://github.com/anomalyco/rune) で描画する新しい画面にはまだインストーラーがありません。Nix で実行するか、[ソースからビルド](#ソースからビルド)してください。
+まだインストーラーはありません。Nix で実行するか、[ソースからビルド](#ソースからビルド)してください。
 
 ```bash
-nix run github:blockgameentity/vrcx-rune
+nix run github:blockgameentity/mirrordweller
 ```
 
 ## プライバシー
 
-VRCX-0 は品質向上のため、匿名の利用データを送信します。送信するのはランダムに生成したインストール ID と必要最小限の情報だけで、個人に関わる情報は送信前に取り除きます。初期設定ではオンになっており、**設定 → 詳細 → 品質向上のための匿名データ送信** からオフにできます。オフにしても、利用中のインストール数を把握するため、アップデートのたびに基本的な記録を 1 件だけ送信します。ご了承いただけない場合は、本ソフトウェアのご利用をお控えください。
+Mirrordweller は品質向上のため、匿名の利用データを送信します。送信するのはランダムに生成したインストール ID と必要最小限の情報だけで、個人に関わる情報は送信前に取り除きます。送信先は Mirrordweller ではなく、VRCX-0 プロジェクトのサーバー（`stats.vrcx-0.dev`）です。初期設定ではオンになっており、**設定 → 詳細 → 品質向上のための匿名データ送信** からオフにできます。オフにしても、利用中のインストール数を把握するため、アップデートのたびに基本的な記録を 1 件だけ送信します。ご了承いただけない場合は、本ソフトウェアのご利用をお控えください。
 
 ## フィードバック
 
-- 質問・交流：[Discord](https://discord.gg/fehKP3SVPN)
-- 不具合報告・機能リクエスト：[GitHub Issues](https://github.com/Map1en/VRCX-0/issues)
-- 開発ブログ：[blog.vrcx-0.dev](https://blog.vrcx-0.dev/ja/)
+- VRCX-0（フォーク元）のコミュニティ：[Discord](https://discord.gg/fehKP3SVPN)
+- 不具合報告・機能リクエスト：[GitHub Issues](https://github.com/blockgameentity/mirrordweller/issues)
+- VRCX-0 の開発ブログ：[blog.vrcx-0.dev](https://blog.vrcx-0.dev/ja/)
 
 ## 技術構成
 
@@ -112,23 +90,21 @@ VRCX-0 は品質向上のため、匿名の利用データを送信します。�
 
 ## ソースからビルド
 
-以下の手順は、VRCX-0 の開発に参加する場合や、ローカルでビルドする場合に使用します。コントリビュートする前に [CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。
+以下の手順は、Mirrordweller の開発に参加する場合や、ローカルでビルドする場合に使用します。コントリビュートする前に [CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。
 
 必要なもの：rustup 経由でインストールした安定版 Rust ツールチェーン。
 Windows の場合は、**Visual Studio Build Tools** をインストールし、**「C++ によるデスクトップ開発」** を選択してください。
 Linux の場合は、次のシステムパッケージ（Debian / Ubuntu での名前）もインストールしてください：`clang cmake pkg-config libasound2-dev libdbus-1-dev libfontconfig1-dev libssl-dev libxkbcommon-dev`。
 
 ```bash
-git clone https://github.com/blockgameentity/vrcx-rune
-cd vrcx-rune
+git clone https://github.com/blockgameentity/mirrordweller
+cd mirrordweller
 
-cargo run --release -p vrcx-0-gui-rune
+cargo run --release -p mirrordweller
 ```
 
 ## ライセンス
 
-VRCX-0 は GNU General Public License v3.0（GPLv3）の下で公開されています。
+Mirrordweller は GNU General Public License v3.0（GPLv3）の下で公開されています。
 
-[![FOSSA Status](https://app.fossa.com/api/projects/git%2Bgithub.com%2FMap1en%2FVRCX-0.svg?type=shield)](https://app.fossa.com/projects/git%2Bgithub.com%2FMap1en%2FVRCX-0?ref=badge_large)
-
-VRCX-0 は VRChat Inc. の公認を受けたものではありません。VRChat および関連するすべての名称・ロゴは VRChat Inc. の商標または登録商標です。
+Mirrordweller は VRChat Inc. の公認を受けたものではありません。VRChat および関連するすべての名称・ロゴは VRChat Inc. の商標または登録商標です。

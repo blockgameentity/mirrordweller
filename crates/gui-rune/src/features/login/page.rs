@@ -11,7 +11,7 @@ use crate::i18n;
 use crate::state::State;
 use crate::ui::icons;
 
-const GITHUB: &str = "https://github.com/Map1en/VRCX-0";
+const GITHUB: &str = "https://github.com/blockgameentity/mirrordweller";
 const DISCORD: &str = "https://discord.gg/fehKP3SVPN";
 const STATUS_PAGE: &str = "https://status.vrchat.com/";
 
@@ -265,7 +265,7 @@ fn header(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 .w(0.0)
                 .gap(2.0)
                 .child(
-                    text("VRCX-0")
+                    text(crate::TITLE)
                         .font(rune::TextStyle::new(20.0, 650.0))
                         .color(k.c.text_base),
                 )

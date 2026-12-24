@@ -129,7 +129,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "Abrir VRCX-0",
+            "open": "Abrir Mirrordweller",
             "backgroundMode": "Modo en segundo plano",
             "lock": "Bloquear",
             "doNotDisturb": "No molestar",
@@ -147,7 +147,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "Modo en segundo plano iniciado",
-                "body": "VRCX-0 se está ejecutando en modo en segundo plano."
+                "body": "Mirrordweller se está ejecutando en modo en segundo plano."
             },
             "authFailure": {
                 "title": "El inicio de sesión de VRChat caducó",
@@ -156,13 +156,13 @@
         },
         "menu": {
             "app": {
-                "about": "Acerca de VRCX-0",
+                "about": "Acerca de Mirrordweller",
                 "settings": "Ajustes",
                 "checkUpdates": "Buscar actualizaciones",
-                "restart": "Reiniciar VRCX-0",
+                "restart": "Reiniciar Mirrordweller",
                 "startBackgroundMode": "Cambiar a modo en segundo plano",
                 "logout": "Cerrar sesión",
-                "quit": "Salir de VRCX-0"
+                "quit": "Salir de Mirrordweller"
             },
             "view": {
                 "title": "Ver",

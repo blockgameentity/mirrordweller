@@ -70,7 +70,7 @@ impl DesktopNotifier for Notifier {
 #[cfg(all(unix, not(target_os = "macos")))]
 fn command(title: &str, body: &str, image: Option<&str>, sound: bool) -> Command {
     let mut command = Command::new("notify-send");
-    command.args(["--app-name", "VRCX-0"]);
+    command.args(["--app-name", crate::TITLE]);
     if let Some(image) = image {
         command.arg("--icon").arg(image);
     }

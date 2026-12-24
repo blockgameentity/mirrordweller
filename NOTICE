@@ -1,4 +1,7 @@
-VRCX-0 is licensed under the GNU General Public License v3.0. See LICENSE.
+Mirrordweller is licensed under the GNU General Public License v3.0. See LICENSE.
+
+Mirrordweller is a modified version of VRCX-0 (https://github.com/Map1en/VRCX-0),
+by Map1en and contributors, which is licensed under the same terms.
 
 Portions of this repository originate from VRCX.
 Copyright (c) 2019-2026 pypy and individual contributors.

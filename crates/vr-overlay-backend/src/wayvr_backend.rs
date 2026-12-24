@@ -190,7 +190,7 @@ impl WayVrVulkan {
             BackendStartError::permanent(format!("Vulkan loader unavailable: {error}"))
         })?;
         let app_info = vk::ApplicationInfo::default()
-            .application_name(c"VRCX-0")
+            .application_name(c"Mirrordweller")
             .api_version(vk::API_VERSION_1_1);
         let inst_exts = [
             ash::khr::surface::NAME.as_ptr(),
@@ -611,7 +611,7 @@ impl OverlayBackend for WayVrOverlayBackend {
         let xdg_surface = wm_base.get_xdg_surface(&wl_surface, &qh, overlay_name.clone());
         let xdg_toplevel = xdg_surface.get_toplevel(&qh, overlay_name.clone());
         xdg_toplevel.set_app_id(overlay_name.clone());
-        xdg_toplevel.set_title(format!("VRCX-0 {}", surface_id.as_str()));
+        xdg_toplevel.set_title(format!("Mirrordweller {}", surface_id.as_str()));
         wl_surface.commit();
         let _ = wl_queue.roundtrip(&mut self.wl_state);
 

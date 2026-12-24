@@ -121,7 +121,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "Открыть VRCX-0",
+            "open": "Открыть Mirrordweller",
             "backgroundMode": "Фоновый режим",
             "lock": "Заблокировать",
             "doNotDisturb": "Не беспокоить",
@@ -139,7 +139,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "Фоновый режим запущен",
-                "body": "VRCX-0 работает в фоновом режиме."
+                "body": "Mirrordweller работает в фоновом режиме."
             },
             "authFailure": {
                 "title": "Срок действия входа в VRChat истек",
@@ -148,13 +148,13 @@
         },
         "menu": {
             "app": {
-                "about": "О VRCX-0",
+                "about": "О Mirrordweller",
                 "settings": "Настройки",
                 "checkUpdates": "Проверить обновления",
-                "restart": "Перезапустить VRCX-0",
+                "restart": "Перезапустить Mirrordweller",
                 "startBackgroundMode": "Перейти в фоновый режим",
                 "logout": "Выйти из аккаунта",
-                "quit": "Закрыть VRCX-0"
+                "quit": "Закрыть Mirrordweller"
             },
             "view": {
                 "title": "Вид",

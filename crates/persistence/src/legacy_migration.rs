@@ -151,7 +151,7 @@ where
     if let Some(source) = importable_source.as_ref() {
         if paths.db_file.exists() || paths.config_file.exists() {
             tracing::warn!(
-                "Legacy VRCX data migration replacing pre-created VRCX-0 database or config"
+                "Legacy VRCX data migration replacing pre-created Mirrordweller database or config"
             );
         }
         copy_legacy_vrcx_data(paths, source)?;
@@ -227,9 +227,9 @@ fn ensure_snapshot_passes_quick_check(db_path: &Path) -> Result<(), Error> {
         Err(error) => error.to_string(),
     };
     Err(Error::InvalidData(format!(
-        "The VRCX database is corrupted and cannot be migrated. Your VRCX data was not changed. You can keep using VRCX-0 without migrating, or migrate again after the VRCX database is repaired.\n\
-         原版 VRCX 的数据库已损坏，无法迁移。原版数据没有被改动。可以不迁移直接使用 VRCX-0，或在原版数据库修复后再迁移。\n\
-         VRCX のデータベースが破損しているため、移行できません。VRCX のデータは変更されていません。移行せずにそのまま VRCX-0 を使うか、データベースを修復してから改めて移行してください。\n\
+        "The VRCX database is corrupted and cannot be migrated. Your VRCX data was not changed. You can keep using Mirrordweller without migrating, or migrate again after the VRCX database is repaired.\n\
+         原版 VRCX 的数据库已损坏，无法迁移。原版数据没有被改动。可以不迁移直接使用 Mirrordweller，或在原版数据库修复后再迁移。\n\
+         VRCX のデータベースが破損しているため、移行できません。VRCX のデータは変更されていません。移行せずにそのまま Mirrordweller を使うか、データベースを修復してから改めて移行してください。\n\
          ({detail})"
     )))
 }

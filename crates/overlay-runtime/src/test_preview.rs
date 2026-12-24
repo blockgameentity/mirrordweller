@@ -10,7 +10,7 @@ use super::surfaces::main::HmdToastView;
 use super::{WristOverlayFrameInput, WristRuntimeFooter};
 
 const TEST_ENTRY_SOURCE_ID: &str = "vrcx-0-overlay-test";
-const TEST_ENTRY_TITLE: &str = "VRCX-0";
+const TEST_ENTRY_TITLE: &str = "Mirrordweller";
 const TEST_ENTRY_BODY: &str = "Overlay test";
 
 pub(crate) fn test_overlay_entry() -> ActivityEntry {

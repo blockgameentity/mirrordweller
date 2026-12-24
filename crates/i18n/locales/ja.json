@@ -150,7 +150,7 @@
     },
     "nativeShell": {
         "tray": {
-            "open": "VRCX-0 を開く",
+            "open": "Mirrordweller を開く",
             "backgroundMode": "バックグラウンドモード",
             "lock": "ロック",
             "doNotDisturb": "通知を一時停止",
@@ -168,7 +168,7 @@
         "notification": {
             "backgroundModeStarted": {
                 "title": "バックグラウンドモードに切り替えました",
-                "body": "VRCX-0 はバックグラウンドモードで実行中です。"
+                "body": "Mirrordweller はバックグラウンドモードで実行中です。"
             },
             "authFailure": {
                 "title": "VRChat ログインの有効期限が切れました",
@@ -177,13 +177,13 @@
         },
         "menu": {
             "app": {
-                "about": "VRCX-0 について",
+                "about": "Mirrordweller について",
                 "settings": "設定",
                 "checkUpdates": "アップデートを確認",
-                "restart": "VRCX-0 を再起動",
+                "restart": "Mirrordweller を再起動",
                 "startBackgroundMode": "バックグラウンドモードへ切り替える",
                 "logout": "ログアウト",
-                "quit": "VRCX-0 を終了"
+                "quit": "Mirrordweller を終了"
             },
             "view": {
                 "title": "表示",

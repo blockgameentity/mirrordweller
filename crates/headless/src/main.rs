@@ -35,7 +35,7 @@ fn build_adaptive_tokio_runtime() -> tokio::runtime::Runtime {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(worker_threads)
         .max_blocking_threads(max_blocking_threads)
-        .thread_name("vrcx-0-headless")
+        .thread_name("mirrordweller-headless")
         .enable_all()
         .build()
         .expect("failed to build headless async runtime")
@@ -189,7 +189,7 @@ fn init_tls_crypto_provider() {
 
 fn init_tracing(app_data: Option<PathBuf>) {
     let filter = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| "vrcx_0=info".into());
+        .unwrap_or_else(|_| "vrcx_0=info,mirrordweller_headless=info".into());
     let Some(app_data) = app_data else {
         tracing_subscriber::fmt()
             .with_env_filter(filter)

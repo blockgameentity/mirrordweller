@@ -26,7 +26,12 @@ struct Log {
 }
 
 fn ours(target: &str) -> bool {
-    target == "vrcx_0" || target.starts_with("vrcx_0::") || target.starts_with("vrcx_0_")
+    // The program is named after the app; its library crates keep the VRCX-0 prefix.
+    target == "mirrordweller"
+        || target.starts_with("mirrordweller::")
+        || target == "vrcx_0"
+        || target.starts_with("vrcx_0::")
+        || target.starts_with("vrcx_0_")
 }
 
 impl Subscriber for Log {

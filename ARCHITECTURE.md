@@ -1,6 +1,6 @@
 # Architecture
 
-This document is a map of how VRCX-0 is built. It explains where things live and which boundaries the code keeps, so you can find your way around before reading the source.
+This document is a map of how Mirrordweller is built. It explains where things live and which boundaries the code keeps, so you can find your way around before reading the source.
 
 The one rule behind most of the structure: **The runtime owns the facts, the interface renders them.** Business logic, the VRChat protocol, persistence and background work all live in the shared runtime. The interface receives results and events from it, and keeps only what it needs to render.
 

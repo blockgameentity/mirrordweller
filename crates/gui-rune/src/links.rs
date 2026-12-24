@@ -5,11 +5,11 @@ use crate::vrchatweburls::{password_url, register_url};
 /// `links`: the named destinations the about dialog and the tools open.
 pub const LINKS: &[(&str, &str)] = &[
     ("wiki", "https://github.com/Map1en/VRCX-0/wiki"),
-    ("github", "https://github.com/Map1en/VRCX-0"),
+    ("github", "https://github.com/blockgameentity/mirrordweller"),
     ("githubSponsors", "https://github.com/sponsors/Map1en"),
     ("afdian", "https://ifdian.net/a/map1en_"),
     ("kofi", "https://ko-fi.com/map1en_"),
-    ("issues", "https://github.com/Map1en/VRCX-0/issues"),
+    ("issues", "https://github.com/blockgameentity/mirrordweller/issues"),
     ("releases", "https://github.com/Map1en/VRCX-0/releases"),
     (
         "contributorsApi",
@@ -17,7 +17,7 @@ pub const LINKS: &[(&str, &str)] = &[
     ),
     (
         "license",
-        "https://github.com/Map1en/VRCX-0/blob/master/LICENSE",
+        "https://github.com/blockgameentity/mirrordweller/blob/master/LICENSE",
     ),
     ("discord", "https://discord.gg/fehKP3SVPN"),
     ("vrchatStatus", "https://status.vrchat.com/"),

@@ -50,12 +50,12 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     }
     let detail = t(
         "ui.maintenance.exit_refused",
-        "VRCX-0 cannot close until this has finished, or your data could be damaged.",
+        "Mirrordweller cannot close until this has finished, or your data could be damaged.",
     );
     let close = button(
         k,
         "exit-refused-ok",
-        &t("ui.maintenance.keep_running", "Keep VRCX-0 open"),
+        &t("ui.maintenance.keep_running", "Keep Mirrordweller open"),
         ButtonVariant::Contrast,
         |s, _tx| s.features.maintenance.exit_refused = false,
     );

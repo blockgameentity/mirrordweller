@@ -6,7 +6,7 @@ pub(crate) static ENTRIES: &[(&str, &str)] = &[
     ("view.activity.hero.sessions", "sessions"),
     ("view.activity.journey.all_dates", "All dates"),
     ("view.activity.journey.alone", "Alone"),
-    ("view.activity.journey.empty.description", "Keep VRCX-0 running while you play VRChat. Each visit shows up here once you leave the world."),
+    ("view.activity.journey.empty.description", "Keep Mirrordweller running while you play VRChat. Each visit shows up here once you leave the world."),
     ("view.activity.journey.empty.filtered_title", "No visits in this date range"),
     ("view.activity.journey.empty.title", "No visits recorded yet"),
     ("view.activity.journey.friend_count_one", "{count} friend"),

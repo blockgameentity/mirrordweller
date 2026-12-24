@@ -41,7 +41,8 @@ fn page(s: &State, k: &Kit) -> Vec<El> {
     let data = &s.features.maintenance.about;
     let mut body = vec![
         text(format!(
-            "VRCX-0 {} · {}",
+            "{} {} · {}",
+            crate::TITLE,
             display_version(crate::VERSION),
             about::platform()
         ))
@@ -78,7 +79,7 @@ fn page(s: &State, k: &Kit) -> Vec<El> {
         k,
         "about-license",
         &words("view.about.license_line"),
-        "https://github.com/Map1en/VRCX-0/blob/master/LICENSE",
+        "https://github.com/blockgameentity/mirrordweller/blob/master/LICENSE",
     ));
     body
 }
