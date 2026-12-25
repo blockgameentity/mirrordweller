@@ -1,0 +1,38 @@
+{
+  "name": "Mirrordweller",
+  "subtitle": "Nightly builds",
+  "description": "Companion app for VRChat: friends, instances, history, favourites and groups. Not made or endorsed by VRChat. Nightly builds are untested, so expect bugs.",
+  "iconURL": "https://raw.githubusercontent.com/blockgameentity/mirrordweller/master/packaging/ios/icon.png",
+  "website": "https://github.com/blockgameentity/mirrordweller",
+  "tintColor": "#4b48b0",
+  "apps": [
+    {
+      "name": "Mirrordweller",
+      "bundleIdentifier": "com.vrcx-0.app",
+      "developerName": "blockgameentity",
+      "subtitle": "Companion app for VRChat",
+      "localizedDescription": "Companion app for VRChat: friends, instances, history, favourites and groups. Not made or endorsed by VRChat. Nightly builds are untested, so expect bugs.",
+      "iconURL": "https://raw.githubusercontent.com/blockgameentity/mirrordweller/master/packaging/ios/icon.png",
+      "tintColor": "#4b48b0",
+      "category": "social",
+      "versions": [
+        {
+          "version": "2.35.0",
+          "buildVersion": "1",
+          "date": "2026-12-25T10:11:05Z",
+          "downloadURL": "https://github.com/blockgameentity/mirrordweller/releases/download/nightly-20261225-14220fd/mirrordweller-2.35.0-ios-unsigned.ipa",
+          "size": 33206063,
+          "minOSVersion": "15.0",
+          "localizedDescription": "Nightly build."
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "Mirrordweller connects to the recorder you run on your own network."
+        }
+      }
+    }
+  ],
+  "news": []
+}
