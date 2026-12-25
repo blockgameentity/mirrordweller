@@ -9,7 +9,7 @@ pub fn open_calendar_file(ics_content: &str) -> Result<(), Error> {
     std::fs::create_dir_all(&temp_dir)?;
     let ics_path = temp_dir.join("event.ics");
     std::fs::write(&ics_path, ics_content)?;
-    open::that(ics_path.to_string_lossy().as_ref())
+    crate::system_open::open(ics_path.to_string_lossy().as_ref())
         .map_err(|e| Error::Custom(format!("open ics: {e}")))?;
     Ok(())
 }

@@ -28,16 +28,17 @@ tracing = { workspace = true }
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 openvr = { version = "0.9", optional = true }
 openvr_sys = { version = "2.1.4", optional = true }
-openxr = { version = "0.22", optional = true, default-features = false, features = [
+openxr = { version = "0.23", optional = true, default-features = false, features = [
     "loaded"
 ] }
 ash = { version = "0.38", optional = true }
 bytemuck = { version = "1", features = ["derive"], optional = true }
-naga = { version = "30", features = ["wgsl-in", "spv-out"], optional = true }
+naga = { version = "31", features = ["wgsl-in", "spv-out"], optional = true }
 serde_json = { workspace = true, optional = true }
 vrcx-0-vr-overlay = { path = "../vr-overlay" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+postcard.workspace = true
 wayland-backend = { version = "0.3", features = ["client_system", "dlopen"], optional = true }
 wayland-client = { version = "0.31", optional = true }
 wayland-protocols = { version = "0.32", features = ["client"], optional = true }

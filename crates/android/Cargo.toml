@@ -1,0 +1,20 @@
+[package]
+name = "mirrordweller-android"
+version = "0.1.0"
+edition = "2021"
+license.workspace = true
+description = "The shared library Mirrordweller's Android app loads"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# Only on Android, so a desktop build of the workspace does not link the app a second time.
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
+mirrordweller = { path = "../gui-rune" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831" }
+# The version reqwest checks server certificates with; Android needs it told about the app.
+rustls-platform-verifier = "0.7"
+tracing = { workspace = true }
+vrcx-0-platform = { path = "../platform" }

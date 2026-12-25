@@ -180,8 +180,9 @@ impl TextEngine {
         builder.push_default(StyleProperty::FontSize(font_size));
         builder.push_default(StyleProperty::FontWeight(FontWeight::new(weight)));
         let mut layout = builder.build(text);
+        // Read while the lines are broken.
+        layout.set_alignment(align, AlignmentOptions::default());
         layout.break_all_lines(max_advance_px);
-        layout.align(align, AlignmentOptions::default());
         layout
     }
 

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Mirrordweller
+GenericName=VRChat Companion
+Comment=See who is online, what changed and where your friends are in VRChat
+Exec=mirrordweller %u
+Icon=com.vrcx-0.app
+Terminal=false
+Categories=Network;Game;
+Keywords=VRChat;VRCX;VR;friends;
+MimeType=x-scheme-handler/vrcx-0;
+StartupWMClass=com.vrcx-0.app

@@ -82,7 +82,7 @@ TextArea, SegmentedControl, Slider, NumberField, ColorPicker, Menu/context_menu,
 Dialog, Popover, Tooltip, HoverCard, Table, Tree, Badge, Accordion, Progress,
 Spinner, Markdown… Builders end in `.build(&k)`; overlays in
 `.build(&k, layer)`. Source and docs:
-`~/.cargo/git/checkouts/rune-c9b805e9ed8a3730/79a187d/crates/{rune,rune-kit}`
+`~/.cargo/git/checkouts/rune-c9b805e9ed8a3730/e50348f/crates/{rune,rune-kit}`
 (`crates/rune/README.md` is the guide). Do not guess an API: grep for it.
 
 Open menus and selects by key, one at a time: `s.ui.is_open("x")`,

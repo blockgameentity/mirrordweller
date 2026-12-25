@@ -113,6 +113,10 @@ pub fn refresh_tray(s: &State) {
 /// Takes the one-instance lock. False means another Mirrordweller has it and was told about
 /// this launch, so this process should end.
 pub fn claim_instance() -> bool {
+    if vrcx_0_platform::mobile::IS_MOBILE {
+        // The system only ever runs one, and hands links to it.
+        return true;
+    }
     super::restart::await_predecessor();
     rune::url_schemes(["vrcx-0"]);
     rune::single_instance(APP_ID)

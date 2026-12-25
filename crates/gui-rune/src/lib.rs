@@ -25,6 +25,7 @@ pub mod instancehistory;
 pub mod instance_tags;
 pub mod inventory;
 pub mod fonts;
+pub mod launch;
 pub mod i18n;
 pub mod iso;
 pub mod location;

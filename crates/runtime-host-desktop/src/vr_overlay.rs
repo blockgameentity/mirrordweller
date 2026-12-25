@@ -12,6 +12,24 @@ mod imp;
 #[path = "vr_overlay/unsupported.rs"]
 mod imp;
 
+/// Whether this process was started to run only the VR overlay, not the app.
+pub fn helper_asked() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        vrcx_0_overlay_runtime::helper_asked()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        false
+    }
+}
+
+/// Runs the VR overlay for the app that started this process, until it lets go.
+pub fn run_helper() {
+    #[cfg(target_os = "linux")]
+    vrcx_0_overlay_runtime::run_helper();
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VrOverlayRuntimeSnapshot {

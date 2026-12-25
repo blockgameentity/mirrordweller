@@ -1,4 +1,4 @@
-//! Activity timeline, cached activity pages/buckets, and non-MCP social
+//! Activity timeline, cached activity pages/buckets, and social
 //! aggregates (`copresence_summary`, `fading_friends`, `world_friend_visits`,
 //! `world_recent_friend_counts`) backed by [`Partition::Activity`] and
 //! [`Partition::Rollups`].
@@ -213,7 +213,7 @@ pub struct WorldRecentFriendCountRow {
 // ===========================================================================
 
 /// Typed repository for activity sessions, caches, unified timeline, and the
-/// non-MCP social aggregate queries (`copresence_summary`, `fading_friends`,
+/// social aggregate queries (`copresence_summary`, `fading_friends`,
 /// `world_friend_visits`, `world_recent_friend_counts`).
 pub struct ActivityRepo<'a> {
     store: &'a FjallStore,
@@ -413,7 +413,7 @@ impl<'a> ActivityRepo<'a> {
         Ok(merged)
     }
 
-    // --- Non-MCP social aggregates (backed by Partition::Rollups & Feed world index) ---
+    // --- Social aggregates (backed by Partition::Rollups & Feed world index) ---
 
     /// Computes copresence summary via range scan over compact `OnPlayerLeft` rollups.
     pub fn copresence_summary(

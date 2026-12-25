@@ -14,13 +14,13 @@ name = "vrcx_0_gui_rune"
 path = "src/lib.rs"
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04", features = ["native-file-dialog"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831", features = ["native-file-dialog"] }
 serde_json = { workspace = true }
 chrono = { workspace = true }
 regex = { workspace = true }
 iana-time-zone = "0.1.65"
 thiserror = { workspace = true }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "79a187d0e481d638f6a61864063f94492e02ff04", features = ["markdown"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "e50348f786894b39de972d4ec764f1bd98213831", features = ["markdown"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std"] }
 serde = { workspace = true, features = ["derive"] }
 tokio = { workspace = true, features = ["fs", "macros", "rt-multi-thread", "signal", "sync", "time"] }

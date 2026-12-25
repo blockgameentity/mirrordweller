@@ -22,7 +22,7 @@ pub fn replace_file_atomically(source: &Path, destination: &Path) -> std::io::Re
     const MOVEFILE_REPLACE_EXISTING: u32 = 0x1;
     const MOVEFILE_WRITE_THROUGH: u32 = 0x8;
 
-    #[link(name = "Kernel32")]
+    #[link(name = "kernel32")]
     extern "system" {
         fn MoveFileExW(
             existing_file_name: *const u16,

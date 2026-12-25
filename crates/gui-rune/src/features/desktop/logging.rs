@@ -18,11 +18,18 @@ pub fn init(data_dir: PathBuf) {
         append_panic_error_log_with_version(&panics, info, crate::VERSION);
         default_hook(info);
     }));
-    let _ = tracing::subscriber::set_global_default(Log { data_dir });
+    let _ = tracing::subscriber::set_global_default(Log {
+        data_dir: Some(data_dir),
+    });
+}
+
+/// For the VR overlay process: the app reports how it ended, so it keeps no log of its own.
+pub fn init_stderr() {
+    let _ = tracing::subscriber::set_global_default(Log { data_dir: None });
 }
 
 struct Log {
-    data_dir: PathBuf,
+    data_dir: Option<PathBuf>,
 }
 
 fn ours(target: &str) -> bool {
@@ -49,9 +56,9 @@ impl Subscriber for Log {
             chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.6fZ"),
             line.0
         );
-        if *metadata.level() == Level::ERROR {
+        if let (&Level::ERROR, Some(data_dir)) = (metadata.level(), &self.data_dir) {
             // The writer appends its entry when it is dropped.
-            let mut writer = ErrorLogWriter::new_with_version(self.data_dir.clone(), crate::VERSION);
+            let mut writer = ErrorLogWriter::new_with_version(data_dir.clone(), crate::VERSION);
             let _ = writer.write_all(line.0.as_bytes());
         }
     }
@@ -89,7 +96,7 @@ mod tests {
     fn errors_from_our_crates_reach_the_error_log() {
         let dir = tempfile::tempdir().unwrap();
         let log = Log {
-            data_dir: dir.path().to_path_buf(),
+            data_dir: Some(dir.path().to_path_buf()),
         };
         tracing::subscriber::with_default(log, || {
             tracing::error!(target: "vrcx_0_test", code = 7, "it broke");

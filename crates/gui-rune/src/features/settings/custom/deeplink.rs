@@ -1,8 +1,10 @@
 //! Whether `vrcx-0://` links open this app, and making them do so. macOS is
 //! asked through `osascript`, because this crate allows no `unsafe` calls.
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use std::process::Command;
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 const SCHEME: &str = "vrcx-0";
 #[cfg(target_os = "macos")]
 const BUNDLE: &str = "com.vrcx-0.app";

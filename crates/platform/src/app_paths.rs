@@ -91,7 +91,9 @@ impl AppPaths {
 }
 
 pub fn default_app_data_dir() -> Result<PathBuf, Error> {
-    Ok(dirs::config_dir()
+    Ok(crate::mobile::files_dir()
+        .map(Path::to_path_buf)
+        .or_else(dirs::config_dir)
         .ok_or_else(|| Error::Custom("cannot resolve AppData".into()))?
         .join(APP_DIR_NAME))
 }

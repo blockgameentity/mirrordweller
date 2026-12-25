@@ -1,4 +1,4 @@
-//! Typed domain repositories covering all non-MCP VRCX-0 persistence domains.
+//! Typed domain repositories covering all VRCX-0 persistence domains.
 
 pub mod activity;
 pub mod cache_entities;

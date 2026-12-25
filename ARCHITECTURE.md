@@ -43,6 +43,7 @@ The same runtime runs in several hosts. Each host only decides how the runtime i
 | --------------- | ------------------------------------------------------------------------- | ----------------------------- |
 | Desktop app     | A native interface rendered with Rune, without a web view                 | `crates/gui-rune/src/main.rs` |
 | Headless        | The data runtime without a UI                                             | `crates/headless/`            |
+| Android         | The same app as a library, with the Kotlin that starts it                 | `crates/android/`             |
 | Integration API | A local WebSocket stream of the current instance for overlays and scripts | `crates/integration-api/`     |
 
 ## Rust workspace
@@ -56,9 +57,10 @@ The backend is a Cargo workspace of about 30 crates. They form layers, and depen
 | Infrastructure  | `store-fjall`, `persistence`, `vrchat-client`, `integrations`, `media`, `platform`                    | Fjall LSM-tree storage (with legacy SQLite migrator), VRChat HTTP and WebSocket transport, other remote services, media processing, OS paths and machine keys        |
 | Adapters        | `outbound-adapters`                                                                                   | Implementations of the application ports on top of the infrastructure crates                                                                                         |
 | Composition     | `composition`                                                                                         | Builds the runtime from its parts and owns its lifecycle                                                                                                             |
-| Desktop hosting | `runtime-host-desktop`, `host-desktop`, `gui-rune`                                                    | The desktop host facade, desktop OS and device features, and the Rune interface                                                                                      |
+| Desktop hosting | `runtime-host-desktop`, `host-desktop`, `gui-rune`, `android`                                                    | The desktop host facade, desktop OS and device features, and the Rune interface with its Android app                                                                                      |
 | VR              | `overlay-runtime`, `vr-overlay-backend`, `vr-overlay`                                                 | VR overlay lifecycle, compositor backends and rendering                                                                                                              |
 | Local servers   | `local-server`, `integration-api`                                                                     | Shared loopback server primitives and the integration surface                                                                                                        |
+| Tools           | `licenses`                                                                                            | Writes the third-party notices shipped with the app (`cargo run -p mirrordweller-licenses -- --app <folder>/licenses`)                                              |
 
 Two conventions keep the layers honest:
 
@@ -103,6 +105,8 @@ Types for data received from VRChat are deliberately lenient: unknown or missing
 
 The VR overlay renders zero-copy on the GPU via an instanced Vulkan (`ash` + `naga`) 2D pipeline directly into compositor surfaces (with `parley` + `swash` glyph atlases and a pure-Rust software fallback for headless tests and the Windows desktop widget). It supports three compositor backends: **WayVR** (native `VK_KHR_wayland_surface` on WayVR's embedded Wayland compositor + `wayvr-ipc` v6 positioning/input/haptics on Linux), **OpenXR** (`XR_EXTX_overlay` direct-to-swapchain `vk::Image`), and **OpenVR** (`SetOverlayTexture` with `VRVulkanTextureData_t`).
 
+On Linux the compositor backend runs in a process of its own: the app starts itself with `--vr-overlay-helper` and drives it over a socket (`vr-overlay-backend/src/remote`). Its Vulkan instance and VR runtime libraries therefore cannot crash the window. A helper that dies or hangs is ended, and the overlay starts again later.
+
 ## Testing and CI
 
 CI runs on every push:
@@ -113,7 +117,7 @@ CI runs on every push:
 
 ## Where to start reading
 
-- `crates/gui-rune/src/main.rs`: how the desktop app starts
+- `crates/gui-rune/src/launch.rs`: how the app starts, on a desktop and on a phone
 - `crates/composition/`: how the runtime is assembled
 - `crates/gui-rune/src/shell/`: the window layout and navigation
 - `crates/core/tests/architecture/`: the rules above, in code

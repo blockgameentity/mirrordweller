@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark alone: Android draws a notification's small icon in one colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:scaleX="0.17" android:scaleY="0.17" android:translateX="-5" android:translateY="-5">
+        <path android:pathData="M47,132L89,68" android:strokeColor="#ffffff" android:strokeWidth="20" android:strokeLineCap="round" />
+        <path android:pathData="M38.64,73.49L55.14,98.63L67.1,80.41L55.36,62.51A10,10 0 0 0 38.64,73.49zM97.36,126.51L80.86,101.37L68.9,119.59L80.64,137.49A10,10 0 0 0 97.36,126.51z" android:fillColor="#ffffff" />
+        <path android:pathData="M107,82a28,28 0 0 1 56,0v36a28,28 0 0 1 -56,0zM126,82a9,9 0 0 1 18,0v36a9,9 0 0 1 -18,0z" android:fillColor="#ffffff" android:fillType="evenOdd" />
+    </group>
+</vector>

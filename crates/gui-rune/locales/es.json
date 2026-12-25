@@ -2911,53 +2911,6 @@
                 }
             },
             "integrations": {
-                "mcp_server": {
-                    "header": "Servidor MCP",
-                    "description": "Permite que clientes MCP de confianza accedan a tus datos de Mirrordweller. Solo localhost de forma predeterminada.",
-                    "enable": "Activar el servidor MCP",
-                    "enable_description": "Inicia un servidor MCP protegido por token en localhost.",
-                    "connect_client": "Conectar herramientas de IA",
-                    "connect_client_description": "Añade Mirrordweller a Claude, Cherry Studio, Codex y otras herramientas de IA para que puedan leer tus datos sociales.",
-                    "connect_client_action": "Conectar",
-                    "connect_dialog_description": "Elige la herramienta de IA que usas y sigue los pasos.",
-                    "client_other": "Otros clientes",
-                    "install_in_client": "Añadir a {client}",
-                    "install_requires_client": "El cliente debe estar instalado.",
-                    "lan_placeholder_note": "Las conexiones LAN están activadas, así que la configuración usa `YOUR-LAN-IP`. Sustitúyelo por la IP local de este equipo. Añadir con un clic siempre usa este equipo.",
-                    "guide": {
-                        "claude_desktop": "En Claude Desktop, abre Settings → Developer → Edit Config, combina la configuración de abajo con claude_desktop_config.json y reinicia Claude. Necesitas tener Node.js instalado.",
-                        "claude_code": "Ejecuta este comando una vez en una terminal.",
-                        "cherry_studio": "Pulsa el botón, confirma en Cherry Studio y luego activa vrcx-0 en su lista de servidores MCP.",
-                        "codex": "Añade esto a ~/.codex/config.toml. La CLI de Codex, la extensión para IDE y la app de escritorio de ChatGPT comparten esta configuración.",
-                        "opencode": "Combina esto con tu opencode.json.",
-                        "cursor": "Pulsa el botón y confirma en Cursor, o combina la configuración de abajo con ~/.cursor/mcp.json.",
-                        "vscode": "Pulsa el botón y confirma en VS Code.",
-                        "lm_studio": "Pulsa el botón y confirma en LM Studio, o combina la configuración de abajo con el mcp.json de LM Studio.",
-                        "other": "Cualquier cliente compatible con Streamable HTTP puede añadirse con la URL y la cabecera Authorization de abajo."
-                    },
-                    "allow_vrchat_writes": "Permitir cambios en la cuenta de VRChat",
-                    "allow_vrchat_writes_description": "Permite que la IA modifique los favoritos de tu cuenta real de VRChat. Se desactiva cada vez que se inicia el servidor.",
-                    "allow_lan_connections": "Permitir conexiones LAN",
-                    "allow_lan_connections_description": "Permite que otros dispositivos de la red local se conecten. Mantenlo desactivado en redes que no sean de confianza.",
-                    "port_label": "Puerto del servidor",
-                    "port_description": "Cambiarlo reinicia el servidor. Si el 8798 está ocupado, elige un puerto libre y vuelve a copiar la configuración del cliente.",
-                    "port_apply": "Aplicar",
-                    "port_invalid": "El puerto debe estar entre 1024 y 65535",
-                    "status_label": "Estado",
-                    "token_label": "Token de acceso",
-                    "port_active_connections": "Puerto {port} · {count} conexiones activas",
-                    "security_note": "Las configuraciones del cliente contienen un token en texto plano. Compártelas solo con herramientas o dispositivos en los que confíes.",
-                    "rotate_token": "Rotar token",
-                    "rotate_token_description": "Las configuraciones de cliente antiguas dejan de funcionar tras la rotación.",
-                    "token_rotated": "Token de MCP rotado",
-                    "status": {
-                        "loading": "Cargando",
-                        "disabled": "Detenido",
-                        "starting": "Iniciando",
-                        "running": "En ejecución",
-                        "stopping": "Deteniendo"
-                    }
-                },
                 "integration_api": {
                     "header": "API de integración",
                     "description": "Comparte información seleccionada de Mirrordweller con aplicaciones de confianza. El puerto solo permanece abierto mientras VRChat está en ejecución.",

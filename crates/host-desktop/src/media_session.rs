@@ -108,10 +108,10 @@ mod windows_impl {
             .GetTimelineProperties()
             .ok()
             .and_then(|timeline| {
-                let start = timeline.StartTime().ok()?.Duration;
-                let end = timeline.EndTime().ok()?.Duration;
-                let position = timeline.Position().ok()?.Duration;
-                let updated = timeline.LastUpdatedTime().ok()?.UniversalTime;
+                let start = timeline.StartTime().ok()?.duration;
+                let end = timeline.EndTime().ok()?.duration;
+                let position = timeline.Position().ok()?.duration;
+                let updated = timeline.LastUpdatedTime().ok()?.universal_time;
                 let duration = end - start;
                 if duration <= 0 {
                     return None;

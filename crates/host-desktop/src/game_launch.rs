@@ -112,16 +112,9 @@ pub fn start_game(arguments: &str) -> Result<bool, Error> {
         start_game_windows(arguments)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
         let _ = arguments;
-        Err(Error::Custom(
-            "Game launch is not supported on macOS".into(),
-        ))
-    }
-
-    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
-    {
         Err(Error::Custom(format!(
             "Game launch is not supported on {}",
             crate::host_capabilities::current_platform()
@@ -150,16 +143,9 @@ pub fn start_game_from_path(path: &str, arguments: &str) -> Result<bool, Error> 
         Ok(true)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
         let _ = (path, arguments);
-        Err(Error::Custom(
-            "Game launch is not supported on macOS".into(),
-        ))
-    }
-
-    #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
-    {
         Err(Error::Custom(format!(
             "Game launch is not supported on {}",
             crate::host_capabilities::current_platform()

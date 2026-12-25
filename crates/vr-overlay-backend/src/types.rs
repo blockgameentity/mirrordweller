@@ -1,13 +1,13 @@
 use serde::{Deserialize, Serialize};
 use vrcx_0_vr_overlay::{OverlaySize, OverlaySurfaceId};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackendStartError {
     pub message: String,
     pub reason: BackendStartErrorReason,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BackendStartErrorReason {
     Other,
     RuntimeUnavailable,

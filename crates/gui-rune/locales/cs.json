@@ -2939,53 +2939,6 @@
                 }
             },
             "integrations": {
-                "mcp_server": {
-                    "header": "MCP server",
-                    "description": "Umožní důvěryhodným MCP klientům přístup k datům Mirrordweller. Ve výchozím nastavení pouze localhost.",
-                    "enable": "Povolit MCP server",
-                    "enable_description": "Spustí MCP server chráněný tokenem na localhost.",
-                    "connect_client": "Připojit nástroje AI",
-                    "connect_client_description": "Přidejte Mirrordweller do Claude, Cherry Studio, Codex a dalších nástrojů AI, aby mohly číst vaše sociální data.",
-                    "connect_client_action": "Připojit",
-                    "connect_dialog_description": "Vyberte nástroj AI, který používáte, a postupujte podle kroků.",
-                    "client_other": "Ostatní klienti",
-                    "install_in_client": "Přidat do {client}",
-                    "install_requires_client": "Klient už musí být nainstalován.",
-                    "lan_placeholder_note": "Připojení přes LAN je zapnuté, proto konfigurace obsahuje `YOUR-LAN-IP`. Nahraďte ho lokální IP adresou tohoto počítače. Přidání jedním kliknutím vždy používá tento počítač.",
-                    "guide": {
-                        "claude_desktop": "V Claude Desktop otevřete Settings → Developer → Edit Config, slučte konfiguraci níže do claude_desktop_config.json a restartujte Claude. Je potřeba mít nainstalovaný Node.js.",
-                        "claude_code": "Jednou spusťte tento příkaz v terminálu.",
-                        "cherry_studio": "Klikněte na tlačítko, potvrďte v Cherry Studio a pak v seznamu MCP serverů zapněte vrcx-0.",
-                        "codex": "Přidejte toto do ~/.codex/config.toml. Codex CLI, rozšíření pro IDE a desktopová aplikace ChatGPT sdílejí tuto konfiguraci.",
-                        "opencode": "Slučte toto do svého opencode.json.",
-                        "cursor": "Klikněte na tlačítko a potvrďte v Cursoru, nebo slučte konfiguraci níže do ~/.cursor/mcp.json.",
-                        "vscode": "Klikněte na tlačítko a potvrďte ve VS Code.",
-                        "lm_studio": "Klikněte na tlačítko a potvrďte v LM Studiu, nebo slučte konfiguraci níže do mcp.json LM Studia.",
-                        "other": "Libovolného klienta s podporou Streamable HTTP přidáte pomocí URL a hlavičky Authorization níže."
-                    },
-                    "allow_vrchat_writes": "Povolit zápis do účtu VRChat",
-                    "allow_vrchat_writes_description": "Umožní AI zapisovat oblíbené položky do vašeho skutečného účtu VRChat. Při každém spuštění serveru se nastavení vrátí na vypnuto.",
-                    "allow_lan_connections": "Povolit připojení z LAN",
-                    "allow_lan_connections_description": "Umožní připojení dalším zařízením ve vaší lokální síti. V nedůvěryhodných sítích ponechte vypnuto.",
-                    "port_label": "Port serveru",
-                    "port_description": "Změna restartuje server. Pokud je port 8798 obsazen, zvolte volný port a znovu zkopírujte konfiguraci klienta.",
-                    "port_apply": "Použít",
-                    "port_invalid": "Port musí být v rozsahu 1024 až 65535",
-                    "status_label": "Status",
-                    "token_label": "Přístupový token",
-                    "port_active_connections": "Port {port}; active connections {count}",
-                    "security_note": "Konfigurace klienta obsahují token v čitelném textu. Sdílejte je pouze s nástroji nebo zařízeními, kterým důvěřujete.",
-                    "rotate_token": "Obnovit token",
-                    "rotate_token_description": "Po obnovení tokenu přestanou staré konfigurace klienta fungovat.",
-                    "token_rotated": "MCP token byl obnoven",
-                    "status": {
-                        "loading": "Načítání",
-                        "disabled": "Zastaveno",
-                        "starting": "Spouští se",
-                        "running": "Běží",
-                        "stopping": "Zastavuje se"
-                    }
-                },
                 "integration_api": {
                     "header": "Integrační API",
                     "description": "Sdílí vybrané informace z Mirrordweller s důvěryhodnými aplikacemi. Server naslouchá pouze při spuštěném VRChatu.",

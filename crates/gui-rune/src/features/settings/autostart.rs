@@ -134,6 +134,12 @@ fn register(exe: &Path, enabled: bool) -> Result<(), String> {
     }
 }
 
+/// Phones start no app at sign-in.
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn register(_exe: &Path, _enabled: bool) -> Result<(), String> {
+    Err("starting with the system is not possible on this device".into())
+}
+
 #[cfg(target_os = "macos")]
 fn register(exe: &Path, enabled: bool) -> Result<(), String> {
     let home = std::env::var_os("HOME").ok_or("No home folder.")?;

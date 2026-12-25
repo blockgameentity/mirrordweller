@@ -39,7 +39,6 @@ Mirrordweller 是 [VRCX-0](https://github.com/Map1en/VRCX-0) 的分支。VRCX-0 
 
 ### 進階
 
-- **MCP 伺服器** — 讓外部 AI 工具直接使用你的本機社交資料
 - **整合 API** — 為第三方應用程式提供遊戲內即時資料，詳見 [進階文件](guides/integration-api.md)（英文）
 - **無介面模式（Headless）** — 無介面執行，詳見 [進階文件](guides/headless.md)（英文）
 
@@ -81,7 +80,7 @@ Mirrordweller 不會收集任何使用資訊。沒有統計分析、安裝 ID �
 ## 技術架構
 
 - 商業邏輯、VRChat 協定、儲存與背景工作全部由約 30 個 crate 組成的 Rust 工作區負責，由 Rune 繪製的介面只負責算繪
-- 桌面版、無介面模式、MCP 伺服器與 AI 助理共用同一套執行環境
+- 桌面版與無介面模式共用同一套執行環境
 - 不使用 WebView：介面同樣以 Rust 撰寫，直接呼叫執行環境
 - 分層邊界由 CI 中的架構測試強制把關
 - VR 懸浮層原生算繪，同時支援 OpenVR 與 OpenXR
