@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
 use tiny_skia::{
     FillRule, FilterQuality, Mask, Paint, Pattern, Pixmap, PixmapPaint, Rect, SpreadMode,
     Transform,
@@ -21,7 +22,7 @@ const COLOR_ATLAS_INITIAL_SIZE: u32 = 256;
 const COLOR_ATLAS_MAX_SIZE: u32 = 1024;
 const ATLAS_PADDING: u32 = 1;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SceneRect {
     pub x: f32,
     pub y: f32,
@@ -61,7 +62,7 @@ impl SceneRect {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u32)]
 pub enum QuadKind {
     /// SDF rounded rectangle (filled if `border_width == 0`, inset-stroked if `> 0`).
@@ -76,7 +77,7 @@ pub enum QuadKind {
     Image = 4,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct DrawQuad {
     pub rect: SceneRect,
     pub clip: SceneRect,
@@ -207,12 +208,13 @@ impl DrawQuad {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AtlasRegion {
     pub x: u32,
     pub y: u32,
     pub width: u32,
     pub height: u32,
+    #[serde(with = "crate::model::frame::arc_bytes")]
     pub data: Arc<[u8]>,
 }
 

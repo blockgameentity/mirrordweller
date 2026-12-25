@@ -105,6 +105,8 @@ Types for data received from VRChat are deliberately lenient: unknown or missing
 
 The VR overlay renders zero-copy on the GPU via an instanced Vulkan (`ash` + `naga`) 2D pipeline directly into compositor surfaces (with `parley` + `swash` glyph atlases and a pure-Rust software fallback for headless tests and the Windows desktop widget). It supports three compositor backends: **WayVR** (native `VK_KHR_wayland_surface` on WayVR's embedded Wayland compositor + `wayvr-ipc` v6 positioning/input/haptics on Linux), **OpenXR** (`XR_EXTX_overlay` direct-to-swapchain `vk::Image`), and **OpenVR** (`SetOverlayTexture` with `VRVulkanTextureData_t`).
 
+On Linux the compositor backend runs in a process of its own: the app starts itself with `--vr-overlay-helper` and drives it over a socket (`vr-overlay-backend/src/remote`). Its Vulkan instance and VR runtime libraries therefore cannot crash the window. A helper that dies or hangs is ended, and the overlay starts again later.
+
 ## Testing and CI
 
 CI runs on every push:

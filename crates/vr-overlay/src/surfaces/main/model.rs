@@ -1,11 +1,14 @@
 use std::sync::Arc;
 
+use serde::{Deserialize, Serialize};
+
 use crate::model::{Color, FeedRelation, FeedSeverity, OverlaySize};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AvatarBitmap {
     pub width: u32,
     pub height: u32,
+    #[serde(with = "crate::model::frame::arc_bytes")]
     pub rgba: Arc<[u8]>,
 }
 

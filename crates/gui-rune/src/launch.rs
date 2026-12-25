@@ -5,6 +5,7 @@
 
 use rune::{App, AppSpec, CpuFirst, Tx};
 use vrcx_0_platform::mobile::IS_MOBILE;
+use vrcx_0_runtime_host_desktop::vr_overlay;
 
 use crate::features::{self, desktop};
 use crate::{Renderer, Route, SIZE, State, TITLE, backend, fonts, view};
@@ -51,6 +52,12 @@ pub fn run_mobile() {
 pub fn run(scenes: Scenes) {
     // Before the first thread starts.
     vrcx_0_host_desktop::memory::keep_small();
+    // The VR overlay lives in a second process, so that it cannot take the window down.
+    if vr_overlay::helper_asked() {
+        desktop::logging::init_stderr();
+        vr_overlay::run_helper();
+        return;
+    }
     rune::text::add_font(fonts::GEIST);
     rune::set_labels(crate::ui::rune_words::words);
     // The title bar, taskbar and Alt+Tab on Windows; elsewhere the package names the icon.

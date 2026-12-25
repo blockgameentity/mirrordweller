@@ -22,6 +22,8 @@ pub use service::{
     HostVrOverlayService, OverlayBackendPreference, OverlayServiceStartError,
     OverlayServiceStartErrorReason, VrOverlayServiceControl,
 };
+#[cfg(target_os = "linux")]
+pub use vrcx_0_vr_overlay_backend::{helper_asked, run_helper};
 pub use services::VrOverlayRuntimeServices;
 pub use surfaces::wrist::{
     build_wrist_surface_model, WristOverlayFrameInput, WristOverlayRenderOptions,

@@ -23,6 +23,8 @@ mod openxr_backend;
     any(windows, target_os = "linux")
 ))]
 mod policy;
+#[cfg(target_os = "linux")]
+mod remote;
 mod status;
 mod types;
 #[cfg(all(feature = "wayvr-overlay", target_os = "linux"))]
@@ -37,6 +39,8 @@ pub use noop::NoopOverlayBackend;
 pub use openvr_backend::OpenVrOverlayBackend;
 #[cfg(all(feature = "openxr-overlay", any(windows, target_os = "linux")))]
 pub use openxr_backend::{probe_runtime as probe_openxr_runtime, OpenXrOverlayBackend};
+#[cfg(target_os = "linux")]
+pub use remote::{helper_asked, probe_openxr_in_helper, run_helper, OverlayHelperKind};
 pub use status::{OverlayServicePhase, OverlayServiceStatus};
 pub use types::{
     BackendStartError, BackendStartErrorReason, OverlayActivationButton, OverlayPlacement,

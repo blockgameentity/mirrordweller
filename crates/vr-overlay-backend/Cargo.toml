@@ -38,6 +38,7 @@ serde_json = { workspace = true, optional = true }
 vrcx-0-vr-overlay = { path = "../vr-overlay" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
+postcard.workspace = true
 wayland-backend = { version = "0.3", features = ["client_system", "dlopen"], optional = true }
 wayland-client = { version = "0.31", optional = true }
 wayland-protocols = { version = "0.32", features = ["client"], optional = true }

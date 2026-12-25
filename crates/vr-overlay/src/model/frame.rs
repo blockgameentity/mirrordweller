@@ -30,7 +30,7 @@ impl RgbaFrame {
     }
 }
 
-mod arc_bytes {
+pub(crate) mod arc_bytes {
     use std::sync::Arc;
 
     use serde::{Deserialize, Deserializer, Serialize, Serializer};

@@ -7,6 +7,10 @@ use vrcx_0_vr_overlay_backend::{
     OverlaySurfaceConfig, VrDeviceSnapshot,
 };
 
+mod spawn;
+
+use self::spawn::spawn_overlay_actor;
+
 const RUNTIME_QUIT_RESTART_COOLDOWN: Duration = Duration::from_secs(10);
 const PREVIOUS_START_IN_FLIGHT_MESSAGE: &str = "previous overlay start attempt is still in flight";
 const PREVIOUS_BACKEND_NOT_RESPONDING_MESSAGE: &str = "previous overlay backend is not responding";
@@ -714,113 +718,6 @@ fn quit_cooldown_remaining(quit_at: Option<Instant>, now: Instant) -> Option<Dur
         return None;
     }
     Some(RUNTIME_QUIT_RESTART_COOLDOWN - elapsed)
-}
-
-fn spawn_overlay_actor(
-    kind: OverlayBackendKind,
-    preference: OverlayBackendPreference,
-) -> (OverlayActorHandle, &'static str) {
-    match kind {
-        OverlayBackendKind::Noop => (OverlayActorHandle::spawn_noop(), "noop"),
-        OverlayBackendKind::Auto => spawn_auto_overlay_actor(preference),
-    }
-}
-
-fn spawn_auto_overlay_actor(
-    preference: OverlayBackendPreference,
-) -> (OverlayActorHandle, &'static str) {
-    let spawned = match preference {
-        OverlayBackendPreference::OpenVr => spawn_openvr_actor(),
-        OverlayBackendPreference::OpenXr => spawn_openxr_actor(),
-        OverlayBackendPreference::WayVr => spawn_wayvr_actor(),
-        OverlayBackendPreference::Auto => {
-            if cfg!(target_os = "linux") && wayvr_runtime_supported() {
-                spawn_wayvr_actor()
-            } else {
-                let openxr_supported = openxr_runtime_supported();
-                if cfg!(target_os = "linux") && openxr_supported {
-                    spawn_openxr_actor()
-                } else {
-                    spawn_openvr_actor()
-                        .or_else(|| openxr_supported.then(spawn_openxr_actor).flatten())
-                }
-            }
-        }
-    };
-    spawned.unwrap_or_else(|| {
-        tracing::warn!(
-            preference = ?preference,
-            "no VR overlay backend is available in this build; using noop backend"
-        );
-        (OverlayActorHandle::spawn_noop(), "noop")
-    })
-}
-
-fn spawn_wayvr_actor() -> Option<(OverlayActorHandle, &'static str)> {
-    #[cfg(target_os = "linux")]
-    {
-        Some((OverlayActorHandle::spawn_wayvr(), "wayvr"))
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        None
-    }
-}
-
-fn wayvr_runtime_supported() -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        match vrcx_0_vr_overlay_backend::probe_wayvr_runtime() {
-            Ok(()) => true,
-            Err(error) => {
-                tracing::debug!(error = %error, "WayVR overlay runtime probe failed");
-                false
-            }
-        }
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        false
-    }
-}
-
-fn spawn_openvr_actor() -> Option<(OverlayActorHandle, &'static str)> {
-    #[cfg(all(feature = "steamvr-overlay", any(windows, target_os = "linux")))]
-    {
-        Some((OverlayActorHandle::spawn_openvr(), "openvr"))
-    }
-    #[cfg(not(all(feature = "steamvr-overlay", any(windows, target_os = "linux"))))]
-    {
-        None
-    }
-}
-
-fn spawn_openxr_actor() -> Option<(OverlayActorHandle, &'static str)> {
-    #[cfg(all(feature = "openxr-overlay", any(windows, target_os = "linux")))]
-    {
-        Some((OverlayActorHandle::spawn_openxr(), "openxr"))
-    }
-    #[cfg(not(all(feature = "openxr-overlay", any(windows, target_os = "linux"))))]
-    {
-        None
-    }
-}
-
-fn openxr_runtime_supported() -> bool {
-    #[cfg(all(feature = "openxr-overlay", any(windows, target_os = "linux")))]
-    {
-        match vrcx_0_vr_overlay_backend::probe_openxr_runtime() {
-            Ok(()) => true,
-            Err(error) => {
-                tracing::debug!(error = %error, "OpenXR overlay runtime probe failed");
-                false
-            }
-        }
-    }
-    #[cfg(not(all(feature = "openxr-overlay", any(windows, target_os = "linux"))))]
-    {
-        false
-    }
 }
 
 #[cfg(test)]
