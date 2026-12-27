@@ -84,14 +84,14 @@ fn line(s: &State, cells: &Cells, friend: &Row) -> El {
         .child(col().grow(1.0).w(0.0).gap(1.0).child(head).child(about))
 }
 
-/// What they say of themselves, else where they are.
+/// What they say of themselves, else how they are. Who is gone may still have words up.
 fn about(friend: &Row) -> String {
-    if !friend.status_text.is_empty() {
-        return friend.status_text.clone();
-    }
-    match friend.presence {
-        Presence::Offline => display("location.offline"),
-        _ => ui::status_name(&friend.status),
+    let words = &friend.status_text;
+    match (friend.presence == Presence::Offline, words.is_empty()) {
+        (true, true) => display("location.offline"),
+        (true, false) => format!("{words} \u{b7} {}", display("location.offline")),
+        (false, true) => ui::status_name(&friend.status),
+        (false, false) => words.clone(),
     }
 }
 

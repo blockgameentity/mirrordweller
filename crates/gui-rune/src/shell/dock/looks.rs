@@ -82,6 +82,15 @@ pub fn nameplate(s: &State, k: &Kit, friend: &Friend, radius: f32) -> Option<El>
     shown(s).1.then(|| decorations::plate_on(s, friend, false, radius, k.c.bg_deep)).flatten()
 }
 
+/// The pointer's shade over a row with a theme. Under it, it would end where the picture starts.
+pub(super) fn shade(k: &Kit, radius: f32) -> El {
+    rune::el()
+        .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .radius(radius)
+        .fill(rune::Color::TRANSPARENT)
+        .group_fill(k.c.text_base.alpha(0.1))
+}
+
 /// What the person the card is about wears; they need not be a friend.
 pub(super) fn want_worn(s: &mut State, user: &Value) {
     for slot in ["iconFrame", "nameplateEffect"] {

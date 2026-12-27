@@ -8,8 +8,11 @@ pub struct Number {
     pub min: i64,
     pub max: i64,
     pub scale: i64,
+    /// The key of its name, empty for a bare count.
     pub unit: &'static str,
 }
+
+const SECONDS: &str = "common.time_units.s";
 
 #[derive(Debug, Clone, Copy)]
 pub enum Control {
@@ -49,7 +52,7 @@ pub fn control(id: &str) -> Control {
         "system.window.background-mode" => on("backgroundModeEnabled"),
         "system.window.background-mode-delay" => on("backgroundModeDelayEnabled"),
         "system.window.background-mode-delay-minutes" => {
-            number("backgroundModeDelayMinutes", 10, 600, 1, "min")
+            number("backgroundModeDelayMinutes", 10, 600, 1, "view.background_image.rotation.minutes")
         }
         "system.vrchat.relaunch-after-crash" => on("relaunchVRChatAfterCrash"),
         "system.vrchat.quit-fix" => on("vrcQuitFix"),
@@ -58,7 +61,7 @@ pub fn control(id: &str) -> Control {
         "system.updates.changelog-prompt" => on("showPostUpdateChangelogToast"),
         "system.network.auto-login-delay" => on("autoLoginDelayEnabled"),
         "system.network.auto-login-delay-seconds" => {
-            number("autoLoginDelaySeconds", 0, 10, 1, "s")
+            number("autoLoginDelaySeconds", 0, 10, 1, SECONDS)
         }
         "interface.appearance.ctrl-wheel-zoom" => on("ctrlWheelZoom"),
         "interface.appearance.table-density" => choice("tableDensity", o::DENSITY),
@@ -114,7 +117,7 @@ pub fn control(id: &str) -> Control {
         "vr.notifications.ovrtoolkit-hud" => on("ovrtHudNotifications"),
         "vr.notifications.ovrtoolkit-wrist" => on("ovrtWristNotifications"),
         "vr.notifications.user-images" => on("imageNotifications"),
-        "vr.notifications.timeout" => number("notificationTimeout", 0, 600, 1000, "s"),
+        "vr.notifications.timeout" => number("notificationTimeout", 0, 600, 1000, SECONDS),
         "vr.notifications.opacity" => Control::Percent { key: "notificationOpacity" },
         "vr.hmd.enabled" => on("hmdNotificationsEnabled"),
         "vr.hmd.start-mode" => choice("hmdNotificationStartMode", o::HMD_START),
@@ -122,7 +125,7 @@ pub fn control(id: &str) -> Control {
         "vr.hmd.style" => choice("hmdNotificationStyle", o::HMD_STYLE),
         "vr.hmd.friend-icons" => on("hmdNotificationAvatars"),
         "vr.hmd.tracker-disconnect" => on("hmdNotificationTrackerDisconnect"),
-        "vr.hmd.timeout" => number("hmdNotificationTimeout", 1, 30, 1000, "s"),
+        "vr.hmd.timeout" => number("hmdNotificationTimeout", 1, 30, 1000, SECONDS),
         "vr.hmd.opacity" => Control::Percent { key: "hmdNotificationOpacity" },
         "vr.wrist.enabled" => on("wristOverlayEnabled"),
         "vr.wrist.backend" => choice("wristOverlayBackend", o::WRIST_BACKEND),

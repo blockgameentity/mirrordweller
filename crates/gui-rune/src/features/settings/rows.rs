@@ -16,6 +16,13 @@ use crate::ui::icons;
 pub fn line(k: &Kit, s: &State, id: &str, label: &str, detail: Option<&str>, control: El) -> El {
     let marked = s.features.settings.highlight.as_deref() == Some(id);
     let phone = crate::shell::is_phone(s);
+    // A phone has the control beside a short name and under a long one.
+    let words = detail.is_some_and(|detail| !detail.is_empty());
+    let least = match (phone, words) {
+        (false, _) => 0.0,
+        (true, true) => 190.0,
+        (true, false) => (crate::ui::kit::drawn_width(label) + 4.0).min(190.0),
+    };
     let mut body = row()
         .key(id.to_owned())
         .w_full()
@@ -27,7 +34,7 @@ pub fn line(k: &Kit, s: &State, id: &str, label: &str, detail: Option<&str>, con
         .child(
             col()
                 .grow(1.0)
-                .min_w(if phone { 190.0 } else { 0.0 })
+                .min_w(least)
                 .gap(2.0)
                 .child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap())
                 .children(
@@ -221,7 +228,7 @@ fn number_field(k: &Kit, s: &State, label: &str, number: Number) -> El {
     let changed =
         drafts::peek(s, number.key).text.trim() != drafts::shown_number(s, number);
     let unit = (!number.unit.is_empty())
-        .then(|| text(number.unit.to_owned()).font(k.ty.small).color(k.c.text_muted));
+        .then(|| text(i18n::display(number.unit)).font(k.ty.small).color(k.c.text_muted));
     let save = changed.then(|| {
         button(k, &format!("save:{}", number.key), &i18n::display("common.actions.save"), commit)
     });

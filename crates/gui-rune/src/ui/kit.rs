@@ -279,10 +279,13 @@ pub fn menu_width<S: AsRef<str>>(options: &[S]) -> f32 {
 
 /// About how wide the longest of `options` is drawn.
 fn widest<S: AsRef<str>>(options: &[S]) -> f32 {
-    let needed = |option: &S| {
-        option.as_ref().chars().map(|letter| if letter >= '\u{2e80}' { 13.0 } else { 7.2 }).sum::<f32>()
-    };
-    options.iter().map(needed).fold(0.0, f32::max)
+    options.iter().map(|option| drawn_width(option.as_ref())).fold(0.0, f32::max)
+}
+
+/// About how wide a line of `words` is drawn.
+#[must_use]
+pub fn drawn_width(words: &str) -> f32 {
+    words.chars().map(|letter| if letter >= '\u{2e80}' { 13.0 } else { 7.2 }).sum()
 }
 
 #[cfg(test)]

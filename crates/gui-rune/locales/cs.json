@@ -449,7 +449,7 @@
             "language_sync_failed": "Jazyk rozhraní se nepodařilo přepnout",
             "action_failed": "Akci se nepodařilo dokončit",
             "failed_to_load_data": "Data se nepodařilo načíst",
-            "failed_open_instance_in_vrchat_falling_back_to_self_invite": "Nepodařilo se otevřít instanci ve VRChat, použije se pozvání sebe sama",
+            "failed_open_instance_in_vrchat_falling_back_to_self_invite": "Nepodařilo se otevřít instanci ve VRChatu, použije se pozvání sebe sama",
             "failed_to_save_memo": "Nepodařilo se uložit místní poznámku",
             "page_crashed": "Jejda, něco se pokazilo."
         },
@@ -921,10 +921,10 @@
             "change_title": "Změnit heslo zámku",
             "change_description": "Zadejte aktuální heslo zámku a poté zvolte nové.",
             "clear_title": "Odebrat heslo zámku",
-            "clear_description": "Potvrďte svou totožnost heslem k účtu VRChat nebo QR kódem a kód zámku se odebere. Heslo k účtu se porovnává pouze s heslem uloženým místně ve Mirrordweller; na servery VRChat se nic neposílá."
+            "clear_description": "Potvrďte svou totožnost heslem k účtu VRChat nebo QR kódem a kód zámku se odebere. Heslo k účtu se porovnává pouze s heslem uloženým místně v Mirrordweller; na servery VRChat se nic neposílá."
         },
         "recover": {
-            "description": "Zadejte heslo k účtu VRChat, aby se zámek odebral. Porovnává se pouze s heslem uloženým místně ve Mirrordweller; na servery VRChat se nic neposílá.",
+            "description": "Zadejte heslo k účtu VRChat, aby se zámek odebral. Porovnává se pouze s heslem uloženým místně v Mirrordweller; na servery VRChat se nic neposílá.",
             "method_password": "Heslo k účtu",
             "method_qr": "Ověření QR kódem",
             "password_unavailable": "U tohoto účtu není uložené heslo. Použijte ověření QR kódem.",
@@ -1099,11 +1099,11 @@
             "title_with_count": "Oznámení, nepřečtená: {count}"
         },
         "success": {
-            "vrchat_launch_request_sent": "Otevřeno ve VRChat",
+            "vrchat_launch_request_sent": "Otevřeno ve VRChatu",
             "friend_and_favorite_snapshots_refreshed": "Přátelé obnoveni"
         },
         "error": {
-            "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChat",
+            "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChatu",
             "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: není dostupná žádná aktuální lokace VRChat",
             "cannot_invite_from_the_current_instance_type": "Z tohoto typu instance nelze pozvat",
             "cannot_invite_current_location_is_not_a_concrete_instance": "Nelze pozvat: momentálně nejste v instanci, do které lze pozvat",
@@ -1272,7 +1272,7 @@
                 "no_feed_rows_match_the_current_filters": "Aktuálním filtrům neodpovídá žádná aktivita"
             },
             "first_run_tip": {
-                "title": "Vítejte ve Mirrordweller",
+                "title": "Vítejte v Mirrordweller",
                 "description": "Aktivita přátel a herní historie se ukládají jen tehdy, když běží Mirrordweller. Starší historii přenesete importem dat z VRCX nebo logů VRChatu.",
                 "description_without_logs": "Aktivita přátel se ukládá jen tehdy, když běží Mirrordweller. Starší historii přenesete importem dat z VRCX.",
                 "dismiss": "Rozumím"
@@ -1665,7 +1665,7 @@
                 "favorite_group_cleared": "Skupina oblíbených vyprázdněna",
                 "local_favorite_group_deleted": "Místní skupina oblíbených smazána",
                 "avatar_history_cleared": "Historie avatarů vymazána",
-                "vrchat_launch_request_sent": "Otevřeno ve VRChat",
+                "vrchat_launch_request_sent": "Otevřeno ve VRChatu",
                 "avatar_selected": "Avatar vybrán",
                 "copied_selected_favorite_ids": "ID vybraných oblíbených zkopírována",
                 "selected_favorites_removed": "Vybrané oblíbené odebrány",
@@ -1688,9 +1688,9 @@
                 "the_selected_group_currently_has_no_items": "Vybraná skupina momentálně neobsahuje žádné položky"
             },
             "error": {
-                "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChat",
+                "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChatu",
                 "cannot_self_invite_to_this_instance": "Do této instance se nelze pozvat sám sebe",
-                "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: aktuální lokace ve VRChat není k dispozici",
+                "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: aktuální lokace ve VRChatu není k dispozici",
                 "cannot_invite_from_the_current_instance_type": "Z tohoto typu instance nelze zvát",
                 "cannot_invite_current_location_is_not_a_concrete_instance": "Nelze pozvat: momentálně nejste v instanci, do které lze zvát",
                 "favorites_failed_to_load": "Oblíbené se nepodařilo načíst"
@@ -1720,7 +1720,7 @@
                     "listed_description": "Umožní ostatním objevit tuto sbírku na domovské stránce. Po vypnutí ji lze stále zobrazit pomocí odkazu ke sdílení.",
                     "include_notes": "Zahrnout moje poznámky",
                     "include_notes_description": "Zkopírovat místní poznámky ke světům na sdílenou stránku jako komentáře. Později je lze upravit na webu.",
-                    "account_connection": "Sdílení jsou propojena s účtem VRChat, který je právě přihlášený ve Mirrordweller. Další přihlášení na webu není potřeba; sdílení poskytuje VRCX-0, nikoli VRChat.",
+                    "account_connection": "Sdílení jsou propojena s účtem VRChat, který je právě přihlášený v Mirrordweller. Další přihlášení na webu není potřeba; sdílení poskytuje VRCX-0, nikoli VRChat.",
                     "worlds": "Ke sdílení připraveno {count}/{total} světů",
                     "truncated": "Nahraje se pouze prvních {cap} světů.",
                     "share_url": "Odkaz ke sdílení",
@@ -1926,7 +1926,7 @@
                 "notification_log_entry_deleted": "Oznámení bylo odstraněno z historie"
             },
             "error": {
-                "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: aktuální lokace ve VRChat není k dispozici",
+                "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: aktuální lokace ve VRChatu není k dispozici",
                 "cannot_invite_from_the_current_instance_type": "Z tohoto typu instance nelze zvát",
                 "cannot_invite_current_location_is_not_a_concrete_instance": "Nelze pozvat: momentálně nejste v instanci, do které lze zvát",
                 "cannot_send_invite_response_no_current_user_session_is_available": "Pro odpověď na pozvánku se přihlaste"
@@ -2003,7 +2003,7 @@
             "success": {
                 "friend_detail_loading_cancelled": "Načítání podrobností o příteli zrušeno",
                 "roster_bootstrap_did_not_complete": "Nepodařilo se načíst přátele",
-                "vrchat_launch_request_sent": "Otevřeno ve VRChat"
+                "vrchat_launch_request_sent": "Otevřeno ve VRChatu"
             },
             "empty": {
                 "no_friends_are_available_for_mutual_friends_loading": "Nejsou k dispozici žádní přátelé pro načtení společných přátel",
@@ -2017,8 +2017,8 @@
             "error": {
                 "friend_roster_failed_to_load": "Seznam přátel se nepodařilo načíst",
                 "failed_to_load_friend_details": "Nepodařilo se načíst podrobnosti o přátelích",
-                "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChat",
-                "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: aktuální lokace ve VRChat není k dispozici",
+                "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChatu",
+                "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: aktuální lokace ve VRChatu není k dispozici",
                 "cannot_invite_from_the_current_instance_type": "Z tohoto typu instance nelze zvát",
                 "cannot_invite_current_location_is_not_a_concrete_instance": "Nelze pozvat: momentálně nejste v instanci, do které lze zvát",
                 "friend_locations_failed_to_load": "Lokace přátel se nepodařilo načíst"
@@ -2234,9 +2234,9 @@
                 "vrchat_config_description": "Otevřít nastavení konfigurace VRChatu",
                 "vrchat_log": "Prohlížeč záznamů VRChat",
                 "vrchat_log_description": "Číst místní výstupní záznamy VRChat",
-                "launch_options_description": "Upravit možnosti spuštění VRChat",
+                "launch_options_description": "Upravit možnosti spuštění VRChatu",
                 "app_launcher": "Spouštěč aplikací",
-                "app_launcher_description": "Spouštět aplikace při startu VRChat",
+                "app_launcher_description": "Spouštět aplikace při startu VRChatu",
                 "registry_backup": "Záloha registru VRChat",
                 "registry_backup_description": "Vytvořit nebo obnovit zálohu registru VRChatu",
                 "llm_endpoints": "Připojení AI",
@@ -2594,7 +2594,7 @@
                 "title": "LLM endpointy",
                 "description": "Připojení kompatibilní s OpenAI pro překlad.",
                 "follow_custom_proxy": "Používat vlastní proxy Mirrordweller",
-                "follow_custom_proxy_description": "Je-li ve Mirrordweller nastavená vlastní proxy, požadavky LLM ji použijí; jinak se použije systémová proxy.",
+                "follow_custom_proxy_description": "Je-li v Mirrordweller nastavená vlastní proxy, požadavky LLM ji použijí; jinak se použije systémová proxy.",
                 "add": "Přidat endpoint",
                 "empty_description": "Přidejte endpoint kompatibilní s OpenAI, přes který se bude překládat.",
                 "preset": "Předvolba",
@@ -2847,7 +2847,7 @@
                 "interaction": {
                     "header": "Interakce",
                     "auto_decline_friend_requests": "Automaticky odmítat žádosti o přátelství od lidí, které jste nepotkali",
-                    "auto_decline_friend_requests_description": "Odmítne žádost o přátelství, pokud záznam hry ve Mirrordweller neobsahuje žádný společný pobyt s odesílatelem ve stejné instanci. Setkání z doby před používáním Mirrordweller nebo s vypnutým záznamem hry se nezaznamenávají, takže může být odmítnut i někdo, koho jste už potkali."
+                    "auto_decline_friend_requests_description": "Odmítne žádost o přátelství, pokud záznam hry v Mirrordweller neobsahuje žádný společný pobyt s odesílatelem ve stejné instanci. Setkání z doby před používáním Mirrordweller nebo s vypnutým záznamem hry se nezaznamenávají, takže může být odmítnut i někdo, koho jste už potkali."
                 },
                 "favorites": {
                     "header": "Oblíbené"
@@ -3100,7 +3100,7 @@
                     "striped_data_table_mode": "Pruhované tabulky",
                     "reduced_motion_and_blur": "Omezit efekty",
                     "reduced_motion_and_blur_description": "Vypne animace, přechody a rozmazání pozadí pro lepší výkon na slabších zařízeních.",
-                    "accessible_status_indicators": "Přístupné ukazatele stavu",
+                    "accessible_status_indicators": "Tvary u ukazatelů stavu",
                     "accessible_status_indicators_description": "Kromě barvy použije k rozlišení stavů i tvary.",
                     "table_density": "Hustota tabulky",
                     "table_density_standard": "Standardní",
@@ -3154,16 +3154,16 @@
                 "user_dialog": {
                     "header": "Dialog uživatele",
                     "vrchat_notes": "Poznámky VRChatu",
-                    "vrchat_notes_description": "Zobrazuje poznámky uložené ve VRChat.",
+                    "vrchat_notes_description": "Zobrazuje poznámky uložené ve VRChatu.",
                     "vrcx_memos": "Místní poznámky",
-                    "vrcx_memos_description": "Zobrazuje místní poznámky uložené ve Mirrordweller.",
+                    "vrcx_memos_description": "Zobrazuje místní poznámky uložené v Mirrordweller.",
                     "recent_action_cooldown": "Ikona nedávné akce",
                     "recent_action_cooldown_description": "Zobrazí ikonu hodin u nedávných akcí pozvání a žádostí."
                 },
                 "user_colors": {
                     "header": "Uživatelské barvy",
-                    "random_colors_from_user_id": "Náhodné barvy z uživatelského ID",
-                    "random_colors_from_user_id_description": "Přiřadí každému uživateli konzistentní barvu na základě jeho ID.",
+                    "random_colors_from_user_id": "Stálá barva pro každého uživatele",
+                    "random_colors_from_user_id_description": "Přiřadí každému uživateli stálou barvu podle jeho ID.",
                     "random_color_style": "Barevný styl",
                     "random_color_styles": {
                         "classic": "Klasický",
@@ -3192,7 +3192,7 @@
             "notifications": {
                 "notifications": {
                     "header": "Oznámení",
-                    "layout": "Zobrazení oznámení",
+                    "layout": "Vzhled oznámení",
                     "layout_notification_center": "Centrum oznámení",
                     "layout_table": "Stránka oznámení",
                     "in_app": {
@@ -3210,10 +3210,10 @@
                     "do_not_disturb": {
                         "header": "Nerušit",
                         "description": "Dočasně pozastaví oznámení na ploše, TTS, XSOverlay, OVR Toolkit a vyskakovací oznámení Mirrordweller v headsetu. Aktivita na zápěstí a historie oznámení pokračují. Webhooky se odesílají dál, pokud v Oznámeních webhooku nezapnete Pozastavit při režimu Nerušit.",
-                        "end_on_game_start": "Vypnout při spuštění VRChat",
-                        "end_on_game_start_description": "Platí pouze při přechodu VRChat z vypnutého do spuštěného stavu. Během hraní lze režim Nerušit znovu zapnout.",
+                        "end_on_game_start": "Vypnout při spuštění VRChatu",
+                        "end_on_game_start_description": "Platí pouze při přechodu VRChatu z vypnutého do spuštěného stavu. Během hraní lze režim Nerušit znovu zapnout.",
                         "busy_status": "Zapnout, když máte stav Nerušit",
-                        "busy_status_description": "Dokud je váš stav ve VRChatu Busy, oznámení se pozastaví stejně jako v režimu Nerušit.",
+                        "busy_status_description": "Dokud máte ve VRChatu stav „Nerušit“, oznámení se pozastaví stejně jako v režimu Nerušit.",
                         "hide_video_errors": "Neoznamovat chyby přehrávání videa",
                         "hide_video_errors_description": "Při chybách přehrávače videa (například když se YouTube nenačte) se neodešle oznámení na ploše, TTS, VR oznámení ani webhook."
                     },
@@ -3262,7 +3262,7 @@
                         "header": "Oznámení webhooku",
                         "enabled": "Povolit doručování přes webhook",
                         "pause_with_do_not_disturb": "Pozastavit při režimu Nerušit",
-                        "pause_with_do_not_disturb_description": "Když je zapnutý režim Nerušit, neodesílají se ani webhooky oznámení. Stav Busy ve VRChatu ani zámek soukromí webhooky nezastaví. Oznámení o selhání přihlášení se odesílají dál.",
+                        "pause_with_do_not_disturb_description": "Když je zapnutý režim Nerušit, neodesílají se ani webhooky oznámení. Stav Nerušit ve VRChatu ani zámek soukromí webhooky nezastaví. Oznámení o selhání přihlášení se odesílají dál.",
                         "auth_events_enabled": "Posílat oznámení o selhání automatického přihlášení",
                         "auth_events_description": "Pošle oznámení, když Mirrordweller nedokáže automaticky obnovit přerušené přihlášení na pozadí.",
                         "url": "URL webhooku",
@@ -3341,7 +3341,7 @@
                     "enable": "Povolit",
                     "enable_tooltip": "Vypněte Rich Presence ve VRChatu, aby se obě funkce nerušily.",
                     "instance_type_player_count": "Typ instance a počet hráčů",
-                    "join_button": "Tlačítko Join",
+                    "join_button": "Tlačítko „Připojit se“",
                     "join_button_description": "Zobrazuje se pouze ve veřejných instancích.",
                     "show_details_in_private": "Zobrazit podrobnosti i v soukromých instancích",
                     "show_images": "Zobrazit obrázky světů",
@@ -3363,7 +3363,7 @@
                         "quit_header": "Ukončit zbývající procesy VRChatu",
                         "quit_description": "Po ukončení VRChatu zavře všechny procesy VRChatu, které stále běží.",
                         "focus_on_join_header": "Přepnout na VRChat",
-                        "focus_on_join_description": "Při připojení k instanci přepne na VRChat. Pouze v režimu desktop.",
+                        "focus_on_join_description": "Při připojení k instanci přepne na VRChat. Pouze v desktopovém režimu.",
                         "deep_link_registration": "Otevírání odkazů VRCX-0",
                         "deep_link_registered": "Odkazy VRCX-0 se pro tohoto uživatele otevírají v aplikaci Mirrordweller.",
                         "deep_link_not_registered": "Nastavení systému pro otevírání odkazů VRCX-0 chybí nebo odkazuje na neplatnou instalaci.",
@@ -3492,7 +3492,7 @@
                     "screenshot_helper": {
                         "header": "Pomocník pro snímky obrazovky",
                         "description": "Ukládá do snímků obrazovky z VRChatu údaje o světě a instanci jako metadata PNG.",
-                        "description_tooltip": "Windows samy neumí zobrazit texty uložené v obrázcích PNG (umí to jen málo programů). Ukáže je nástroj pro příkazový řádek, jako je exiftool, prohlížeč metadat PNG nebo hexadecimální editor.",
+                        "description_tooltip": "Windows textová metadata PNG samy nezobrazí. Ukáže je například ExifTool nebo prohlížeč metadat PNG.",
                         "enable": "Povolit metadata snímků obrazovky",
                         "modify_filename": "Upravit název souboru",
                         "modify_filename_tooltip": "Přidá ID světa do názvu souboru snímku obrazovky, kromě metadat souboru.",
@@ -4328,8 +4328,8 @@
             "name": "Název",
             "scope": "Rozsah",
             "target": "Cíl",
-            "run": "Při spuštění VRChat",
-            "stop": "Při ukončení VRChat",
+            "run": "Při spuštění VRChatu",
+            "stop": "Při ukončení VRChatu",
             "scope_all": "Vše",
             "scope_desktop": "Desktop",
             "scope_vr": "VR",
@@ -4991,12 +4991,12 @@
             },
             "error": {
                 "world_profile_unavailable": "Profil světa není dostupný",
-                "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChat",
+                "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChatu",
                 "world_cache_location_unavailable": "Umístění mezipaměti světa není dostupné",
                 "group_id_is_required_for_group_instances": "Pro skupinové instance je vyžadováno ID skupiny",
                 "cannot_self_invite_location_is_not_a_concrete_instance": "Nelze pozvat sebe: momentálně nejste v instanci, do které lze zvát",
-                "cannot_open_in_vrchat_location_is_not_a_concrete_instance": "Nelze otevřít ve VRChat: momentálně nejste v instanci, do které lze zvát",
-                "failed_open_instance_in_vrchat_falling_back_to_self_invite": "Nepodařilo se otevřít instanci ve VRChat, přechází se na pozvání sebe",
+                "cannot_open_in_vrchat_location_is_not_a_concrete_instance": "Nelze otevřít ve VRChatu: momentálně nejste v instanci, do které lze zvát",
+                "failed_open_instance_in_vrchat_falling_back_to_self_invite": "Nepodařilo se otevřít instanci ve VRChatu, přechází se na pozvání sebe",
                 "failed_to_refresh_the_remote_world_snapshot": "Nepodařilo se obnovit podrobnosti světa",
                 "failed_to_load_the_world_profile": "Nepodařilo se načíst profil světa",
                 "world_not_found_description": "Svět {worldId} nebyl nalezen",
@@ -5005,7 +5005,7 @@
             },
             "success": {
                 "world_refreshed": "Svět obnoven",
-                "vrchat_launch_request_sent": "Otevřeno ve VRChat",
+                "vrchat_launch_request_sent": "Otevřeno ve VRChatu",
                 "world_cache_deleted": "Mezipaměť světa odstraněna",
                 "world_persistent_data_deleted": "Trvalá data světa odstraněna",
                 "world_deleted": "Svět odstraněn",
@@ -5048,7 +5048,7 @@
                 "instance_created_but_self_invite_failed_value": "Instance vytvořena, ale pozvání sebe se nezdařilo: {value}",
                 "instance_created_but_self_invite_failed": "Instance vytvořena, ale pozvání sebe se nezdařilo",
                 "failed_to_send_self_invite": "Nepodařilo se odeslat pozvánku pro sebe",
-                "failed_to_open_instance_in_vrchat": "Nepodařilo se otevřít instanci ve VRChat",
+                "failed_to_open_instance_in_vrchat": "Nepodařilo se otevřít instanci ve VRChatu",
                 "failed_to_rename_world": "Nepodařilo se přejmenovat svět",
                 "failed_to_update_world_details": "Nepodařilo se aktualizovat podrobnosti světa",
                 "failed_to_update_world_description": "Nepodařilo se aktualizovat popis světa",
@@ -5708,7 +5708,7 @@
             }
         },
         "launch_options": {
-            "header": "Možnosti spuštění VRChat",
+            "header": "Možnosti spuštění VRChatu",
             "description": "Tyto možnosti jsou určeny pouze pro pokročilé uživatele.",
             "example": "(např. změna max. FPS: --fps=<N>)",
             "path_override": "Vlastní cesta k VRChat",
@@ -6687,10 +6687,10 @@
             },
             "success": {
                 "instance_refreshed": "Instance obnovena",
-                "vrchat_launch_request_sent": "Otevřeno ve VRChat"
+                "vrchat_launch_request_sent": "Otevřeno ve VRChatu"
             },
             "error": {
-                "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChat"
+                "unable_to_open_this_instance_in_vrchat": "Tuto instanci se nepodařilo otevřít ve VRChatu"
             }
         },
         "avatar_owner_edit_dialogs": {

@@ -192,7 +192,8 @@ pub fn person(
         .gap(8.0)
         .items_center()
         .radius(8.0)
-        .hover_fill(k.c.hover)
+        .hover_fill(if over_plate { rune::Color::TRANSPARENT } else { k.c.hover })
+        .hover_group()
         .on_press_tx(move |s: &mut State, tx| {
             slice::edit_ui(s, |sh| sh.hover = None);
             crate::shell::inspect(s, Entity::User, &id, &name, tx);
@@ -207,6 +208,7 @@ pub fn person(
             }
         })
         .children(plate)
+        .children(over_plate.then(|| super::looks::shade(k, 8.0)))
         .child(super::looks::avatar(s, k, friend, size))
         .child(words.grow(1.0).w(0.0))
         .children(trailing);
