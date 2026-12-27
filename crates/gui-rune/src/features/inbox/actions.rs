@@ -50,7 +50,8 @@ impl Act {
                 return if label.starts_with("view.") { i18n::display(&label) } else { label };
             }
             Self::Hide if kind == "friendRequest" => "view.notification.actions.ignore",
-            Self::Hide => "view.notification.actions.decline",
+            Self::Hide if rules::awaits_answer(kind) => "view.notification.actions.decline",
+            Self::Hide => "view.notification.responses.acknowledge_and_dismiss",
             Self::MarkSeen => "view.notification.action.mark_seen",
             Self::Delete => "view.notification.actions.delete_log",
         };
@@ -121,7 +122,9 @@ pub(super) fn offered(note: Note, me: &str, can_invite: bool, now: i64) -> Vec<A
     // The boop's own reply does what the first answer does.
     let answered = |it: &Response| boop && it.replies_to_boop();
     list.extend(note.responses().into_iter().filter(|it| !answered(it)).map(Act::Respond));
-    if declinable && !invitation {
+    // A notice that brings its own way to put it away needs no second one.
+    let puts_away = !rules::awaits_answer(&kind) && note.dismiss_response().is_some();
+    if declinable && !invitation && !puts_away {
         list.push(Act::Hide);
     }
     let marks = rules::is_invite_type(Some(&kind))

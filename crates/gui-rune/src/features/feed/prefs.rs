@@ -86,9 +86,10 @@ fn strings(raw: &str) -> Vec<String> {
     out
 }
 
-/// The view on screen: a phone has no room for the table's columns, or for lists side by side.
+/// The view on screen: a phone, or a panel as narrow as one, has no room for the table's
+/// columns, or for lists side by side.
 pub fn shown(s: &State) -> View {
-    if crate::shell::is_phone(s) { View::Sentences } else { s.features.feed.prefs.view }
+    if crate::shell::is_phone(s) || crate::ui::phone() { View::Sentences } else { s.features.feed.prefs.view }
 }
 
 /// Reads everything from disk. Runs off the UI thread.

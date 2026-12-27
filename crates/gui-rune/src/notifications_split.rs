@@ -176,6 +176,13 @@ pub fn response_label(text: &str, kind: &str) -> String {
     "Respond".to_owned()
 }
 
+/// Whether somebody waits for an answer, so that turning it down is one. Anything
+/// else is only put away.
+#[must_use]
+pub fn awaits_answer(kind: &str) -> bool {
+    matches!(kind.trim(), "friendRequest" | "invite" | "requestInvite" | "votetokick")
+}
+
 /// `canDeclineNotification`: the types that never offer a decline.
 #[must_use]
 pub fn can_decline(kind: &str, link: &str) -> bool {

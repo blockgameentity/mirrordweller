@@ -1,7 +1,7 @@
 //! The table's headings: press to sort, drag the grip to reorder, drag the
 //! edge to resize.
 
-use rune::{El, Phase, PointerPress, el, row, text};
+use rune::{Cursor, El, Phase, PointerPress, el, row, text};
 use rune_kit::{IconButton, IconButtonVariant, Kit};
 
 use super::super::layout::{Col, TableLayout};
@@ -97,7 +97,8 @@ fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col, room: Room) -> El
             .h_full()
             .w(14.0)
             .center()
-            .child(rune::icon(&icons::GRIP_VERTICAL, 12.0).color(k.c.icon_faint))
+            .cursor(Cursor::Grab)
+            .child(rune::icon(&icons::GRIP_VERTICAL, 12.0).color(k.c.icon_faint).group_opacity(0.0, 1.0))
             .on_drag(move |s: &mut State, drag, _tx| {
                 if drag.phase != Phase::Up {
                     return;
@@ -137,7 +138,8 @@ fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col, room: Room) -> El
         .build(k)
         .key(format!("feed-head-more-{}", column.id()))
         .size(18.0, 18.0);
-    row().h_full().items_center().children(grip).child(title).child(more).child(handle)
+    // The grip follows the title, so that a heading starts where its values do.
+    row().h_full().items_center().hover_group().child(title).children(grip).child(more).child(handle)
 }
 
 #[cfg(test)]

@@ -124,7 +124,7 @@ fn search(s: &State, k: &Kit, compact: bool) -> El {
 fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let list = &s.features.people.list;
     let width = crate::shell::page_width(s);
-    let phone = crate::shell::is_phone(s);
+    let phone = ui::phone();
     let narrow = width > 0.0 && width < 600.0;
     let mut items = Vec::new();
     if list.bulk {
@@ -204,7 +204,7 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 
 fn body(s: &State, k: &Kit) -> El {
     let list = &s.features.people.list;
-    let on_phone = crate::shell::is_phone(s);
+    let on_phone = ui::phone();
     if list.shown.is_empty() {
         let hint = if list.favorites_only {
             "view.friend_list.label.try_turning_off_favorites_only_or_broadening_the_search_query"

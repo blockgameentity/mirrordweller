@@ -92,6 +92,8 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
             Some("dialog.world.tags.labs")
         } else {
             match world.release_status.as_str() {
+                // What most are, and the room is the name's on a phone.
+                "public" if crate::ui::phone() => None,
                 "public" => Some("dialog.world.tags.public"),
                 "private" => Some("dialog.world.tags.private"),
                 _ => None,

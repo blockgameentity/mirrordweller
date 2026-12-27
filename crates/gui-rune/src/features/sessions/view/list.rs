@@ -159,15 +159,15 @@ pub fn build(s: &State, k: &Kit) -> El {
                     .map_or_else(|| "foot".to_owned(), model::session_key)
                     .into()
             },
-            move |s: &State, index| {
+            crate::ui::roomed(move |s: &State, index| {
                 if index < s.features.sessions.sessions.len() {
                     section(s, &kit, index)
                 } else {
                     foot(s, &kit)
                 }
-            },
+            }),
         )
-        .virtual_rows_version((crate::i18n::moment::style(), s.features.sessions.revision, s.features.sessions.tick, s.store.closed.revision))
+        .virtual_rows_version((crate::i18n::moment::style(), crate::ui::measure::room().map(f32::to_bits), s.features.sessions.revision, s.features.sessions.tick, s.store.closed.revision))
         .on_visible_rows(move |s: &mut State, range| {
             // Older visits are asked for as the end comes into view.
             let before = s.features.sessions.generation;

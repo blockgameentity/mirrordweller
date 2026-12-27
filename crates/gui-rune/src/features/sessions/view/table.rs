@@ -37,11 +37,11 @@ pub fn build(s: &State, k: &Kit) -> El {
             move |s: &State, index| {
                 s.features.sessions.rows.get(index).map_or_else(|| "foot".to_owned(), model::row_key).into()
             },
-            move |s: &State, index| {
+            crate::ui::roomed(move |s: &State, index| {
                 s.features.sessions.rows.get(index).map_or_else(|| foot(s, &kit), |item| cells::line(s, &kit, item))
-            },
+            }),
         )
-        .virtual_rows_version((crate::i18n::moment::style(), slice.revision, s.store.closed.revision, crate::shell::shift_held(s)))
+        .virtual_rows_version((crate::i18n::moment::style(), crate::ui::measure::room().map(f32::to_bits), slice.revision, s.store.closed.revision, crate::shell::shift_held(s)))
         .growth(GrowthSpec::default());
     col()
         .key("sessions-table")

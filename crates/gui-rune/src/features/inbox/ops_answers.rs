@@ -137,7 +137,8 @@ pub(super) fn join(s: &mut State, id: &str, tx: &mut Tx) {
     super::ops::mark_seen(s, id);
 }
 
-/// Declines, or ignores a friend request. An invitation is declined at once.
+/// Declines, or ignores a friend request. An invitation is declined at once, and
+/// so is a notice put away that asked for nothing.
 pub(super) fn hide(s: &mut State, id: &str) {
     let Some(row) = find(s, id) else { return };
     let note = Note(&row);
@@ -165,7 +166,9 @@ pub(super) fn hide(s: &mut State, id: &str) {
             "view.notification.success.notification_declined",
         )
     };
-    let at_once = crate::notifications::is_invite_type(Some(&note.kind()));
+    let asks = crate::notifications::awaits_answer(&note.kind());
+    let at_once = !asks || crate::notifications::is_invite_type(Some(&note.kind()));
+    let done = if asks { done } else { "view.notification.success.notification_response_sent" };
     let target = target(note);
     if at_once {
         decline(s, target, done);

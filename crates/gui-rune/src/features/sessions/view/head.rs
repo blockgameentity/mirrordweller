@@ -1,7 +1,7 @@
 //! The table's headings: press to sort, drag the grip to reorder, drag the
 //! edge to resize.
 
-use rune::{El, Phase, el, row, text};
+use rune::{Cursor, El, Phase, el, row, text};
 use rune_kit::Kit;
 
 use super::super::layout::{Col, Layout};
@@ -89,7 +89,8 @@ fn cell(s: &State, k: &Kit, layout: &Layout, column: Col) -> El {
             .h_full()
             .w(12.0)
             .center()
-            .child(rune::icon(&icons::GRIP_VERTICAL, 11.0).color(k.c.icon_faint))
+            .cursor(Cursor::Grab)
+            .child(rune::icon(&icons::GRIP_VERTICAL, 11.0).color(k.c.icon_faint).group_opacity(0.0, 1.0))
             .on_drag(move |s: &mut State, drag, _tx| {
                 let slice = &s.features.sessions;
                 let target = drop_target(&slice.prefs.layout, column, drag.dx, slice.narrow());
@@ -109,7 +110,8 @@ fn cell(s: &State, k: &Kit, layout: &Layout, column: Col) -> El {
     // The action column keeps its width, as in React.
     let handle = (column != Col::Action).then(|| resize_handle(k, column));
     let landing = s.features.sessions.drop_on == Some(column);
-    let cell = row().h_full().children(grip).child(title).children(handle);
+    // The grip follows the title, so that a heading starts where its values do.
+    let cell = row().h_full().hover_group().child(title).children(grip).children(handle);
     if landing {
         cell.fill(k.c.hover)
     } else {

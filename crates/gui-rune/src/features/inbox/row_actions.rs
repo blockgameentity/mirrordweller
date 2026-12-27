@@ -90,7 +90,12 @@ pub(super) struct Answers {
 
 pub(super) fn split(s: &State, note: Note, now: i64) -> Answers {
     let offered = actions::offered(note, s.store.me(), ops_answers::can_invite_here(s), now);
-    let dismiss = |act: &Act| matches!(act, Act::Respond(it) if it.kind == "delete");
+    let asks = rules::awaits_answer(&note.kind());
+    let dismiss = |act: &Act| match act {
+        Act::Respond(it) => it.kind == "delete",
+        Act::Hide => !asks,
+        _ => false,
+    };
     let aside = |act: &Act| match act {
         Act::DeclineWithMessage { .. } => true,
         // The name and the picture already open the sender's profile.

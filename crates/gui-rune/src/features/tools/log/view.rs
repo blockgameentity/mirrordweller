@@ -75,13 +75,22 @@ fn file_select(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let id = "log-file";
     let labels: Vec<String> = log.files.iter().map(file_label).collect();
     let current = log.files.iter().find(|f| f.name == log.selected_file).map(file_label);
+    // On a line of its own on a phone, and short enough in half a dashboard for the rest
+    // of the bar to stay beside it.
+    let width = if ui::phone() {
+        crate::shell::page_width(s) - ui::edge() * 2.0
+    } else if ui::measure::room().is_some() {
+        220.0
+    } else {
+        300.0
+    };
     Select::new(id, &labels)
         .match_trigger_width()
         .menu_min_width(crate::ui::kit::menu_width(&labels))
         .label(say("file_placeholder"))
         .placeholder(say("file_placeholder"))
         .appearance(SelectAppearance::Field)
-        .width(300.0)
+        .width(width)
         .current(current.as_deref())
         .open(s.ui.is_open(id))
         .on_toggle(move |s: &mut State| s.ui.toggle(id))

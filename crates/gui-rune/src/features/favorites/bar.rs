@@ -141,7 +141,7 @@ fn view_menu(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
 }
 
 pub fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
-    let phone = crate::shell::is_phone(s);
+    let phone = crate::ui::phone();
     let items = if phone {
         vec![
             search(s, k, kind),

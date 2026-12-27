@@ -3,6 +3,7 @@ use serde_json::{Value, json};
 use super::actions::{self, Act};
 use super::model::Note;
 use super::{load, ops, store, view};
+use crate::i18n;
 use crate::state::State;
 
 fn run(state: State, f: impl FnOnce(&mut State, &mut rune::Tx) + 'static) -> State {
@@ -43,6 +44,20 @@ fn each_kind_offers_its_answers() {
     let mut mine = note("a", "invite", at);
     mine["senderUserId"] = "usr_me".into();
     assert!(keys(&mine).is_empty());
+}
+
+#[test]
+fn a_notice_that_asks_for_nothing_is_put_away_not_declined() {
+    let mut badge = note("a", "badge.earned", "2026-01-01T00:00:00Z");
+    assert_eq!(keys(&badge), ["hide"]);
+    let decline = i18n::display("view.notification.actions.decline");
+    assert_ne!(Act::Hide.label("badge.earned"), decline);
+    assert_eq!(Act::Hide.label("requestInvite"), decline);
+    // Its own way to go away is enough.
+    badge["responses"] = json!([{ "type": "delete", "data": "", "text": "Dismiss" }]);
+    let offered = keys(&badge);
+    assert_eq!(offered.len(), 1);
+    assert!(offered[0].starts_with("response:delete"));
 }
 
 #[test]
