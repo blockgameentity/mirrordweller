@@ -203,7 +203,7 @@ pub fn announced(s: &State, k: &Kit, post: &Value) -> El {
     col()
         .w_full()
         .gap(4.0)
-        .child(text(title).font(k.ty.ui_medium).color(k.c.text_base).wrap())
+        .child(text(title).font(k.ty.ui_medium).color(k.c.text_base).wrap_anywhere())
         .child(body(s, k, &key, post))
         .child(byline(s, k, &key, post))
 }
@@ -251,7 +251,7 @@ fn card(s: &State, k: &Kit, post: &Value) -> El {
     let key = format!("post:{id}");
     let title = str_of(post, "title");
     let mut head = row().w_full().gap(4.0).items_center().child(
-        text(title.to_owned()).font(k.ty.ui_medium).color(k.c.text_base).grow(1.0).w(0.0).wrap(),
+        text(title.to_owned()).font(k.ty.ui_medium).color(k.c.text_base).grow(1.0).w(0.0).wrap_anywhere(),
     );
     if can_manage(s) {
         let (edit, remove) = (post.clone(), post.clone());

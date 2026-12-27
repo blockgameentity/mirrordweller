@@ -12,7 +12,7 @@ pub fn centered(k: &Kit, words: &str, color: Color) -> El {
     row()
         .w_full()
         .justify_center()
-        .child(text(words.to_owned()).font(k.ty.ui).color(color).wrap().shrink().min_w(0.0))
+        .child(text(words.to_owned()).font(k.ty.ui).color(color).wrap_anywhere().shrink().min_w(0.0))
 }
 
 pub fn note(k: &Kit, words: &str) -> El {
@@ -27,7 +27,7 @@ pub fn heading(k: &Kit, words: &str) -> El {
 pub use crate::ui::fact;
 
 pub fn value(k: &Kit, words: &str) -> El {
-    text(words.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_base).wrap().w_full()
+    text(words.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_base).wrap_anywhere().w_full()
 }
 
 /// A name that opens what it names, flush with the text around them.

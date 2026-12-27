@@ -489,7 +489,7 @@
     "ui.shell.safe_mode_off": "Le mode sans échec des thèmes est désactivé",
     "ui.shell.safe_mode_on": "Mode sans échec activé : les thèmes de la communauté sont ignorés",
     "ui.shell.saved_groups": "Groupes enregistrés",
-    "ui.shell.search_hint": "Trouver une personne, un monde, un groupe, un réglage ou une action",
+    "ui.shell.search_hint": "Trouver une personne, un monde, un réglage, une action",
     "ui.shell.show_beside": "Afficher à côté de la page",
     "ui.themes.css_limits": "Seules les variables de couleur s'appliquent ici (--background, --foreground, --primary, --card, --border, --muted, --destructive et similaires, dans :root, .dark ou .light). Les autres règles CSS sont enregistrées mais sans effet.",
     "ui.themes.limits": "Un thème communautaire est un fichier CSS. Ici, il change les couleurs : arrière-plan, texte, accent, cartes, barre latérale, bordures et couleurs de statut. Sa disposition, ses polices, ses images et ses effets ne sont pas appliqués.",

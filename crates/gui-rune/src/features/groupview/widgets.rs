@@ -182,7 +182,7 @@ pub fn footer(
 
 /// Long text in full.
 pub fn prose(k: &Kit, content: &str) -> El {
-    text(crate::ui::tidy(content)).font(k.ty.ui).color(k.c.text_muted).wrap().w_full()
+    text(crate::ui::tidy(content)).font(k.ty.ui).color(k.c.text_muted).wrap_anywhere().w_full()
 }
 
 /// Adds `value`, or takes it out when it is there.

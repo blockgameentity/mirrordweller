@@ -120,7 +120,7 @@ fn blank_block(
     detail: &str,
     action: Option<El>,
 ) -> El {
-    let line = |value: &str| text(value.to_owned()).w_full().wrap();
+    let line = |value: &str| text(value.to_owned()).w_full().wrap_anywhere();
     col()
         .w(width)
         .items_center()

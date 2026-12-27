@@ -28,7 +28,7 @@ fn last_page(s: &State, section: Section) -> Route {
 }
 
 pub(in crate::shell) fn bottom_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let page = !panel::visible(s);
+    let page = !panel::among_friends(s);
     let now = Section::of(s.route);
     let mut items: Vec<El> = SHOWN
         .into_iter()

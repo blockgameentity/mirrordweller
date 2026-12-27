@@ -27,5 +27,5 @@ pub fn view(k: &Kit, world: &World) -> El {
     if cut {
         body = body.child(note(k, &i18n::t("ui.worldview.json_cut", "Shortened here. Copy gets all of it.")));
     }
-    body.child(text(shown).font(k.ty.mono).color(k.c.text_muted).wrap().w_full())
+    body.child(text(shown).font(k.ty.mono).color(k.c.text_muted).wrap_anywhere().w_full())
 }

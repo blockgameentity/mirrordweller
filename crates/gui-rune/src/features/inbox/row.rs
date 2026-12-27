@@ -197,7 +197,7 @@ pub(super) fn item(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
             continue;
         }
         let words = shown(s, &id, key, original);
-        let line = if open { text(ui::tidy(&words)).wrap() } else { text(ui::one_line(&words)).max_lines(2) };
+        let line = if open { text(ui::tidy(&words)).wrap_anywhere() } else { text(ui::one_line(&words)).max_lines(2) };
         lines.push(line.font(font).color(k.c.text_muted));
     }
 

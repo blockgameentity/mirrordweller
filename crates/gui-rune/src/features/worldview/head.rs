@@ -75,7 +75,7 @@ fn names(s: &State, k: &Kit, world: &World) -> El {
     let title = text(world.name.clone())
         .font(k.ty.body_medium)
         .color(k.c.text_base)
-        .wrap()
+        .wrap_anywhere()
         .w_full()
         .key("world-name")
         .role("button")
@@ -174,7 +174,7 @@ fn description(s: &State, k: &Kit, world: &World) -> Option<El> {
     let key = format!("world-description-{}", world.id);
     let translated = crate::features::translate::translation(s, &key).map(str::to_owned);
     let shown = crate::ui::tidy(translated.as_deref().unwrap_or(&world.description));
-    let words = text(shown).font(k.ty.ui).color(k.c.text_muted).wrap();
+    let words = text(shown).font(k.ty.ui).color(k.c.text_muted).wrap_anywhere();
     let words = crate::features::translate::translatable(s, k, "world-translate", &key, &world.description, words);
     let status = crate::features::translate::translation_status(s, k, &key);
     Some(col().key("world-description").w_full().gap(4.0).child(words).children(status))

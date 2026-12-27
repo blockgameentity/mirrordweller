@@ -251,7 +251,7 @@ fn request_banner(s: &State, k: &Kit) -> Option<El> {
             .padding(10.0)
             .radius(8.0)
             .fill(k.c.surface_raised)
-            .child(text(line).font(k.ty.ui).color(k.c.text_base).wrap())
+            .child(text(line).font(k.ty.ui).color(k.c.text_base).wrap_anywhere())
             .child(
                 row()
                     .w_full()
@@ -269,7 +269,8 @@ fn name_text(k: &Kit, title: String, plated: bool) -> El {
     if !plated {
         return name;
     }
-    row().px(6.0).radius(6.0).fill(contrast::layer(k)).child(name)
+    // Its start stays in line with the words under it.
+    row().pr(6.0).radius(6.0).fill(contrast::layer(k)).child(name)
 }
 
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -310,7 +311,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             })
             .font(k.ty.ui)
             .color(contrast::ink(s, k))
-            .wrap(),
+            .wrap_anywhere(),
         );
     let words = col()
         .key("head-words")

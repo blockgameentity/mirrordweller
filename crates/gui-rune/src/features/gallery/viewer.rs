@@ -211,7 +211,7 @@ fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>, viewer: &Viewer) {
         .child(stage);
     for (words, color) in [(&badges, k.c.text_base), (&viewer.note, k.c.text_muted)] {
         if !words.is_empty() {
-            content = content.child(text(words.clone()).font(k.ty.ui).color(color).wrap());
+            content = content.child(text(words.clone()).font(k.ty.ui).color(color).wrap_anywhere());
         }
     }
     let buttons = row()

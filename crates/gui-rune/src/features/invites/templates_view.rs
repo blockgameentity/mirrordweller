@@ -77,7 +77,7 @@ fn entry(
             None => templates::begin_edit(s, owner, slot),
         })
         .child(text(slot.to_string()).font(k.ty.small).color(k.c.text_faint).w(20.0))
-        .child(text(message).font(k.ty.ui).color(k.c.text_base).grow(1.0).w(0.0).wrap());
+        .child(text(message).font(k.ty.ui).color(k.c.text_base).grow(1.0).w(0.0).wrap_anywhere());
     if chosen {
         line = line.fill(k.c.hover);
     }
@@ -246,7 +246,7 @@ fn translation(
                 )
                 .child(text(format!("{length}/{MAX_LENGTH}")).font(k.ty.small).color(color)),
         )
-        .child(text(result.text.clone()).font(k.ty.ui).color(k.c.text_base).wrap());
+        .child(text(result.text.clone()).font(k.ty.ui).color(k.c.text_base).wrap_anywhere());
     if too_long {
         let why = i18n::display_with(
             "dialog.invite_message.translate.too_long",

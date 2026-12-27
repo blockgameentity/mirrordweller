@@ -219,7 +219,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .radius(6.0)
         .border(1.0, k.c.border_muted)
         .scroll(ScrollSpec::default())
-        .child(text(data).font(k.ty.mono).color(k.c.text_base).wrap().px(8.0).py(6.0));
+        .child(text(data).font(k.ty.mono).color(k.c.text_base).wrap_anywhere().px(8.0).py(6.0));
     let buttons = row()
         .justify_end()
         .gap(8.0)

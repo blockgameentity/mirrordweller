@@ -105,7 +105,7 @@ fn basics(s: &State, k: &Kit) -> El {
     let gv = &s.features.groupview;
     let group = &gv.profile;
     let mut body = col().w_full().gap(4.0);
-    let plain = |value: String| text(value).font(crate::ui::small_print(k)).color(k.c.text_base).wrap();
+    let plain = |value: String| text(value).font(crate::ui::small_print(k)).color(k.c.text_base).wrap_anywhere();
     let created = first(group, &["createdAt", "created_at"]);
     if !created.is_empty() {
         body = body.child(fact(k, &i18n::display("dialog.group.info.created_at"), plain(date(created))));
@@ -152,7 +152,7 @@ pub fn json(s: &State, k: &Kit, pad: f32) -> El {
     }));
     let mut body = col().w_full().child(bar);
     for (index, line) in pretty.lines().enumerate().take(4000) {
-        body = body.child(text(line.to_owned()).key(format!("json-{index}")).font(k.ty.mono).color(k.c.text_muted).wrap());
+        body = body.child(text(line.to_owned()).key(format!("json-{index}")).font(k.ty.mono).color(k.c.text_muted).wrap_anywhere());
     }
     scroller("group-json", pad, body)
 }

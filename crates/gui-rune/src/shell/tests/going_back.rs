@@ -51,3 +51,35 @@ fn a_friend_opened_from_a_wide_window_leaves_the_list_alone() {
     settle(&mut window, 8.0);
     assert!((top_of_the_list(&window) - left).abs() < 1.0, "opening a friend moved the list");
 }
+
+#[test]
+fn a_phone_says_whose_side_of_it_is_open() {
+    let mut window = window_sized(390.0, 844.0, Route::FriendList);
+    let id = window.state.store.roster.friends.keys().next().cloned().expect("a friend");
+    let people = crate::section::Section::People.label();
+    let friends = crate::i18n::display("app.routes.friends");
+    let heading = |window: &Runtime<State>| crate::shell::page::heading(&window.state);
+
+    // Opened from the page: still that page's section, and the button brings the friends.
+    window.update(|s: &mut State, tx| crate::shell::inspect(s, Kind::User, &id, "Miru", tx));
+    settle(&mut window, 4.0);
+    assert_eq!(heading(&window), people);
+    assert!(!crate::shell::panel::friends_under(&window.state));
+    press(&mut window, "toggle-dock");
+    settle(&mut window, 8.0);
+    assert!(!window.state.dialog.is_open() && window.find("friends-rows").is_some());
+    assert_eq!(heading(&window), friends);
+
+    // Opened from the friends' list: back to it, and only then away.
+    window.update(|s: &mut State, tx| crate::shell::inspect(s, Kind::User, &id, "Miru", tx));
+    settle(&mut window, 12.0);
+    assert_eq!(heading(&window), friends);
+    assert!(crate::shell::panel::friends_under(&window.state));
+    press(&mut window, "toggle-dock");
+    settle(&mut window, 16.0);
+    assert!(!window.state.dialog.is_open() && window.find("friends-rows").is_some());
+    press(&mut window, "toggle-dock");
+    settle(&mut window, 20.0);
+    assert!(window.find("friends-rows").is_none());
+    assert_eq!(heading(&window), people);
+}

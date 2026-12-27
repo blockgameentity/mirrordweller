@@ -115,7 +115,7 @@ fn entry(s: &State, k: &Kit, layer: &mut Vec<El>, series: &[&Value]) -> El {
         .grow(1.0)
         .w(0.0)
         .gap(2.0)
-        .child(text(title.clone()).font(k.ty.ui_medium).color(k.c.text_base).wrap())
+        .child(text(title.clone()).font(k.ty.ui_medium).color(k.c.text_base).wrap_anywhere())
         .child(note(k, &when));
     let description = str_of(event, "description");
     if !description.is_empty() {

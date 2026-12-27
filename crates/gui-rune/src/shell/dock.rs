@@ -149,9 +149,10 @@ pub(super) fn demo_hover(s: &mut State, name: &str) {
 /// The open entity, with the way back above it.
 pub(super) fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El {
     let trail = &s.dialog.breadcrumbs;
-    let friends = i18n::display("side_panel.friends");
     let back = match trail.len() {
-        0 | 1 => friends,
+        // With no friends list under it, what lies there is the page.
+        0 | 1 if !super::panel::friends_under(s) => super::page::place(s),
+        0 | 1 => i18n::display("side_panel.friends"),
         n => trail[n - 2].label.clone(),
     };
     let tool = |glyph, key: &'static str, label: String| {

@@ -81,7 +81,7 @@ fn place_card(s: &State, k: &Kit, item: &Row, location: &str, title: String, slo
                         .gap(4.0)
                         .items_center()
                         .children(marks::before(s, k, location, &key))
-                        .child(text(name).font(k.ty.ui).color(k.c.text_base).wrap().max_w(220.0))
+                        .child(text(name).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().max_w(220.0))
                         .children(marks::after(s, k, location, &key)),
                 )
                 .children((!quiet.is_empty()).then(|| caption(k, quiet))),
@@ -120,7 +120,7 @@ fn status_line(k: &Kit, status: &str, description: &str) -> El {
         .gap(6.0)
         .items_center()
         .child(el().size(8.0, 8.0).radius(4.0).fill(ui::status_color(status)))
-        .child(text(shown).font(k.ty.ui).color(k.c.text_base).wrap())
+        .child(text(shown).font(k.ty.ui).color(k.c.text_base).wrap_anywhere())
 }
 
 fn statuses(k: &Kit, item: &Row) -> El {
@@ -217,7 +217,7 @@ fn bio(k: &Kit, item: &Row) -> El {
             Span::new(range.start, range.end).bold().color(color)
         })
         .collect();
-    rich(shown, spans).font(k.ty.ui).color(k.c.text_muted).wrap().w_full()
+    rich(shown, spans).font(k.ty.ui).color(k.c.text_muted).wrap_anywhere().w_full()
 }
 
 pub fn preview_overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {

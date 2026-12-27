@@ -69,7 +69,7 @@ fn finished() -> Buttons {
 fn target(k: &Kit, path: &str, extra: Option<El>) -> El {
     let mut lines = vec![
         common::note(k, words("data_dir_migration.new_folder")),
-        text(datadir::display_path(path)).font(k.ty.mono).color(k.c.text_base).wrap().w_full(),
+        text(datadir::display_path(path)).font(k.ty.mono).color(k.c.text_base).wrap_anywhere().w_full(),
     ];
     lines.extend(extra);
     common::boxed(k, lines)

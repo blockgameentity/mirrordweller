@@ -142,7 +142,7 @@ fn card(s: &State, k: &Kit, id: &str) -> El {
         }
         if world.says_more() {
             let text = text(crate::ui::plain_line(&world.description)).font(k.ty.small).color(k.c.text_muted);
-            words = words.child(text.wrap().max_lines(3).w_full());
+            words = words.child(text.wrap_anywhere().max_lines(3).w_full());
         }
     }
     col().key("world-hover-card").w(WIDTH).clip_rounded(k.radius.lg).child(picture).child(words)

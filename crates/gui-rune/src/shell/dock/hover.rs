@@ -205,7 +205,7 @@ fn place_line(k: &Kit, place: String, region: &str, stay: Option<String>, locati
         Some(stay) => format!("{place} · {stay}"),
         None => place,
     };
-    let line = text(words).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().grow(1.0).w(0.0);
+    let line = text(words).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap_anywhere().grow(1.0).w(0.0);
     let line = row().w_full().gap(6.0).children(crate::ui::region_flag(k, region)).child(line);
     let world = parse_location(&location).world_id;
     if !world.starts_with("wrld_") {
@@ -249,7 +249,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .to_owned()
     };
     let line = |value: String, color| {
-        (!value.is_empty()).then(|| text(value).font(crate::ui::small_print(k)).color(color).wrap())
+        (!value.is_empty()).then(|| text(value).font(crate::ui::small_print(k)).color(color).wrap_anywhere())
     };
     let joined = crate::i18n::moment::written_day(&field("date_joined"));
     let note = if card.memo.is_empty() { field("note") } else { card.memo.clone() };
@@ -314,7 +314,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
             text(i18n::labelled(i18n::display("dialog.user.mutual_friends.header"), &shown))
                 .font(crate::ui::small_print(k))
                 .color(k.c.text_muted)
-                .wrap()
+                .wrap_anywhere()
         }));
     let (id, key) = (hover.id.clone(), hover.key.clone());
     let surface = crate::ui::floating(k, body, k.radius.lg)

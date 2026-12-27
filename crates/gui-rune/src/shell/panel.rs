@@ -73,6 +73,23 @@ pub(super) fn phone_list(s: &State) -> bool {
     slice::read(s, |sh| sh.phone_dock)
 }
 
+/// Whether this is the friends' side of the window: on a phone also while someone picked from
+/// their list covers it, but not while something opened from a page covers that page.
+pub(super) fn among_friends(s: &State) -> bool {
+    if super::is_phone(s) { phone_list(s) } else { visible(s) }
+}
+
+/// Whether closing what is open leaves the friends list in its place, not only the page.
+pub(super) fn friends_under(s: &State) -> bool {
+    if super::is_phone(s) || is_settings(s.visible_route()) { among_friends(s) } else { list_wanted(s) }
+}
+
+/// Whether the panel's button would close it. On a phone it first leads back to the list from
+/// what is open over it.
+pub(super) fn closes(s: &State) -> bool {
+    visible(s) && !(super::is_phone(s) && s.dialog.is_open())
+}
+
 /// Whether the friends list shows here with nothing else open.
 pub(super) fn list_wanted(s: &State) -> bool {
     if is_settings(s.visible_route()) {
@@ -94,7 +111,7 @@ pub(super) fn show_entity(s: &mut State) {
 
 fn set(s: &mut State, open: bool) {
     if super::is_phone(s) {
-        if !open && s.dialog.is_open() {
+        if s.dialog.is_open() {
             super::close_detail(s);
         }
         slice::edit(s, |sh| sh.phone_dock = open);
@@ -120,6 +137,6 @@ fn set(s: &mut State, open: bool) {
 }
 
 pub(super) fn toggle(s: &mut State) {
-    let open = visible(s);
+    let open = closes(s);
     set(s, !open);
 }

@@ -35,7 +35,7 @@ pub(super) fn stat(
     if shown.trim().is_empty() {
         return None;
     }
-    line(k, key, label, &shown, text(shown.clone()).wrap(), press)
+    line(k, key, label, &shown, text(shown.clone()).wrap_anywhere(), press)
 }
 
 pub(super) fn line(k: &Kit, key: &str, label: &str, shown: &str, value: El, press: Option<Press>) -> Option<El> {
@@ -118,7 +118,7 @@ fn bio(s: &State, k: &Kit) -> Option<El> {
     let mut parts = Vec::new();
     let shown = translated.clone().unwrap_or_else(|| source.clone());
     if !shown.is_empty() {
-        let words = text(shown).font(k.ty.ui).color(k.c.text_base).wrap();
+        let words = text(shown).font(k.ty.ui).color(k.c.text_base).wrap_anywhere();
         let words = crate::features::translate::translatable(s, k, "bio-translate", &key, &source, words);
         parts.push(words.px(12.0));
     }

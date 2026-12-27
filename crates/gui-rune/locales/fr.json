@@ -2806,7 +2806,7 @@
                 "social": "Social",
                 "ai": "IA",
                 "vr": "VR",
-                "media": "Média",
+                "media": "Médias",
                 "integrations": "Intégrations"
             },
             "ai": {
@@ -3426,16 +3426,16 @@
                     "save_instance_prints_to_file": {
                         "header": "Enregistrer les imprimés de l'instance dans un fichier",
                         "header_tooltip": "Nécessite l'option de lancement VRChat « --enable-sdk-log-levels ».",
-                        "description": "Enregistre les imprimés apparus dans votre dossier d'images VRChat",
+                        "description": "Enregistrer les imprimés apparus dans votre dossier d'images VRChat",
                         "crop": "Retirer automatiquement la bordure blanche des imprimés"
                     },
                     "save_instance_stickers_to_file": {
                         "header": "Enregistrer les autocollants de l'instance dans un fichier",
-                        "description": "Enregistre les autocollants placés dans votre dossier d'images VRChat"
+                        "description": "Enregistrer les autocollants placés dans votre dossier d'images VRChat"
                     },
                     "save_instance_emoji_to_file": {
                         "header": "Enregistrer les émojis de l'instance dans un fichier",
-                        "description": "Enregistre les émojis apparus dans votre dossier d'images VRChat"
+                        "description": "Enregistrer les émojis apparus dans votre dossier d'images VRChat"
                     },
                     "delete_all_screenshot_metadata": {
                         "button": "Supprimer les métadonnées des captures d'écran",

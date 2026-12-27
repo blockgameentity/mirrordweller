@@ -64,9 +64,14 @@ pub(super) fn main_pane(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -
 
 /// What a phone's top bar says: the section, or the page that belongs to none.
 pub(super) fn heading(s: &State) -> String {
-    if super::panel::visible(s) && !super::full_page(s) {
+    if super::panel::among_friends(s) {
         return crate::i18n::display("app.routes.friends");
     }
+    place(s)
+}
+
+/// The section of the page, or the page's own name where it belongs to none.
+pub(super) fn place(s: &State) -> String {
     Section::of(s.route).map_or_else(|| crate::section::page_label(s.route), Section::label)
 }
 

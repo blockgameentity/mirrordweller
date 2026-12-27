@@ -63,7 +63,7 @@ fn body(s: &State, k: &Kit, event: &Value) -> El {
         None => base.child(rune::icon(&icons::IMAGE, 24.0).color(k.c.icon_faint)),
     };
     let icon = profile.and_then(|it| it["iconUrl"].as_str()).unwrap_or_default();
-    let line = |value: String| text(value).font(crate::ui::small_print(k)).color(k.c.text_muted).w_full().wrap();
+    let line = |value: String| text(value).font(crate::ui::small_print(k)).color(k.c.text_muted).w_full().wrap_anywhere();
     let mut words = col()
         .w_full()
         .gap(6.0)
@@ -76,7 +76,7 @@ fn body(s: &State, k: &Kit, event: &Value) -> El {
                 .child(picture(s, k, icon, 16.0, 4.0, &icons::BOXES))
                 .child(line(calendar.group_name(group).to_owned()).grow(1.0).w(0.0).truncate()),
         )
-        .child(text(model::title(event)).font(k.ty.ui_medium).color(k.c.text_base).w_full().wrap().max_lines(2))
+        .child(text(model::title(event)).font(k.ty.ui_medium).color(k.c.text_base).w_full().wrap_anywhere().max_lines(2))
         .child(line(model::range(event, true)))
         .children(card::status_line(k, event, card::Place::Discover, Local::now()))
         .child(line(actions::facts(event).join(" \u{b7} ")));

@@ -123,7 +123,7 @@ fn cell(s: &State, k: &Kit, entry: &Value, column: &str) -> El {
         }
         "description" => {
             let about = or_dash(str_of(entry, "description"));
-            let words = text(about.clone()).font(crate::ui::small_print(k)).color(k.c.text_base).wrap().max_lines(3).w_full().help(about);
+            let words = text(about.clone()).font(crate::ui::small_print(k)).color(k.c.text_base).wrap_anywhere().max_lines(3).w_full().help(about);
             let target = str_of(entry, "targetId");
             if target.starts_with("wrld_") { world_target(s, k, entry, target, words) } else { words }
         }

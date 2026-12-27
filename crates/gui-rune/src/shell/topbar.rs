@@ -140,10 +140,10 @@ fn actions(s: &State, k: &Kit, phone: bool) -> El {
     } else {
         i18n::t("ui.shell.inbox_new", "Inbox, {count} new").replace("{count}", &unseen.to_string())
     };
-    let panel_open = panel::visible(s);
+    let closes = panel::closes(s);
     let mut dock_toggle = glyph_button(
         &icons::PANEL_RIGHT,
-        &i18n::display(if panel_open {
+        &i18n::display(if closes {
             "app_menu.hide_friends_sidebar"
         } else {
             "app_menu.show_friends_sidebar"
@@ -151,9 +151,9 @@ fn actions(s: &State, k: &Kit, phone: bool) -> El {
     )
     .on_press(panel::toggle)
     .build(k)
-    .expanded(panel_open)
+    .expanded(closes)
     .key("toggle-dock");
-    if phone && panel_open {
+    if phone && panel::among_friends(s) {
         dock_toggle = dock_toggle.fill(k.c.surface_raised);
     }
     row()

@@ -103,7 +103,7 @@ fn names(s: &State, k: &Kit, avatar: &Avatar) -> El {
         text(name.clone())
             .font(k.ty.body_medium)
             .color(k.c.text_base)
-            .wrap()
+            .wrap_anywhere()
             .min_w(0.0)
             .shrink()
             .key("avatar-name")

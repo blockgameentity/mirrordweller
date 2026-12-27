@@ -57,7 +57,7 @@ pub fn fact(k: &Kit, label: &str, value: &str) -> El {
         .gap(8.0)
         // The label is the smaller of the two, so their first lines meet here.
         .child(text(label.to_owned()).pt(2.0).font(crate::ui::small_print(k)).color(k.c.text_muted).w(116.0).wrap())
-        .child(text(value.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).min_w(0.0))
+        .child(text(value.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap_anywhere().grow(1.0).min_w(0.0))
 }
 
 /// An ISO timestamp as local `4 Mar 2025, 12:30`; anything else unchanged.
