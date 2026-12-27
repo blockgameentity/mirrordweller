@@ -17,6 +17,7 @@ pub mod local_test_avatars;
 pub mod log_scanner;
 pub mod media_session;
 pub mod memory;
+pub mod offscreen;
 pub mod osc_udp;
 #[cfg(any(windows, target_os = "linux"))]
 pub mod overlay_notifications;

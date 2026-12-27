@@ -52,6 +52,9 @@ pub fn run_mobile() {
 pub fn run(scenes: Scenes) {
     // Before the first thread starts.
     vrcx_0_host_desktop::memory::keep_small();
+    if offline() {
+        vrcx_0_host_desktop::offscreen::spare_headset();
+    }
     // The VR overlay lives in a second process, so that it cannot take the window down.
     if vr_overlay::helper_asked() {
         desktop::logging::init_stderr();
