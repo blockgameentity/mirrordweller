@@ -57,7 +57,7 @@
         "notifications_filter_description": "Versuche eine andere Suche oder zeige weitere Benachrichtigungstypen an.",
         "clear_search_and_filters": "Suche und Filter löschen",
         "mutual_friends_title": "Sieh, wie deine Freunde verbunden sind",
-        "mutual_friends_description": "Lade gemeinsame Freunde, um die Communities in deiner Freundesliste als Karte darzustellen.",
+        "mutual_friends_description": "Lade gemeinsame Freunde, um die Communitys in deiner Freundesliste als Karte darzustellen.",
         "load_mutual_friends": "Gemeinsame Freunde laden",
         "gallery_images_title": "Noch keine Bilder",
         "gallery_images_description": "Bilder, die du in VRChat hochlädst, erscheinen hier.",
@@ -1095,7 +1095,7 @@
             "cannot_invite_no_current_vrchat_location_is_available": "Einladung nicht möglich: kein aktueller VRChat-Standort verfügbar",
             "cannot_invite_from_the_current_instance_type": "Einladung aus diesem Instanztyp nicht möglich",
             "cannot_invite_current_location_is_not_a_concrete_instance": "Einladung nicht möglich: du befindest dich derzeit nicht in einer beitretbaren Instanz",
-            "cannot_update_profile_no_current_user_session_is_available": "Profil kann nicht aktualisiert werden: keine aktuelle Benutzersitzung verfügbar"
+            "cannot_update_profile_no_current_user_session_is_available": "Melde dich an, um dein Profil zu aktualisieren"
         },
         "empty": {
             "no_authenticated_user_snapshot_is_available": "Melde dich an, bevor du Freunde aktualisierst"
@@ -1487,7 +1487,7 @@
             "empty": {
                 "this_avatar_has_no_local_tags_yet": "Dieser Avatar hat noch keine lokalen Tags",
                 "no_avatars_match_the_current_filters": "Keine Avatare entsprechen den aktuellen Filtern",
-                "no_authenticated_user_is_available_for_the_avatar_inventory": "Für das Avatar-Inventar ist kein angemeldeter Nutzer verfügbar.",
+                "no_authenticated_user_is_available_for_the_avatar_inventory": "Melde dich an, um deine Avatare zu sehen.",
                 "no_local_test_avatars": "Keine lokalen Test-Avatare",
                 "local_test_avatars_hint": "Avatare, die du mit Build & Test im VRChat SDK erstellst, erscheinen hier.",
                 "no_local_test_avatars_match_the_search": "Keine lokalen Test-Avatare entsprechen deiner Suche"
@@ -1904,7 +1904,7 @@
                 "cannot_invite_no_current_vrchat_location_is_available": "Einladen nicht möglich: kein aktueller VRChat-Standort verfügbar",
                 "cannot_invite_from_the_current_instance_type": "Einladen aus diesem Instanztyp nicht möglich",
                 "cannot_invite_current_location_is_not_a_concrete_instance": "Einladen nicht möglich: Du befindest dich derzeit nicht in einer beitretbaren Instanz",
-                "cannot_send_invite_response_no_current_user_session_is_available": "Antwort auf Einladung kann nicht gesendet werden: keine aktuelle Nutzersitzung verfügbar"
+                "cannot_send_invite_response_no_current_user_session_is_available": "Melde dich an, um auf diese Einladung zu antworten"
             },
             "loading": {
                 "loading_emojis": "Emojis werden geladen"
@@ -1970,7 +1970,7 @@
                 "try_turning_off_favorites_only_or_broadening_the_search_query": "Deaktiviere \"Nur Favoriten\" oder erweitere die Suchanfrage",
                 "favorites_are_still_hydrating": "Favoriten werden noch geladen",
                 "try_a_different_segment_or_broaden_the_search_query": "Versuche einen anderen Abschnitt oder erweitere die Suchanfrage",
-                "the_current_search_filters_excluded_every_friend_in_the_roster": "Die aktuellen Suchfilter haben alle Freunde in der Übersicht ausgeschlossen",
+                "the_current_search_filters_excluded_every_friend_in_the_roster": "Keine Freunde entsprechen deiner Suche.",
                 "world": "Welt",
                 "group": "Gruppe"
             },
@@ -2091,7 +2091,7 @@
                 "no_friends_are_available_for_mutual_graph_fetching": "Keine Freunde für den Abruf des Gemeinsame-Freunde-Graphs verfügbar",
                 "no_selection": "Keine Auswahl",
                 "no_friends_match_this_search": "Keine Freunde entsprechen dieser Suche",
-                "no_cached_mutual_graph_yet": "Noch kein zwischengespeicherter Gemeinsame-Freunde-Graph vorhanden",
+                "no_cached_mutual_graph_yet": "Noch keine Daten zu gemeinsamen Freunden",
                 "no_graph_nodes_match_the_current_search": "Keine Graph-Knoten entsprechen der aktuellen Suche"
             },
             "error": {
@@ -2102,7 +2102,7 @@
             "label": {
                 "connections": "Verbindungen",
                 "try_a_broader_search_term_or_clear_the_node_filter": "Versuche einen allgemeineren Suchbegriff oder setze den Knotenfilter zurück",
-                "mutual_graph_fetch_cancelled_the_cached_graph_was_not_replaced": "Abruf des Gemeinsame-Freunde-Graphs abgebrochen. Der zwischengespeicherte Graph wurde nicht ersetzt"
+                "mutual_graph_fetch_cancelled_the_cached_graph_was_not_replaced": "Abruf abgebrochen. Der vorhandene Graph bleibt erhalten."
             },
             "success": {
                 "mutual_friends_graph_refreshed": "Gemeinsame-Freunde-Graph aktualisiert"
@@ -2159,7 +2159,7 @@
             "group": {
                 "header": "Gruppe",
                 "calendar": "Kalender",
-                "calendar_description": "Kalender für Gruppen-Events",
+                "calendar_description": "Kalender für Gruppenevents",
                 "moderation": "Gruppenmoderation",
                 "moderation_description": "Mitglieder, Sperren, Einladungen und Beitrittsanfragen",
                 "my_groups": "Meine Gruppen",
@@ -3852,7 +3852,7 @@
                 "this_user": "diesen Nutzer"
             },
             "error": {
-                "world_details_unavailable": "Welt-Details sind nicht verfügbar.",
+                "world_details_unavailable": "Weltdetails sind nicht verfügbar.",
                 "world_deleted": "Diese Welt wurde gelöscht.",
                 "avatar_details_unavailable": "Avatar-Details sind nicht verfügbar."
             },
@@ -5225,7 +5225,7 @@
                 "failed_to_load_avatar_styles": "Avatar-Stile konnten nicht geladen werden",
                 "failed_to_update_avatar_details": "Avatar-Details konnten nicht aktualisiert werden",
                 "failed_to_delete_avatar": "Avatar konnte nicht gelöscht werden",
-                "value_avatar_state_refresh_failed": "Aktualisierung des Avatar-Status für {value} fehlgeschlagen",
+                "value_avatar_state_refresh_failed": "{value} konnte nicht aktualisiert werden",
                 "avatar_unblocked": "Avatar entblockt",
                 "failed_to_update_avatar_moderation": "Avatar-Moderation konnte nicht aktualisiert werden",
                 "memo_saved": "Lokale Notiz gespeichert",
@@ -5307,15 +5307,15 @@
                 "recent_events": "Aktuelle Events",
                 "open_events": "Events öffnen",
                 "no_active_instances": "Keine aktiven Instanzen",
-                "no_active_instances_description": "Für diese Gruppe sind derzeit keine öffentlichen oder Gruppen-Instanzen gelistet.",
-                "no_recent_events": "Keine aktuellen Gruppen-Events",
+                "no_active_instances_description": "Für diese Gruppe sind derzeit keine öffentlichen Instanzen oder Gruppeninstanzen gelistet.",
+                "no_recent_events": "Keine aktuellen Gruppenevents",
                 "preview_banner": "{value}-Banner-Vorschau",
                 "open_instances": "{count} Instanzen sind gerade offen"
             },
             "events": {
                 "header": "Events",
-                "failed_to_load": "Gruppen-Events konnten nicht geladen werden",
-                "no_events": "Keine Gruppen-Events",
+                "failed_to_load": "Gruppenevents konnten nicht geladen werden",
+                "no_events": "Keine Gruppenevents",
                 "no_upcoming_events": "Keine anstehenden Events",
                 "no_past_events": "Keine vergangenen Events"
             },
@@ -6320,8 +6320,8 @@
             "title": "Titel"
         },
         "group_event_edit": {
-            "create_header": "Gruppen-Event erstellen",
-            "edit_header": "Gruppen-Event bearbeiten",
+            "create_header": "Gruppenevent erstellen",
+            "edit_header": "Gruppenevent bearbeiten",
             "title": "Titel",
             "description": "Beschreibung",
             "starts_at": "Beginn",
@@ -6387,12 +6387,12 @@
             "delete": "Event löschen",
             "save": "Änderungen speichern",
             "create": "Event erstellen",
-            "create_success": "Gruppen-Event erstellt",
-            "edit_success": "Gruppen-Event aktualisiert",
-            "delete_success": "Gruppen-Event gelöscht",
-            "save_error": "Gruppen-Event konnte nicht gespeichert werden",
-            "delete_error": "Gruppen-Event konnte nicht gelöscht werden",
-            "delete_confirm": "Dieses Gruppen-Event löschen?"
+            "create_success": "Gruppenevent erstellt",
+            "edit_success": "Gruppenevent aktualisiert",
+            "delete_success": "Gruppenevent gelöscht",
+            "save_error": "Gruppenevent konnte nicht gespeichert werden",
+            "delete_error": "Gruppenevent konnte nicht gelöscht werden",
+            "delete_confirm": "Dieses Gruppenevent löschen?"
         },
         "group_roles": {
             "header": "Gruppenrollen verwalten",
@@ -6988,7 +6988,7 @@
         "registry": {
             "restored": "VRChat-Registrierungseinstellungen wiederhergestellt",
             "deleted": "Bestehende VRChat-Registrierungseinstellungen gelöscht",
-            "restore_failed": "VRChat-Registrierungseinstellungen konnten nicht wiederhergestellt werden, vollständigen Fehler in der Konsole prüfen: {error}"
+            "restore_failed": "VRChat-Registrierungseinstellungen konnten nicht wiederhergestellt werden: {error}"
         },
         "cache": {
             "deleted": "Gesamter VRChat-Cache gelöscht"
@@ -7354,16 +7354,16 @@
                 "failed_to_launch_instance": "Instanz konnte nicht gestartet werden"
             },
             "calendar_link": {
-                "header": "Gruppen-Event zuweisen",
+                "header": "Gruppenevent zuweisen",
                 "event": "Event",
-                "no_events": "Keine Gruppen-Events, die in den nächsten 6 Stunden beginnen oder in den letzten 6 Stunden geendet haben.",
+                "no_events": "Keine Gruppenevents, die in den nächsten 6 Stunden beginnen oder in den letzten 6 Stunden geendet haben.",
                 "assign": "Zuweisen",
                 "remove": "Verknüpfung entfernen",
-                "linked": "Gruppen-Event dieser Instanz zugewiesen",
-                "unlinked": "Gruppen-Event von dieser Instanz entfernt",
-                "failed": "Das Gruppen-Event der Instanz konnte nicht aktualisiert werden"
+                "linked": "Gruppenevent dieser Instanz zugewiesen",
+                "unlinked": "Gruppenevent von dieser Instanz entfernt",
+                "failed": "Das Gruppenevent der Instanz konnte nicht aktualisiert werden"
             },
-            "calendar_event": "Verknüpftes Gruppen-Event",
+            "calendar_event": "Verknüpftes Gruppenevent",
             "rename": {
                 "header": "Instanz umbenennen",
                 "description": "Leer lassen, um den Namen zu entfernen.",

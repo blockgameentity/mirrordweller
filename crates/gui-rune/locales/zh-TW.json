@@ -6541,7 +6541,7 @@
             "reset": "重設",
             "name": "名稱",
             "date": "日期",
-            "auto_backup": "每週自動備份",
+            "auto_backup": "每 3 天自動備份（2 週後刪除）",
             "ask_to_restore": "當沒有 VRC 登錄設定時，要求還原"
         },
         "avatar_database_provider": {
@@ -6779,7 +6779,7 @@
         },
         "proxy_settings": {
             "header": "代理伺服器設定",
-            "description": "輸入代理伺服器地址和連接埠",
+            "description": "輸入代理伺服器的位址和連接埠。支援 127.0.0.1:7890、http://127.0.0.1:7890 和 socks5://127.0.0.1:7890。",
             "restart": "儲存並重新啟動",
             "enabled": "啟用代理",
             "enabled_description": "啟用後若未填寫位址，Mirrordweller 將直接連線，並保持代理開關啟用。",

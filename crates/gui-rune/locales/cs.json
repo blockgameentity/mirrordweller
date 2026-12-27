@@ -63,7 +63,7 @@
         "gallery_images_description": "Obrázky nahrané do VRChatu se zobrazí zde.",
         "inventory_title": "Zatím žádné položky v inventáři",
         "inventory_description": "Položky a dárky z vašeho inventáře ve VRChatu se zobrazí zde.",
-        "prints_title": "Zatím žádné VRChat Prints",
+        "prints_title": "Zatím žádné printy VRChatu",
         "prints_description": "Printy vytvořené ve VRChatu se zobrazí zde.",
         "world_screenshots_description": "Snímky obrazovky pořízené v tomto světě se zobrazí zde.",
         "schedule_rules_title": "Zatím žádná časová pravidla",
@@ -205,7 +205,7 @@
             "databaseUnavailable": "Data teď nelze zkopírovat. Zkuste to později.",
             "databaseInUse": "Data Mirrordweller právě používá jiný program. Zavřete ho a zkuste to znovu.",
             "pendingRestore": "Nejprve dokončete nebo zrušte čekající obnovení.",
-            "pendingLegacyMigration": "Nejprve dokončete čekající převod starých dat.",
+            "pendingLegacyMigration": "Čeká převod dat VRCX. Nejprve ho dokončete restartováním Mirrordwelleru.",
             "pendingMigration": "Čeká změna datové složky. Restartujte Mirrordweller.",
             "cleanupConflict": "Před návratem do této složky nejprve vyřešte stará data.",
             "insufficientSpace": "Pro přesun dat není dostatek volného místa.",
@@ -432,7 +432,7 @@
         "loading": "Načítání",
         "no_matching_entries": "Žádné odpovídající položky.",
         "status": {
-            "database_initialization_is_still_pending": "Inicializace databáze stále probíhá"
+            "database_initialization_is_still_pending": "Databáze se ještě spouští. Zkuste to za chvíli."
         },
         "label": {
             "terminal": "Terminál",
@@ -1107,7 +1107,7 @@
             "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: není dostupná žádná aktuální lokace VRChat",
             "cannot_invite_from_the_current_instance_type": "Z tohoto typu instance nelze pozvat",
             "cannot_invite_current_location_is_not_a_concrete_instance": "Nelze pozvat: momentálně nejste v instanci, do které lze pozvat",
-            "cannot_update_profile_no_current_user_session_is_available": "Nelze aktualizovat profil: není dostupná žádná aktuální relace uživatele"
+            "cannot_update_profile_no_current_user_session_is_available": "Pro úpravu profilu se přihlaste"
         },
         "empty": {
             "no_authenticated_user_snapshot_is_available": "Před obnovením přátel se přihlaste"
@@ -1123,7 +1123,7 @@
             "login": "Přihlášení",
             "signingIn": "Přihlašování",
             "register": "Registrace",
-            "forgotPassword": "Zepomenuté heslo?",
+            "forgotPassword": "Zapomenuté heslo?",
             "useOtherAccount": "Použít jiný účet",
             "backToSavedAccounts": "Zpět na uložené účty",
             "proxy_settings": "Nastavení proxy",
@@ -1502,7 +1502,7 @@
             "empty": {
                 "this_avatar_has_no_local_tags_yet": "Tento avatar zatím nemá žádné místní štítky",
                 "no_avatars_match_the_current_filters": "Žádné avatary neodpovídají aktuálním filtrům",
-                "no_authenticated_user_is_available_for_the_avatar_inventory": "Pro inventář avatarů není k dispozici žádný přihlášený uživatel.",
+                "no_authenticated_user_is_available_for_the_avatar_inventory": "Pro zobrazení avatarů se přihlaste.",
                 "no_local_test_avatars": "Žádné místní testovací avatary",
                 "local_test_avatars_hint": "Zde se zobrazí avatary, které sestavíte pomocí Build & Test ve VRChat SDK.",
                 "no_local_test_avatars_match_the_search": "Hledání neodpovídají žádné místní testovací avatary"
@@ -1929,7 +1929,7 @@
                 "cannot_invite_no_current_vrchat_location_is_available": "Nelze pozvat: aktuální lokace ve VRChat není k dispozici",
                 "cannot_invite_from_the_current_instance_type": "Z tohoto typu instance nelze zvát",
                 "cannot_invite_current_location_is_not_a_concrete_instance": "Nelze pozvat: momentálně nejste v instanci, do které lze zvát",
-                "cannot_send_invite_response_no_current_user_session_is_available": "Odpověď na pozvánku nelze odeslat: aktuální relace uživatele není k dispozici"
+                "cannot_send_invite_response_no_current_user_session_is_available": "Pro odpověď na pozvánku se přihlaste"
             },
             "loading": {
                 "loading_emojis": "Načítání emoji"
@@ -1996,7 +1996,7 @@
                 "try_turning_off_favorites_only_or_broadening_the_search_query": "Zkuste vypnout zobrazení pouze oblíbených nebo rozšířit hledaný výraz",
                 "favorites_are_still_hydrating": "Oblíbené se stále načítají",
                 "try_a_different_segment_or_broaden_the_search_query": "Zkuste jiný segment nebo rozšiřte hledaný výraz",
-                "the_current_search_filters_excluded_every_friend_in_the_roster": "Aktuální filtry vyhledávání vyřadily všechny přátele ze seznamu",
+                "the_current_search_filters_excluded_every_friend_in_the_roster": "Hledání neodpovídají žádní přátelé.",
                 "world": "Svět",
                 "group": "Skupina"
             },
@@ -2362,7 +2362,7 @@
                 "moderation_reports": "Moje nahlášení",
                 "moderation_reports_description": "Zobrazit odeslaná nahlášení",
                 "purchase_history": "Historie nákupů",
-                "purchase_history_description": "Zobrazit nákupy a pohyby kreditů"
+                "purchase_history_description": "Zobrazit zakoupené položky a pohyby VRChat Credits"
             },
             "success": {
                 "media_item_deleted": "Mediální položka byla odstraněna",
@@ -3212,7 +3212,7 @@
                         "description": "Dočasně pozastaví oznámení na ploše, TTS, XSOverlay, OVR Toolkit a vyskakovací oznámení Mirrordweller v headsetu. Aktivita na zápěstí a historie oznámení pokračují. Webhooky se odesílají dál, pokud v Oznámeních webhooku nezapnete Pozastavit při režimu Nerušit.",
                         "end_on_game_start": "Vypnout při spuštění VRChat",
                         "end_on_game_start_description": "Platí pouze při přechodu VRChat z vypnutého do spuštěného stavu. Během hraní lze režim Nerušit znovu zapnout.",
-                        "busy_status": "Zapnout při stavu Busy",
+                        "busy_status": "Zapnout, když máte stav Nerušit",
                         "busy_status_description": "Dokud je váš stav ve VRChatu Busy, oznámení se pozastaví stejně jako v režimu Nerušit.",
                         "hide_video_errors": "Neoznamovat chyby přehrávání videa",
                         "hide_video_errors_description": "Při chybách přehrávače videa (například když se YouTube nenačte) se neodešle oznámení na ploše, TTS, VR oznámení ani webhook."
@@ -3340,10 +3340,10 @@
                     "header": "Stav na Discordu",
                     "enable": "Povolit",
                     "enable_tooltip": "Vypněte Rich Presence ve VRChatu, aby se obě funkce nerušily.",
-                    "instance_type_player_count": "Instance type/player count",
+                    "instance_type_player_count": "Typ instance a počet hráčů",
                     "join_button": "Tlačítko Join",
                     "join_button_description": "Zobrazuje se pouze ve veřejných instancích.",
-                    "show_details_in_private": "Show world details in private",
+                    "show_details_in_private": "Zobrazit podrobnosti i v soukromých instancích",
                     "show_images": "Zobrazit obrázky světů",
                     "show_current_platform": "Zobrazit aktuální platformu",
                     "world_integration": "Zobrazit, co se přehrává",
@@ -3439,20 +3439,20 @@
                     "launch_options": "Možnosti spuštění",
                     "vrc_registry_backup": "Záloha registru VRChat",
                     "relaunch_vrchat": {
-                        "header": "Relaunch VRChat after crashing",
+                        "header": "Po pádu znovu spustit VRChat",
                         "description": "Když VRChat spadne, znovu se připojí do poslední instance."
                     },
                     "vrchat_quit_fix": {
                         "header": "Ukončit zbylé procesy VRChatu",
-                        "description": "Kill VRChat after exiting game"
+                        "description": "Po ukončení hry vynutit zavření VRChatu"
                     },
                     "auto_cache_management": {
                         "header": "Automaticky spravovat mezipaměť při zavření VRChatu",
                         "description": "Po zavření VRChatu automaticky odstraní stará data z mezipaměti."
                     },
                     "save_instance_prints_to_file": {
-                        "header": "Ukládat Prints z instance do souboru",
-                        "header_tooltip": "Requires \"--enable-sdk-log-levels\" VRC launch option",
+                        "header": "Ukládat printy z instance do souboru",
+                        "header_tooltip": "Vyžaduje spuštění VRChatu s volbou --enable-sdk-log-levels.",
                         "description": "Uloží vyvolané tisky do složky VRChat Pictures",
                         "crop": "Automaticky odstranit bílý okraj z tisků"
                     },
@@ -3492,7 +3492,7 @@
                     "screenshot_helper": {
                         "header": "Pomocník pro snímky obrazovky",
                         "description": "Ukládá do snímků obrazovky z VRChatu údaje o světě a instanci jako metadata PNG.",
-                        "description_tooltip": "Unfortunately, windows doesn't support viewing PNG text chunks(few things do) natively, but you can view it using a command-line tool like exiftool, a png chunk inspector, or a hex editor.",
+                        "description_tooltip": "Windows samy neumí zobrazit texty uložené v obrázcích PNG (umí to jen málo programů). Ukáže je nástroj pro příkazový řádek, jako je exiftool, prohlížeč metadat PNG nebo hexadecimální editor.",
                         "enable": "Povolit metadata snímků obrazovky",
                         "modify_filename": "Upravit název souboru",
                         "modify_filename_tooltip": "Přidá ID světa do názvu souboru snímku obrazovky, kromě metadat souboru.",
@@ -4858,7 +4858,7 @@
                 "change_allowed_video_player_domains": "Upravit povolené domény pro video přehrávač",
                 "download_package": "Stáhnout balíček Unity",
                 "publish": "Publikovat",
-                "publish_to_labs": "Publikovat do Labs",
+                "publish_to_labs": "Publikovat do Labs (jednou za 7 dní)",
                 "unpublish": "Zrušit publikaci",
                 "local_records": "Místní data",
                 "open_cache": "Otevřít mezipaměť",
@@ -5733,7 +5733,7 @@
             },
             "empty": {
                 "no_online_friends": "Žádní online přátelé",
-                "no_selectable_online_friends_match_the_current_search": "Žádní vybratelní online přátelé neodpovídají aktuálnímu hledání"
+                "no_selectable_online_friends_match_the_current_search": "Aktuálnímu hledání neodpovídají žádní online přátelé, které lze vybrat"
             }
         },
         "invite_to_group": {
@@ -6583,7 +6583,7 @@
             "reset": "Obnovit výchozí",
             "name": "Název",
             "date": "Datum",
-            "auto_backup": "Automatická týdenní záloha",
+            "auto_backup": "Automatická záloha každé 3 dny (po 2 týdnech se smaže)",
             "ask_to_restore": "Zeptat se na obnovení, pokud nejsou k dispozici žádná nastavení registru VRChat"
         },
         "avatar_database_provider": {
@@ -6821,7 +6821,7 @@
         },
         "proxy_settings": {
             "header": "Nastavení proxy",
-            "description": "Zadejte adresu a port proxy serveru",
+            "description": "Zadejte adresu a port proxy serveru. Podporuje 127.0.0.1:7890, http://127.0.0.1:7890 a socks5://127.0.0.1:7890.",
             "restart": "Uložit a restartovat",
             "enabled": "Povolit proxy",
             "enabled_description": "Když je povoleno bez zadané adresy, Mirrordweller se připojuje přímo a přepínač proxy zůstává zapnutý.",

@@ -205,7 +205,7 @@
             "databaseUnavailable": "Сейчас данные нельзя скопировать. Попробуйте позже.",
             "databaseInUse": "Данные Mirrordweller сейчас использует другая программа. Закройте её и попробуйте снова.",
             "pendingRestore": "Сначала завершите или отмените ожидающее восстановление.",
-            "pendingLegacyMigration": "Сначала завершите перенос старых данных.",
+            "pendingLegacyMigration": "Ожидается перенос данных VRCX. Сначала завершите его, перезапустив Mirrordweller.",
             "pendingMigration": "Ожидается смена папки данных. Перезапустите Mirrordweller.",
             "cleanupConflict": "Перед возвратом в эту папку обработайте старые данные.",
             "insufficientSpace": "Недостаточно свободного места для переноса данных.",
@@ -2001,7 +2001,7 @@
                 "group": "Группа"
             },
             "success": {
-                "friend_detail_loading_cancelled": "Загрузка отменена",
+                "friend_detail_loading_cancelled": "Загрузка сведений о друзьях отменена",
                 "roster_bootstrap_did_not_complete": "Не удалось загрузить список друзей",
                 "vrchat_launch_request_sent": "Открыто в VRChat"
             },
@@ -3368,7 +3368,7 @@
                         "deep_link_registered": "Ссылки VRCX-0 для этого пользователя будут открываться в приложении Mirrordweller.",
                         "deep_link_not_registered": "Система не настроена на открытие ссылок VRCX-0 в приложении Mirrordweller либо путь к приложению указан неверно.",
                         "deep_link_repair": "Исправить",
-                        "deep_link_repair_success": "Ссылки VRCX-0 теперь будут открываться в приложении Mirrordweller",
+                        "deep_link_repair_success": "Ссылки VRCX-0 теперь можно открывать",
                         "deep_link_repair_failed": "Не удалось исправить открытие ссылок VRCX-0"
                     },
                     "storage": {
@@ -4119,7 +4119,7 @@
                 "select_folder": "Выбрать папку"
             },
             "toast": {
-                "enabled": "Фон включён.",
+                "enabled": "Фоновое изображение включено.",
                 "refreshed": "Фоновое изображение обновлено.",
                 "failed": "Не удалось обновить фоновое изображение.",
                 "failed_to_open_folder": "Не удалось показать изображение в папке.",
@@ -7571,7 +7571,7 @@
             "error": {
                 "failed_upgrade_description": "Предыдущее обновление базы данных завершилось ошибкой. Эту базу нельзя использовать, пока она не будет восстановлена вручную.",
                 "apply_upgrade_failed": "Mirrordweller не удалось обновить локальную базу данных",
-                "legacy_migration_restart_failed": "Mirrordweller не удалось перезапуститься для переноса ваших данных VRCX. Вы можете попробовать снова или пропустить это и продолжить работу с текущей базой данных.",
+                "legacy_migration_restart_failed": "Mirrordweller не удалось перезапустить для переноса ваших данных VRCX. Вы можете попробовать снова или пропустить это и продолжить работу с текущей базой данных.",
                 "newer_schema_requires_newer_app": "Эту базу данных уже открывала более новая версия Mirrordweller (версия схемы {value}), а текущая версия поддерживает только до {value2}. Обновите Mirrordweller до последней версии, чтобы открыть её. Если после обновления она всё равно не открывается, напишите нам в Discord."
             },
             "success": {

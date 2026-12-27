@@ -129,7 +129,7 @@ fn phone_head(k: &Kit, tabs: Option<(Section, El)>, actions: Vec<El>, beside: bo
 /// One line, moved sideways where it does not fit. Each section has its own, or one would
 /// open moved as far as the one before it.
 fn sideways(section: Section, tabs: El) -> El {
-    row().key(format!("tabs-line-{section:?}")).min_w(0.0).scroll_x().scroll_edge_fade(24.0).child(tabs)
+    row().key(format!("tabs-line-{section:?}")).min_w(0.0).scroll_x().scroll_edge_fade(24.0).scroll_margin(32.0).child(tabs)
 }
 
 fn underlined(k: &Kit, line: El) -> El {

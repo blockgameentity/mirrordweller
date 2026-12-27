@@ -63,7 +63,7 @@ pub fn chip_bar(key: &str, chips: impl IntoIterator<Item = El>) -> El {
         // The room after the last chip, to scroll all the way to.
         let end = el().key(format!("{key}-end")).size(edge(), 1.0);
         let chips = chips.pr(0.0).child(end.ml(-6.0));
-        row().key(key.to_owned()).w_full().pb(8.0).scroll_x().scroll_edge_fade(24.0).child(chips)
+        row().key(key.to_owned()).w_full().pb(8.0).scroll_x().scroll_edge_fade(24.0).scroll_margin(32.0).child(chips)
     } else {
         chips.key(key.to_owned()).w_full().flex_wrap().pb(8.0)
     }
@@ -73,7 +73,7 @@ pub fn chip_bar(key: &str, chips: impl IntoIterator<Item = El>) -> El {
 /// line has a hair of room around it for the outline of what is in it.
 #[must_use]
 pub fn sliding(line: El) -> El {
-    row().min_w(0.0).scroll_x().scroll_edge_fade(24.0).child(row().padding(1.0).child(line))
+    row().min_w(0.0).scroll_x().scroll_edge_fade(24.0).scroll_margin(32.0).child(row().padding(1.0).child(line))
 }
 
 /// A search box in a bar, `width` wide; on a phone it takes the room that is left. Build the

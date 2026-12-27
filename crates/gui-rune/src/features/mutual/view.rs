@@ -85,11 +85,10 @@ fn bar(s: &State, k: &Kit) -> El {
         .width(None)
         .on_edit(|s: &mut State| &mut s.features.mutual.search)
         .on_change(|s: &mut State, tx: &mut Tx| search_changed(s, tx))
-        .build(k)
-        .key("mutual-search");
+        .build(k);
     let mut bar = crate::ui::filter_bar([
         fetch_button(s, k),
-        row().key("mutual-search-room").w(240.0).min_w(120.0).shrink().child(search),
+        crate::ui::search_box(search.key("mutual-search"), 240.0),
     ]);
     if !slice.search.text.is_empty() {
         bar = bar.child(
@@ -103,7 +102,10 @@ fn bar(s: &State, k: &Kit) -> El {
                 .key("mutual-search-clear"),
         );
     }
-    bar = bar.child(rune::spacer().key("mutual-room"));
+    // On a phone the search has that room.
+    if !crate::ui::phone() {
+        bar = bar.child(rune::spacer().key("mutual-room"));
+    }
     if slice.progress.running() {
         bar = bar.child(progress(s, k));
     } else if slice.laying_out {

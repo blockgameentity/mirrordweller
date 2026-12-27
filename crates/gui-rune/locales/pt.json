@@ -205,7 +205,7 @@
             "databaseUnavailable": "Não é possível copiar os dados agora. Tente novamente mais tarde.",
             "databaseInUse": "Outro programa está usando os dados do Mirrordweller. Feche-o e tente novamente.",
             "pendingRestore": "Conclua ou cancele primeiro a restauração pendente.",
-            "pendingLegacyMigration": "Conclua primeiro a migração de dados antigos.",
+            "pendingLegacyMigration": "Há uma migração de dados do VRCX pendente. Reinicie o Mirrordweller para concluí-la primeiro.",
             "pendingMigration": "Há uma mudança de pasta pendente. Reinicie o Mirrordweller.",
             "cleanupConflict": "Resolva primeiro os dados antigos antes de voltar a esta pasta.",
             "insufficientSpace": "Não há espaço livre suficiente para mover os dados.",
@@ -1095,7 +1095,7 @@
             "cannot_invite_no_current_vrchat_location_is_available": "Não é possível convidar: nenhuma localização atual do VRChat disponível",
             "cannot_invite_from_the_current_instance_type": "Não é possível convidar a partir do tipo de instância atual",
             "cannot_invite_current_location_is_not_a_concrete_instance": "Não é possível convidar: a localização atual não é uma instância concreta",
-            "cannot_update_profile_no_current_user_session_is_available": "Não é possível atualizar o perfil: nenhuma sessão de usuário atual disponível"
+            "cannot_update_profile_no_current_user_session_is_available": "Entre para atualizar seu perfil"
         },
         "empty": {
             "no_authenticated_user_snapshot_is_available": "Entre antes de atualizar os amigos"
@@ -1487,7 +1487,7 @@
             "empty": {
                 "this_avatar_has_no_local_tags_yet": "Este avatar ainda não tem tags locais",
                 "no_avatars_match_the_current_filters": "Nenhum avatar corresponde aos filtros atuais",
-                "no_authenticated_user_is_available_for_the_avatar_inventory": "Nenhum usuário autenticado disponível para o inventário de Avatares.",
+                "no_authenticated_user_is_available_for_the_avatar_inventory": "Entre para ver seus avatares.",
                 "no_local_test_avatars": "Nenhum avatar de teste local",
                 "local_test_avatars_hint": "Os avatares que você criar com Build & Test no SDK do VRChat aparecerão aqui.",
                 "no_local_test_avatars_match_the_search": "Nenhum avatar de teste local corresponde à busca"
@@ -1904,7 +1904,7 @@
                 "cannot_invite_no_current_vrchat_location_is_available": "Não é possível convidar: nenhuma localização atual do VRChat está disponível",
                 "cannot_invite_from_the_current_instance_type": "Não é possível convidar a partir do tipo de instância atual",
                 "cannot_invite_current_location_is_not_a_concrete_instance": "Não é possível convidar: a localização atual não é uma instância concreta",
-                "cannot_send_invite_response_no_current_user_session_is_available": "Não é possível enviar a resposta ao convite: nenhuma sessão de usuário atual está disponível"
+                "cannot_send_invite_response_no_current_user_session_is_available": "Entre para responder a este convite"
             },
             "loading": {
                 "loading_emojis": "Carregando emojis"
@@ -1970,7 +1970,7 @@
                 "try_turning_off_favorites_only_or_broadening_the_search_query": "Tente desativar a opção apenas favoritos ou ampliar a busca",
                 "favorites_are_still_hydrating": "Os favoritos ainda estão carregando",
                 "try_a_different_segment_or_broaden_the_search_query": "Tente outro segmento ou amplie a busca",
-                "the_current_search_filters_excluded_every_friend_in_the_roster": "Os filtros de busca atuais excluíram todos os amigos da lista",
+                "the_current_search_filters_excluded_every_friend_in_the_roster": "Nenhum amigo corresponde à sua busca.",
                 "world": "Mundo",
                 "group": "Grupo"
             },
@@ -3097,7 +3097,7 @@
                 },
                 "theme_color": {
                     "header": "Cor do tema",
-                    "default": "Zinc",
+                    "default": "Zinco",
                     "blue": "Azul",
                     "green": "Verde",
                     "orange": "Laranja",
@@ -3214,7 +3214,7 @@
                     },
                     "desktop_notifications": {
                         "header": "Notificações de desktop",
-                        "when_to_display": "Quando exibir",
+                        "when_to_display": "Mostrar notificações na área de trabalho",
                         "notification_filters": "Filtros de notificação da área de trabalho",
                         "desktop_notification_while_afk": "Notificações de desktop enquanto AFK",
                         "notification_sound": "Som da notificação",
@@ -3439,7 +3439,7 @@
                     "delete_all_screenshot_metadata": {
                         "button": "Excluir metadados de captura de tela",
                         "ask": "Tem certeza que deseja excluir todos os metadados de capturas de tela VRC & Mirrordweller da sua pasta de Fotos do VRChat?",
-                        "confirm": "Excluir todos os metadados de capturas de tela é uma ação muito destrutiva e não pode ser desfeita! Isso inclui todos as impressões, subpastas e outras imagens não relacionadas na sua pasta de Fotos do VRChat; se essas fotos são preciosas para você, faça um backup antes de prosseguir.",
+                        "confirm": "Excluir todos os metadados de capturas de tela é uma ação muito destrutiva e não pode ser desfeita! Isso inclui todas as impressões, subpastas e outras imagens não relacionadas na sua pasta de Fotos do VRChat; se essas fotos são preciosas para você, faça um backup antes de prosseguir.",
                         "confirm_yes": "Sim",
                         "confirm_no": "Não"
                     },
@@ -3464,8 +3464,8 @@
                     "screenshot_helper": {
                         "header": "Assistente de captura de tela",
                         "description": "Armazenar ID do mundo, nome do mundo e usuários dentro da instância nos metadados de arquivo de qualquer foto tirada no jogo.",
-                        "description_tooltip": "Infelizmente, o Windows não suporta a visualização de chunks de texto PNG nativamente (poucas ferramentas suportam), mas você pode visualizá-los usando uma ferramenta de linha de comando como exiftool, um inspetor de chunks PNG ou um editor hexadecimal.",
-                        "enable": "Ativar",
+                        "description_tooltip": "O Windows não mostra por conta própria os textos gravados em imagens PNG. Use uma ferramenta como o ExifTool ou um inspetor de PNG.",
+                        "enable": "Ativar metadados nas capturas de tela",
                         "modify_filename": "Modificar nome do arquivo",
                         "modify_filename_tooltip": "Adicionará o ID do Mundo ao nome do arquivo de captura de tela, além dos metadados do arquivo.",
                         "copy_to_clipboard": "Copiar para a área de transferência"
@@ -4558,7 +4558,7 @@
                     "visit_count_label": "{count} visitas"
                 },
                 "preparing_data": "Preparando dados de atividade",
-                "preparing_data_hint": "Isso pode levar um momento no primeiro carregamento. Você será notificado quando estiver pronto.",
+                "preparing_data_hint": "Isso pode levar um momento no primeiro carregamento",
                 "failed_to_load": "Falha ao carregar atividade"
             },
             "note_memo": {
@@ -4804,7 +4804,7 @@
                 "delete_cache_tooltip": "Excluir mundo do cache",
                 "share": "Compartilhar",
                 "new_instance": "Nova instância",
-                "new_instance_and_self_invite": "Nova instância e auto-convite",
+                "new_instance_and_self_invite": "Nova instância e autoconvite",
                 "new_instance_and_open_ingame": "Nova instância e abrir no jogo",
                 "make_home": "Definir como inicial",
                 "reset_home": "Redefinir inicial",
@@ -5426,7 +5426,7 @@
                 "date": "Data",
                 "actions": "Ações",
                 "page": "Página",
-                "gallery_image_id": "Id da imagem da galeria",
+                "gallery_image_id": "ID da imagem da galeria",
                 "subscribed_to_announcements": "Inscrito nos anúncios",
                 "owner": "Proprietário:",
                 "membership": "Associação",
@@ -6781,7 +6781,7 @@
         },
         "proxy_settings": {
             "header": "Configurações de proxy",
-            "description": "Insira o endereço e a porta do servidor proxy",
+            "description": "Insira o endereço e a porta do servidor proxy. Aceita 127.0.0.1:7890, http://127.0.0.1:7890 e socks5://127.0.0.1:7890.",
             "restart": "Salvar e reiniciar",
             "enabled": "Ativar proxy",
             "enabled_description": "Ativado sem endereço, o Mirrordweller se conecta diretamente e mantém o proxy ligado.",

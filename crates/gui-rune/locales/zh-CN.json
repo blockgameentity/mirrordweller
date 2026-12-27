@@ -5822,7 +5822,7 @@
             "emoji_animation_fps": "FPS：",
             "emoji_animation_frame_count": "帧数：",
             "emoji_loop_pingpong": "往返循环播放",
-            "flipbook_info": "选择一个 1024x1024 的 PNG 精灵表作为动画表情（最大 FPS 为64）",
+            "flipbook_info": "选择一张 1024x1024 的 PNG 精灵表作为动画表情。支持 4、16 或 64 帧的网格（最高 64 FPS，最多 64 帧）。",
             "note": "备注",
             "crop_print_border": "重传时裁剪原有边框",
             "upload_options": "上传选项",
@@ -6779,7 +6779,7 @@
         },
         "proxy_settings": {
             "header": "代理服务器设置",
-            "description": "输入代理地址和端口。支持 Socks5 和 http(s)协议",
+            "description": "输入代理服务器的地址和端口。支持 127.0.0.1:7890、http://127.0.0.1:7890 和 socks5://127.0.0.1:7890。",
             "restart": "保存并重启",
             "enabled": "启用代理",
             "enabled_description": "启用但未填写地址时，Mirrordweller 会直连，代理开关保持开启。",
