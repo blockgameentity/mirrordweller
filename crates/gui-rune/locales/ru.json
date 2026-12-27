@@ -1575,10 +1575,10 @@
                 "friends_visited_few": "{count} друга были здесь за 7 дней",
                 "friends_visited_many": "{count} друзей были здесь за 7 дней",
                 "friends_visited_other": "{count} друга были здесь за 7 дней",
-                "friends_visited_short_one": "7 дней · {count} друг",
-                "friends_visited_short_few": "7 дней · {count} друга",
-                "friends_visited_short_many": "7 дней · {count} друзей",
-                "friends_visited_short_other": "7 дней · {count} друга",
+                "friends_visited_short_one": "{count} друг за 7 дней",
+                "friends_visited_short_few": "{count} друга за 7 дней",
+                "friends_visited_short_many": "{count} друзей за 7 дней",
+                "friends_visited_short_other": "{count} друга за 7 дней",
                 "empty": "Нет миров для показа"
             },
             "label": {
@@ -5585,7 +5585,7 @@
             "access_type_invite_plus": "Инвайт+",
             "access_type_invite": "Инвайт",
             "group_access_type": "Доступ к группе",
-            "group_access_type_members": "Участники",
+            "group_access_type_members": "Участники группы",
             "group_access_type_plus": "Группа+",
             "group_access_type_public": "Публичный в группе",
             "minimum_avatar_performance": "Минимальная производительность аватара",

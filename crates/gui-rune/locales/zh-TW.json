@@ -1554,8 +1554,8 @@
                 "friends_here_other": "{count} 位好友在此",
                 "friends_visited_one": "7 天內 {count} 位好友來過",
                 "friends_visited_other": "7 天內 {count} 位好友來過",
-                "friends_visited_short_one": "7 天 · {count} 位好友",
-                "friends_visited_short_other": "7 天 · {count} 位好友",
+                "friends_visited_short_one": "7 天內 {count} 位好友",
+                "friends_visited_short_other": "7 天內 {count} 位好友",
                 "empty": "暫時沒有可顯示的世界"
             },
             "label": {
@@ -5547,7 +5547,7 @@
             "access_type_invite_plus": "邀請+",
             "access_type_invite": "邀請",
             "group_access_type": "群組開放權限",
-            "group_access_type_members": "成員",
+            "group_access_type_members": "群組成員",
             "group_access_type_plus": "群組+",
             "group_access_type_public": "群組公開",
             "minimum_avatar_performance": "角色性能評級限制",

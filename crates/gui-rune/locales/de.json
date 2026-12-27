@@ -239,7 +239,7 @@
             "freed": "{size} freigegeben.",
             "completed_with_skipped": "{size} freigegeben; {count} Elemente konnten nicht entfernt werden.",
             "settings_title": "Alte Daten können bereinigt werden",
-            "settings_description": "Alte Mirrordweller-Daten liegen noch unter {path} ({size} Byte).",
+            "settings_description": "Alte Mirrordweller-Daten liegen noch unter {path} ({size}).",
             "dismiss": "Behalten und nicht mehr erinnern",
             "dismissed": "Bereinigungserinnerungen deaktiviert"
         },
@@ -1555,8 +1555,8 @@
                 "friends_here_other": "{count} Freunde hier",
                 "friends_visited_one": "{count} Freund war in 7 Tagen hier",
                 "friends_visited_other": "{count} Freunde waren in 7 Tagen hier",
-                "friends_visited_short_one": "7 Tage · {count} Freund",
-                "friends_visited_short_other": "7 Tage · {count} Freunde",
+                "friends_visited_short_one": "{count} Freund in 7 Tagen",
+                "friends_visited_short_other": "{count} Freunde in 7 Tagen",
                 "empty": "Keine Welten anzuzeigen"
             },
             "label": {

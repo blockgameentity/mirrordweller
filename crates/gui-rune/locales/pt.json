@@ -239,7 +239,7 @@
             "freed": "{size} liberados.",
             "completed_with_skipped": "{size} liberados; {count} itens não puderam ser removidos.",
             "settings_title": "Os dados antigos podem ser limpos",
-            "settings_description": "Os dados antigos do Mirrordweller ainda estão em {path} ({size} bytes).",
+            "settings_description": "Os dados antigos do Mirrordweller ainda estão em {path} ({size}).",
             "dismiss": "Manter e não avisar novamente",
             "dismissed": "Lembretes de limpeza desativados"
         },
@@ -1555,8 +1555,8 @@
                 "friends_here_other": "{count} amigos aqui",
                 "friends_visited_one": "{count} amigo visitou em 7 dias",
                 "friends_visited_other": "{count} amigos visitaram em 7 dias",
-                "friends_visited_short_one": "7 dias · {count} amigo",
-                "friends_visited_short_other": "7 dias · {count} amigos",
+                "friends_visited_short_one": "{count} amigo em 7 dias",
+                "friends_visited_short_other": "{count} amigos em 7 dias",
                 "empty": "Nenhum mundo para mostrar"
             },
             "label": {
@@ -5549,7 +5549,7 @@
             "access_type_invite_plus": "Convite+",
             "access_type_invite": "Convite",
             "group_access_type": "Acesso do grupo",
-            "group_access_type_members": "Membros",
+            "group_access_type_members": "Membros do grupo",
             "group_access_type_plus": "Grupo+",
             "group_access_type_public": "Grupo público",
             "minimum_avatar_performance": "Desempenho mínimo do avatar",

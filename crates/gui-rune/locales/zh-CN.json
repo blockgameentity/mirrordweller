@@ -1554,8 +1554,8 @@
                 "friends_here_other": "{count} 位好友在此",
                 "friends_visited_one": "7 天内 {count} 位好友来过",
                 "friends_visited_other": "7 天内 {count} 位好友来过",
-                "friends_visited_short_one": "7 天 · {count} 位好友",
-                "friends_visited_short_other": "7 天 · {count} 位好友",
+                "friends_visited_short_one": "7 天内 {count} 位好友",
+                "friends_visited_short_other": "7 天内 {count} 位好友",
                 "empty": "暂时没有可显示的世界"
             },
             "label": {
@@ -5547,7 +5547,7 @@
             "access_type_invite_plus": "邀请+",
             "access_type_invite": "仅限邀请",
             "group_access_type": "房间类型",
-            "group_access_type_members": "仅限群组成员",
+            "group_access_type_members": "群组成员",
             "group_access_type_plus": "群组+",
             "group_access_type_public": "群组公开",
             "minimum_avatar_performance": "模型性能评级限制",

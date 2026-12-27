@@ -205,7 +205,7 @@
             "databaseUnavailable": "Data teď nelze zkopírovat. Zkuste to později.",
             "databaseInUse": "Data Mirrordweller právě používá jiný program. Zavřete ho a zkuste to znovu.",
             "pendingRestore": "Nejprve dokončete nebo zrušte čekající obnovení.",
-            "pendingLegacyMigration": "Čeká převod dat VRCX. Nejprve ho dokončete restartováním Mirrordwelleru.",
+            "pendingLegacyMigration": "Čeká převod dat VRCX. Nejprve ho dokončete restartováním Mirrordweller.",
             "pendingMigration": "Čeká změna datové složky. Restartujte Mirrordweller.",
             "cleanupConflict": "Před návratem do této složky nejprve vyřešte stará data.",
             "insufficientSpace": "Pro přesun dat není dostatek volného místa.",
@@ -239,7 +239,7 @@
             "freed": "Uvolněno {size}.",
             "completed_with_skipped": "Uvolněno {size}; {count} položek se nepodařilo odstranit.",
             "settings_title": "Stará data lze vyčistit",
-            "settings_description": "Stará data Mirrordweller jsou stále v {path} ({size} bajtů).",
+            "settings_description": "Stará data Mirrordweller jsou stále v {path} ({size}).",
             "dismiss": "Ponechat a již nepřipomínat",
             "dismissed": "Připomínky čištění byly vypnuty"
         },
@@ -1574,10 +1574,10 @@
                 "friends_visited_few": "{count} přátelé zde byli za 7 dní",
                 "friends_visited_many": "{count} přítele zde bylo za 7 dní",
                 "friends_visited_other": "{count} přátel zde bylo za 7 dní",
-                "friends_visited_short_one": "7 dní · {count} přítel",
-                "friends_visited_short_few": "7 dní · {count} přátelé",
-                "friends_visited_short_many": "7 dní · {count} přítele",
-                "friends_visited_short_other": "7 dní · {count} přátel",
+                "friends_visited_short_one": "{count} přítel za 7 dní",
+                "friends_visited_short_few": "{count} přátelé za 7 dní",
+                "friends_visited_short_many": "{count} přítele za 7 dní",
+                "friends_visited_short_other": "{count} přátel za 7 dní",
                 "empty": "Žádné světy k zobrazení"
             },
             "label": {
@@ -2199,7 +2199,7 @@
             "export": {
                 "header": "Export",
                 "export_notes": "Export místních poznámek uživatelů",
-                "export_notes_description": "Exportovat vaše poznámky z Mirrordwelleru do poznámek VRChatu",
+                "export_notes_description": "Exportovat vaše poznámky z Mirrordweller do poznámek VRChatu",
                 "discord_names": "Jména na Discordu",
                 "export_friend_list": "Exportovat seznam přátel",
                 "export_own_avatars": "Exportovat vlastní avatary"
@@ -4190,7 +4190,7 @@
                 "failed_to_load": "Aktivitu se nepodařilo načíst"
             },
             "caveat": {
-                "recorded_since": "Zaznamenává se jen při spuštěném Mirrordwelleru (od {date})."
+                "recorded_since": "Zaznamenává se jen při spuštěném Mirrordweller (od {date})."
             },
             "worlds": {
                 "visit_count": "návštěv: {count}",
@@ -5589,7 +5589,7 @@
             "access_type_invite_plus": "Pozvánka+",
             "access_type_invite": "Pozvánka",
             "group_access_type": "Přístup skupiny",
-            "group_access_type_members": "Členové",
+            "group_access_type_members": "Členové skupiny",
             "group_access_type_plus": "Skupina+",
             "group_access_type_public": "Skupina veřejná",
             "minimum_avatar_performance": "Minimální výkon avatara",
@@ -5814,14 +5814,14 @@
         },
         "note_export": {
             "header": "Export poznámek",
-            "description1": "Zkopíruje všechny vaše místní poznámky z Mirrordwelleru do poznámek ve VRChatu.",
+            "description1": "Zkopíruje všechny vaše místní poznámky z Mirrordweller do poznámek ve VRChatu.",
             "description2": "Než začnete:",
             "description3": "- VRChat omezuje, jak rychle lze poznámky měnit, takže export může chvíli trvat.",
             "description4": "- Limit 256 znaků na poznámku.",
             "description5": "- Platí filtr nevhodných slov.",
             "description6": "- Bez nových řádků (budou nahrazeny mezerou).",
             "description7": "- Toto přepíše veškeré existující VRChat poznámky u těchto uživatelů.",
-            "description8": "- Úpravy provedené zde nezmění místní poznámky v Mirrordwelleru, po exportu ale změní poznámky ve VRChatu.",
+            "description8": "- Úpravy provedené zde nezmění místní poznámky v Mirrordweller, po exportu ale změní poznámky ve VRChatu.",
             "refresh": "Obnovit",
             "export": "Exportovat",
             "cancel": "Zrušit",

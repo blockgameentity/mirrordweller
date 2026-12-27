@@ -1549,8 +1549,8 @@
                 "friends_here_other": "{count} amis ici",
                 "friends_visited_one": "{count} ami venu en 7 jours",
                 "friends_visited_other": "{count} amis venus en 7 jours",
-                "friends_visited_short_one": "7 jours · {count} ami",
-                "friends_visited_short_other": "7 jours · {count} amis",
+                "friends_visited_short_one": "{count} ami en 7 jours",
+                "friends_visited_short_other": "{count} amis en 7 jours",
                 "empty": "Aucun monde à afficher"
             },
             "label": {
@@ -5550,7 +5550,7 @@
             "access_type_invite_plus": "Invitation+",
             "access_type_invite": "Invitation",
             "group_access_type": "Accès de groupe",
-            "group_access_type_members": "Membres",
+            "group_access_type_members": "Membres du groupe",
             "group_access_type_plus": "Groupe+",
             "group_access_type_public": "Groupe public",
             "minimum_avatar_performance": "Performance minimale de l'avatar",

@@ -49,9 +49,11 @@ pub(super) fn needs_answer(note: Note, me: &str, now: i64) -> bool {
 }
 
 fn heading(k: &Kit, key: String, title: String) -> El {
-    el().key(key).w_full().px(8.0).pt(12.0).pb(4.0).child(
-        text(title).font(k.ty.small_medium).color(k.c.text_faint),
-    )
+    above(key, text(title).font(k.ty.small_medium).color(k.c.text_faint))
+}
+
+fn above(key: String, title: El) -> El {
+    el().key(key).w_full().px(8.0).pt(12.0).pb(4.0).child(title)
 }
 
 fn day_title(millis: i64) -> String {
@@ -205,11 +207,8 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
         let (answers, rest): (Vec<Note>, Vec<Note>) =
             shown.iter().copied().partition(|n| needs_answer(*n, me, now));
         if !answers.is_empty() {
-            column = column.child(heading(
-                k,
-                "answers".into(),
-                format!("{} ({})", i18n::t("ui.inbox.needs_answer", "Needs an answer"), answers.len()),
-            ));
+            let title = i18n::t("ui.inbox.needs_answer", "Needs an answer");
+            column = column.child(above("answers".into(), ui::counted(k, &title, answers.len())));
             let rows: Vec<El> =
                 answers.iter().map(|note| item(s, k, layer, *note, now)).collect();
             column = column.children(beside(s, rows));

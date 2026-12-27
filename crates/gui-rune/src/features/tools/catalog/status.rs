@@ -189,7 +189,7 @@ pub fn time_rule(value: &Value) -> Item {
             days.into_iter().filter_map(day_name).map(i18n::display).collect();
         names.join(", ")
     };
-    let detail = format!("{} - {} / {days}", text("start", "21:00"), text("end", "02:00"));
+    let detail = format!("{} \u{2013} {} \u{b7} {days}", text("start", "21:00"), text("end", "02:00"));
     rule(value, "view.tools.social_automation.schedule_rule_default", detail)
 }
 

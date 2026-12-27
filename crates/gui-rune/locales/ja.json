@@ -1554,8 +1554,8 @@
                 "friends_here_other": "フレンド {count} 人が滞在中",
                 "friends_visited_one": "7 日以内にフレンド {count} 人が訪問",
                 "friends_visited_other": "7日間でフレンド {count} 人が訪問",
-                "friends_visited_short_one": "7 日 · フレンド {count} 人",
-                "friends_visited_short_other": "7日間 · フレンド {count} 人",
+                "friends_visited_short_one": "7日間でフレンド {count} 人",
+                "friends_visited_short_other": "7日間でフレンド {count} 人",
                 "empty": "表示できるワールドがありません"
             },
             "label": {

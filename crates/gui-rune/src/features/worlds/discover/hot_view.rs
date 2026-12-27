@@ -84,7 +84,7 @@ fn hero(s: &State, k: &Kit, world: &HotWorld, height: f32) -> El {
             .gap(4.0)
             .items_center()
             .child(rune::icon(&icons::USERS, 14.0).color(k.c.icon_muted))
-            .child(text(world.users.to_string()).font(k.ty.ui_medium).color(k.c.text_base)),
+            .child(text(i18n::number(world.users)).font(k.ty.ui_medium).color(k.c.text_base)),
     );
     if let Some(faces) = friends(s, k, &world.id) {
         facts = facts.child(faces);
@@ -131,7 +131,7 @@ fn crowd(k: &Kit, users: i64) -> El {
         .radius(9.0)
         .fill(k.c.bg_base)
         .child(rune::icon(&icons::USERS, 12.0).color(k.c.icon_muted))
-        .child(text(users.to_string()).font(k.ty.small_medium).color(k.c.text_base))
+        .child(text(i18n::number(users)).font(k.ty.small_medium).color(k.c.text_base))
 }
 
 fn tile(s: &State, k: &Kit, world: &HotWorld, width: f32, image: f32) -> El {

@@ -12,7 +12,6 @@ use super::presence_model as model;
 use super::presence_options::{self as options, Choices};
 use super::presence_parts as parts;
 use super::presence_view::key;
-use crate::accesstype::AccessType;
 use crate::state::State;
 use crate::store::Load;
 
@@ -27,13 +26,7 @@ fn preset_label(preset: &str) -> String {
 
 pub(super) fn instance_label(wire: &str) -> String {
     let wire = if wire == "groupOnly" { "groupMembers" } else { wire };
-    let Some(kind) = AccessType::parse(wire) else { return wire.to_owned() };
-    let label = kind.label().to_owned();
-    if !wire.starts_with("group") || wire == "group" {
-        return label;
-    }
-    let group = AccessType::Group.label();
-    if label.starts_with(group) { label } else { format!("{group} {label}") }
+    crate::accesstype::name(wire)
 }
 
 pub(super) fn editor(s: &State, k: &Kit, layer: &mut Vec<El>, body: El, rule: &Value) -> El {

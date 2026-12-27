@@ -1491,8 +1491,8 @@
                 "friends_here_other": "친구 {count}명 있음",
                 "friends_visited_one": "7일 내 친구 {count}명 방문",
                 "friends_visited_other": "7일 내 친구 {count}명 방문",
-                "friends_visited_short_one": "7일 · 친구 {count}명",
-                "friends_visited_short_other": "7일 · 친구 {count}명",
+                "friends_visited_short_one": "7일간 친구 {count}명",
+                "friends_visited_short_other": "7일간 친구 {count}명",
                 "empty": "표시할 월드가 없습니다"
             },
             "label": {
@@ -5484,7 +5484,7 @@
             "access_type_invite_plus": "초대+",
             "access_type_invite": "초대",
             "group_access_type": "그룹 접근 유형",
-            "group_access_type_members": "그룹 멤버만",
+            "group_access_type_members": "그룹 멤버",
             "group_access_type_plus": "그룹+",
             "group_access_type_public": "그룹 공개",
             "minimum_avatar_performance": "최소 아바타 성능 등급",

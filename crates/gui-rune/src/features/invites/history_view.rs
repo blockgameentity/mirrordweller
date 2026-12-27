@@ -133,33 +133,29 @@ fn table(s: &State, k: &Kit, layer: &mut Vec<El>, history: &History) -> El {
         .width(None)
         .build(k)
         .key("history-search");
-    // Laid out like a line below, so each heading stands over its column. A phone's lines have
-    // the place first and the date under it.
-    let phone = ui::phone();
-    let middle = row()
-        .grow(1.0)
-        .w(0.0)
-        .gap(16.0)
-        .child(header(
-            k,
-            history,
-            Sort::Location,
-            "dialog.previous_instances.label.location",
-            "history-location",
-        ))
-        .child(header(
-            k,
-            history,
-            Sort::Creator,
-            "table.previous_instances.instance_creator",
-            "history-creator",
-        ));
+    let place = header(
+        k,
+        history,
+        Sort::Location,
+        "dialog.previous_instances.label.location",
+        "history-location",
+    );
+    let creator = header(
+        k,
+        history,
+        Sort::Creator,
+        "table.previous_instances.instance_creator",
+        "history-creator",
+    );
     let date = header(k, history, Sort::Date, "table.previous_instances.date", "history-date");
     let time = header(k, history, Sort::Duration, "table.previous_instances.time", "history-time");
     let sorts = row().w_full().px(16.0).gap(12.0).items_center();
-    let sorts = if phone {
-        sorts.gap(16.0).child(date).child(middle).child(time)
+    // Laid out like a line below, so each heading stands over its column. A phone's lines have
+    // the place first and the date under it, so there they only follow each other.
+    let sorts = if ui::phone() {
+        sorts.gaps(0.0, 16.0).flex_wrap().children([date, place, creator, time])
     } else {
+        let middle = row().grow(1.0).w(0.0).gap(16.0).child(place).child(creator);
         // The dots of a line stand after its length.
         sorts.child(row().w(112.0).child(date)).child(middle).child(time).child(el().w(28.0))
     };

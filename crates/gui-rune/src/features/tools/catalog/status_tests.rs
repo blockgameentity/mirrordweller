@@ -21,7 +21,7 @@ fn a_time_rule_reads_its_window_and_days() {
         "id": "t", "enabled": false,
         "conditions": [{"type": "timeWindow", "start": "09:00", "end": "17:00", "days": [5, 1]}],
     }));
-    assert_eq!(item.detail, "09:00 - 17:00 / Monday, Friday");
+    assert_eq!(item.detail, "09:00 – 17:00 · Monday, Friday");
     assert!(!item.on);
     assert!(!item.label.is_empty());
 }
