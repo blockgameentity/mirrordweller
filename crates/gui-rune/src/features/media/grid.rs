@@ -90,14 +90,13 @@ fn tile(s: &State, k: &Kit, shot: &Shot, width: f32, height: f32, words: f32) ->
         });
         top = top.child(
             el().pin(None, Some(6.0), Some(6.0), None).radius(6.0).fill(k.c.page).child(
-                IconButton::new(&icons::STAR)
+                (if favorite { ui::tinted(&icons::STAR_FILLED, ui::gold(k)) } else { IconButton::new(&icons::STAR) })
                     .label(label.clone())
                     .help(label)
                     .variant(IconButtonVariant::Ghost)
                     .on_press(move |s: &mut State| super::actions::set_favorite(s, &star, !favorite))
                     .build(k)
-                    .key(format!("shot-star-{path}"))
-                    .color(if favorite { k.c.warning.icon } else { k.c.icon_muted }),
+                    .key(format!("shot-star-{path}")),
             ),
         );
     }
@@ -156,7 +155,7 @@ fn draw_row(s: &State, k: &Kit, index: usize) -> El {
             .items_center()
             .gap(8.0)
             .child(text(label.clone()).font(k.ty.body_medium).color(k.c.text_base))
-            .child(text(count.to_string()).font(k.ty.small).color(k.c.text_faint)),
+            .child(text(crate::i18n::number(count)).font(k.ty.small).color(k.c.text_faint)),
         Some(Row::Tiles { from, to }) => row().w_full().h(grid.tile.1 + gap).gap(gap).children(
             grid.shown[*from..*to]
                 .iter()
@@ -181,9 +180,9 @@ pub fn view(s: &State) -> El {
             col()
                 .key("media-grid-rows")
                 .w_full()
-                .px(20.0)
+                .px(crate::ui::edge())
                 .on_layout(|s: &mut State, rect: [f32; 4]| {
-                    let width = rect[2] - 40.0;
+                    let width = rect[2] - crate::ui::edge() * 2.0;
                     if width > 0.0 && (s.features.media.grid.width - width).abs() > 0.5 {
                         s.features.media.grid.width = width;
                         super::refresh(s);
@@ -205,7 +204,7 @@ pub fn view(s: &State) -> El {
                     },
                     |s: &State, i| draw_row(s, &ui::kit(s), i),
                 )
-                .virtual_rows_version(grid.version)
+                .virtual_rows_version((grid.version, crate::i18n::moment::style()))
                 .on_visible_rows(|s: &mut State, range| {
                     let moved = s.features.media.grid.first != range.start;
                     if moved {

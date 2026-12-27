@@ -91,14 +91,14 @@ pub(super) fn editor(s: &State, k: &Kit, layer: &mut Vec<El>, body: El, rule: &V
 
     let chosen = model::strings(rule, "selectedInstanceTypes");
     let groups_only = preset == "inSelectedGroupInstances";
-    let mut types = row().w_full().gap(20.0).flex_wrap();
+    let mut types = Vec::new();
     for wire in model::INSTANCE_TYPES {
         // "group" is what a hand-written rule may hold; it is not offered.
         if wire == "group" || (groups_only && !wire.starts_with("group")) {
             continue;
         }
         let stored = if wire == "groupOnly" { "groupOnly" } else { wire };
-        types = types.child(parts::check(
+        types.push(parts::check(
             k,
             format!("presence-type:{stored}"),
             &instance_label(stored),
@@ -109,7 +109,7 @@ pub(super) fn editor(s: &State, k: &Kit, layer: &mut Vec<El>, body: El, rule: &V
     body = body.child(field(
         k,
         &key("room_types"),
-        col().w_full().gap(4.0).child(types).child(note(k, key("room_types_hint"))),
+        col().w_full().gap(4.0).child(parts::check_grid(types)).child(note(k, key("room_types_hint"))),
     ));
     parts::actions(s, k, layer, data, rule, body)
 }
@@ -122,7 +122,7 @@ fn count(k: &Kit, rule: &Value, name: &'static str, label: &str) -> El {
         }
     };
     let title = i18n::display(&key(label));
-    let named = |what: String| format!("{what}: {title}");
+    let named = |what: String| i18n::labelled(&what, &title);
     let less = named(i18n::t("ui.presence.less", "Decrease"));
     let more = named(i18n::t("ui.presence.more", "Increase"));
     field(

@@ -10,5 +10,6 @@ pub(crate) fn body(content: El) -> El {
         .shrink()
         .min_h(0.0)
         .scroll(ScrollSpec::default())
-        .child(col().w_full().px(16.0).pb(16.0).child(content))
+        // The room at the top is for the outline of a field that stands first.
+        .child(col().w_full().px(16.0).pt(2.0).pb(16.0).child(content))
 }

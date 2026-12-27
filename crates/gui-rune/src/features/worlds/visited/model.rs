@@ -2,6 +2,8 @@
 
 use chrono::{Datelike, NaiveDate};
 
+use crate::i18n::{dates, moment};
+
 use super::super::dates::{Range, Span};
 use super::super::util;
 
@@ -150,9 +152,9 @@ pub fn lines(rows: &[Visit], order: &[usize], grouped: bool) -> (Vec<Line>, bool
                 || "\u{2014}".to_owned(),
                 |date| {
                     if by_day {
-                        format!("{date} \u{b7} {}", date.weekday())
+                        moment::heading(date)
                     } else {
-                        format!("{}-{:02}", date.year(), date.month())
+                        dates::month(date)
                     }
                 },
             );
@@ -200,7 +202,7 @@ mod tests {
             visit("2026-03-09T12:00:00Z", "a:2", 1),
         ];
         let (grouped, row_dates) = lines(&sparse, &[1, 0], true);
-        assert_eq!(grouped[0], Line::Head("2026-03".to_owned()));
+        assert_eq!(grouped[0], Line::Head("March 2026".to_owned()));
         assert!(row_dates);
     }
 }

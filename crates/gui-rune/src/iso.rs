@@ -1,5 +1,4 @@
-//! ISO 8601 timestamp parsing, shared by the status bar and the notification
-//! drawer.
+//! ISO 8601 timestamp parsing.
 //!
 //! This replaces two hand-rolled parsers with `chrono`, which is on the blessed
 //! crate list and already a workspace dependency: one implementation, one set of
@@ -29,18 +28,6 @@ pub fn parse_millis(value: &str) -> Option<i64> {
         }
     }
     None
-}
-
-/// `MM/DD HH:MM`, or empty when the value is missing or unparseable.
-#[must_use]
-pub fn status_date(value: Option<&str>) -> String {
-    let Some(value) = value.filter(|v| !v.trim().is_empty()) else {
-        return String::new();
-    };
-    parse_millis(value)
-        .and_then(|millis| Utc.timestamp_millis_opt(millis).single())
-        .map(|date| date.format("%m/%d %H:%M").to_string())
-        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -83,16 +70,5 @@ mod tests {
         ] {
             assert_eq!(parse_millis(value), None, "{value}");
         }
-    }
-
-    #[test]
-    fn status_dates_format_or_stay_empty() {
-        assert_eq!(status_date(Some("2024-03-05T07:08:09Z")), "03/05 07:08");
-        assert_eq!(status_date(Some("1970-01-01T00:00:00Z")), "01/01 00:00");
-        assert_eq!(status_date(Some("2024-12-31T23:59:00Z")), "12/31 23:59");
-        assert_eq!(status_date(None), "");
-        assert_eq!(status_date(Some("")), "");
-        assert_eq!(status_date(Some("   ")), "");
-        assert_eq!(status_date(Some("offline")), "");
     }
 }

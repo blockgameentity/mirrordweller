@@ -15,6 +15,7 @@ mod localtest;
 mod menu;
 mod model;
 mod page;
+mod phone;
 mod picture;
 mod table;
 mod tags;

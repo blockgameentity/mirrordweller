@@ -9,6 +9,7 @@ use super::model::{Row, elapsed};
 use super::{circles, colour, groups, layout, load, mutual};
 use crate::entitydialog::Kind;
 use crate::features::now::parts;
+use crate::features::now::places::Target;
 use crate::i18n::{self, display, display_with};
 use crate::state::State;
 use crate::ui::{self, icons};
@@ -18,26 +19,30 @@ const EMPTY: &str = "\u{2014}";
 
 fn column(id: &'static str) -> TableColumn {
     let column = TableColumn::new(id, layout::label(id));
+    // The languages are still on the page in a 1600 wide window beside the dock.
     let column = match id {
-        "avatar" => column.width(64.0).resizable(false),
-        "timer" => column.width(96.0).align(Align::End),
-        "displayName" => column.flex(1.0).min(160.0),
-        "mutualFriends" | "icon" => column.width(140.0),
+        "avatar" => column.width(68.0).resizable(false),
+        "timer" => column.width(88.0).align(Align::End),
+        "displayName" => column.flex(0.7).min(148.0),
+        "mutualFriends" => column.width(128.0),
+        "icon" => column.width(92.0),
+        "language" => column.width(84.0),
         "rank" => column.width(kit::width_for(
             116.0,
             crate::trust::TRUST_COLORS.iter().map(|entry| entry.label_key),
             7.2,
             24.0,
         )),
-        "platform" | "bioLink" => column.width(116.0),
-        "groupRoles" | "note" => column.width(180.0),
-        "status" => column.width(200.0),
+        "platform" | "bioLink" => column.width(104.0),
+        "groupRoles" => column.width(180.0),
+        "note" => column.flex(0.5).min(180.0),
+        "status" => column.flex(0.8).min(152.0),
         _ => column.width(120.0),
     };
     if layout::SORTABLE.contains(&id) { column.sortable() } else { column }
 }
 
-fn picture(s: &State, k: &Kit, url: &str, size: f32) -> El {
+pub(super) fn picture(s: &State, k: &Kit, url: &str, size: f32) -> El {
     let pixels = if url.is_empty() { None } else { s.ui.images.get(&s.backend, url, size) };
     match pixels {
         Some(pixels) => el().size(size, size).radius(size / 2.0).pixels_fit(&pixels, SurfaceFit::Fill),
@@ -51,14 +56,9 @@ fn picture(s: &State, k: &Kit, url: &str, size: f32) -> El {
     }
 }
 
-fn flag(k: &Kit, key: String, glyph: &'static rune::Icon, label: String, color: Color) -> El {
-    IconButton::new(glyph)
-        .variant(IconButtonVariant::GhostMuted)
-        .label(label.clone())
-        .help(label)
-        .build(k)
-        .key(key)
-        .color(color)
+fn flag(key: String, glyph: &'static rune::Icon, label: String, color: Color) -> El {
+    let picture = icon(glyph, 14.0).color(color).label(label.clone());
+    el().key(key).size(20.0, 24.0).center().help(label).child(picture)
 }
 
 fn flags(k: &Kit, player: &Row) -> El {
@@ -66,22 +66,19 @@ fn flags(k: &Kit, player: &Row) -> El {
     let key = |name: &str| format!("flag-{name}-{}", player.key);
     if player.blocked {
         let label = display("view.player_list.error.blocked");
-        out = out.child(flag(k, key("blocked"), &icons::BAN, label, k.c.danger.icon));
+        out = out.child(flag(key("blocked"), &icons::BAN, label, k.c.danger.icon));
     }
     if player.muted {
         let label = display("view.player_list.label.muted");
-        out = out.child(flag(k, key("muted"), &icons::VOLUME_X, label, k.c.warning.fg));
+        out = out.child(flag(key("muted"), &icons::VOLUME_X, label, k.c.warning.fg));
     }
-    if player.favorite {
-        let label = display("view.player_list.label.favorite");
-        out = out.child(flag(k, key("favorite"), &icons::STAR, label, k.c.warning.fg));
-    } else if player.friend {
-        let label = display("side_panel.notification_center.tab_friend");
-        out = out.child(flag(k, key("friend"), &icons::HEART, label, k.c.text_accent));
+    if let Some(affinity) = ui::Affinity::new(player.favorite, player.friend) {
+        let (glyph, color) = affinity.look(k);
+        out = out.child(flag(key("affinity"), glyph, affinity.label(), color));
     }
     if player.age_verified {
         let label = display("view.player_list.label.age_verified");
-        out = out.child(flag(k, key("age"), &icons::BADGE_CHECK, label, k.c.icon_muted));
+        out = out.child(flag(key("age"), &icons::BADGE_CHECK, label, k.c.icon_muted));
     }
     out
 }
@@ -94,7 +91,6 @@ fn mutual_cell(s: &State, k: &Kit, player: &Row) -> Cell {
         mutual::Cell::Idle => Cell::text(EMPTY).muted(),
         mutual::Cell::Loading => Cell::text("\u{2026}").muted(),
         mutual::Cell::Unavailable => Cell::el(flag(
-            k,
             format!("mutual-{}", player.key),
             &icons::LOCK,
             display("view.charts.mutual_friend.label.mutuals_unavailable"),
@@ -201,13 +197,7 @@ fn cell(s: &State, k: &Kit, player: &Row, id: &str, now_ms: i64) -> Cell {
                 Cell::el(line.child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_muted)))
             }
         },
-        "language" => Cell::el(row().gap(4.0).children(player.languages.iter().map(|(key, name)| {
-            text(key.to_uppercase())
-                .key(format!("lang-{}-{key}", player.key))
-                .font(k.ty.small_medium)
-                .color(k.c.text_muted)
-                .help(name.clone())
-        }))),
+        "language" => Cell::el(crate::ui::language_flags(k, player.languages.iter().map(|(code, _)| code))),
         "bioLink" => Cell::el(row().gap(2.0).children(player.bio_links.iter().enumerate().map(|(n, link)| {
             let url = link.clone();
             IconButton::new(&icons::EXTERNAL_LINK)
@@ -236,8 +226,17 @@ pub fn open(s: &mut State, user_id: &str, name: &str, tx: &mut Tx) {
     }
 }
 
+/// Makes a right click on `row` open the menu of the player in it.
+pub fn with_menu(row: El, user_id: &str, name: &str) -> El {
+    let (id, name) = (user_id.to_owned(), name.to_owned());
+    row.on_secondary_press(move |s: &mut State, at, _| {
+        let target = Target::Player { id: id.clone(), name: name.clone() };
+        s.features.now.places.menu = Some((target, at));
+    })
+}
+
 pub fn build(s: &State, k: &Kit, rows: Rc<Vec<Row>>, now_ms: i64) -> El {
-    let (len, ids, cells, painted, opened) = (rows.len(), rows.clone(), rows.clone(), rows.clone(), rows);
+    let (len, ids, cells, painted, opened) = (rows.len(), rows.clone(), rows.clone(), rows.clone(), rows.clone());
     let mut table = kit::table(
         layout::Players,
         s,
@@ -245,8 +244,15 @@ pub fn build(s: &State, k: &Kit, rows: Rc<Vec<Row>>, now_ms: i64) -> El {
         move |_: &State, i| ids.get(i).map_or_else(String::new, |row| row.key.clone()),
     )
     .name(i18n::t("ui.now.players_table", "Players in this instance"));
+    // Only friends' links are known, so there is often nothing to show.
+    let linked = rows.iter().any(|row| !row.bio_links.is_empty());
     for id in layout::COLUMNS {
-        if id != layout::MUTUALS || s.features.now.players.scan.shown {
+        let shown = match id {
+            layout::MUTUALS => s.features.now.players.scan.shown,
+            layout::LINKS => linked,
+            _ => true,
+        };
+        if shown {
             table = table.column(column(id));
         }
     }
@@ -266,7 +272,7 @@ pub fn build(s: &State, k: &Kit, rows: Rc<Vec<Row>>, now_ms: i64) -> El {
             } else {
                 player.muted.then(|| row_kit.c.text_muted.alpha(0.12))
             };
-            let el = el.on_press_tx(move |s: &mut State, tx| open(s, &id, &name, tx));
+            let el = with_menu(el, &id, &name).on_press_tx(move |s: &mut State, tx| open(s, &id, &name, tx));
             match tint {
                 Some(tint) => el.fill(tint),
                 None => el,

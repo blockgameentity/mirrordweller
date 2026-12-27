@@ -1,6 +1,6 @@
 //! "Recently viewed": the profiles, worlds, avatars and groups looked at.
 
-use chrono::{Local, NaiveDate};
+use chrono::NaiveDate;
 use rune::{TextEdit, Tx};
 use vrcx_0_contracts::browse_history::{
     BrowseHistoryCursor, BrowseHistoryEntityKind, BrowseHistoryItemOutput,
@@ -76,15 +76,7 @@ pub fn lines(items: &[BrowseHistoryItemOutput]) -> Vec<Line> {
 }
 
 pub fn day_label(day: Option<NaiveDate>) -> String {
-    let today = Local::now().date_naive();
-    match day {
-        Some(day) if day == today => i18n::display("browse_history.date.today"),
-        Some(day) if Some(day) == today.pred_opt() => {
-            i18n::display("browse_history.date.yesterday")
-        }
-        Some(day) => day.format("%Y-%m-%d").to_string(),
-        None => "\u{2014}".to_owned(),
-    }
+    day.map_or_else(|| "\u{2014}".to_owned(), i18n::moment::heading)
 }
 
 /// Asks for the first page again, keeping what is shown until it arrives.

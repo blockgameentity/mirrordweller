@@ -94,7 +94,7 @@ fn discard(s: &mut State) {
     let saved = s.features.selfprofile.editor.saved.clone();
     let editor = &mut s.features.selfprofile.editor;
     editor.details = Some(Details::of(&saved));
-    editor.combo.close();
+    s.ui.languages.close();
 }
 
 pub(super) fn show(s: &mut State, tab: Tab) {
@@ -189,8 +189,8 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let scroll = col()
         .key(format!("editor-scroll-{tab:?}"))
         .w_full()
-        .h(540.0)
-        .shrink()
+        .h(0.0)
+        .grow(1.0)
         .min_h(0.0)
         .scroll(rune::ScrollSpec::default())
         .px(16.0)
@@ -205,8 +205,17 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .gap(0.0)
         .on_mount(opened)
         .child(tabs(s, k))
-        .child(scroll)
-        .children((tab == Tab::Details).then(|| footer(s, k)));
+        // The same height on every tab, or the tabs would move under the pointer.
+        .child(
+            col()
+                .w_full()
+                .h(590.0)
+                .shrink()
+                .min_h(0.0)
+                .child(scroll)
+                .children((tab == Tab::Details).then(|| footer(s, k))),
+        );
+
     Dialog::new("selfprofile-editor", i18n::display("dialog.user.actions.edit_profile"))
         .open(true)
         .width(580.0)

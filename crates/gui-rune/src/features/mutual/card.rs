@@ -45,7 +45,7 @@ pub(super) fn build(s: &State, k: &Kit) -> Option<El> {
         .on_press_tx(move |s: &mut State, tx: &mut Tx| {
             s.features.mutual.filters.focused_community = Some(community);
             load::refilter(s);
-            s.features.mutual.zoom.0.fit(tx);
+            load::frame_shown(s, tx);
         })
         .child(el().size(8.0, 8.0).radius(4.0).fill(circle_color(community, circle.named, s.dark)))
         .child(text(super::canvas::shorten(&circle.label)).font(k.ty.small).color(k.c.text_base));
@@ -70,6 +70,7 @@ pub(super) fn build(s: &State, k: &Kit) -> Option<El> {
                     .child(spacer())
                     .child(
                         IconButton::new(&icons::X)
+                            .variant(rune_kit::IconButtonVariant::GhostMuted)
                             .label(i18n::display("common.actions.close"))
                             .on_press(|s: &mut State| select(s, None))
                             .build(k)
@@ -83,9 +84,9 @@ pub(super) fn build(s: &State, k: &Kit) -> Option<El> {
                     .color(k.c.text_muted),
             )
             .child(row().child(chip))
-            .child(text(status).font(k.ty.small).color(k.c.text_muted).wrap().w_full())
+            .child(text(status).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full())
             .child(
-                Button::new(key("actions.open_profile"))
+                Button::new(i18n::display("common.actions.view_profile"))
                     .on_press_tx(move |s: &mut State, tx: &mut Tx| {
                         crate::shell::inspect(s, Kind::User, &open, &open_name, tx);
                     })
@@ -164,7 +165,7 @@ pub(super) fn status(node: &crate::mutual::Node) -> String {
     if node.opted_out {
         key("label.mutuals_unavailable")
     } else if let Some(at) = node.last_fetched_at {
-        format!("{}: {}", key("context_menu.last_fetched"), legend::date(at))
+        i18n::labelled(key("context_menu.last_fetched"), legend::date(at))
     } else {
         key("label.never_fetched")
     }

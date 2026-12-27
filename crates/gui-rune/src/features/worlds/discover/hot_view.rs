@@ -27,15 +27,28 @@ fn subtitle(world: &HotWorld) -> String {
     format!("{} \u{b7} {rooms}", world.author)
 }
 
-/// How many friends have been there lately, if any.
-fn visited(s: &State, id: &str, short: bool) -> Option<String> {
+/// How many friends have been there lately, if any: as a sentence, and as short as it goes.
+fn visited(s: &State, id: &str) -> Option<(String, String)> {
     let count = s.features.worlds.discover.hot.feed().visited.get(id).copied()?;
-    let key = if short {
-        "view.search.hot.friends_visited_short"
-    } else {
-        "view.search.hot.friends_visited"
+    let count = usize::try_from(count).ok().filter(|count| *count > 0)?;
+    Some((
+        i18n::plural("view.search.hot.friends_visited", count),
+        i18n::plural("view.search.hot.friends_visited_short", count),
+    ))
+}
+
+/// The line under a card. That friends go there says more than how many rooms it has, so on
+/// a narrow card it is the author's name that gives way.
+fn detail(s: &State, k: &Kit, world: &HotWorld) -> El {
+    let words = |words: String| text(words).font(k.ty.small).color(k.c.text_muted);
+    let Some((sentence, short)) = visited(s, &world.id) else {
+        return words(subtitle(world)).truncate();
     };
-    (count > 0).then(|| i18n::plural(key, usize::try_from(count).unwrap_or(0)))
+    row()
+        .key(format!("visited-{}", world.id))
+        .help(sentence)
+        .child(words(world.author.clone()).truncate())
+        .child(words(format!(" \u{b7} {short}")))
 }
 
 /// Up to three faces of the friends there now.
@@ -51,7 +64,7 @@ fn friends(s: &State, k: &Kit, id: &str) -> Option<El> {
         .gap(2.0)
         .items_center()
         .label(label.clone())
-        .help(format!("{label}: {help}"));
+        .help(i18n::labelled(&label, &help));
     for friend in there.iter().take(3) {
         faces = faces.child(ui::avatar(s, k, friend, 20.0));
     }
@@ -76,7 +89,7 @@ fn hero(s: &State, k: &Kit, world: &HotWorld, height: f32) -> El {
     if let Some(faces) = friends(s, k, &world.id) {
         facts = facts.child(faces);
     }
-    if let Some(seen) = visited(s, &world.id, false) {
+    if let Some((seen, _)) = visited(s, &world.id) {
         facts = facts.child(text(seen).font(k.ty.small).color(k.c.text_muted).truncate());
     }
     let body = col()
@@ -103,23 +116,34 @@ fn hero(s: &State, k: &Kit, world: &HotWorld, height: f32) -> El {
         .child(body);
     row()
         .w_full()
-        .px(12.0)
+        .px(ui::edge() - 8.0)
         .child(pressable(content, k, format!("hot-{}", world.id), target(world)).grow(1.0))
+}
+
+/// How many are in a world, in the corner of its picture.
+fn crowd(k: &Kit, users: i64) -> El {
+    row()
+        .absolute(6.0, 6.0)
+        .px(6.0)
+        .py(2.0)
+        .gap(4.0)
+        .items_center()
+        .radius(9.0)
+        .fill(k.c.bg_base)
+        .child(rune::icon(&icons::USERS, 12.0).color(k.c.icon_muted))
+        .child(text(users.to_string()).font(k.ty.small_medium).color(k.c.text_base))
 }
 
 fn tile(s: &State, k: &Kit, world: &HotWorld, width: f32, image: f32) -> El {
     let url = if world.thumbnail.is_empty() { &world.image } else { &world.thumbnail };
-    let mut detail = format!("{} \u{b7} {}", world.users, subtitle(world));
-    if let Some(seen) = visited(s, &world.id, true) {
-        detail = format!("{seen} \u{b7} {detail}");
-    }
     let mut picture = el()
         .size(width, image)
-        .child(util::picture(s, k, url, (width, image), 8.0, &icons::GLOBE));
+        .child(util::picture(s, k, url, (width, image), 8.0, &icons::GLOBE))
+        .child(crowd(k, world.users));
     if let Some(faces) = friends(s, k, &world.id) {
         picture = picture.child(faces.pin(None, None, Some(4.0), Some(4.0)));
     }
-    card(picture, k, world.name.clone(), detail, width)
+    card(picture, k, world.name.clone(), detail(s, k, world), width)
 }
 
 pub fn build(s: &State, k: &Kit) -> El {
@@ -133,8 +157,10 @@ pub fn build(s: &State, k: &Kit) -> El {
     }
     let (per_row, width, image) = columns(s.features.worlds.discover.width);
     let height = image + CAPTION + GAP;
-    // The first row holds the hero; every row is as tall as the others.
-    let rows = 1 + (feed.worlds.len() - 1).div_ceil(per_row);
+    // The first row holds the hero; every row is as tall as the others. A phone has no room
+    // for words beside so large a picture, so there the fullest world is a card like the rest.
+    let heroes = usize::from(!ui::phone());
+    let rows = heroes + (feed.worlds.len() - heroes).div_ceil(per_row);
     let key = format!("discover-hot-{}-{}", u8::from(hot.discover), feed.seq);
     ui::rows(
         &key,
@@ -144,12 +170,12 @@ pub fn build(s: &State, k: &Kit) -> El {
         move |s, at| {
             let k = ui::kit(s);
             let worlds = &s.features.worlds.discover.hot.feed().worlds;
-            if at == 0 {
+            if at < heroes {
                 let hero = worlds.first().map_or_else(el, |w| hero(s, &k, w, height - GAP));
                 return col().w_full().h(height).child(hero);
             }
-            let mut line = row().w_full().h(height).px(12.0).gap(GAP).items_start();
-            for world in worlds.iter().skip(1 + (at - 1) * per_row).take(per_row) {
+            let mut line = row().w_full().h(height).px(ui::edge() - 8.0).gap(GAP).items_start();
+            for world in worlds.iter().skip(heroes + (at - heroes) * per_row).take(per_row) {
                 let body = tile(s, &k, world, width, image);
                 line = line.child(pressable(body, &k, format!("hot-{}", world.id), target(world)));
             }

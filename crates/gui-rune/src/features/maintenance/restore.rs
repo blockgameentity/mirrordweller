@@ -197,7 +197,7 @@ fn restored(s: &mut State, result: &Value, kept: &Value) {
             } else {
                 let done = words("profile_backup.restore_succeeded");
                 let file = str_at(result, "sourceFileName");
-                s.ui.toasts.success(if file.is_empty() { done } else { format!("{done}: {file}") });
+                s.ui.toasts.success(if file.is_empty() { done } else { crate::i18n::labelled(&done, file) });
             }
         }
         "failed" => data(s).failed = Some(result.clone()),

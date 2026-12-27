@@ -1,17 +1,18 @@
 //! Editing the group's profile, and its banner and icon.
 
-use rune::{El, TextEdit, col, row};
-use rune_kit::{ButtonVariant, Kit, SegmentedControl, Spinner};
+use rune::{El, TextEdit, col, row, text};
+use rune_kit::{Kit, SegmentedControl};
 use serde_json::{Value, json};
 
 use super::editor::{self, Open};
 use super::model::{str_of, strings};
-use super::widgets::{area, button, caption, check, footer, form, input, languages, note, problem, scrolling};
+use super::widgets::{area, check, footer, form, group, hinted, input, languages, note, problem, scrolling};
 use super::{image_field, load};
 use crate::i18n;
 use crate::profilelimits::PROFILE_LIST_LIMIT;
 use crate::state::State;
 use crate::store::Load;
+use crate::ui::{add_entry, entry};
 
 pub const JOIN_STATES: [&str; 4] = ["open", "request", "invite", "closed"];
 
@@ -99,8 +100,11 @@ pub fn open_media(s: &mut State) {
     editor::open(s, Open::Media);
     image_field::open(s, "");
     image_field::files(s, "icon", |s, result| match result {
-        Ok(files) => s.features.groupview.forms.images.icons = files,
-        Err(error) => s.ui.toasts.error(error),
+        Ok(files) => s.features.groupview.forms.images.icons = Some(files),
+        Err(error) => {
+            s.features.groupview.forms.images.icons = Some(Vec::new());
+            s.ui.toasts.error(error);
+        }
     });
 }
 
@@ -141,56 +145,62 @@ fn link_edit(s: &mut State, at: usize) -> &mut TextEdit {
 
 fn links(k: &Kit, form: &Form) -> El {
     let label = i18n::display("dialog.group.info.links");
-    let mut list = col().w_full().gap(4.0).child(caption(k, &label));
+    let mut list = col().w_full().gap(4.0);
     for (at, link) in form.links.iter().enumerate() {
         let field = rune_kit::TextInput::new(link)
             .label(format!("{label} {}", at + 1))
             .on_edit(move |s: &mut State| link_edit(s, at))
             .build(k)
-            .key(format!("profile-link-{at}"))
-            .grow(1.0)
-            .w(0.0);
-        let remove = button(k, &format!("profile-link-remove-{at}"), &i18n::display("dialog.group.edit.remove_link"), ButtonVariant::Neutral, move |s, _| {
+            .key(format!("profile-link-{at}"));
+        let remove = i18n::display("dialog.group.edit.remove_link");
+        list = list.child(entry(k, format!("profile-link-remove-{at}"), field, &remove, move |s, _| {
             let links = &mut edited(s).links;
             if at < links.len() {
                 links.remove(at);
             }
-        });
-        list = list.child(row().w_full().gap(4.0).items_center().child(field).child(remove));
+        }));
     }
     if form.links.len() < PROFILE_LIST_LIMIT {
-        list = list.child(button(k, "profile-link-add", &i18n::display("dialog.group.edit.add_link"), ButtonVariant::Neutral, |s, _| {
+        list = list.child(add_entry(k, "profile-link-add", &i18n::display("dialog.group.edit.add_link"), |s, _| {
             edited(s).links.push(TextEdit::default());
         }));
     }
-    list
+    group(k, &label, list)
+}
+
+/// The short code, with the number VRChat puts behind it.
+fn code(k: &Kit, form: &Form, profile: &Value) -> El {
+    let label = i18n::display("dialog.group.edit.short_code");
+    let field = rune_kit::TextInput::new(&form.short_code)
+        .label(label.clone())
+        .on_edit(|s: &mut State| &mut edited(s).short_code)
+        .build(k)
+        .key("profile-code");
+    let number = text(format!(".{}", str_of(profile, "discriminator"))).font(k.ty.ui).color(k.c.text_muted);
+    let line = row().w_full().gap(6.0).items_center().child(field.grow(1.0).w(0.0)).child(number);
+    let hint = if form.code_valid() {
+        note(k, &i18n::display("dialog.group.edit.short_code_hint"))
+    } else {
+        problem(k, &i18n::t("ui.groupview.code_length", "The short code is 3 to 6 letters or digits"))
+    };
+    hinted(group(k, &label, line), hint)
 }
 
 pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let gv = &s.features.groupview;
     let data = &gv.forms.profile;
-    let mut body = form("group-profile-form")
-        .child(input(k, "profile-name", &i18n::display("dialog.group.info.name"), &data.name, |s| &mut edited(s).name));
-    let code_label = format!(
-        "{} .{}",
-        i18n::display("dialog.group.edit.short_code"),
-        str_of(&gv.profile, "discriminator")
-    );
-    body = body
-        .child(input(k, "profile-code", &code_label, &data.short_code, |s| &mut edited(s).short_code))
-        .child(note(k, &i18n::display("dialog.group.edit.short_code_hint")));
+    let mut name = input(k, "profile-name", &i18n::display("dialog.group.info.name"), &data.name, |s| &mut edited(s).name);
     if !data.name_valid() {
-        body = body.child(problem(k, &i18n::t("ui.groupview.name_short", "The name needs at least 3 characters")));
+        name = hinted(name, problem(k, &i18n::t("ui.groupview.name_short", "The name needs at least 3 characters")));
     }
-    if !data.code_valid() {
-        body = body.child(problem(k, &i18n::t("ui.groupview.code_length", "The short code is 3 to 6 letters or digits")));
-    }
-    body = body
+    let mut body = form("group-profile-form")
+        .child(name)
+        .child(code(k, data, &gv.profile))
         .child(area(k, "profile-description", &i18n::display("dialog.group.overview.description"), &data.description, 4, |s| &mut edited(s).description))
         .child(area(k, "profile-rules", &i18n::display("dialog.group.info.rules"), &data.rules, 4, |s| &mut edited(s).rules))
         .child(languages(
             s, k, layer, "profile-language", &i18n::display("dialog.user.label.languages"),
-            &data.languages, PROFILE_LIST_LIMIT, |s| &mut edited(s).languages,
+            &data.languages, PROFILE_LIST_LIMIT, |s, act| act(&mut edited(s).languages),
         ))
         .child(links(k, data));
     let labels: Vec<String> =
@@ -203,15 +213,17 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 edited(s).join_state = (*state).to_owned();
             }
         })
+        .fit()
         .build(k)
         .key("profile-join-state");
-    body = body
-        .child(caption(k, &i18n::display("dialog.group.action.join_state")))
-        .child(join)
-        .child(check(k, "profile-join-prompt", &i18n::display("dialog.group.edit.allow_join_prompt"), data.prompt, data.join_state == "open", |s| {
+    body = body.child(group(k, &i18n::display("dialog.group.action.join_state"), join));
+    // VRChat only asks people to join a group that anyone may join.
+    if data.join_state == "open" {
+        body = body.child(check(k, "profile-join-prompt", &i18n::display("dialog.group.edit.allow_join_prompt"), data.prompt, true, |s| {
             let form = edited(s);
             form.prompt = !form.prompt;
         }));
+    }
     let enabled = !gv.forms.saving && data.name_valid() && data.code_valid();
     let body = form("group-profile-dialog-body")
         .child(scrolling("group-profile", body))
@@ -240,24 +252,24 @@ fn apply(s: &mut State, field: &str, file: &str) {
 pub fn media_dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let gv = &s.features.groupview;
     let picker = &gv.forms.images;
-    let mut body = form("group-media-form")
-        .child(caption(k, &i18n::display("dialog.group.label.banner")));
-    body = match &picker.load {
-        Load::Loading => body.child(Spinner::new().build(k)),
-        Load::Failed(error) => body.child(problem(k, error)),
-        _ if picker.files.is_empty() => body.child(note(k, &i18n::display("dialog.user.profile_media.empty_title"))),
-        _ => body.child(image_field::grid(s, k, "banner", &picker.files, str_of(&gv.profile, "bannerId"), |s, id| {
+    let banners = match &picker.load {
+        Load::Idle | Load::Loading => image_field::waiting(k),
+        Load::Failed(error) => problem(k, error),
+        Load::Ready if picker.files.is_empty() => note(k, &i18n::display("dialog.user.profile_media.empty_title")),
+        Load::Ready => image_field::grid(s, k, "banner", &picker.files, str_of(&gv.profile, "bannerId"), |s, id| {
             apply(s, "bannerId", id);
-        })),
+        }),
     };
-    body = body.child(caption(k, &i18n::display("dialog.group.label.group_icon")));
-    body = if picker.icons.is_empty() {
-        body.child(note(k, &i18n::display("dialog.user.profile_media.empty_description")))
-    } else {
-        body.child(image_field::grid(s, k, "icon", &picker.icons, str_of(&gv.profile, "iconId"), |s, id| {
+    let icons = match &picker.icons {
+        None => image_field::waiting(k),
+        Some(icons) if icons.is_empty() => note(k, &i18n::display("dialog.user.profile_media.empty_description")),
+        Some(icons) => image_field::grid(s, k, "icon", icons, str_of(&gv.profile, "iconId"), |s, id| {
             apply(s, "iconId", id);
-        }))
+        }),
     };
+    let body = form("group-media-form")
+        .child(group(k, &i18n::display("dialog.group.label.banner"), banners))
+        .child(group(k, &i18n::display("dialog.group.label.group_icon"), icons));
     let body = form("group-media-dialog-body").child(scrolling("group-media", body));
     let title = i18n::display("dialog.group.actions.edit_profile_media");
     editor::shell(k, layer, "group-media-dialog", &title, str_of(&gv.profile, "name"), 560.0, body);

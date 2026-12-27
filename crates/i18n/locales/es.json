@@ -48,7 +48,30 @@
         "blocked_player_joined": "Un usuario bloqueado se ha unido",
         "blocked_player_left": "Un usuario bloqueado se ha ido",
         "muted_player_joined": "Un usuario silenciado se ha unido",
-        "muted_player_left": "Un usuario silenciado se ha ido"
+        "muted_player_left": "Un usuario silenciado se ha ido",
+        "sentence": {
+            "has_joined": "{name} se ha unido",
+            "has_left": "{name} se ha ido",
+            "is_joining": "{name} se está uniendo",
+            "gps": "{name} está ahora en {location}",
+            "online_location": "{name} se ha conectado en {location}",
+            "online": "{name} se ha conectado",
+            "offline": "{name} se ha desconectado",
+            "status_update": "{name} ha cambiado su estado a {status} {description}",
+            "invite": "{name} te ha invitado a {location} {message}",
+            "request_invite": "{name} ha pedido una invitación {message}",
+            "invite_response": "{name} ha respondido a tu invitación {message}",
+            "request_invite_response": "{name} ha respondido a tu solicitud de invitación {message}",
+            "friend_request": "{name} te ha enviado una solicitud de amistad",
+            "friend": "Tú y {name} ahora son amigos",
+            "unfriend": "{name} ya no está entre tus amigos",
+            "trust_level": "El nivel de confianza de {name} ahora es {trustLevel}",
+            "display_name": "{name} ha cambiado su nombre a {displayName}",
+            "bio": "{name} ha actualizado su biografía",
+            "avatar_change": "{name} ha cambiado al avatar {avatar}",
+            "boop": "{name} te ha enviado un boop"
+        },
+        "boop": "Te ha enviado un boop"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "Ya puedes unirte a {location}"

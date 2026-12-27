@@ -112,14 +112,9 @@ pub fn trust_key(user: &Value) -> &'static str {
     }
 }
 
-/// The names of the languages in a user's tags.
-pub fn languages(user: &Value) -> Vec<&'static str> {
-    tags(user)
-        .filter_map(|tag| tag.strip_prefix("language_"))
-        .filter_map(|code| {
-            crate::trust::LANGUAGE_NAMES.iter().find(|(c, _)| *c == code).map(|(_, name)| *name)
-        })
-        .collect()
+/// The codes of the languages in a user's tags.
+pub fn languages(user: &Value) -> Vec<&str> {
+    tags(user).filter_map(|tag| tag.strip_prefix("language_")).collect()
 }
 
 #[cfg(test)]

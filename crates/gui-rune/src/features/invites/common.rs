@@ -8,17 +8,7 @@ use crate::state::State;
 
 /// VRChat's answer as JSON, or the message it refused with.
 pub fn vrchat_json(response: Result<VrchatResponse, impl std::fmt::Display>) -> Result<Value, String> {
-    let response = response.map_err(|error| error.to_string())?;
-    let json: Value = serde_json::from_str(&response.data).unwrap_or(Value::Null);
-    if (200..300).contains(&response.status) {
-        return Ok(json);
-    }
-    let message = json
-        .pointer("/error/message")
-        .or_else(|| json.get("error"))
-        .and_then(Value::as_str)
-        .map(|text| text.trim_matches('"').to_owned());
-    Err(message.unwrap_or_else(|| format!("VRChat answered with status {}", response.status)))
+    crate::answer::read(response)
 }
 
 /// A string field of a JSON object, or empty.

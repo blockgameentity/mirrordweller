@@ -3,6 +3,7 @@ mod auth_webhook;
 mod discord;
 mod generic_webhook;
 mod image_file;
+mod locale;
 mod localization;
 mod lookup_cache;
 mod ports;
@@ -29,8 +30,9 @@ pub use auth_webhook::{
 pub use auth_webhook::{AuthWebhookQueue, AuthWebhookQueueDeps};
 pub use generic_webhook::{filter_generic_webhook_payload, generic_webhook_payload};
 pub use image_file::{extract_file_version, fallback_file_version};
+pub use locale::OverlayLocale;
 pub use localization::{
-    discord_embed_kind, discord_title_key, DiscordEmbedKind, OverlayLocale, OverlayLocalizer,
+    discord_embed_kind, discord_title_key, DiscordEmbedKind, OverlayLocalizer,
 };
 pub use ports::{
     CachedNotificationUserImageResolver, NotificationRemote, NotificationRemoteFuture,

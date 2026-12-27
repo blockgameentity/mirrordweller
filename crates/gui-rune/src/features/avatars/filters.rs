@@ -2,7 +2,8 @@
 
 use rune::{El, PointerPress};
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem,
+    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Select,
+    SelectAppearance,
 };
 use rune_kit::SortDir;
 
@@ -41,7 +42,7 @@ pub fn button(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     };
     let trigger = Button::new(label)
         .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
+        .icon(&icons::LIST_FILTER)
         .on_press(|s: &mut State| s.ui.toggle(FILTER))
         .build(k)
         .key("my-avatars-filter-button")
@@ -105,36 +106,30 @@ pub fn sort(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         ("updated_at", "dialog.avatar.info.last_updated", true),
         ("created_at", "dialog.avatar.info.created_at", true),
     ];
-    let current = layout::sort(&s.features.avatars.table.table).0.to_owned();
-    let label = COLUMNS
-        .iter()
-        .find(|(id, _, _)| *id == current)
-        .map_or_else(|| i18n::display("view.my_avatars.label.sort_by"), |it| i18n::display(it.1));
-    let trigger = Button::new(label)
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
-        .on_press(|s: &mut State| s.ui.toggle(SORT))
-        .build(k)
-        .key("my-avatars-sort-button")
-        .help(i18n::display("view.my_avatars.label.sort_by"))
-        .shrink();
-    let mut out = menu(s, SORT, trigger);
-    for (id, key, descending) in COLUMNS {
-        out = out.item(
-            MenuItem::new(i18n::display(key))
-                .key(id)
-                .checked(id == current)
-                .on_select(move |s: &mut State| {
-                    s.ui.open = None;
-                    let direction =
-                        if descending { SortDir::Descending } else { SortDir::Ascending };
-                    s.features.avatars.table.table.set_sort(id, direction);
-                    super::refilter(s);
-                    layout::save_table(s);
-                }),
-        );
-    }
-    out.build(k, layer)
+    let current = layout::sort(&s.features.avatars.table.table).0;
+    let chosen = COLUMNS.iter().find(|(id, _, _)| *id == current).map(|it| i18n::display(it.1));
+    let labels = COLUMNS.map(|it| i18n::display(it.1));
+    let by = i18n::display("view.my_avatars.label.sort_by");
+    Select::new(SORT, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
+        .appearance(SelectAppearance::Field)
+        .width(crate::ui::kit::select_width(&labels))
+        .label(by.clone())
+        .placeholder(by)
+        .current(chosen.as_deref())
+        .open(s.ui.is_open(SORT))
+        .on_toggle(|s: &mut State| s.ui.toggle(SORT))
+        .on_close(|s: &mut State| s.ui.open = None)
+        .on_choose(|s: &mut State, picked: &str, _tx| {
+            s.ui.open = None;
+            let Some((id, _, descending)) = COLUMNS.iter().find(|it| i18n::display(it.1) == picked) else { return };
+            let direction = if *descending { SortDir::Descending } else { SortDir::Ascending };
+            s.features.avatars.table.table.set_sort(*id, direction);
+            super::refilter(s);
+            layout::save_table(s);
+        })
+        .build(k, layer)
 }
 
 pub fn density(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {

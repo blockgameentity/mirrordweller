@@ -119,9 +119,10 @@ pub(super) fn cooldown(updated_at: &str, now: DateTime<Utc>) -> Option<String> {
     if updated_at.is_empty() {
         return None;
     }
-    let Ok(updated) = DateTime::parse_from_rfc3339(updated_at) else {
-        return Some(updated_at.to_owned());
-    };
+    // VRChat writes the offset of its own templates without a colon.
+    let updated = DateTime::parse_from_rfc3339(updated_at)
+        .or_else(|_| DateTime::parse_from_str(updated_at, "%Y-%m-%dT%H:%M:%S%.f%z"))
+        .ok()?;
     let left = updated.with_timezone(&Utc) + chrono::Duration::hours(1) - now;
     (left.num_milliseconds() > 0).then(|| {
         let minutes = (left.num_milliseconds() + 59_999) / 60_000;

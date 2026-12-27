@@ -35,7 +35,8 @@
             "trust_level": "{name}님의 신뢰 등급이 {trustLevel}(으)로 변경되었습니다",
             "display_name": "{name}님이 이름을 {displayName}(으)로 변경했습니다",
             "bio": "{name}님이 자기소개를 수정했습니다",
-            "avatar_change": "{name}님이 {avatar} 아바타로 변경했습니다"
+            "avatar_change": "{name}님이 {avatar} 아바타로 변경했습니다",
+            "boop": "{name}님이 콕 찔렀습니다"
         },
         "invite": "{location} 초대 {message}",
         "request_invite": "참가 요청 {message}",
@@ -69,7 +70,8 @@
         "blocked_player_joined": "차단한 사용자가 입장했습니다",
         "blocked_player_left": "차단한 사용자가 퇴장했습니다.",
         "muted_player_joined": "음소거한 사용자가 입장했습니다",
-        "muted_player_left": "음소거한 사용자가 퇴장했습니다."
+        "muted_player_left": "음소거한 사용자가 퇴장했습니다.",
+        "boop": "콕찌르기"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "{location}에 입장할 준비가 되었습니다."

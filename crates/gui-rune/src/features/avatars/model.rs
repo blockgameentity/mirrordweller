@@ -268,13 +268,20 @@ pub fn time_text(ms: i64) -> String {
     if ms <= 0 { String::new() } else { crate::i18n::duration::text(ms) }
 }
 
+/// Who may use an avatar, in words.
+#[must_use]
+pub fn visibility_text(status: &str) -> String {
+    match status {
+        "public" => crate::i18n::display("dialog.avatar.tags.public"),
+        "private" => crate::i18n::display("dialog.avatar.tags.private"),
+        other => other.to_owned(),
+    }
+}
+
 /// An ISO timestamp as a local date and time; empty stays empty.
 #[must_use]
 pub fn date_text(iso: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(iso.trim()).map_or_else(
-        |_| iso.to_owned(),
-        |time| time.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string(),
-    )
+    crate::i18n::moment::written(iso, crate::i18n::moment::full)
 }
 
 #[cfg(test)]

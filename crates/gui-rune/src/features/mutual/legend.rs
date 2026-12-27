@@ -12,7 +12,7 @@ use crate::mutual::{count_isolated, count_unavailable, MIN_DEGREE_LIMITS};
 use crate::state::State;
 
 fn note(k: &Kit, words: String) -> El {
-    text(words).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
+    text(words).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full()
 }
 
 fn line(k: &Kit, label: String, value: String) -> El {
@@ -24,11 +24,23 @@ fn line(k: &Kit, label: String, value: String) -> El {
         .child(text(value).font(k.ty.small).color(k.c.text_base))
 }
 
-pub(super) fn build(s: &State, k: &Kit) -> El {
+/// What the graph's colours and sizes mean, and its filters. `wide` has room for the
+/// three parts beside each other.
+pub(super) fn build(s: &State, k: &Kit, wide: bool) -> El {
+    let parts = [circles(s, k), meaning(s, k), filters(s, k)];
+    let legend = if wide {
+        row().gap(32.0).items_start().children(parts.map(|part| part.grow(1.0).w(0.0)))
+    } else {
+        col().gap(8.0).children(parts)
+    };
+    legend.key("mutual-legend").w_full()
+}
+
+fn circles(s: &State, k: &Kit) -> El {
     let slice = &s.features.mutual;
     let scene = &slice.scene;
     let focused = slice.filters.focused_community;
-    let mut panel = col().key("mutual-legend").w_full().gap(8.0).child(
+    let panel = col().w_full().gap(8.0).child(
         text(key("legend.circles")).font(k.ty.small_medium).color(k.c.text_muted),
     );
     let mut circles = col().w_full().gap(1.0);
@@ -57,35 +69,44 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
             )
             .child(text(circle.size.to_string()).font(k.ty.small).color(k.c.text_muted));
         if on {
-            entry = entry.fill(k.c.bg_accent);
+            entry = entry.fill(k.c.surface_raised);
         }
         circles = circles.child(entry);
     }
-    panel = panel.child(circles);
+    let panel = panel.child(circles);
     let others = scene.communities.iter().filter(|c| !c.named && c.size > 1).count();
-    if others > 0 {
-        panel = panel.child(note(
+    panel.children((others > 0).then(|| {
+        note(
             k,
             i18n::display_with(
                 "view.charts.mutual_friend.legend.more_circles",
                 &[("count", &others.to_string())],
             ),
-        ));
-    }
-    panel = panel.child(note(k, key("legend.size_means_degree")));
+        )
+    }))
+}
+
+fn meaning(s: &State, k: &Kit) -> El {
+    let slice = &s.features.mutual;
+    let scene = &slice.scene;
+    let mut panel = col().w_full().gap(8.0).child(note(k, key("legend.size_means_degree")));
     let unknown = count_unavailable(&scene.graph);
     if unknown > 0 {
         panel = panel.child(note(k, key("legend.hollow_means_unknown")));
     }
     panel = panel.child(note(k, key("legend.cross_edges")));
-    panel = panel.child(
+    panel.child(
         Checkbox::new(slice.cross_only)
             .label(key("legend.cross_edges_only"))
             .on_toggle(|s: &mut State| s.features.mutual.cross_only = !s.features.mutual.cross_only)
             .build(k)
             .key("mutual-cross"),
-    );
-    panel = panel.child(coverage(s, k));
+    )
+}
+
+fn filters(s: &State, k: &Kit) -> El {
+    let slice = &s.features.mutual;
+    let scene = &slice.scene;
     let min = slice.filters.min_degree;
     let isolated = count_isolated(&scene.graph);
     let help = [
@@ -99,7 +120,10 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
         )
     })
     .join(" · ");
-    panel
+    col()
+        .w_full()
+        .gap(8.0)
+        .child(coverage(s, k))
         .child(line(k, key("legend.min_degree"), min.to_string()))
         .child(
             Slider::new("mutual-min-degree", min as f32)
@@ -112,10 +136,10 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
                     s.features.mutual.filters.min_degree = value.round() as i64;
                     if done {
                         load::refilter(s);
-                        s.features.mutual.zoom.0.fit(tx);
+                        load::frame_shown(s, tx);
                     }
                 })
-                .build(k),
+                .build(&crate::ui::bright_knobs(k)),
         )
         .child(note(k, help))
 }
@@ -124,7 +148,7 @@ fn focus(s: &mut State, index: usize, tx: &mut Tx) {
     let filters = &mut s.features.mutual.filters;
     filters.focused_community = (filters.focused_community != Some(index)).then_some(index);
     load::refilter(s);
-    s.features.mutual.zoom.0.fit(tx);
+    load::frame_shown(s, tx);
 }
 
 pub(super) fn coverage_of(s: &State) -> model::Coverage {
@@ -150,7 +174,5 @@ fn coverage(s: &State, k: &Kit) -> El {
 }
 
 pub(super) fn date(millis: i64) -> String {
-    chrono::DateTime::from_timestamp_millis(millis).map_or_else(String::new, |at| {
-        at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string()
-    })
+    crate::i18n::moment::local(millis).map_or_else(String::new, |at| crate::i18n::moment::recent(&at))
 }

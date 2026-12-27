@@ -2,7 +2,7 @@
 
 use rune::{El, Key, TextEdit, col, el};
 use rune_kit::{
-    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Switch, TextInput,
+    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Select, SelectAppearance, Switch, TextInput,
 };
 
 use super::{host, hot, hot_view, providers, results};
@@ -28,9 +28,10 @@ pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>) -> Vec<El> {
             "common.actions.refresh"
         });
         return vec![
-            Button::new(again)
-                .icon(&icons::REFRESH_CW)
-                .variant(ButtonVariant::Neutral)
+            rune_kit::IconButton::new(&icons::REFRESH_CW)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
+                .label(again.clone())
+                .help(again)
                 .disabled(page.hot.feed().load == Load::Loading)
                 .on_press(|s: &mut State| hot::load(s, true))
                 .build(k)
@@ -38,11 +39,13 @@ pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>) -> Vec<El> {
         ];
     }
     let empty = page.text.text.is_empty() && Tab::ALL.iter().all(|t| page.results(*t).query.is_none());
+    if empty && page.category.is_none() {
+        return Vec::new();
+    }
     vec![
         Button::new(i18n::display("view.search.clear_results_tooltip"))
             .icon(&icons::X)
             .variant(ButtonVariant::Neutral)
-            .disabled(empty && page.category.is_none())
             .on_press(host::clear)
             .build(k)
             .key("discover-clear"),
@@ -100,7 +103,7 @@ fn box_(s: &State, k: &Kit, tab: Tab) -> El {
         .label(hint)
         .leading_icon(&icons::SEARCH)
         .clear_when_filled(&s.features.worlds.discover.text.text)
-        .width(Some(240.0))
+        .width(if ui::phone() { None } else { Some(240.0) })
         .on_key(|s: &mut State, event, tx| {
             if event.key != Key::Enter {
                 return false;
@@ -147,30 +150,30 @@ fn category_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 fn provider_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let config = &s.features.worlds.discover.providers;
     let title = i18n::display("view.search.label.avatar_provider");
-    let label = if config.selected.is_empty() {
-        i18n::display("view.search.avatar.no_provider")
-    } else {
-        host_of(&config.selected)
-    };
-    let trigger = Button::new(label)
-        .variant(ButtonVariant::Neutral)
-        .disabled(config.list.is_empty())
-        .on_press(|s: &mut State| s.ui.toggle("discover-provider"))
-        .build(k)
-        .key("discover-provider-button");
-    let mut menu = Menu::new("discover-provider")
-        .trigger(trigger)
+    // The host says enough, unless two providers share one.
+    let hosts: Vec<String> = config.list.iter().map(|url| host_of(url)).collect();
+    let alike = hosts.iter().enumerate().any(|(at, host)| hosts[..at].contains(host));
+    let names = if alike { config.list.clone() } else { hosts };
+    let labels: Vec<&str> = names.iter().map(String::as_str).collect();
+    let current = config.list.iter().position(|url| *url == config.selected).map(|at| labels[at]);
+    let known: Vec<(String, String)> = names.iter().cloned().zip(config.list.iter().cloned()).collect();
+    let picker = Select::new("discover-provider", &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
+        .appearance(SelectAppearance::Field)
+        .width(220.0)
+        .label(i18n::display("view.search.avatar.search_provider"))
+        .placeholder(i18n::display("view.search.avatar.no_provider"))
+        .current(current)
         .open(s.ui.is_open("discover-provider"))
+        .on_toggle(|s: &mut State| s.ui.toggle("discover-provider"))
         .on_close(|s: &mut State| s.ui.open = None)
-        .group_label(i18n::display("view.search.avatar.search_provider"));
-    for url in &config.list {
-        let chosen = url.clone();
-        menu = menu.item(
-            MenuItem::new(url.clone())
-                .checked(*url == config.selected)
-                .on_select(move |s: &mut State| providers::choose(s, chosen.clone())),
-        );
-    }
+        .on_choose(move |s: &mut State, picked: &str, _tx| {
+            s.ui.open = None;
+            if let Some((_, url)) = known.iter().find(|(name, _)| name == picked) {
+                providers::choose(s, url.clone());
+            }
+        });
     let settings = IconButton::new(&icons::SETTINGS)
         .variant(IconButtonVariant::GhostMuted)
         .label(title.clone())
@@ -178,7 +181,7 @@ fn provider_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         .on_press(providers::edit)
         .build(k)
         .key("discover-provider-settings");
-    vec![menu.build(k, layer), settings]
+    vec![picker.build(k, layer), settings]
 }
 
 /// The host of an address, short enough for a button.
@@ -283,7 +286,9 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let frame = col().w_full().h_full().min_h(0.0).child(content.grow(1.0).min_h(0.0));
     let frame = frame
         .on_layout_tx(|s: &mut State, rect, _tx| s.features.worlds.discover.width = rect[2]);
-    let wide = crate::shell::page_width(s) >= ONE_LINE;
+    // Exploring has two chips more, searching a box and its options.
+    let line = if page.tab.is_none() { 620.0 } else { ONE_LINE };
+    let wide = crate::shell::page_width(s) >= line;
     let mut first = tabs(s, k);
     if wide {
         first.push(el().w(1.0).h(18.0).mx(6.0).fill(k.c.border_muted));

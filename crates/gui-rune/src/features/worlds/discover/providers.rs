@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use rune::{El, TextEdit, col, row, text};
+use rune::{El, TextEdit, col, row};
 use rune_kit::{Button, ButtonVariant, Dialog, IconButton, IconButtonVariant, Kit, TextInput};
 use serde_json::Value;
 use vrcx_0_contracts::{ConfigWriteEntry, resolve_config_key};
@@ -130,14 +130,12 @@ pub async fn search(host: Arc<Host>, provider: String, query: String) -> Result<
         .await
         .map_err(|error| error.to_string())?;
     if response.status != 200 {
-        return Err(if response.server_blocked {
-            i18n::display("view.search.toast.avatar_provider_blocked")
+        let key = if response.server_blocked {
+            "view.search.toast.avatar_provider_blocked"
         } else {
-            i18n::display_with(
-                "view.search.toast.avatar_search_http_error",
-                &[("status", &response.status.to_string())],
-            )
-        });
+            "view.search.toast.avatar_search_http_error"
+        };
+        return Err(i18n::display_with(key, &[("status", &response.status.to_string())]));
     }
     let data: Value = serde_json::from_str(&response.data).unwrap_or(Value::Null);
     let Some(rows) = data.as_array() else {
@@ -163,12 +161,9 @@ pub fn choose(s: &mut State, provider: String) {
 
 fn report(s: &mut State, result: Result<(), String>, _tx: &mut rune::Tx) {
     if let Err(error) = result {
-        s.ui.toasts.error(format!(
-            "{}: {error}",
-            i18n::display(
+        s.ui.toasts.error(i18n::labelled(i18n::display(
                 "component.avatar_provider_settings.toast.failed_to_save_avatar_providers"
-            )
-        ));
+            ), &error));
     }
 }
 
@@ -229,7 +224,7 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         let field = TextInput::new(input)
             .placeholder(DEFAULT)
             .label(format!("{title} {number}"))
-            .width(Some(400.0))
+            .width(None)
             .on_change(|s: &mut State, _tx| save(s))
             .on_edit(move |s: &mut State| -> &mut TextEdit {
                 let config = &mut s.features.worlds.discover.providers;
@@ -240,7 +235,11 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 &mut inputs[at]
             })
             .build(k)
-            .key(format!("provider-{at}"));
+            .key(format!("provider-{at}"))
+            .grow(1.0)
+            .shrink()
+            .w(0.0)
+            .min_w(0.0);
         let button = IconButton::new(&icons::X)
             .variant(IconButtonVariant::GhostMuted)
             .label(remove.clone())
@@ -270,14 +269,12 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .key("provider-add"),
         ),
     );
-    let description = text(i18n::display("dialog.avatar_database_provider.description"))
-        .font(k.ty.small)
-        .color(k.c.text_muted)
-        .wrap();
     Dialog::new("providers", title)
+        .description(i18n::display("dialog.avatar_database_provider.description"))
         .open(true)
         .width(480.0)
-        .child(col().w_full().gap(10.0).child(description).child(body))
+        .fit()
+        .child(crate::ui::dialog_body("providers-body", body))
         .on_close(close)
         .build(k, layer);
 }

@@ -29,9 +29,12 @@ const MEMBERS: Format = Format {
     ..BASE
 };
 const BANS: Format = Format { sortable: USER_HIDEABLE, ..MEMBERS };
-const ASKS: Format = Format {
-    columns: &["user", "detail", "status", "date", "actions"],
-    ..BANS
+/// They all have the state their tab is named after, and no roles yet.
+const PENDING: Format = Format {
+    columns: &["user", "date", "actions"],
+    hideable: &["user", "date"],
+    sortable: &["user", "date"],
+    ..BASE
 };
 const LOGS: Format = Format {
     columns: &["created", "type", "actor", "description", "data"],
@@ -58,7 +61,7 @@ impl Persisted for Tab {
             Tab::Members => &MEMBERS,
             Tab::Bans => &BANS,
             Tab::Logs => &LOGS,
-            _ => &ASKS,
+            _ => &PENDING,
         }
     }
 

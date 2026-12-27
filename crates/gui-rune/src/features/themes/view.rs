@@ -5,6 +5,7 @@ use rune_kit::{Button, ButtonVariant, Dialog, Hsv, Kit, SegmentedControl, Switch
 
 use super::view_extra::{custom_css, developer};
 use super::{background, community, derive, load, local, view_background, view_community};
+use crate::features::settings::rows::card;
 use crate::i18n::{self, display, display_with};
 use crate::state::{Route, State};
 use crate::themes::Source;
@@ -23,21 +24,28 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
         other => other,
     };
     let mut blocks: Vec<(f32, El)> = Vec::new();
-    let mut add = |tall: f32, block: El| blocks.push((tall, block.pb(20.0)));
+    let mut add = |tall: f32, block: El| blocks.push((tall, block));
     if s.theme_safe_mode {
-        add(1.0, warning(k, &display("shortcuts.theme_safe_mode_on")));
+        add(1.0, warning(k, &display("shortcuts.theme_safe_mode_on")).pb(20.0));
     }
-    add(2.0, source(k, shown));
+    let title = display("view.themes.summary.header");
+    let mut current = vec![inset(source(k, shown))];
     match shown {
-        Source::BuiltIn => add(2.0, built_in(s, k)),
-        Source::Background => add(8.0, view_background::block(s, k, layer)),
-        Source::Community => add(12.0, view_community::block(s, k)),
+        Source::BuiltIn => current.push(inset(built_in(s, k))),
+        Source::Background => current.push(inset(view_background::block(s, k, layer))),
+        Source::Community => {}
     }
-    add(2.0, accent(s, k));
-    add(2.0, custom_css(s, k));
+    add(6.0, card(k, &title, current));
+    // Its themes are cards themselves, so they stand on the page.
+    if shown == Source::Community {
+        add(12.0, view_community::block(s, k).pb(20.0));
+    }
+    add(2.0, card(k, &display("view.themes.accent.header"), vec![inset(accent(s, k))]));
+    let mut more = vec![inset(custom_css(s, k))];
     if local::available() {
-        add(2.0, developer(s, k));
+        more.push(inset(developer(s, k)));
     }
+    add(3.0, card(k, &display("view.settings.category.advanced"), more));
     let body = col()
         .key("themes-scroll")
         .w_full()
@@ -46,18 +54,30 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
         .child(
             ui::flow::columns(crate::shell::page_width(s) - 40.0, 720.0, blocks)
                 .key("themes-blocks")
-                .px(20.0)
+                .px(crate::ui::edge())
                 .pb(20.0),
         );
-    Some(ui::page("themes", None, body))
+    // It is opened from Settings.
+    let back = ui::back_button(k, "themes-back", &display("nav_tooltip.settings"), |s, tx| {
+        crate::features::settings::open_tab(s, "interface", tx);
+        crate::shell::go(s, Route::Settings, tx);
+    });
+    Some(ui::page("themes", Some(ui::filter_bar([back.ml(-6.0)])), body))
 }
 
+/// The margins of a row in a card.
+fn inset(content: El) -> El {
+    let side = if ui::phone() { 8.0 } else { 12.0 };
+    col().w_full().px(side).py(10.0).child(content)
+}
+
+/// The name of a row in a card.
 pub(super) fn heading(k: &Kit, words: &str) -> El {
-    text(words.to_owned()).font(k.ty.body_medium).color(k.c.text_base)
+    text(words.to_owned()).font(k.ty.ui).color(k.c.text_base)
 }
 
 pub(super) fn hint(k: &Kit, words: &str) -> El {
-    text(words.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap()
+    text(words.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()
 }
 
 pub(super) fn warning(k: &Kit, words: &str) -> El {
@@ -66,13 +86,15 @@ pub(super) fn warning(k: &Kit, words: &str) -> El {
         .gap(6.0)
         .items_center()
         .child(icon(&icons::CIRCLE_ALERT, 14.0).color(k.c.danger.icon))
-        .child(text(words.to_owned()).font(k.ty.small).color(k.c.danger.fg).wrap().grow(1.0).min_w(0.0))
+        .child(text(words.to_owned()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap().grow(1.0).min_w(0.0))
 }
 
 pub(super) fn button(k: &Kit, key: &str, words: &str, variant: ButtonVariant, press: impl Fn(&mut State, &mut rune::Tx) + 'static) -> El {
     Button::new(words.to_owned()).variant(variant).on_press_tx(press).build(k).key(key.to_owned())
 }
 
+/// One of a few, side by side; on a phone, names too long for that stand on as many lines
+/// as they need.
 pub(super) fn segmented(
     k: &Kit,
     key: &str,
@@ -81,6 +103,13 @@ pub(super) fn segmented(
     selected: Option<usize>,
     pick: impl Fn(&mut State, usize, &mut rune::Tx) + Clone + 'static,
 ) -> El {
+    if ui::phone() && labels.iter().map(|label| label.chars().count()).sum::<usize>() > 26 {
+        let chips = labels.iter().enumerate().map(|(at, name)| {
+            let pick = pick.clone();
+            ui::chip(k, &format!("{key}:{at}"), name, selected == Some(at), move |s, tx| pick(s, at, tx))
+        });
+        return row().key(key.to_owned()).w_full().gap(6.0).flex_wrap().children(chips);
+    }
     SegmentedControl::new(labels, selected)
         .label(label.to_owned())
         .fit()
@@ -121,16 +150,14 @@ fn source(k: &Kit, shown: Source) -> El {
     let labels: Vec<String> = SOURCES.iter().map(|(_, key)| display(key)).collect();
     let selected = SOURCES.iter().position(|(source, _)| *source == shown);
     let title = display("view.themes.summary.header");
-    col()
-        .key("themes-source")
-        .w_full()
-        .gap(8.0)
-        .child(heading(k, &title))
-        .child(segmented(k, "source", &title, &labels, selected, |s, at, _tx| {
+    let choice = segmented(k, "source", &title, &labels, selected, |s, at, _tx| {
             if let Some((source, _)) = SOURCES.get(at) {
                 pick_source(s, *source);
             }
-        }))
+        });
+    let line = col().key("themes-source").w_full().child(choice);
+    // As wide as its words, except on a phone, where they need all of it.
+    if ui::phone() { line } else { line.items_start() }
 }
 
 fn built_in(s: &State, k: &Kit) -> El {
@@ -197,8 +224,7 @@ fn swatch_chip(
 
 fn accent(s: &State, k: &Kit) -> El {
     let slice = &s.features.themes;
-    let title = display("view.themes.accent.header");
-    let mut block = col().key("themes-accent").w_full().gap(8.0).child(heading(k, &title));
+    let mut block = col().key("themes-accent").w_full().gap(8.0);
     let themed = derive::theme_controls_accent(slice);
     if themed {
         let name = slice

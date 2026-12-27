@@ -213,7 +213,7 @@ pub(super) fn apply(s: &mut State, status: Status) {
     if let Some(item) = status.items.iter().find(|item| item.state == "failed") {
         let name = if item.display_name.is_empty() { &item.user_id } else { &item.display_name };
         let why = item.error.clone().or(status.last_error.clone()).unwrap_or(failed_text);
-        data.error = format!("{name}: {why}");
+        data.error = crate::i18n::labelled(name, &why);
     }
     if !active {
         data.finished_run = status.run_id;

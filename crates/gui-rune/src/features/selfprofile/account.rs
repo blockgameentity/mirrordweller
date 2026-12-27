@@ -62,11 +62,16 @@ fn standing(s: &State, k: &Kit) -> El {
     let mut body = col().w_full().gap(4.0).child(fact(
         k,
         i18n::display("dialog.user.account_standing.status"),
-        if word.is_empty() { "—".to_owned() } else { model::texture_label(word) },
+        match word {
+            "" => "—".to_owned(),
+            "good" => i18n::t("ui.selfprofile.standing_good", "Good"),
+            other => model::texture_label(other),
+        },
         color,
     ));
     let days = answer.get("issueClearDays").and_then(Value::as_i64).unwrap_or(0);
-    if days > 0 {
+    // VRChat sends the days for a good standing too, when nothing is left to clear.
+    if days > 0 && word != "good" {
         let label = i18n::display("dialog.user.account_standing.issue_clear_days");
         body = body.child(fact(k, label, days.to_string(), k.c.text_base));
     }
@@ -86,7 +91,7 @@ fn standing(s: &State, k: &Kit) -> El {
         })
         .build(k)
         .key("standing-raw");
-    body = body.child(row().child(toggle));
+    body = body.child(row().pt(6.0).child(toggle));
     if open {
         let raw = serde_json::to_string_pretty(answer).unwrap_or_default();
         body = body.child(
@@ -140,7 +145,7 @@ fn filters(s: &State, k: &Kit) -> El {
     });
     let body = col()
         .w_full()
-        .child(note("dialog.user.vrchat_account.content_filters.description"))
+        .child(note("dialog.user.vrchat_account.content_filters.description").pb(4.0))
         .children(switches);
     widgets::block(k, &title, None, body)
 }

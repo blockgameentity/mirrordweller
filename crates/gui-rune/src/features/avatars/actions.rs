@@ -13,16 +13,7 @@ use crate::ui::Confirm;
 
 /// VRChat's JSON, or the message it refused with.
 pub fn answer(status: i32, data: &str) -> Result<Value, String> {
-    let json: Value = serde_json::from_str(data).unwrap_or(Value::Null);
-    if (200..300).contains(&status) {
-        return Ok(json);
-    }
-    let message = json
-        .pointer("/error/message")
-        .or_else(|| json.get("error"))
-        .and_then(Value::as_str)
-        .map(|text| text.trim_matches('"').to_owned());
-    Err(message.unwrap_or_else(|| format!("VRChat answered with status {status}")))
+    crate::answer::parse(status, data)
 }
 
 /// Runs a change to one avatar: one at a time, and only for the account that
@@ -50,7 +41,7 @@ pub fn change<T, Fut>(
         match result {
             Ok(value) => done(s, value),
             Err(error) => {
-                s.ui.toasts.error(format!("{}: {error}", i18n::display(failed)));
+                s.ui.toasts.error(i18n::labelled(i18n::display(failed), &error));
             }
         }
     });

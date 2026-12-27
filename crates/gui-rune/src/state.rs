@@ -100,6 +100,8 @@ pub struct State {
     pub theme_color: String,
     /// The zoom level in percent, clamped by [`crate::themes::clamp_zoom`].
     pub zoom_level: u32,
+    /// The level chosen before the stored one was read.
+    pub zoom_early: Option<u32>,
     /// The status text being typed in the side dock.
     pub shell_status_input: rune::TextEdit,
     /// The one text typed in a shell dialog: a name, a proxy address.

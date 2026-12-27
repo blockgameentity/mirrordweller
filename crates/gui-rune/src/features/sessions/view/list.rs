@@ -1,8 +1,9 @@
 //! The list of visits, newest first, with who came and went inside each.
 
-use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
+use rune::{El, GrowthSpec, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Spinner};
 
+use crate::ui::ScrollList as _;
 use super::super::model::{self, SESSION_KINDS};
 use super::super::{control, time};
 use super::{events, visit};
@@ -166,7 +167,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 }
             },
         )
-        .virtual_rows_version((s.features.sessions.revision, s.features.sessions.tick, s.store.closed.revision))
+        .virtual_rows_version((crate::i18n::moment::style(), s.features.sessions.revision, s.features.sessions.tick, s.store.closed.revision))
         .on_visible_rows(move |s: &mut State, range| {
             // Older visits are asked for as the end comes into view.
             let before = s.features.sessions.generation;
@@ -192,7 +193,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 .w_full()
                 .grow(1.0)
                 .h(0.0)
-                .scroll(ScrollSpec::default())
+                .scroll_list("sessions-scroll")
                 .on_layout(|s: &mut State, rect| s.features.sessions.scroll_top = rect[1])
                 .child(rows),
         )

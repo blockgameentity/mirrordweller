@@ -63,7 +63,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 .font(k.ty.ui_medium)
                 .color(k.c.text_base),
         )
-        .child(text(i18n::display(description)).font(k.ty.small).color(k.c.text_muted).wrap())
+        .child(text(i18n::display(description)).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap())
         .child(
             row().gap(8.0).pt(4.0).wrap().children(buttons).child(
                 Button::new(i18n::display("view.feed.first_run_tip.dismiss"))

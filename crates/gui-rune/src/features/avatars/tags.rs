@@ -1,7 +1,7 @@
 //! Local tags: their colours, how one is drawn, and the dialog that edits them.
 
 use rune::{Color, El, TextEdit, col, el, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, TextInput};
+use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, TextInput};
 use serde_json::Value;
 use vrcx_0_contracts::{AvatarTagInput, AvatarTagsPatchInput};
 
@@ -176,7 +176,6 @@ pub fn dialog(k: &Kit, layer: &mut Vec<El>, saving: bool, typed: &TextEdit, form
         .key("avatar-tag-input");
     let add_button = Button::new(i18n::display("view.my_avatars.action.add"))
         .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
         .on_press(add)
         .build(k)
         .key("avatar-tag-add");
@@ -255,10 +254,7 @@ fn save(s: &mut State) {
                         &[("value", &name)],
                     ));
                 }
-                Err(error) => s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    i18n::display("view.my_avatars.toast.failed_to_update_avatar_tags")
-                )),
+                Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("view.my_avatars.toast.failed_to_update_avatar_tags"), &error)),
             }
         },
     );

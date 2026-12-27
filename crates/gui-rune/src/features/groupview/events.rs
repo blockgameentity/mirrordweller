@@ -107,10 +107,7 @@ pub fn follow(s: &mut State, event_id: String, group: String, on: bool) {
                     }
                 }
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("host.tools_dialogs.toast.failed_to_update_group_event_follow_state")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("host.tools_dialogs.toast.failed_to_update_group_event_follow_state"), &error)),
         },
     );
 }
@@ -140,10 +137,7 @@ pub fn ics(s: &mut State, event: &Value, to: Ics) {
         move |s, result: Result<String, String>, tx| match result {
             Ok(content) if to == Ics::Open => open_ics(s, content),
             Ok(content) => save(tx, name, content),
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("host.tools_dialogs.toast.failed_to_download_ics_file")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("host.tools_dialogs.toast.failed_to_download_ics_file"), &error)),
         },
     );
 }
@@ -151,7 +145,7 @@ pub fn ics(s: &mut State, event: &Value, to: Ics) {
 /// The answer as iCalendar text, whether it came bare or as a JSON string.
 pub fn calendar_text(status: i32, data: &str) -> Result<String, String> {
     if !(200..300).contains(&status) {
-        return Err(format!("VRChat answered {status}"));
+        return Err(crate::answer::refused(status));
     }
     let decoded = serde_json::from_str::<String>(data).unwrap_or_else(|_| data.to_owned());
     let content = decoded.trim_start_matches('\u{feff}').trim_start();
@@ -183,10 +177,7 @@ fn save(tx: &mut Tx, name: String, content: String) {
             move |_| vrcx_0_host_desktop::calendar::write_calendar_file(&path, &content),
             |s, result, _| {
                 if let Err(error) = result {
-                    s.ui.toasts.error(format!(
-                        "{}: {error}",
-                        i18n::display("host.tools_dialogs.toast.failed_to_save_ics_file")
-                    ));
+                    s.ui.toasts.error(i18n::labelled(i18n::display("host.tools_dialogs.toast.failed_to_save_ics_file"), &error));
                 }
             },
         ),

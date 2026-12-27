@@ -50,17 +50,25 @@ pub fn selectable(tab: Tab) -> bool {
     matches!(tab, Tab::Members | Tab::Bans)
 }
 
+/// The bar wraps, so the search gives up width before the buttons go to a second line.
+fn search_field(input: El) -> El {
+    if ui::phone() {
+        return ui::search_box(input, 220.0);
+    }
+    input.grow(1.0).w(0.0).min_w(130.0).max_w(220.0)
+}
+
 fn member_controls(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let moderate = &s.features.groups.moderate;
     let query = &moderate.members;
-    let box_ = rune_kit::TextInput::new(&query.search)
+    let box_ = rune_kit::TextInput::new(&query.search).leading_icon(&icons::SEARCH)
         .label(i18n::display("dialog.group.members.search"))
         .placeholder(i18n::display("dialog.group.members.search"))
         .on_edit(|s: &mut State| &mut s.features.groups.moderate.members.search)
         .on_change(load::typed)
         .build(k)
-        .key("member-search")
-        .w(220.0);
+        .key("member-search");
+    let box_ = search_field(box_);
     let mut out = vec![box_];
     if query.searching() {
         return out;
@@ -95,10 +103,10 @@ fn filter_control(s: &State, k: &Kit) -> El {
         "dialog.group.dynamic.search_value",
         &[("value", &i18n::display(moderate.tab.label_key()))],
     );
-    search(k, "moderation-filter", &moderate.table().filter, &label, |s: &mut State| {
+    let input = search(k, "moderation-filter", &moderate.table().filter, &label, |s: &mut State| {
         &mut s.features.groups.moderate.table_mut().filter
-    })
-    .w(220.0)
+    });
+    search_field(input)
 }
 
 fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, rows: &[Value]) -> El {
@@ -125,20 +133,21 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, rows: &[Value]) -> El {
         bar = bar.child(filter_control(s, k));
         format!("{shown}/{loaded}")
     };
+    let buttons = row()
+        .gap(6.0)
+        .items_center()
+        .children((!moderate.listed()).then(|| grid_menu::button(s, k, layer, tab)))
+        .child(icon_button(
+            k,
+            "moderation-export",
+            &icons::DOWNLOAD,
+            &i18n::t("ui.groups.export_json", "Export JSON"),
+            super::view::export_json,
+        ));
     bar = bar
         .child(text(count).font(k.ty.small).color(k.c.text_muted))
         .child(spacer())
-        .child(icon_button(
-            k,
-            "moderation-refresh",
-            &icons::REFRESH_CW,
-            &i18n::display("common.actions.refresh"),
-            move |s, _| load::tab(s, tab),
-        ))
-        .child(grid_menu::button(s, k, layer, tab))
-        .child(button(k, "moderation-export", "JSON", ButtonVariant::Neutral, |s, tx| {
-            super::view::export_json(s, tx);
-        }));
+        .child(buttons);
     if tab == Tab::Bans && super::can(&moderate.profile, "group-bans-manage") {
         bar = bar.child(button(
             k,
@@ -184,9 +193,8 @@ fn select_all(s: &State, k: &Kit, rows: &[Value]) -> El {
 
 fn actions_width(tab: Tab) -> f32 {
     match tab {
-        Tab::Requests => 228.0,
-        Tab::Members => 150.0,
-        Tab::Invites => 132.0,
+        Tab::Requests => 176.0,
+        Tab::Members | Tab::Invites => 92.0,
         _ => 104.0,
     }
 }
@@ -214,6 +222,19 @@ fn column(tab: Tab, id: &str) -> TableColumn {
     grid::sortable(tab, id, sized)
 }
 
+/// Reaching the last member asks for the page after it.
+pub fn more_on_last(s: &State, tab: Tab, at: usize, count: usize, row: El) -> El {
+    let members = &s.features.groups.moderate.members;
+    if tab != Tab::Members || at + 1 != count || !members.has_more {
+        return row;
+    }
+    row.on_visible(|s: &mut State, seen, _| {
+        if seen {
+            load::members(s, true);
+        }
+    })
+}
+
 fn build(s: &State, k: &Kit, rows: Rc<Vec<Value>>) -> El {
     let moderate = &s.features.groups.moderate;
     let tab = moderate.tab;
@@ -230,18 +251,7 @@ fn build(s: &State, k: &Kit, rows: Rc<Vec<Value>>) -> El {
     .cell(move |s: &State, at, id| {
         cells.get(at).map_or_else(|| Cell::text(""), |entry| Cell::el(cell(s, &kit, entry, id)))
     })
-    .row(move |s: &State, at, el| {
-        // Reaching the last member asks for the page after it.
-        let members = &s.features.groups.moderate.members;
-        if tab != Tab::Members || at + 1 != count || !members.has_more {
-            return el;
-        }
-        el.on_visible(|s: &mut State, seen, _| {
-            if seen {
-                load::members(s, true);
-            }
-        })
-    })
+    .row(move |s: &State, at, el| more_on_last(s, tab, at, count, el))
     .on_open(move |s: &mut State, row_id, tx| {
         let found = row_id.split('-').next().and_then(|at| at.parse::<usize>().ok()).and_then(|at| opened.get(at));
         if let Some(entry) = found {
@@ -268,6 +278,8 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             &[("value", &i18n::display(tab.label_key()))],
         );
         ui::empty(k, &icons::USERS_ROUND, &title, "", None)
+    } else if moderate.listed() {
+        super::phone::users(s, k, rows)
     } else {
         col().w_full().h_full().px(16.0).child(build(s, k, rows).grow(1.0).min_h(0.0))
     };

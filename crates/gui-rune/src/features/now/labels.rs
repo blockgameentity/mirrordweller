@@ -1,24 +1,25 @@
 //! What an instance is called: access, region, group, head count and how long.
 
 use crate::accesstype::AccessType;
-use crate::location::{parse_location, resolve_region};
+use crate::location::parse_location;
 use crate::state::State;
+
+/// The access type alone, such as "Friends+".
+pub fn kind(location: &str) -> String {
+    let name = parse_location(location).access_type_name;
+    AccessType::parse(&name).map_or(name, |kind| kind.label().to_owned())
+}
 
 /// The access type and instance number, such as "Friends+ · #12345".
 pub fn access(location: &str) -> String {
     let parsed = parse_location(location);
-    let kind = AccessType::parse(&parsed.access_type_name)
-        .map_or_else(|| parsed.access_type_name.clone(), |kind| kind.label().to_owned());
+    let kind = kind(location);
     let number = (!parsed.instance_name.is_empty()).then(|| format!("#{}", parsed.instance_name));
     [Some(kind).filter(|kind| !kind.is_empty()), number]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>()
         .join(" \u{b7} ")
-}
-
-pub fn region(location: &str) -> String {
-    resolve_region(&parse_location(location)).to_uppercase()
 }
 
 pub fn age_gated(location: &str) -> bool {
@@ -91,6 +92,5 @@ mod tests {
     #[test]
     fn an_instance_is_named_by_access_and_number() {
         assert!(access("wrld_a:42~region(jp)").contains("#42"));
-        assert_eq!(region("wrld_a:42~region(jp)"), "JP");
     }
 }

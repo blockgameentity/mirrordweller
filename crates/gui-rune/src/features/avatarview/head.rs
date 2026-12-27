@@ -1,11 +1,11 @@
-//! The top of the panel: picture, name, author, badges, platforms and links.
+//! The top of the panel: picture, name, author, badges and platforms.
 
-use rune::{El, SurfaceFit, col, el, row, text};
+use rune::{Align, El, SurfaceFit, col, el, row, text};
 use rune_kit::{Dialog, Kit};
 
 use super::model::{Avatar, field};
 use super::performance::{Analysis, PLATFORMS, megabytes};
-use super::widgets::{action, link, note, tag, value};
+use super::widgets::{link, note, tag, value};
 use super::{actions, menu};
 use crate::avatarperformance::Platform;
 use crate::entitydialog::Kind;
@@ -18,13 +18,14 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, avatar: &Avatar, wide: bool
     let facts = [
         names(s, k, avatar),
         badges(s, k, avatar),
-        platforms(s, k, avatar),
         menu::bar(s, k, layer, avatar),
+        crate::ui::divider(k),
+        platforms(s, k, avatar),
     ];
-    let mut head = col().key("avatar-head").w_full().gap(8.0);
+    let mut head = col().key("avatar-head").w_full().gap(10.0);
     head = if wide {
         // The full page has room for them beside the picture.
-        let beside = col().grow(1.0).min_w(280.0).gap(8.0).children(facts);
+        let beside = col().grow(1.0).min_w(280.0).gap(10.0).children(facts);
         let top = row().w_full().flex_wrap().items_start().gap(16.0);
         head.child(top.child(picture(s, k, avatar, wide)).child(beside))
     } else {
@@ -37,7 +38,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, avatar: &Avatar, wide: bool
     if !s.features.avatarview.local.error.is_empty() {
         head = head.child(note(k, &s.features.avatarview.local.error).color(k.c.danger.fg));
     }
-    head.child(links(k, avatar))
+    head
 }
 
 fn picture(s: &State, k: &Kit, avatar: &Avatar, wide: bool) -> El {
@@ -60,7 +61,13 @@ fn picture(s: &State, k: &Kit, avatar: &Avatar, wide: bool) -> El {
             .role("button")
             .label(avatar.row.name.clone())
             .on_press(move |s: &mut State| s.features.avatarview.preview = Some(full.clone()))
-            .child(el().w_full().h(height).pixels_fit(&pixels, SurfaceFit::Fill)),
+            // A wider frame crops the feet rather than the head.
+            .child(
+                el().w_full()
+                    .h(height)
+                    .pixels_fit(&pixels, SurfaceFit::Fill)
+                    .surface_anchor(Align::Center, Align::Start),
+            ),
         None => base
             .center()
             .child(rune::icon(&icons::PERSON_STANDING, 32.0).color(k.c.text_muted)),
@@ -175,7 +182,7 @@ fn badges(s: &State, k: &Kit, avatar: &Avatar) -> El {
         .children(badge_labels(s, avatar).iter().map(|label| tag(k, label)))
 }
 
-/// Each platform it was built for, with its rank and download size.
+/// Each platform it was built for, with its rank and download size. Pressing one opens its figures.
 fn platforms(s: &State, k: &Kit, avatar: &Avatar) -> El {
     let stats = &s.features.avatarview.performance;
     let rows = PLATFORMS.iter().filter_map(|(platform, name, label)| {
@@ -195,9 +202,22 @@ fn platforms(s: &State, k: &Kit, avatar: &Avatar) -> El {
             Some(Analysis::Ready(json)) => megabytes(json, "fileSize"),
             _ => None,
         };
+        // An impostor stands in there; it has neither.
+        if rank.is_empty() && size.is_none() {
+            return None;
+        }
+        let platform = *platform;
         let mut line = row()
+            .key(format!("avatar-rank-{label}"))
             .w_full()
             .gap(8.0)
+            .py(2.0)
+            .role("button")
+            .label(format!("{label} {}", rank_label(rank)))
+            .on_press(move |s: &mut State| {
+                s.features.avatarview.performance.picked = Some(platform);
+                s.features.avatarview.tab = super::Tab::Performance;
+            })
             .child(text(*label).font(k.ty.small_medium).color(k.c.text_base).w(56.0))
             .child(text(rank_label(rank)).font(k.ty.small).color(rank_colour(k, rank)));
         if let Some(size) = size {
@@ -213,48 +233,4 @@ fn platforms(s: &State, k: &Kit, avatar: &Avatar) -> El {
         .max_w(400.0)
         .gap(2.0)
         .children(rows)
-}
-
-/// The ID and the addresses, each with its copy button.
-fn links(k: &Kit, avatar: &Avatar) -> El {
-    let id = avatar.row.id.clone();
-    let url = crate::vrchatweburls::avatar_url(&id);
-    let mut line = row().key("avatar-links").w_full().flex_wrap().gap(6.0);
-    let copied = id.clone();
-    line = line.child(action(
-        k,
-        "avatar-copy-id",
-        i18n::display("dialog.avatar.info.copy_id"),
-        move |s, tx| actions::copy(s, tx, &copied, "common.actions.copied"),
-    ));
-    if !url.is_empty() {
-        let open = url.clone();
-        line = line
-            .child(action(
-                k,
-                "avatar-website",
-                i18n::display("common.actions.view_on_website"),
-                move |s, tx| actions::open_url(s, tx, &open),
-            ))
-            .child(action(
-                k,
-                "avatar-copy-url",
-                i18n::display("dialog.avatar.info.copy_url"),
-                move |s, tx| actions::copy(s, tx, &url, "common.actions.copied"),
-            ));
-    }
-    if avatar.row.release_status == "public" {
-        let address = crate::vrcxdeeplinks::avatar_deep_link(&id);
-        line = line.child(
-            action(
-                k,
-                "avatar-copy-vrcx",
-                i18n::display("dialog.avatar.info.copy_vrcx_url"),
-                move |s, tx| actions::copy(s, tx, &address, "common.actions.copied"),
-            )
-            .help(i18n::display("dialog.avatar.info.vrcx_url_description")),
-        );
-    }
-    let id_line = text(id).font(k.ty.mono).color(k.c.text_muted).wrap().w_full();
-    col().w_full().gap(4.0).child(id_line).child(line)
 }

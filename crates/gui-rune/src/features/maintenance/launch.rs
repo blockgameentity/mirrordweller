@@ -1,6 +1,6 @@
 //! The VRChat launch options dialog.
 
-use rune::{El, TextEdit, Tx};
+use rune::{El, TextEdit, Tx, row};
 use rune_kit::{ButtonVariant, Kit, TextArea, TextInput};
 use vrcx_0_host_desktop::host_capabilities::HostCapability;
 
@@ -10,6 +10,10 @@ use crate::state::State;
 
 const ARGUMENTS: &str = "launchArguments";
 const OVERRIDE: &str = "vrcLaunchPathOverride";
+
+/// The arguments people ask for most, each one press away.
+const COMMON: [&str; 4] =
+    ["--fps=144", "--enable-debug-gui", "--enable-sdk-log-levels", "--enable-udon-debug-logging"];
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct Launch {
@@ -102,6 +106,17 @@ fn write(s: &mut State, values: Vec<(&'static str, String)>, close: bool) {
     );
 }
 
+/// Puts `argument` at the end, or takes it out when it is there.
+fn toggled(arguments: &str, argument: &str) -> String {
+    let mut words: Vec<&str> = arguments.split_whitespace().collect();
+    let before = words.len();
+    words.retain(|word| *word != argument);
+    if words.len() == before {
+        words.push(argument);
+    }
+    words.join(" ")
+}
+
 fn browse(s: &mut State, tx: &mut Tx) {
     let start = data(s).path.text.clone();
     pick::open_file(tx, &start, ("launch.exe", "exe"), |s, path, _tx| {
@@ -113,18 +128,8 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let data = &s.features.maintenance.launch;
     let mut body = Vec::new();
     if data.loading {
-        body.push(common::note(k, words("common.loading")));
+        body.push(common::loading(k));
     } else {
-        body.push(common::boxed(
-            k,
-            [
-                "dialog.system.label.fps_144",
-                "dialog.system.action.enable_debug_gui",
-                "dialog.system.action.enable_sdk_log_levels",
-                "dialog.system.action.enable_udon_debug_logging",
-            ]
-            .map(|key| common::note(k, words(key))),
-        ));
         body.push(
             TextArea::new(&data.arguments)
                 .label(words("dialog.launch_options.header"))
@@ -135,8 +140,14 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .build(k)
                 .key("launch-arguments"),
         );
-        body.push(
-            TextInput::new(&data.path)
+        body.push(row().w_full().gap(6.0).flex_wrap().children(COMMON.map(|argument| {
+            let on = data.arguments.text.split_whitespace().any(|word| word == argument);
+            crate::ui::chip(k, argument, argument, on, move |s, _tx| {
+                let text = toggled(&self::data(s).arguments.text, argument);
+                self::data(s).arguments = TextEdit::new(text);
+            })
+        })));
+        let path = TextInput::new(&data.path)
                 .label(words("dialog.launch_options.path_override"))
                 .placeholder(
                     r"C:\Program Files (x86)\Steam\steamapps\common\VRChat\launch.exe",
@@ -144,15 +155,14 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .width(None)
                 .on_edit(|s: &mut State| &mut s.features.maintenance.launch.path)
                 .build(k)
-                .key("launch-path"),
-        );
-        body.push(common::actions([button(
+                .key("launch-path");
+        body.push(common::path_field(
             k,
+            &words("dialog.launch_options.path_override"),
+            path,
             "launch-browse",
-            &words("dialog.screenshot_metadata.browse"),
-            ButtonVariant::Outline,
             browse,
-        )]));
+        ));
     }
     let mut footer = vec![
         common::link(

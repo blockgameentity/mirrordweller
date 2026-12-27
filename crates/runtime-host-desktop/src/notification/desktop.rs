@@ -174,13 +174,13 @@ mod tests {
             desktop_notification_title(
                 ActivityKind::GroupAnnouncement,
                 "Maple Club",
-                "Group Announcement"
+                "Group announcement"
             ),
-            "Maple Club · Group Announcement"
+            "Maple Club · Group announcement"
         );
         assert_eq!(
-            desktop_notification_title(ActivityKind::GroupAnnouncement, "", "Group Announcement"),
-            "Group Announcement"
+            desktop_notification_title(ActivityKind::GroupAnnouncement, "", "Group announcement"),
+            "Group announcement"
         );
         assert_eq!(
             desktop_notification_title(

@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 use vrcx_0_core::trust::compute_trust_level;
 
 use crate::playerlist::{self, Scope};
+use crate::searchpage::replace_bio_symbols;
 
 /// What the host knows of the instance.
 #[derive(Debug, Clone, Default)]
@@ -197,7 +198,7 @@ pub fn describe(row: &mut Row, record: &Map<String, Value>) {
     row.platform = platform(record);
     row.image = image(record);
     row.status = text(record, "status");
-    row.status_text = text(record, "statusDescription");
+    row.status_text = replace_bio_symbols(text_in(record, "statusDescription"));
     row.languages = crate::trust::profile_language_rows_map(record);
     row.bio_links = strings_from(record.get("bioLinks"));
     row.bio_links.retain(|link| !link.is_empty());
@@ -279,7 +280,7 @@ pub fn describe_from_sources(
         .unwrap_or_default()
         .to_owned();
     row.status = get_str("status").to_owned();
-    row.status_text = get_str("statusDescription").to_owned();
+    row.status_text = replace_bio_symbols(get_str("statusDescription"));
     // Language tags come from the highest-priority map that defines them (matching merge).
     row.languages = match (profile, friend) {
         (Some(p), None) => crate::trust::profile_language_rows_map(p),

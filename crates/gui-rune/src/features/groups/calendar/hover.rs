@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use chrono::Local;
 use rune::{Align, El, Side, SurfaceFit, col, el, row, text};
-use rune_kit::{Kit, popover};
+use rune_kit::Kit;
 use serde_json::Value;
 
 use super::{actions, card, model};
@@ -63,7 +63,7 @@ fn body(s: &State, k: &Kit, event: &Value) -> El {
         None => base.child(rune::icon(&icons::IMAGE, 24.0).color(k.c.icon_faint)),
     };
     let icon = profile.and_then(|it| it["iconUrl"].as_str()).unwrap_or_default();
-    let line = |value: String| text(value).font(k.ty.small).color(k.c.text_muted).w_full().wrap();
+    let line = |value: String| text(value).font(crate::ui::small_print(k)).color(k.c.text_muted).w_full().wrap();
     let mut words = col()
         .w_full()
         .gap(6.0)
@@ -73,11 +73,11 @@ fn body(s: &State, k: &Kit, event: &Value) -> El {
                 .w_full()
                 .gap(6.0)
                 .items_center()
-                .child(picture(s, k, icon, 16.0, 4.0, &icons::USERS_ROUND))
+                .child(picture(s, k, icon, 16.0, 4.0, &icons::BOXES))
                 .child(line(calendar.group_name(group).to_owned()).grow(1.0).w(0.0).truncate()),
         )
         .child(text(model::title(event)).font(k.ty.ui_medium).color(k.c.text_base).w_full().wrap().max_lines(2))
-        .child(line(model::range(event, true, calendar.hour12)))
+        .child(line(model::range(event, true)))
         .children(card::status_line(k, event, card::Place::Discover, Local::now()))
         .child(line(actions::facts(event).join(" \u{b7} ")));
     if actions::is_following(s, event) {
@@ -102,6 +102,6 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(event) = calendar.events.iter().find(|event| model::id(event) == id) else {
         return;
     };
-    let surface = popover::raised(k, body(s, k, event), k.radius.lg);
+    let surface = crate::ui::floating(k, body(s, k, event), k.radius.lg);
     layer.push(surface.anchored_fit(format!("bar-{id}"), Side::Bottom, Align::Start, 6.0));
 }

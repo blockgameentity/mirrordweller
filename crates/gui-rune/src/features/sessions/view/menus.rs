@@ -82,7 +82,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Target::Friends(friends) => friends.iter().fold(base, |menu, who| {
             let (id, name) = (who.user_id.clone(), who.name.clone());
             let shown = s.store.roster.friends.get(&id).map_or_else(|| name.clone(), |f| f.name.clone());
-            menu.item(item(shown, move |s, tx| actions::open_person(s, &id, &name, tx)))
+            menu.item(item(shown, move |s, tx| actions::open_person(s, &id, &name, tx)).icon(&icons::USER))
         }),
     };
     let trigger = built.build(k, layer);
@@ -93,7 +93,7 @@ fn person(mut menu: Menu, user_id: &str, name: &str) -> Menu {
     if !user_id.is_empty() || !name.is_empty() {
         let (id, title) = (user_id.to_owned(), name.to_owned());
         menu = menu.item(
-            item(i18n::display("view.charts.mutual_friend.actions.open_profile"), move |s, tx| {
+            item(i18n::display("common.actions.view_profile"), move |s, tx| {
                 actions::open_person(s, &id, &title, tx);
             })
             .icon(&icons::USER),
@@ -118,7 +118,7 @@ fn place(
     let (target, title) = (location.to_owned(), world_name.to_owned());
     let open = if location.is_empty() { world_id.to_owned() } else { target };
     menu = menu.item(
-        item(i18n::display("common.actions.view_details"), move |s, tx| {
+        item(i18n::t("ui.dock.view_world", "View world"), move |s, tx| {
             actions::open_world(s, &open, &title, tx);
         })
         .icon(&icons::GLOBE),
@@ -126,25 +126,25 @@ fn place(
     if parse_location(location).group_id.is_some() {
         let (target, group) = (location.to_owned(), group_name.to_owned());
         menu = menu.item(
-            item(i18n::t("ui.sessions.open_group", "Open group"), move |s, tx| {
+            item(i18n::t("ui.dock.view_group", "View group"), move |s, tx| {
                 actions::open_group(s, &target, &group, tx);
             })
-            .icon(&icons::USERS_ROUND),
+            .icon(&icons::BOXES),
         );
     }
     let target = world_id.to_owned();
     menu = menu.item(
-        item(i18n::display("dialog.world.actions.share"), move |s, tx| {
+        item(i18n::display("message.external_link.copy_link"), move |s, tx| {
             actions::copy_world_link(s, &target, tx);
         })
-        .icon(&icons::SHARE2),
+        .icon(&icons::LINK),
     );
     let (new, new_title) = (world_id.to_owned(), world_name.to_owned());
     menu = menu.separator().item(item(
         i18n::display("dialog.world.actions.new_instance"),
         move |s, tx| worldview::new_instance(s, &new, &new_title, false, tx),
     )
-    .icon(&icons::FLAG));
+    .icon(&icons::PLUS));
     let (invited, invited_title) = (world_id.to_owned(), world_name.to_owned());
     let follow_up = if s.store.connection.game_running {
         "dialog.world.actions.new_instance_and_open_ingame"
@@ -153,7 +153,7 @@ fn place(
     };
     menu = menu.item(item(i18n::display(follow_up), move |s, tx| {
         worldview::new_instance(s, &invited, &invited_title, true, tx);
-    }));
+    }).icon(&icons::LOG_IN));
     let (id, title) = (world_id.to_owned(), world_name.to_owned());
     menu = menu.item(
         item(i18n::display("dialog.world.actions.show_previous_instances"), move |s, tx| {
@@ -172,17 +172,16 @@ fn place(
         menu = menu.separator().item(
             item(i18n::display("dialog.launch.self_invite"), move |s, tx| {
                 actions::self_invite(s, &target, tx);
-            })
+            }).icon(&icons::LOG_IN)
             .disabled(!actions::can_self_invite(s, location))
-            .icon(&icons::MESSAGE_SQUARE_TEXT),
+            .icon(&icons::LOG_IN),
         );
     }
     menu
 }
 
 fn filter_label(key: &str, value: &str) -> String {
-    let text = i18n::display_with(key, &[("value", value)]);
-    format!("{}: {text}", i18n::display("table.filter_action.label"))
+    i18n::display_with(key, &[("value", value)])
 }
 
 fn world_filter(menu: Menu, world_id: &str, world_name: &str) -> Menu {
@@ -221,7 +220,7 @@ fn filters(s: &State, mut menu: Menu, user_id: &str, name: &str, kind: &str) -> 
     let label = i18n::display(&format!("view.game_log.filters.{kind}"));
     menu = menu.item(item(filter_label("table.filter_action.only_type", &label), move |s, _| {
         control::set_kinds(s, vec![kind]);
-    }));
+    }).icon(&icons::FILTER));
     let chosen = &prefs.filter().kinds;
     let rest: Vec<&'static str> = offered
         .iter()
@@ -232,7 +231,7 @@ fn filters(s: &State, mut menu: Menu, user_id: &str, name: &str, kind: &str) -> 
         menu = menu.item(item(
             filter_label("table.filter_action.exclude_type", &label),
             move |s, _| control::set_kinds(s, rest.clone()),
-        ));
+        ).icon(&icons::EYE_OFF));
     }
     menu
 }

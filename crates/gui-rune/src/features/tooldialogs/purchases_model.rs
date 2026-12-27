@@ -1,6 +1,6 @@
 //! What VRChat answers about credits, as rows.
 
-use chrono::{DateTime, Local};
+use chrono::DateTime;
 use serde_json::Value;
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -100,23 +100,8 @@ pub(super) fn transactions(body: &Value) -> Vec<Transaction> {
         .collect()
 }
 
-/// Credits with their unit: `1,200V`.
-pub(super) fn credits(value: i64) -> String {
-    let digits = value.unsigned_abs().to_string();
-    let mut grouped = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    let sign = if value < 0 { "-" } else { "" };
-    format!("{sign}{grouped}V")
-}
+pub(super) use crate::i18n::credits;
 
 pub(super) fn date(stamp: &str) -> String {
-    DateTime::parse_from_rfc3339(stamp).map_or_else(
-        |_| stamp.to_owned(),
-        |date| date.with_timezone(&Local).format("%b %-d, %Y %H:%M").to_string(),
-    )
+    crate::i18n::moment::written(stamp, crate::i18n::moment::full)
 }

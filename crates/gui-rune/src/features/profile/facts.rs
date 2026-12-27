@@ -296,6 +296,32 @@ pub(super) fn home(s: &mut State) {
     );
 }
 
+/// The name of the avatar you wear, which your own record only has an id for.
+pub(super) fn worn(s: &mut State) {
+    let avatar = text(&s.features.profile.user, "currentAvatar").to_owned();
+    if !is_me(s) || avatar.is_empty() || s.features.profile.worn_avatar == avatar {
+        return;
+    }
+    s.features.profile.worn_avatar.clone_from(&avatar);
+    s.features.profile.worn_name.clear();
+    let asked = avatar.clone();
+    load(
+        s,
+        "app__avatar_get",
+        move |host| async move {
+            let query = input(json!({ "avatarId": asked }))?;
+            to_json(host.local_data().avatar_get(query).await)
+        },
+        move |s, result, _tx| match result {
+            Ok(found) if s.features.profile.worn_avatar == avatar => {
+                s.features.profile.worn_name = text(&found, "name").to_owned();
+            }
+            Ok(_) => {}
+            Err(error) => tracing::warn!(%error, "avatar you wear"),
+        },
+    );
+}
+
 /// Also used by the location refresh button.
 pub(super) fn reload_instance(s: &mut State, _tx: &mut Tx) {
     instance(s, true);

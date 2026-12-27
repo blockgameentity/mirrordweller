@@ -62,6 +62,7 @@ pub fn reload(s: &mut State) {
     mine.generation += 1;
     let generation = mine.generation;
     mine.load = Load::Loading;
+    mine.waiting = if mine.groups.is_empty() || mine.waiting > 0 { Kind::ALL.len() } else { 0 };
     group_call!(s, user_groups, json!({ "userId": me }), move |s, result: Result<Value, String>, _| {
         let mine = &mut s.features.groups.mine;
         if mine.generation != generation {
@@ -85,12 +86,10 @@ pub fn reload(s: &mut State) {
             if s.features.groups.mine.generation != generation {
                 return;
             }
+            s.features.groups.mine.waiting = s.features.groups.mine.waiting.saturating_sub(1);
             match result {
                 Ok(body) => *s.features.groups.mine.list(kind) = rows(body),
-                Err(error) => s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    crate::i18n::display("view.my_groups.membership_load_failed")
-                )),
+                Err(error) => s.ui.toasts.error(crate::i18n::labelled(crate::i18n::display("view.my_groups.membership_load_failed"), &error)),
             }
         });
     }
@@ -181,10 +180,7 @@ pub fn save_order(s: &mut State, next: Vec<String>) {
             s.features.groups.mine.order_saving = false;
             if let Err(error) = result {
                 s.features.groups.mine.order = previous;
-                s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    crate::i18n::display("view.my_groups.order_save_failed")
-                ));
+                s.ui.toasts.error(crate::i18n::labelled(crate::i18n::display("view.my_groups.order_save_failed"), &error));
             }
         },
     );

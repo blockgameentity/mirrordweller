@@ -2,9 +2,9 @@
 //! every kind.
 
 use chrono::Utc;
-use rune::{col, row, spacer, text, El, ScrollSpec, Tx};
+use rune::{col, row, spacer, text, El, ScrollSpec};
 use rune_kit::{
-    Button, ButtonVariant, Dialog, IconButton, Kit, Select, Spinner, TextArea,
+    Button, ButtonVariant, Dialog, IconButton, Kit, Spinner, TextArea,
 };
 
 use crate::i18n;
@@ -79,7 +79,7 @@ fn entry(
         .child(text(slot.to_string()).font(k.ty.small).color(k.c.text_faint).w(20.0))
         .child(text(message).font(k.ty.ui).color(k.c.text_base).grow(1.0).w(0.0).wrap());
     if chosen {
-        line = line.fill(k.c.surface_raised);
+        line = line.fill(k.c.hover);
     }
     let trailing = match templates::cooldown(&template.updated_at, Utc::now()) {
         Some(left) => row()
@@ -94,6 +94,7 @@ fn entry(
                 &[("value", &slot.to_string())],
             );
             IconButton::new(&icons::PENCIL)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
                 .label(label.clone())
                 .help(label)
                 .on_press(move |s: &mut State| templates::begin_edit(s, owner, slot))
@@ -133,12 +134,13 @@ fn editor(
                     &[("value", &slot.to_string())],
                 ))
                 .rows(2)
+                .width(None)
                 .on_edit(|s: &mut State| &mut s.features.invites.draft)
                 .build(k)
                 .key("template-text"),
         );
     if !list.edit_error.is_empty() {
-        block = block.child(text(list.edit_error.clone()).font(k.ty.small).color(k.c.danger.fg).wrap());
+        block = block.child(text(list.edit_error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap());
     }
     if list.translation.enabled {
         block = block.child(translation(k, layer, s, list, owner, edit.text.trim()));
@@ -188,11 +190,6 @@ fn translation(
     const MENU: &str = "invite-language";
     let generation = list.generation;
     let state = &list.translation;
-    let names: Vec<&str> = i18n::LANGUAGES.iter().map(|language| language.1).collect();
-    let current = i18n::LANGUAGES
-        .iter()
-        .find(|language| language.0 == state.target)
-        .map(|language| language.1);
     let mut picker = row()
         .w_full()
         .gap(6.0)
@@ -204,20 +201,15 @@ fn translation(
                 .color(k.c.text_muted),
         )
         .child(
-            Select::new(MENU, &names)
-                .label(i18n::display("dialog.invite_message.translate.to"))
-                .current(current)
-                .width(150.0)
-                .open(s.ui.is_open(MENU))
-                .on_toggle(|s: &mut State| s.ui.toggle(MENU))
-                .on_close(|s: &mut State| s.ui.open = None)
-                .on_choose(move |s: &mut State, name: &str, _tx: &mut Tx| {
-                    s.ui.open = None;
-                    if let Some(language) = i18n::LANGUAGES.iter().find(|it| it.1 == name) {
-                        translate::set_target(s, generation, language.0);
-                    }
-                })
-                .build(k, layer),
+            crate::ui::LanguageSelect {
+                key: MENU,
+                label: i18n::display("dialog.invite_message.translate.to"),
+                width: 150.0,
+                current: &state.target,
+                list: &s.ui.languages,
+                reach: |s| &mut s.ui.languages,
+            }
+            .build(k, layer, move |s, code, _tx| translate::set_target(s, generation, code)),
         );
     if state.busy {
         picker = picker.child(Spinner::new().build(k));
@@ -260,7 +252,7 @@ fn translation(
             "dialog.invite_message.translate.too_long",
             &[("max", &MAX_LENGTH.to_string())],
         );
-        block = block.child(text(why).font(k.ty.small).color(k.c.danger.fg).wrap());
+        block = block.child(text(why).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap());
     }
     let actions = row().w_full().gap(6.0).child(spacer());
     let translated = result.text.clone();
@@ -295,6 +287,7 @@ fn translation(
 
 pub(super) fn refresh(k: &Kit, owner: Owner, kind: MessageKind, loading: bool) -> El {
     IconButton::new(&icons::REFRESH_CW)
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.refresh"))
         .help(i18n::display("common.actions.refresh"))
         .disabled(loading)

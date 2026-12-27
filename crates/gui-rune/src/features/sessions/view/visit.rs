@@ -30,10 +30,9 @@ fn length(s: &State, at: usize) -> (i64, bool) {
 fn meta(s: &State, at: usize, length: i64) -> String {
     let Some(session) = s.features.sessions.sessions.get(at) else { return String::new() };
     let summary = model::summary(session);
-    let hour12 = s.features.sessions.prefs.hour12;
     let first = if summary.first.is_empty() { &session.created_at } else { &summary.first };
     let mut parts =
-        vec![time::range(model::millis(first), model::millis(&summary.last), hour12)];
+        vec![time::range(model::millis(first), model::millis(&summary.last))];
     if length > 0 {
         parts.push(time::duration(length));
     }
@@ -112,6 +111,7 @@ pub fn build(s: &State, k: &Kit, at: usize) -> El {
     let meta = meta(s, at, length);
 
     let (target, title) = (location.clone(), world.clone());
+    let mut access = None;
     let mut first = row().w_full().min_w(0.0).gap(8.0).items_center();
     if place::restricted(s, &location) {
         first = first.child(place::hidden(k, &key));
@@ -131,9 +131,18 @@ pub fn build(s: &State, k: &Kit, at: usize) -> El {
         if let Some(number) = place::number_help(s, &location) {
             name = name.help(number);
         }
-        first = first
-            .child(name)
-            .children(place::details(s, k, &location, &names::group(s, &session.group_name, &location), &key));
+        let group = names::group(s, &session.group_name, &location);
+        first = first.child(name);
+        // On a phone the name of a group does not fit beside the world's.
+        first = if ui::phone() && !group.is_empty() {
+            let words = place::words(s, k, &location, &group, &key);
+            if !words.is_empty() {
+                access = Some(row().w_full().min_w(0.0).gap(6.0).items_center().children(words));
+            }
+            first.children(place::flag(k, &location, &key)).children(place::marks(s, k, &location, &key))
+        } else {
+            first.children(place::details(s, k, &location, &group, &key))
+        };
     }
     let second = text(meta.clone()).font(k.ty.small).color(k.c.text_muted).truncate().w_full();
 
@@ -147,7 +156,7 @@ pub fn build(s: &State, k: &Kit, at: usize) -> El {
         .key(format!("sessions-visit-{key}"))
         .label(format!("{world}, {meta}"))
         .w_full()
-        .h(50.0)
+        .h(if access.is_some() { 66.0 } else { 50.0 })
         .px(8.0)
         .gap(8.0)
         .items_center()
@@ -166,7 +175,7 @@ pub fn build(s: &State, k: &Kit, at: usize) -> El {
             .on_press(move |s: &mut State| control::toggle_session(s, &toggled))
             .child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint));
     }
-    line = line.child(col().grow(1.0).w(0.0).min_w(0.0).gap(2.0).child(first).child(second));
+    line = line.child(col().grow(1.0).w(0.0).min_w(0.0).gap(2.0).child(first).children(access).child(second));
     if session.remote {
         line = line.child(
             badge(k, i18n::display("view.game_log.sessions.other_device"))

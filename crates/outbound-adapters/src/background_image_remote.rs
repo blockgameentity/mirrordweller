@@ -83,12 +83,12 @@ impl BackgroundImageRemote for ExternalBackgroundImageRemote {
 fn ensure_provider_status(status: i32) -> crate::Result<()> {
     if status == 429 {
         return Err(Error::Custom(
-            "Background Image provider rate limit reached.".into(),
+            "The picture source has had too many requests. Try again later.".into(),
         ));
     }
     if !(200..300).contains(&status) {
         return Err(Error::Custom(format!(
-            "Failed to load Background Image provider: {status}"
+            "The picture source is not available right now ({status})."
         )));
     }
     Ok(())

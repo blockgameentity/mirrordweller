@@ -196,7 +196,7 @@ fn footer(s: &State, k: &Kit) -> El {
 
 fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let data = &s.features.groupview.members;
-    let search = TextInput::new(&data.search)
+    let search = TextInput::new(&data.search).leading_icon(&icons::SEARCH)
         .label(i18n::display("dialog.group.members.search"))
         .placeholder(i18n::display("dialog.group.members.search"))
         .on_edit(|s: &mut State| &mut s.features.groupview.members.search)
@@ -212,14 +212,13 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .build(k)
         .key("member-view");
     let refresh = IconButton::new(&icons::REFRESH_CW)
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.refresh"))
         .help(i18n::display("common.actions.refresh"))
         .on_press(|s: &mut State| members::refresh(s))
         .build(k)
         .key("member-refresh");
-    let trigger = button(k, "member-more", &i18n::display("accessibility.more"), ButtonVariant::Neutral, |s, _| {
-        s.ui.toggle("member-menu");
-    });
+    let trigger = crate::ui::more_button(k, "member-more", "member-menu");
     let loaded = data.rows.len().to_string();
     let mut list = Menu::new("member-menu")
         .trigger(trigger)
@@ -227,11 +226,11 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .on_close(|s: &mut State| s.ui.open = None);
     if !data.rows.is_empty() {
         let label = i18n::display_with("dialog.group.members.export_loaded", &[("count", &loaded)]);
-        list = list.item(menu::item(&label, |s, tx| members::export(s, tx, false)));
+        list = list.item(menu::item(&label, |s, tx| members::export(s, tx, false)).icon(&icons::DOWNLOAD));
     }
     let all = i18n::display_with("dialog.group.members.export_all", &[("count", &total(s).to_string())]);
     if data.has_more || data.rows.is_empty() {
-        list = list.item(menu::item(&all, |s, tx| members::export(s, tx, true)));
+        list = list.item(menu::item(&all, |s, tx| members::export(s, tx, true)).icon(&icons::DOWNLOAD));
     }
     let controls = row()
         .w_full()

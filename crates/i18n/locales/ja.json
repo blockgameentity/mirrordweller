@@ -35,7 +35,8 @@
             "trust_level": "{name} のトラストランクが {trustLevel} になりました",
             "display_name": "{name} が表示名を {displayName} に変更しました",
             "bio": "{name} が自己紹介を更新しました",
-            "avatar_change": "{name} がアバターを {avatar} に変更しました"
+            "avatar_change": "{name} がアバターを {avatar} に変更しました",
+            "boop": "{name} につっつかれました"
         },
         "invite": "{location} への招待 {message}",
         "request_invite": "招待リクエスト {message}",
@@ -69,7 +70,8 @@
         "blocked_player_joined": "ブロックしたユーザーが参加しました",
         "blocked_player_left": "ブロックしたユーザーが退出しました",
         "muted_player_joined": "ミュートしたユーザーが参加しました",
-        "muted_player_left": "ミュートしたユーザーが退出しました"
+        "muted_player_left": "ミュートしたユーザーが退出しました",
+        "boop": "つっつき"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "{location} に参加できるようになりました"

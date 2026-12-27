@@ -24,6 +24,7 @@ use serde_json::Value;
 
 use super::Feature;
 use crate::backend::events::Event;
+use crate::features::gallery::sprite::Sheet;
 use crate::state::{Route, State};
 use crate::store::Load;
 
@@ -100,8 +101,10 @@ pub struct Slice {
     original: HashSet<String>,
     /// Picture by sender, for senders who are not friends.
     pictures: HashMap<String, String>,
-    /// Title and address of the picture being looked at.
-    preview: Option<(String, String)>,
+    /// How the emoji among the pictures move, by the same key.
+    sheets: HashMap<String, Sheet>,
+    /// Title and address of the picture being looked at, and how it moves.
+    preview: Option<(String, String, Option<Sheet>)>,
 }
 
 pub static FEATURE: Feature =
@@ -160,11 +163,15 @@ fn on_event(s: &mut State, event: &Event, _tx: &mut Tx) {
 }
 
 fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
-    let Some((title, url)) = s.features.inbox.preview.clone() else { return };
+    let Some((title, url, sheet)) = s.features.inbox.preview.clone() else { return };
     let picture = match s.ui.images.get(&s.backend, &url, 512.0) {
-        Some(pixels) => rune::el().w(480.0).h(320.0).pixels_fit(&pixels, rune::SurfaceFit::Fit),
+        Some(pixels) if sheet.is_some() => {
+            let moving = sheet.map(|sheet| crate::features::gallery::sprite::view(&pixels, sheet, 280.0));
+            rune::el().w_full().h(320.0).center().children(moving)
+        }
+        Some(pixels) => rune::el().w_full().h(320.0).pixels_fit(&pixels, rune::SurfaceFit::Fit),
         None => rune::el()
-            .w(480.0)
+            .w_full()
             .h(320.0)
             .center()
             .child(rune::icon(&crate::ui::icons::IMAGE, 32.0).color(k.c.icon_faint)),

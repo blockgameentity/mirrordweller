@@ -1,20 +1,19 @@
 //! What can be done with one of the group's instances.
 
-use rune::{El, Tx, col};
-use rune_kit::{ButtonVariant, Kit, Spinner};
+use rune::{El, col};
+use rune_kit::{ButtonVariant, Kit, MenuItem, Spinner};
 use serde_json::Value;
 
 use super::api::unwrap;
 use super::editor::{self, Open, shell};
 use super::instances_model::Room;
+use super::menu::item;
 use super::model::{can, str_of};
 use super::widgets::{button, footer, form, input, note};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
-use crate::ui::Confirm;
-
-type Act = Box<dyn Fn(&mut State, &mut Tx)>;
+use crate::ui::{Confirm, icons};
 
 fn vrc_plus(s: &State) -> bool {
     let Some(session) = &s.store.session else { return false };
@@ -41,63 +40,76 @@ fn can_link(group: &Value) -> bool {
     can(group, "group-instance-manage") && can(group, "group-instance-calendar-link")
 }
 
-/// The room's menu, as `(label, action)`.
-pub fn entries(s: &State, room: &Room) -> Vec<(String, impl Fn(&mut State, &mut Tx) + Clone + 'static)> {
+/// The room's menu; `None` is a line between two groups.
+pub fn entries(s: &State, room: &Room) -> Vec<Option<MenuItem>> {
     let group = &s.features.groupview.profile;
-    let mut entries: Vec<(String, std::rc::Rc<Act>)> = Vec::new();
-    let mut add = |label: String, act: Act| entries.push((label, std::rc::Rc::new(act)));
-    let it = room.clone();
-    add(i18n::t("ui.groupview.self_invite", "Invite yourself"), Box::new(move |s, _| self_invite(s, &it)));
-    let location = room.location.clone();
-    add(
-        i18n::t("ui.groupview.invite_others", "Invite others"),
-        Box::new(move |s, tx| crate::features::invites::invite_to_instance(s, &location, Vec::new(), tx)),
-    );
+    let (it, location) = (room.clone(), room.location.clone());
+    let mut out = vec![
+        Some(
+            item(&i18n::display("dialog.launch.self_invite"), move |s, _| self_invite(s, &it))
+                .icon(&icons::LOG_IN),
+        ),
+        Some(
+            item(&i18n::t("ui.groupview.invite_others", "Invite others"), move |s, tx| {
+                crate::features::invites::invite_to_instance(s, &location, Vec::new(), tx);
+            })
+            .icon(&icons::USER_PLUS),
+        ),
+        None,
+    ];
     let (world, name) = (room.world_id.clone(), room.world_name.clone());
-    add(
-        i18n::display("user_hover_card.open_world"),
-        Box::new(move |s, tx| {
+    out.push(Some(
+        item(&i18n::t("ui.dock.view_world", "View world"), move |s, tx| {
             crate::shell::inspect(s, crate::entitydialog::Kind::World, &world, &name, tx);
-        }),
-    );
-    let it = room.clone();
-    add(i18n::t("ui.groupview.refresh_info", "Refresh instance info"), Box::new(move |s, _| refresh_info(s, &it)));
+        })
+        .icon(&icons::GLOBE),
+    ));
+    let (it, location) = (room.clone(), room.location.clone());
+    out.push(Some(
+        item(&i18n::t("ui.groupview.refresh_info", "Refresh instance info"), move |s, _| refresh_info(s, &it))
+            .icon(&icons::REFRESH_CW),
+    ));
+    out.push(Some(
+        item(&i18n::t("ui.groupview.history", "History"), move |s, _| {
+            editor::open(s, Open::Visits { location: location.clone() });
+        })
+        .icon(&icons::HISTORY),
+    ));
     if can_rename(s, room) {
         let location = room.location.clone();
-        add(
-            i18n::t("ui.groupview.rename_instance", "Rename instance"),
-            Box::new(move |s, _| editor::open(s, Open::Rename { location: location.clone() })),
-        );
+        out.push(Some(
+            item(&i18n::t("ui.groupview.rename_instance", "Rename instance"), move |s, _| {
+                editor::open(s, Open::Rename { location: location.clone() });
+            })
+            .icon(&icons::PENCIL),
+        ));
     }
     if can_link(group) {
         let location = room.location.clone();
-        add(
-            i18n::t("ui.groupview.link_event", "Link calendar event"),
-            Box::new(move |s, _| open_link(s, &location)),
-        );
+        out.push(Some(
+            item(&i18n::t("ui.groupview.link_event", "Link calendar event"), move |s, _| open_link(s, &location))
+                .icon(&icons::CALENDAR),
+        ));
     }
     if can_close(group, room, s.store.me()) {
         let location = room.location.clone();
-        add(
-            i18n::display("dialog.instance.action.close_instance"),
-            Box::new(move |s, _| {
-                let location = location.clone();
-                s.ui.confirm = Some(
-                    Confirm::new(
-                        i18n::display("confirm.title"),
-                        i18n::display("confirm.close_instance"),
-                        i18n::display("dialog.instance.action.close_instance"),
-                        move |s, _| close(s, location.clone()),
-                    )
-                    .danger(),
-                );
-            }),
-        );
+        let label = i18n::display("dialog.instance.action.close_instance");
+        let close_room = item(&label, move |s, _| {
+            let location = location.clone();
+            s.ui.confirm = Some(
+                Confirm::new(
+                    i18n::display("confirm.title"),
+                    i18n::display("confirm.close_instance"),
+                    i18n::display("dialog.instance.action.close_instance"),
+                    move |s, _| close(s, location.clone()),
+                )
+                .danger(),
+            );
+        });
+        out.push(None);
+        out.push(Some(close_room.icon(&icons::X).danger(true)));
     }
-    entries
-        .into_iter()
-        .map(|(label, act)| (label, move |s: &mut State, tx: &mut Tx| act(s, tx)))
-        .collect()
+    out
 }
 
 fn self_invite(s: &mut State, room: &Room) {

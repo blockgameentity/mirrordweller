@@ -1,14 +1,12 @@
 //! Edit mode: rows to add and remove, panels to choose, and the settings of the
 //! chosen one.
 
-use rune::{El, ScrollSpec, col, el, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, Dialog, IconButton, IconButtonVariant, Kit, SegmentedControl};
+use rune::{El, ScrollSpec, col, el, icon, row, spacer, text};
+use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, SegmentedControl};
 use serde_json::Value;
 
-use super::{Address, panel, storage, widget};
-use crate::dashboard::{
-    WIDGETS, definition, panel_value, resolve_panel_key, selectable_pages,
-};
+use super::{Address, names, panel, storage, widget};
+use crate::dashboard::{definition, resolve_panel_key};
 use crate::i18n;
 use crate::state::State;
 use crate::ui::{self, icons};
@@ -16,7 +14,9 @@ use crate::ui::{self, icons};
 const ROW: f32 = 280.0;
 
 /// Below this width the settings go under the rows.
-const WIDE: f32 = 760.0;
+pub(super) const WIDE: f32 = 760.0;
+/// The settings beside the rows, with the space around them.
+pub(super) const SIDE: f32 = 272.0;
 
 /// Changes the draft and loads what it then shows.
 fn change(s: &mut State, tx: &mut rune::Tx, act: impl FnOnce(&mut storage::Draft)) {
@@ -26,32 +26,45 @@ fn change(s: &mut State, tx: &mut rune::Tx, act: impl FnOnce(&mut storage::Draft
     super::settle(s, tx);
 }
 
-fn add_row(s: &mut State, tx: &mut rune::Tx, at: usize, panels: usize, vertical: bool) {
+fn add_row(s: &mut State, tx: &mut rune::Tx, at: usize) {
     change(s, tx, |draft| {
-        draft.board.add_row(at, panels, vertical);
+        draft.board.add_row(at, 1, false);
         draft.selected = Some((at, 0));
     });
     s.features.dashboard.picker = Some((at, 0));
 }
 
+/// A line between two rows that adds one there. The row itself says how it is split.
 fn add_control(k: &Kit, at: usize) -> El {
-    let button = |key: &str, label: &str, panels: usize, vertical: bool| {
-        Button::new(i18n::display(label))
-            .variant(ButtonVariant::Outline)
-            .on_press_tx(move |s: &mut State, tx| add_row(s, tx, at, panels, vertical))
-            .build(k)
-            .key(format!("dashboard-add-{key}-{at}"))
-    };
+    let label = i18n::t("ui.dashboard.add_row", "Add row");
+    let line = || el().grow(1.0).h(1.0).fill(k.c.border_muted);
     row()
+        .key(format!("dashboard-gap-{at}"))
         .w_full()
-        
         .gap(6.0)
         .items_center()
-        .flex_wrap()
-        .child(text(i18n::display("view.dashboard.action.add_row")).font(k.ty.small).color(k.c.text_muted))
-        .child(button("full", "dashboard.actions.add_full_row", 1, false))
-        .child(button("split", "dashboard.actions.add_split_row", 2, false))
-        .child(button("stacked", "dashboard.actions.add_vertical_row", 2, true))
+        .child(line())
+        .child(ui::icon_button(k, format!("dashboard-add-{at}"), &icons::PLUS, &label, false, move |s, tx| {
+            add_row(s, tx, at);
+        }))
+        .child(line())
+}
+
+/// A dashboard without rows: what to do first.
+fn first_row(k: &Kit) -> El {
+    let add = Button::new(i18n::t("ui.dashboard.add_row", "Add row"))
+        .icon(&icons::PLUS)
+        .variant(ButtonVariant::Contrast)
+        .on_press_tx(|s: &mut State, tx| add_row(s, tx, 0))
+        .build(k)
+        .key("dashboard-add-first");
+    ui::empty(
+        k,
+        &icons::LAYOUT_DASHBOARD,
+        &i18n::display("dashboard.empty"),
+        &i18n::display("view.dashboard.action.add_a_row_to_start_building_this_dashboard"),
+        Some(add),
+    )
 }
 
 fn canvas_panel(
@@ -66,12 +79,12 @@ fn canvas_panel(
     let label = definition(Some(&key)).map_or_else(
         || {
             if key.is_empty() {
-                i18n::display("view.dashboard.label.not_configured")
+                i18n::display("view.dashboard.action.select_panel")
             } else {
                 key.clone()
             }
         },
-        |found| i18n::display(found.label_key),
+        names::name,
     );
     let empty = key.is_empty();
     // A cover over the live preview, so a press chooses the panel.
@@ -152,6 +165,7 @@ fn editor_row(s: &State, k: &Kit, layer: &mut Vec<El>, draft: &storage::Draft, a
         .child(spacer())
         .child(choose)
         .child(delete);
+    let vertical = entry.vertical || super::room(s) < super::grid::BESIDE;
     let mut panels = Vec::new();
     for (index, value) in entry.panels.iter().enumerate() {
         let selected = draft.selected == Some((at, index));
@@ -159,74 +173,74 @@ fn editor_row(s: &State, k: &Kit, layer: &mut Vec<El>, draft: &storage::Draft, a
             .grow(1.0)
             .min_w(0.0)
             .min_h(0.0);
-        panels.push(if entry.vertical { drawn.w_full().h(0.0) } else { drawn.h_full().w(0.0) });
+        panels.push(if vertical { drawn.w_full().h(0.0) } else { drawn.h_full().w(0.0) });
     }
-    let body = if entry.vertical { col() } else { row() };
+    let body = if vertical { col() } else { row() };
+    let height = if vertical && !entry.vertical { ROW * count as f32 } else { ROW };
     col()
         .key(format!("dashboard-editor-row-{at}"))
         .w_full()
-        
-        .px(8.0).py(8.0)
+        .px(8.0)
+        .py(8.0)
+        .gap(6.0)
         .child(head)
-        .child(body.w_full().h(ROW).gap(8.0).items_stretch().children(panels))
+        .child(body.w_full().h(height).gap(8.0).items_stretch().children(panels))
 }
 
-fn side(k: &Kit, draft: &storage::Draft) -> El {
-    let title = text(i18n::display("common.settings")).font(k.ty.ui_medium).color(k.c.text_base);
-    let out = col().key("dashboard-side").gap(8.0).px(8.0).py(8.0).child(title);
-    let chosen = draft.selected.and_then(|address| {
-        draft.board.panel(address.0, address.1).map(|value| (address, value))
-    });
-    let Some((address, value)) = chosen else {
-        return out.child(
-            text(i18n::display("view.dashboard.success.panel_not_selected"))
-                .font(k.ty.ui)
-                .color(k.c.text_muted),
-        );
-    };
-    let key = resolve_panel_key(Some(value)).unwrap_or_default();
+/// The settings of the chosen panel, when one is chosen and shows something.
+fn side(k: &Kit, draft: &storage::Draft) -> Option<El> {
+    let address = draft.selected?;
+    let value = draft.board.panel(address.0, address.1)?;
+    let key = resolve_panel_key(Some(value)).filter(|key| !key.is_empty())?;
     let found = definition(Some(&key));
-    let name = found.map_or_else(
-        || i18n::display("view.dashboard.label.not_configured"),
-        |found| i18n::display(found.label_key),
-    );
-    let about = found.and_then(|found| found.description_key).map(i18n::display);
+    let name = found.map_or_else(|| key.clone(), names::name);
+    let about = found.and_then(names::about);
+    let title = row()
+        .gap(6.0)
+        .items_center()
+        .children(found.map(|found| icon(names::glyph(found), 14.0).color(k.c.icon_muted)))
+        .child(text(name).font(k.ty.ui_medium).color(k.c.text_base));
     let pick = Button::new(i18n::display("view.dashboard.action.select_panel"))
-        .variant(ButtonVariant::Outline)
+        .variant(ButtonVariant::Neutral)
         .on_press(move |s: &mut State| s.features.dashboard.picker = Some(address))
         .build(k)
         .key("dashboard-pick");
-    let clear = (!key.is_empty()).then(|| {
-        Button::new(i18n::display("common.actions.clear"))
-            .variant(ButtonVariant::Neutral)
-            .on_press_tx(move |s: &mut State, tx| {
-                storage::set_panel(s, address.0, address.1, Value::Null, tx);
-            })
-            .build(k)
-            .key("dashboard-clear")
-    });
-    out.child(text(name).font(k.ty.ui).color(k.c.text_base))
-        .children(about.map(|words| text(words).font(k.ty.small).color(k.c.text_muted).wrap().w_full()))
-        .child(row().gap(6.0).child(pick).children(clear))
+    let clear = Button::new(i18n::display("common.actions.clear"))
+        .variant(ButtonVariant::Neutral)
+        .on_press_tx(move |s: &mut State, tx| {
+            storage::set_panel(s, address.0, address.1, Value::Null, tx);
+        })
+        .build(k)
+        .key("dashboard-clear");
+    Some(
+        col()
+        .key("dashboard-side")
+        .gap(10.0)
+        .px(12.0)
+        .py(12.0)
+        .child(title)
+        .children(about.map(|words| text(words).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full()))
+        .child(row().gap(6.0).child(pick).child(clear))
         .children(
             found
                 .filter(|found| found.category == "widget")
                 .map(|_| widget::settings(k, value, address)),
-        )
+        ))
 }
 
 pub fn editor(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let Some(draft) = &s.features.dashboard.draft else { return el() };
+    if draft.board.rows.is_empty() {
+        return first_row(k).key("dashboard-editor");
+    }
     let mut rows = vec![add_control(k, 0)];
     for at in 0..draft.board.rows.len() {
         rows.push(editor_row(s, k, layer, draft, at));
         rows.push(add_control(k, at + 1));
     }
-    let area = s.features.dashboard.area[0];
-    // Before anything is measured, take the common wide window.
-    let wide = area == 0.0 || area >= WIDE;
+    let wide = super::room(s) >= WIDE;
     let canvas = col().gap(8.0).px(12.0).pb(12.0).children(rows);
-    let side = side(k, draft).border(1.0, k.c.border_muted).radius(8.0);
+    let side = side(k, draft).map(|side| side.border(1.0, k.c.border_muted).radius(8.0));
     let body = if wide {
         row()
             .w_full()
@@ -234,14 +248,14 @@ pub fn editor(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .min_h(0.0)
             .items_stretch()
             .child(canvas.grow(1.0).w(0.0).h_full().scroll(ScrollSpec::default()).key("dashboard-canvas"))
-            .child(side.w(260.0).mr(12.0).mb(12.0).scroll(ScrollSpec::default()))
+            .children(side.map(|side| side.w(260.0).mr(12.0).mb(12.0).scroll(ScrollSpec::default())))
     } else {
         col()
             .w_full()
             .h_full()
             .min_h(0.0)
             .child(canvas.w_full().grow(1.0).h(0.0).scroll(ScrollSpec::default()).key("dashboard-canvas"))
-            .child(side.mx(12.0).mb(12.0).max_h(240.0).scroll(ScrollSpec::default()))
+            .children(side.map(|side| side.mx(12.0).mb(12.0).max_h(240.0).scroll(ScrollSpec::default())))
     };
     col()
         .key("dashboard-editor")
@@ -255,59 +269,4 @@ pub fn editor(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             }
         })
         .child(body)
-}
-
-/// The panel selector.
-pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
-    let slice = &s.features.dashboard;
-    let (Some(address), Some(board)) = (slice.picker, super::shown(s)) else { return };
-    if s.route != crate::state::Route::Dashboard {
-        return;
-    }
-    let current = board.panel(address.0, address.1).and_then(|v| resolve_panel_key(Some(v)));
-    let option = |id: &str, label: String, value: Value, on: bool| {
-        ui::chip(k, &format!("dashboard-option-{id}"), &label, on, move |s: &mut State, tx| {
-            s.features.dashboard.picker = None;
-            if let Some(draft) = &mut s.features.dashboard.draft {
-                draft.selected = Some(address);
-            }
-            storage::set_panel(s, address.0, address.1, value.clone(), tx);
-        })
-    };
-    let group = |panels: Vec<&'static crate::dashboard::Panel>, template: &str| {
-        let chips = panels.into_iter().map(|found| {
-            let label = i18n::display_with(template, &[("value", &i18n::display(found.label_key))]);
-            let value = panel_value(Some(found.key)).unwrap_or_default();
-            option(found.key, label, value, current.as_deref() == Some(found.key))
-        });
-        row().w_full().gap(6.0).flex_wrap().children(chips)
-    };
-    let none = option(
-        "none",
-        i18n::display("view.dashboard.label.not_configured"),
-        Value::Null,
-        current.is_none(),
-    );
-    let unknown = current.as_deref().filter(|key| definition(Some(key)).is_none()).map(|key| {
-        let label = i18n::display_with("view.dashboard.dynamic.existing_value", &[("value", key)]);
-        option(key, label, board.panel(address.0, address.1).cloned().unwrap_or_default(), true)
-    });
-    let body = col()
-        .key("dashboard-options")
-        .w_full()
-        .max_h(420.0)
-        .px(16.0)
-        .pb(16.0)
-        .gap(12.0)
-        .scroll(ScrollSpec::default())
-        .child(row().gap(6.0).child(none).children(unknown))
-        .child(group(WIDGETS.iter().collect(), "view.dashboard.dynamic.widget_value"))
-        .child(group(selectable_pages(), "view.dashboard.dynamic.page_value"));
-    Dialog::new("dashboard-picker", i18n::display("view.dashboard.action.select_panel"))
-        .open(true)
-        .width(520.0)
-        .fit()
-        .child(body)
-        .on_close(|s: &mut State| s.features.dashboard.picker = None)
-        .build(k, layer);
 }

@@ -68,7 +68,13 @@ impl Status {
             "app-launcher" => {
                 let launcher = self.launcher.as_ref().filter(|it| !it.apps.is_empty())?;
                 Some(Line {
-                    text: counted("view.tools.status.apps_count", launcher.apps.len()),
+                    text: i18n::counted(
+                        "view.tools.status.apps_count",
+                        "ui.tools.apps",
+                        launcher.apps.len(),
+                        "{count} app",
+                        "{count} apps",
+                    ),
                     tone: if launcher.on { Tone::Active } else { Tone::Neutral },
                     on: Some(launcher.on),
                     items: &launcher.apps,
@@ -100,10 +106,7 @@ fn counted(key: &str, count: usize) -> String {
 }
 
 fn date_time(iso: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(iso).map_or_else(
-        |_| iso.to_owned(),
-        |at| at.with_timezone(&chrono::Local).format("%-d %b %Y, %H:%M").to_string(),
-    )
+    crate::i18n::moment::written(iso, crate::i18n::moment::recent)
 }
 
 fn rules_line(rules: &[Item]) -> Option<Line<'_>> {

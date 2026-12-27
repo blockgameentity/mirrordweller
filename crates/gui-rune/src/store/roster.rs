@@ -51,6 +51,9 @@ pub struct Friend {
     /// Signed out moments ago and not yet counted as gone (`pendingOffline`): still
     /// where they were, drawn blinking and in nobody's company.
     pub leaving: bool,
+    /// The instance a friend between two is on the way to, empty where it is not told.
+    pub heading: String,
+    pub online_since: Option<i64>,
     /// The rest of VRChat's user object, shared: rows copy friends as they are drawn.
     pub extra: Arc<Map<String, Value>>,
 }
@@ -71,7 +74,8 @@ impl Friend {
             id: id.to_owned(),
             name,
             status: text("status"),
-            status_text: text("statusDescription"),
+            // VRChat keeps "<3" as "≺3".
+            status_text: crate::searchpage::replace_bio_symbols(&text("statusDescription")),
             icon_url: text("iconUrl"),
             platform: view
                 .and_then(|view| view.get("platform"))
@@ -83,6 +87,13 @@ impl Friend {
                 .and_then(Value::as_u64)
                 .unwrap_or_default(),
             leaving: view.and_then(|view| view.get("kind")).and_then(Value::as_str) == Some("pendingOffline"),
+            heading: view
+                .and_then(|view| view.pointer("/place/travelingTo/tag"))
+                .and_then(Value::as_str)
+                .filter(|tag| crate::location::is_real_instance(tag))
+                .unwrap_or_default()
+                .to_owned(),
+            online_since: view.and_then(|view| view.get("onlineSinceMs")).and_then(Value::as_i64),
             extra: Arc::new(rest_of(record)),
         }
     }
@@ -142,6 +153,9 @@ pub struct Roster {
     pub friends: HashMap<String, Friend>,
     /// The baseline applied last, as `(run id, revision)`.
     pub baseline: (u64, u64),
+    /// The connection the live updates come from. Its number only grows, and the
+    /// friends' presence revisions start over with it.
+    pub generation: u64,
     /// Globally unique monotonic revision bumped whenever `friends` changes.
     pub revision: u64,
 }
@@ -152,6 +166,7 @@ impl Default for Roster {
             load: Load::default(),
             friends: HashMap::new(),
             baseline: (0, 0),
+            generation: 0,
             revision: next_roster_rev(),
         }
     }
@@ -193,6 +208,36 @@ impl Roster {
         }
         places.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
         places
+    }
+
+    /// An empty roster for another account, deaf to what is still under way for this one.
+    #[must_use]
+    pub fn emptied(&self) -> Self {
+        Self { generation: self.generation, ..Self::default() }
+    }
+
+    /// Whether updates of connection `generation` still count.
+    pub fn hears(&mut self, generation: u64) -> bool {
+        if generation > self.generation {
+            self.generation = generation;
+            self.friends.values_mut().for_each(|friend| friend.rev = 0);
+        }
+        generation == self.generation
+    }
+
+    /// Takes a whole list, but not the older word on friends an update already moved.
+    pub fn replace(&mut self, baseline: (u64, u64), mut friends: HashMap<String, Friend>) {
+        if baseline.0 == self.baseline.0 {
+            for (id, friend) in &mut friends {
+                if self.friends.get(id).is_some_and(|known| known.rev > friend.rev) {
+                    friend.clone_from(&self.friends[id]);
+                }
+            }
+        }
+        self.friends = friends;
+        self.baseline = baseline;
+        self.load = Load::Ready;
+        self.touch();
     }
 
     /// Takes one patch, unless a newer one already landed.

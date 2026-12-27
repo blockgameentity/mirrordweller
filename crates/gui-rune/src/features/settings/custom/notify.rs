@@ -15,6 +15,8 @@ const VOICE: &str = "notificationTTSVoiceNative";
 pub struct Data {
     /// `(id, name)` of the installed voices.
     pub voices: Vec<(String, String)>,
+    /// The voices were asked for and there are none, so nothing can be read out.
+    pub mute: bool,
     pub test: TextEdit,
     pub test_mode: bool,
 }
@@ -35,6 +37,7 @@ pub fn load(s: &mut State) {
             {
                 crate::features::settings::save::save(s, VOICE, "");
             }
+            s.features.settings.custom.notify.mute = voices.is_empty();
             s.features.settings.custom.notify.voices = voices;
         },
     );
@@ -61,7 +64,7 @@ pub fn speak(s: &mut State, text: String, voice: String) {
 }
 
 fn test_line() -> String {
-    i18n::display("view.settings.notifications.notifications.text_to_speech.tts_test_placeholder")
+    i18n::t("ui.settings.tts_sample", "This is how your notifications sound.")
 }
 
 fn play(s: &mut State, _tx: &mut Tx) {

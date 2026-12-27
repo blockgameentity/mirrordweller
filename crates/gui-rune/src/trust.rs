@@ -73,6 +73,22 @@ pub fn trust_color(key: &str) -> Option<&'static TrustColor> {
     TRUST_COLORS.iter().find(|entry| entry.key == key)
 }
 
+/// The name of a rank in the language in use, from the English one that is stored.
+#[must_use]
+pub fn rank_name(english: &str) -> String {
+    let key = match english {
+        "Trusted User" | "Veteran User" => "trusted_user",
+        "Known User" => "known_user",
+        "User" => "user",
+        "New User" => "new_user",
+        "Visitor" => "visitor",
+        "VRChat Team" => "vrchat_team",
+        "Nuisance" => "nuisance",
+        other => return other.to_owned(),
+    };
+    crate::i18n::display(&format!("view.settings.appearance.user_colors.trust_levels.{key}"))
+}
+
 /// `HEX_COLOR_PATTERN`.
 fn is_hex_color(value: &str) -> bool {
     let bytes = value.as_bytes();

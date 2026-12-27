@@ -1,6 +1,6 @@
 //! The roles dialog: the list, or one role's editor.
 
-use rune::{El, col, row, spacer};
+use rune::{El, Tx, col, el, row, spacer, text};
 use rune_kit::{Badge, ButtonVariant, IconButton, Kit, Spinner};
 use serde_json::Value;
 
@@ -8,7 +8,7 @@ use super::editor::shell;
 use super::model::{role_name, str_of};
 use super::roles::{self, NEW};
 use super::roles_model::{self, DESCRIPTION_MAX, NAME_MAX, flag};
-use super::widgets::{area, button, caption, check, input, note, scrolling};
+use super::widgets::{area, button, checks, explained, group, input, note, problem, scrolling};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -18,7 +18,7 @@ fn t(key: &str) -> String {
     i18n::display(&format!("dialog.group_roles.{key}"))
 }
 
-fn badges(k: &Kit, role: &Value, assigned: bool) -> El {
+fn badges(k: &Kit, role: &Value, assigned: bool) -> Option<El> {
     let mut names = Vec::new();
     if assigned {
         names.push("assigned_to_you");
@@ -34,7 +34,10 @@ fn badges(k: &Kit, role: &Value, assigned: bool) -> El {
             names.push(name);
         }
     }
-    row().gap(4.0).flex_wrap().children(names.into_iter().map(|name| Badge::new(t(name)).build(k)))
+    if names.is_empty() {
+        return None;
+    }
+    Some(row().gap(4.0).flex_wrap().children(names.into_iter().map(|name| Badge::new(t(name)).build(k))))
 }
 
 fn line(s: &State, k: &Kit, role: &Value, section: &[String]) -> El {
@@ -44,10 +47,28 @@ fn line(s: &State, k: &Kit, role: &Value, section: &[String]) -> El {
     let name = role_name(str_of(role, "name"));
     let movable = viewer.manage && !roles_model::is_locked(role, &data.rows, &viewer) && !data.saving;
     let open = id.clone();
-    let title = button(k, &format!("role-{id}"), &name, ButtonVariant::Neutral, move |s, _| {
-        roles::select(s, &open);
-    });
-    let mut head = row().w_full().gap(4.0).items_center().child(title).child(spacer());
+    let title = col()
+        .key(format!("role-{id}"))
+        .role("button")
+        .label(name.clone())
+        .grow(1.0)
+        .shrink()
+        .w(0.0)
+        .gap(4.0)
+        .on_press_tx(move |s: &mut State, _: &mut Tx| roles::select(s, &open))
+        .child(text(name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate())
+        .children(badges(k, role, data.mine.contains(&id)));
+    let mut head = row()
+        .key(format!("role-row-{id}"))
+        .w_full()
+        .min_h(36.0)
+        .px(8.0)
+        .py(6.0)
+        .gap(4.0)
+        .items_center()
+        .radius(8.0)
+        .hover_fill(k.c.hover)
+        .child(title);
     if movable {
         for (up, icon, label) in [
             (true, &icons::CHEVRON_UP, "ui.groupview.move_up"),
@@ -61,6 +82,7 @@ fn line(s: &State, k: &Kit, role: &Value, section: &[String]) -> El {
             let label = i18n::t(label, english);
             head = head.child(
                 IconButton::new(icon)
+                    .variant(rune_kit::IconButtonVariant::GhostMuted)
                     .label(label.clone())
                     .help(label)
                     .on_press(move |s: &mut State| roles::shift(s, &section, &id, up))
@@ -72,6 +94,7 @@ fn line(s: &State, k: &Kit, role: &Value, section: &[String]) -> El {
         let label = i18n::display("common.actions.delete");
         head = head.child(
             IconButton::new(&icons::TRASH2)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
                 .label(label.clone())
                 .help(label)
                 .on_press(move |s: &mut State| {
@@ -90,24 +113,23 @@ fn line(s: &State, k: &Kit, role: &Value, section: &[String]) -> El {
                 .key(format!("role-delete-{id}")),
         );
     }
-    col().w_full().gap(2.0).py(4.0).child(head).child(badges(k, role, data.mine.contains(&id)))
+    head
 }
 
 fn list_body(s: &State, k: &Kit) -> El {
     let data = &s.features.groupview.roles;
-    let mut body = col().w_full().gap(4.0);
+    let mut body = col().w_full().gap(12.0);
     for (management, title) in [(true, "management_roles"), (false, "member_roles")] {
         let rows: Vec<&Value> = data.rows.iter().filter(|it| flag(it, "isManagementRole") == management).collect();
         if rows.is_empty() {
             continue;
         }
         let section: Vec<String> = rows.iter().map(|it| str_of(it, "id").to_owned()).collect();
-        body = body.child(caption(k, &t(title)));
-        body = body.children(rows.into_iter().map(|role| line(s, k, role, &section)));
+        let lines = rows.into_iter().map(|role| line(s, k, role, &section));
+        body = body.child(group(k, &t(title), col().w_full().children(lines)));
     }
     if data.rows.is_empty() {
-        let empty = if data.load == Load::Loading { i18n::display("common.loading") } else { t("no_roles") };
-        body = body.child(note(k, &empty));
+        body = body.child(note(k, &t("no_roles")));
     }
     body
 }
@@ -120,18 +142,15 @@ fn grid(s: &State, k: &Kit, management: bool, read_only: bool) -> Option<El> {
     }
     let all = data.form.permissions.iter().any(|it| it == "*");
     let title = t(if management { "management_permissions" } else { "permissions" });
-    let mut body = col().w_full().gap(4.0).child(caption(k, &title));
-    for permission in permissions {
+    let boxes = permissions.into_iter().map(|permission| {
         let on = all || data.form.permissions.contains(&permission.name);
         let name = permission.name.clone();
-        body = body.child(check(k, &format!("permission-{name}"), &permission.label, on, !read_only, move |s| {
+        let words = (permission.label.as_str(), permission.help.as_str());
+        explained(k, &format!("permission-{name}"), words, on, !read_only, move |s| {
             super::widgets::flip(&mut s.features.groupview.roles.form.permissions, &name);
-        }));
-        if !permission.help.is_empty() {
-            body = body.child(note(k, &permission.help));
-        }
-    }
-    Some(body)
+        })
+    });
+    Some(group(k, &title, checks(boxes)))
 }
 
 fn editor_body(s: &State, k: &Kit) -> El {
@@ -142,13 +161,13 @@ fn editor_body(s: &State, k: &Kit) -> El {
     let count = |key: &str, length: usize, max: usize| format!("{} ({length}/{max})", t(key));
     let name_label = count("name", form.name.text.chars().count(), NAME_MAX);
     let description_label = count("description", form.description.text.chars().count(), DESCRIPTION_MAX);
-    let mut body = col().w_full().gap(8.0);
+    let mut body = col().w_full().gap(12.0);
     if locked || may.details {
         body = body
-            .child(caption(k, &t("name")))
-            .child(note(k, &role_name(&form.name.text)))
-            .child(caption(k, &t("description")))
-            .child(note(k, &form.description.text));
+            .child(group(k, &t("name"), note(k, &role_name(&form.name.text))));
+        if !form.description.text.trim().is_empty() {
+            body = body.child(group(k, &t("description"), note(k, &form.description.text)));
+        }
     } else {
         body = body
             .child(input(k, "role-name", &name_label, &form.name, |s| &mut s.features.groupview.roles.form.name))
@@ -165,13 +184,13 @@ fn editor_body(s: &State, k: &Kit) -> El {
         }),
         ("requires_purchase", form.requires_purchase, may.flags, |f| f.requires_purchase = !f.requires_purchase),
     ];
-    for (key, on, read_only, flip) in flags {
-        body = body
-            .child(check(k, &format!("role-{key}"), &t(key), on, !(locked || read_only), move |s| {
-                flip(&mut s.features.groupview.roles.form);
-            }))
-            .child(note(k, &t(&format!("{key}_description"))));
-    }
+    let boxes = flags.into_iter().map(|(key, on, read_only, flip)| {
+        let (label, help) = (t(key), t(&format!("{key}_description")));
+        explained(k, &format!("role-{key}"), (&label, &help), on, !(locked || read_only), move |s| {
+            flip(&mut s.features.groupview.roles.form);
+        })
+    });
+    let body = body.child(checks(boxes));
     let read_only = locked || may.permissions;
     body.children(grid(s, k, false, read_only)).children(grid(s, k, true, read_only))
 }
@@ -213,16 +232,19 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         if roles::viewer(s).manage {
             bar = bar.child(button(k, "role-new", &t("new_role"), ButtonVariant::Neutral, |s, _| roles::select(s, NEW)));
         }
-        bar = bar.child(spacer()).child(button(k, "role-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
+        bar = bar.child(spacer()).child(crate::ui::refresh_button(k, "role-refresh", false, |s, _| {
             roles::reload(s);
         }));
         body = body.child(bar);
         body = match &data.load {
-            Load::Loading if data.rows.is_empty() => body.child(Spinner::new().build(k)),
+            Load::Idle | Load::Loading if data.rows.is_empty() => {
+                body.child(el().w_full().h(120.0).center().child(Spinner::new().build(k)))
+            }
+            Load::Failed(error) if data.rows.is_empty() => body.child(problem(k, error)),
             _ => body.child(scrolling("role-list", list_body(s, k))),
         };
-        body = body.child(note(k, &t("no_role_selected")));
     }
     let title = t(if roles::may_edit(&s.features.groupview.profile) { "header" } else { "view_header" });
-    shell(k, layer, "group-roles", &title, "", 520.0, body);
+    let group = str_of(&s.features.groupview.profile, "name");
+    shell(k, layer, "group-roles", &title, group, 520.0, body);
 }

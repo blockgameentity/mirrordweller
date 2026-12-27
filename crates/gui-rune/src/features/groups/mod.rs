@@ -20,6 +20,7 @@ pub use demo::{demo, scene};
 use crate::backend::events::Event;
 use crate::i18n;
 use crate::state::{Route, State};
+use crate::store::Load;
 use crate::ui;
 use widgets::choices;
 
@@ -36,6 +37,7 @@ pub struct Slice {
 
 pub static FEATURE: Feature = Feature {
     page,
+    actions,
     overlays,
     opened,
     on_event,
@@ -69,12 +71,15 @@ fn switch(s: &State, k: &Kit) -> El {
 fn my_groups(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut bar = vec![switch(s, k)];
     let content = if s.features.groups.on_calendar {
-        bar.push(el().w(1.0).h(18.0).fill(k.c.border_muted));
+        // A line between two rows of chips would hang at the end of the first.
+        if crate::shell::page_width(s) >= calendar::view::TWO_LINES {
+            bar.push(el().w(1.0).h(18.0).fill(k.c.border_muted));
+        }
         bar.extend(calendar::view::bar(s, k));
-        calendar::view::content(s, k, layer)
+        col().key("my-groups-calendar").w_full().h_full().min_h(0.0).child(calendar::view::content(s, k, layer))
     } else {
         bar.extend(mine::view::bar(s, k, layer));
-        mine::view::content(s, k, layer)
+        col().key("my-groups-list-page").w_full().h_full().min_h(0.0).child(mine::view::content(s, k, layer))
     };
     let body = col().w_full().h_full().min_h(0.0).child(content);
     ui::page("my-groups", Some(ui::filter_bar(bar).flex_wrap()), body)
@@ -123,6 +128,32 @@ fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El> {
         }
         _ => None,
     }
+}
+
+/// Asks again for what the page shows: for My groups the list, the month or the found events.
+fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>, route: Route) -> Vec<El> {
+    match route {
+        Route::MyGroups => {}
+        Route::GroupModeration => return vec![moderate::view::refresh(s, k)],
+        _ => return Vec::new(),
+    }
+    let groups = &s.features.groups;
+    let discovers = groups.calendar.view == calendar::View::Discover;
+    let load = match (groups.on_calendar, discovers) {
+        (false, _) => &groups.mine.load,
+        (true, false) => &groups.calendar.load,
+        (true, true) => &groups.calendar.discover.load,
+    };
+    vec![ui::refresh_button(k, "my-groups-refresh", *load == Load::Loading, |s, _| {
+        let groups = &s.features.groups;
+        if !groups.on_calendar {
+            mine::load::reload(s);
+        } else if groups.calendar.view == calendar::View::Discover {
+            calendar::load::discover(s, false);
+        } else {
+            calendar::load::month(s);
+        }
+    })]
 }
 
 fn opened(s: &mut State, route: Route, _tx: &mut Tx) {

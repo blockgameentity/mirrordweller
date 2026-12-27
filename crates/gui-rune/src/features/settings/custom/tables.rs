@@ -71,6 +71,7 @@ pub fn limits(s: &State, k: &Kit, layer: &mut Vec<El>) {
         body.push(
             TextInput::new(edit)
                 .label(label)
+                .width(None)
                 .on_edit(move |s: &mut State| {
                     let data = &mut s.features.settings.custom.tables;
                     if search { &mut data.search_limit } else { &mut data.max_entries }
@@ -87,7 +88,8 @@ pub fn limits(s: &State, k: &Kit, layer: &mut Vec<El>) {
             body.push(rune::text(message).font(k.ty.small).color(k.c.danger.icon));
         }
     }
-    body.push(rows::button(k, "limits-save", &i18n::display("common.actions.save"), save_limits));
+    let save = rows::primary(k, "limits-save", &i18n::display("common.actions.save"), save_limits);
+    body.push(rune::row().w_full().justify_end().child(save));
     let title = i18n::display("prompt.table_entries_settings.header");
     dialog(k, layer, "settings-table-limits", title, 400.0, body);
 }

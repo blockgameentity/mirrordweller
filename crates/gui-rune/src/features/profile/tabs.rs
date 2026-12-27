@@ -1,7 +1,7 @@
 //! The tab strip and the controls every list shares.
 
 use rune::{El, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Select, TextField};
+use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Select, TextInput};
 
 use super::lists::{self, Tab};
 use super::{tab_history, tab_info, tab_lists, tab_mutual};
@@ -19,7 +19,7 @@ pub(super) fn label(tab: Tab) -> String {
         Tab::FavoriteWorlds => i18n::display("dialog.user.favorite_worlds.header"),
         Tab::Avatars => i18n::display("dialog.user.avatars.header"),
         Tab::Activity => i18n::display("dialog.user.activity.header"),
-        Tab::Feed => i18n::t("ui.profile.shared_history", "Shared history"),
+        Tab::Feed => i18n::display("nav_tooltip.feed"),
         Tab::Instances => i18n::display("dialog.previous_instances.header"),
         Tab::Json => i18n::display("dialog.user.json.header"),
     }
@@ -90,8 +90,11 @@ pub(super) fn select(
     let chosen = options.iter().find(|(value, _)| *value == current).map(|(_, label)| label.as_str());
     let values = options.clone();
     Select::new(key, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
+        .appearance(rune_kit::SelectAppearance::Field)
         .label(picker_name(key))
-        .width(150.0)
+        .width(crate::ui::kit::select_width(&labels))
         .current(chosen)
         .open(s.ui.is_open(key))
         .on_toggle(move |s: &mut State| s.ui.toggle(key))
@@ -108,9 +111,11 @@ pub(super) fn select(
 /// The search box of the list on `tab`.
 pub(super) fn search(s: &State, k: &Kit, tab: Tab, placeholder: &str) -> El {
     let edit = s.features.profile.lists.search.get(&tab).cloned().unwrap_or_default();
-    TextField::new(placeholder.to_owned(), &edit)
+    TextInput::new(&edit)
+        .label(placeholder.to_owned())
         .placeholder(placeholder.to_owned())
-        .hide_label()
+        .width(None)
+        .leading_icon(&crate::ui::icons::SEARCH)
         .on_edit(move |s: &mut State| s.features.profile.lists.search.entry(tab).or_default())
         .build(k)
         .key(format!("search-{}", tab.key()))
@@ -127,6 +132,7 @@ pub(super) fn more(k: &Kit, tab: Tab, total: usize, shown: usize) -> Option<El> 
 /// A small icon button that asks for a tab again.
 pub(super) fn refresh(k: &Kit, tab: Tab) -> El {
     rune_kit::IconButton::new(&icons::REFRESH_CW)
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.refresh"))
         .help(i18n::display("common.actions.refresh"))
         .on_press_tx(move |s: &mut State, tx| super::fetch::fetch(s, tab, tx))
@@ -138,7 +144,7 @@ pub(super) fn refresh(k: &Kit, tab: Tab) -> El {
 fn picker_name(key: &str) -> String {
     let hours = |end: &str| {
         let what = i18n::display("dialog.user.activity.overlap.exclude_hours");
-        format!("{what}: {}", i18n::display(end))
+        i18n::labelled(&what, i18n::display(end))
     };
     match key {
         "activity-period" => i18n::display("dialog.user.activity.period").trim_end_matches(':').to_owned(),

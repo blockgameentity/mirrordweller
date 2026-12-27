@@ -106,7 +106,7 @@ pub(super) fn migration(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .fit()
         .click_outside(false)
         .close_disabled(working)
-        .child(body)
+        .child(crate::ui::dialog_body("login-migration-body", body))
         .on_close(close_migration)
         .build(k, layer);
 }
@@ -157,14 +157,7 @@ pub(super) fn restore(s: &State, k: &Kit, layer: &mut Vec<El>) {
         }
         Restore::Confirm(validation) => {
             let manifest = &validation.manifest;
-            let created = chrono::DateTime::parse_from_rfc3339(&manifest.created_at).map_or_else(
-                |_| manifest.created_at.clone(),
-                |at| {
-                    at.with_timezone(&chrono::Local)
-                        .format("%Y-%m-%d %H:%M")
-                        .to_string()
-                },
-            );
+            let created = crate::i18n::moment::written(&manifest.created_at, crate::i18n::moment::full);
             let facts = [
                 ("profile_backup.created_at", created),
                 ("profile_backup.app_version", manifest.app_version.clone()),
@@ -238,7 +231,7 @@ pub(super) fn restore(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .fit()
         .click_outside(false)
         .close_disabled(!confirming)
-        .child(body)
+        .child(crate::ui::dialog_body("login-restore-body", body))
         .on_close(transfer::discard_restore)
         .build(k, layer);
 }

@@ -16,7 +16,7 @@ pub(super) fn say(key: &str) -> String {
 }
 
 pub(super) fn note(k: &Kit, words: impl Into<String>) -> El {
-    text(words.into()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
+    text(words.into()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full()
 }
 
 fn surface(k: &Kit, key: &str) -> El {

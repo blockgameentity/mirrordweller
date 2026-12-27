@@ -76,8 +76,11 @@ pub static FEATURE: Feature = Feature {
         Route::FavoriteGroups => Some(saved_view::view(s, k, layer)),
         _ => kind_of(route).map(|kind| page::view(s, k, layer, kind)),
     },
-    actions: |s, k, _, route| {
-        kind_of(route).map(|kind| actions(s, k, kind)).unwrap_or_default()
+    actions: |s, k, layer, route| {
+        if route == Route::FavoriteGroups {
+            return saved_view::actions(s, k);
+        }
+        kind_of(route).map(|kind| actions(s, k, layer, kind)).unwrap_or_default()
     },
     overlays: |s, k, layer| {
         edit_view::overlay(s, k, layer);
@@ -115,38 +118,27 @@ fn kind_of(route: Route) -> Option<Kind> {
 }
 
 /// Buttons beside the page title.
-fn actions(s: &State, k: &rune_kit::Kit, kind: Kind) -> Vec<rune::El> {
-    use rune_kit::{Button, ButtonVariant};
-
+fn actions(s: &State, k: &rune_kit::Kit, layer: &mut Vec<rune::El>, kind: Kind) -> Vec<rune::El> {
     use crate::i18n::display;
-    use crate::ui::icons;
+    use crate::ui::{HeadAction, icons};
 
     let mut actions = vec![
-        Button::new(display("view.favorite.import"))
-            .variant(ButtonVariant::Neutral)
-            .icon(&icons::DOWNLOAD)
-            .on_press_tx(move |s: &mut State, tx| crate::features::tools::import_favorites(s, kind, tx))
-            .build(k)
-            .key("favorites-import"),
-        Button::new(display("view.favorite.export"))
-            .variant(ButtonVariant::Neutral)
-            .icon(&icons::UPLOAD)
-            .on_press_tx(move |s: &mut State, tx| export::open(s, kind, tx))
-            .build(k)
-            .key("favorites-export"),
+        HeadAction::new("favorites-import", display("view.favorite.import"), move |s, tx| {
+            crate::features::tools::import_favorites(s, kind, tx);
+        })
+        .icon(&icons::DOWNLOAD),
+        HeadAction::new("favorites-export", display("view.favorite.export"), move |s, tx| {
+            export::open(s, kind, tx);
+        })
+        .icon(&icons::UPLOAD),
     ];
     if kind == Kind::World {
+        let label = display("view.favorite.share_collection.action.open_manage");
         actions.push(
-            Button::new(display("view.favorite.share_collection.action.open_manage"))
-                .variant(ButtonVariant::Neutral)
-                .icon(&icons::SHARE2)
-                .on_press(share::manage)
-                .build(k)
-                .key("favorites-manage-shares"),
+            HeadAction::new("favorites-manage-shares", label, |s, _| share::manage(s)).icon(&icons::SHARE2),
         );
     }
-    let _ = s;
-    actions
+    crate::ui::head_actions(s, k, layer, "favorites-more", actions)
 }
 
 /// Opens the dialog that adds something to VRChat and local favorite groups,

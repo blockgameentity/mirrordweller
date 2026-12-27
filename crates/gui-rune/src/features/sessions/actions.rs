@@ -116,7 +116,7 @@ pub fn self_invite(s: &mut State, location: &str, tx: &mut Tx) {
 
 pub fn copy_world_link(s: &mut State, location: &str, tx: &mut Tx) {
     tx.copy(vrchatweburls::world_url(&parse_location(location).world_id));
-    s.ui.toasts.success(i18n::display("message.world.url_copied"));
+    s.ui.toasts.success(i18n::t("ui.favorites.link_copied", "Link copied"));
 }
 
 /// The history of every visit to a world.
@@ -198,10 +198,7 @@ fn delete(s: &mut State, row: GameLogRowOutput) {
                         "view.game_log.success.game_log_row_deleted",
                     ));
                 }
-                Err(error) => s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    i18n::display("view.game_log.toast.failed_to_delete_game_log_row")
-                )),
+                Err(error) => s.ui.toasts.error(crate::i18n::labelled(i18n::display("view.game_log.toast.failed_to_delete_game_log_row"), &error)),
             }
         },
     );

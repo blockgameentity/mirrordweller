@@ -204,10 +204,7 @@ pub fn invite(s: &mut State, user_id: &str) {
     group_call!(s, send_invite, input, |s: &mut State, result: Result<Value, String>, _| {
         match result {
             Ok(_) => s.ui.toasts.success(i18n::display("message.invite.sent")),
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::t("ui.groupview.invite_failed", "The invite was not sent")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::t("ui.groupview.invite_failed", "The invite was not sent"), &error)),
         }
     });
 }

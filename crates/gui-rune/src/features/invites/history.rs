@@ -28,6 +28,8 @@ pub(super) struct History {
     pub sort: Sort,
     pub descending: bool,
     pub details: Option<panel::Details>,
+    /// Where the open menu of a visit was asked for.
+    pub menu_at: Option<rune::PointerPress>,
     /// Names of creators and players who are not friends.
     pub names: HashMap<String, String>,
 }
@@ -221,10 +223,15 @@ pub(super) fn delete(s: &mut State, index: usize) {
     let Some(history) = s.features.invites.history.as_ref() else { return };
     let Some(visit) = history.visits.get(index).cloned() else { return };
     let (generation, kind) = (history.generation, history.kind);
+    let when = panel::written(super::history_model::ms(&visit.created_at), i18n::moment::recent);
+    let which = match visit.world_name.trim() {
+        "" => when,
+        world => format!("{} \u{b7} {when}", crate::ui::one_line(world)),
+    };
     s.ui.confirm = Some(
         Confirm::new(
             i18n::display("dialog.previous_instances_table.modal.delete_instance_record"),
-            visit.location.clone(),
+            which,
             i18n::display("common.actions.delete"),
             move |s: &mut State, _tx: &mut Tx| remove(s, generation, kind, visit.clone()),
         )

@@ -79,7 +79,7 @@ fn row_menu(s: &State, mut menu: Menu, found: &Row, filters: bool) -> Menu {
     if !id.is_empty() {
         let (user, title) = (id.clone(), name.clone());
         menu = menu.item(
-            item(i18n::display("view.charts.mutual_friend.actions.open_profile"), move |s, tx| {
+            item(i18n::display("common.actions.view_profile"), move |s, tx| {
                 actions::open_person(s, &user, &title, tx);
             })
             .icon(&icons::USER),
@@ -96,7 +96,7 @@ fn row_menu(s: &State, mut menu: Menu, found: &Row, filters: bool) -> Menu {
     if !parsed.world_id.is_empty() {
         let (target, world) = (location.clone(), known_world.clone().unwrap_or_default());
         menu = menu.item(
-            item(i18n::display("user_hover_card.open_world"), move |s, tx| {
+            item(i18n::t("ui.dock.view_world", "View world"), move |s, tx| {
                 actions::open_world(s, &target, &world, tx);
             })
             .icon(&icons::GLOBE),
@@ -105,10 +105,10 @@ fn row_menu(s: &State, mut menu: Menu, found: &Row, filters: bool) -> Menu {
     if parsed.group_id.is_some() {
         let (target, group) = (location.clone(), known_group.clone().unwrap_or_default());
         menu = menu.item(
-            item(i18n::t("ui.feed.open_group", "Open group"), move |s, tx| {
+            item(i18n::t("ui.dock.view_group", "View group"), move |s, tx| {
                 actions::open_group(s, &target, &group, tx);
             })
-            .icon(&icons::USERS_ROUND),
+            .icon(&icons::BOXES),
         );
     }
     if !parsed.world_id.is_empty() {
@@ -121,7 +121,7 @@ fn row_menu(s: &State, mut menu: Menu, found: &Row, filters: bool) -> Menu {
     if !name.is_empty() {
         let copied = name.clone();
         menu = menu.item(
-            item(i18n::t("ui.feed.copy_name", "Copy display name"), move |s, tx| {
+            item(i18n::display("dialog.user.info.copy_display_name"), move |s, tx| {
                 let what = i18n::t("ui.feed.display_name", "Display name");
                 actions::copy(s, &copied, &what, tx);
             })
@@ -145,15 +145,15 @@ fn place_items(
     if is_real_instance(location) {
         let target = location.to_owned();
         menu = menu.item(item(
-            i18n::t("ui.feed.launch", "Launch into this instance"),
+            i18n::display("component.instance_action_bar.join"),
             move |s, tx| invites::launch(s, &target, tx),
-        ));
+        ).icon(&icons::ROCKET));
     }
     if actions::can_self_invite(s, location) {
         let target = location.to_owned();
         menu = menu.item(item(i18n::display("dialog.launch.self_invite"), move |s, tx| {
             actions::self_invite(s, &target, tx);
-        }));
+        }).icon(&icons::LOG_IN));
     }
     // The form opens with the row's group, access and region already chosen.
     let second = if s.store.connection.game_running {
@@ -169,12 +169,12 @@ fn place_items(
         region: (!parsed.region.is_empty()).then_some(parsed.region),
         ..Preset::default()
     };
-    for (label, self_invite) in [("dialog.world.actions.new_instance", false), (second, true)] {
+    for (label, glyph, self_invite) in [("dialog.world.actions.new_instance", &icons::PLUS, false), (second, &icons::LOG_IN, true)] {
         let (id, name) = (parsed.world_id.clone(), known.unwrap_or_default().to_owned());
         let preset = preset.clone();
         menu = menu.item(item(i18n::display(label), move |s, tx| {
             worldview::new_instance_with(s, &id, &name, self_invite, preset.clone(), tx);
-        }));
+        }).icon(glyph));
     }
     let world_id = parse_location(location).world_id;
     let title = known.map_or_else(|| i18n::t("ui.feed.a_world", "a world"), str::to_owned);
@@ -186,9 +186,9 @@ fn place_items(
         .icon(&icons::HISTORY),
     );
     menu.item(
-        item(i18n::t("ui.feed.copy_link", "Copy world link"), move |s, tx| {
+        item(i18n::display("message.external_link.copy_link"), move |s, tx| {
             tx.copy(vrchatweburls::world_url(&world_id));
-            s.ui.toasts.success(i18n::display("message.world.url_copied"));
+            s.ui.toasts.success(i18n::t("ui.favorites.link_copied", "Link copied"));
         })
         .icon(&icons::LINK),
     )
@@ -199,14 +199,14 @@ fn person_items(s: &State, mut menu: Menu, id: &str, name: &str) -> Menu {
     if let Some(now) = actions::current_location(s, id) {
         let target = now.clone();
         menu = menu.item(item(
-            i18n::t("ui.feed.join_now", "Launch to where they are"),
+            i18n::display("component.instance_action_bar.join"),
             move |s, tx| invites::launch(s, &target, tx),
-        ));
+        ).icon(&icons::ROCKET));
         if actions::can_self_invite(s, &now) {
             menu = menu.item(item(
-                i18n::t("ui.feed.invite_myself_there", "Invite myself to where they are"),
+                i18n::display("dialog.launch.self_invite"),
                 move |s, tx| actions::self_invite(s, &now, tx),
-            ));
+            ).icon(&icons::LOG_IN));
         }
     }
     let (user, title) = (id.to_owned(), name.to_owned());
@@ -218,14 +218,14 @@ fn person_items(s: &State, mut menu: Menu, id: &str, name: &str) -> Menu {
         .disabled(actions::my_location(s).is_none()),
     );
     let (user, title) = (id.to_owned(), name.to_owned());
-    menu = menu.item(item(i18n::t("ui.feed.request_invite", "Request invite"), move |s, tx| {
+    menu = menu.item(item(i18n::display("dialog.user.actions.request_invite"), move |s, tx| {
         invites::request_invite(s, &user, &title, false, tx);
-    }));
+    }).icon(&icons::MAIL));
     if actions::can_boop(s) {
         let (user, title) = (id.to_owned(), name.to_owned());
-        menu = menu.item(item(i18n::display("dialog.boop_dialog.header"), move |s, tx| {
+        menu = menu.item(item(i18n::display("dialog.user.actions.send_boop"), move |s, tx| {
             invites::boop(s, &user, &title, tx);
-        }));
+        }).icon(&icons::HAND));
     }
     let hidden = actions::is_hidden(s, id);
     let key = match (hidden, s.features.feed.prefs.hide_all) {
@@ -242,8 +242,7 @@ fn person_items(s: &State, mut menu: Menu, id: &str, name: &str) -> Menu {
 }
 
 fn filter_label(key: &str, value: &str) -> String {
-    let text = i18n::display_with(key, &[("value", value)]);
-    format!("{}: {text}", i18n::display("table.filter_action.label"))
+    i18n::display_with(key, &[("value", value)])
 }
 
 fn filter_items(
@@ -268,15 +267,15 @@ fn filter_items(
                 let mut next = s.features.feed.scoped.clone();
                 next.push(id.clone());
                 control::set_scope(s, next);
-            }));
+            }).icon(&icons::FILTER));
         }
     } else if !name.is_empty() {
         let search = name.to_owned();
-        menu = menu.item(item(only_user, move |s, _| control::commit_search(s, search.clone())));
+        menu = menu.item(item(only_user, move |s, _| control::commit_search(s, search.clone())).icon(&icons::FILTER));
     }
     if let Some(kind) = found.kind {
         let label = filter_label("table.filter_action.only_type", &kind.label());
-        menu = menu.item(item(label, move |s, _| control::set_kinds(s, vec![kind])));
+        menu = menu.item(item(label, move |s, _| control::set_kinds(s, vec![kind])).icon(&icons::FILTER));
         let chosen = &s.features.feed.prefs.kinds;
         let rest: Vec<FeedKind> = FeedKind::ALL
             .into_iter()
@@ -284,13 +283,13 @@ fn filter_items(
             .collect();
         if !rest.is_empty() {
             let label = filter_label("table.filter_action.exclude_type", &kind.label());
-            menu = menu.item(item(label, move |s, _| control::set_kinds(s, rest.clone())));
+            menu = menu.item(item(label, move |s, _| control::set_kinds(s, rest.clone())).icon(&icons::EYE_OFF));
         }
     }
     // Offered when the world has a name: the search box shows it.
     if let Some((id, world)) = world.filter(|(id, _)| !id.is_empty()) {
         let label = filter_label("table.filter_action.only_world", &world);
-        menu = menu.item(item(label, move |s, _| control::commit_world(s, id.clone(), world.clone())));
+        menu = menu.item(item(label, move |s, _| control::commit_world(s, id.clone(), world.clone())).icon(&icons::FILTER));
     }
     menu
 }
@@ -309,7 +308,7 @@ pub fn view_options(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         .trigger(trigger)
         .open(s.ui.is_open("feed-options"))
         .on_close(|s: &mut State| s.ui.open = None);
-    let menu = match s.features.feed.prefs.view {
+    let menu = match super::super::prefs::shown(s) {
         View::Sentences => return None,
         View::Table => table::options(s, menu),
         View::Columns => column_menu::options(s, menu),

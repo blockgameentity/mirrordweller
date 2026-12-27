@@ -73,6 +73,44 @@ fn an_older_presence_never_wins_and_a_removal_drops_the_friend() {
 }
 
 #[test]
+fn a_status_message_does_not_send_a_friend_back_to_where_the_list_had_them() {
+    let mut s = signed_in();
+    let (from, to) = ("wrld_4432ea9b-729c-46e3-8eaf-846aa0a37fdd:1", "wrld_4432ea9b-729c-46e3-8eaf-846aa0a37fdd:2");
+    let phase = json!({
+        "userId": s.store.me(),
+        "runId": 1,
+        "friendBaselineRevision": 1,
+        "friendBaseline": { "snapshot": {
+            "friendsById": { "usr_a": { "displayName": "a" } },
+            "presenceById": { "usr_a": { "rev": 1, "view": {
+                "kind": "online",
+                "place": { "location": { "tag": "traveling" }, "travelingTo": { "tag": from } }
+            } } }
+        } }
+    });
+    hear(&mut s, "authenticatedRuntimePhase", phase.clone());
+    assert_eq!(s.store.roster.friends["usr_a"].heading, from);
+    // The runtime counts the lists of its connection from 0.
+    let arrived = json!({ "generation": 1, "baselineRevision": 0, "patches": [friend("usr_a", 2, "online", to)] });
+    hear(&mut s, "realtimeFriendProjection", arrived);
+    hear(&mut s, "authenticatedRuntimePhase", phase);
+    let friend = &s.store.roster.friends["usr_a"];
+    assert_eq!((friend.instance(), friend.heading.as_str()), (Some(to), ""));
+}
+
+#[test]
+fn a_new_connection_starts_over_and_an_old_one_is_not_heard() {
+    let mut s = signed_in();
+    let mut patch = |generation: u64, friend: Value| {
+        hear(&mut s, "realtimeFriendProjection", json!({ "generation": generation, "patches": [friend] }));
+        s.store.roster.friends["usr_a"].presence.clone()
+    };
+    assert_eq!(patch(1, friend("usr_a", 9, "active", "")), Presence::Website);
+    assert_eq!(patch(2, friend("usr_a", 0, "offline", "")), Presence::Offline);
+    assert_eq!(patch(1, friend("usr_a", 10, "active", "")), Presence::Offline);
+}
+
+#[test]
 fn a_retry_does_not_blank_friends_already_shown() {
     let mut s = signed_in();
     let phase = |status: &str, error: &str| {

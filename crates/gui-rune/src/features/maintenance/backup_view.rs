@@ -19,7 +19,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             body.extend(automatic(k, backups, settings));
             // One at a time, whether this window or the schedule started it.
             let running = backups.busy || str_at(&backups.status, "state") == "running";
-            body.push(common::heading(k, words("profile_backup.manual_backup")));
+            body.push(crate::ui::divider(k));
             body.push(common::line(
                 k,
                 &words("profile_backup.manual_backup"),
@@ -31,7 +31,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                     .build(k)
                     .key("backup-now"),
             ));
-            body.push(common::heading(k, words("profile_backup.restore")));
+            body.push(crate::ui::divider(k));
             body.push(common::line(
                 k,
                 &words("profile_backup.restore"),
@@ -45,7 +45,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 ),
             ));
         }
-        None if backups.loading => body.push(Spinner::new().build(k)),
+        None if backups.loading => body.push(common::loading(k)),
         None => body.push(button(
             k,
             "backup-retry",
@@ -88,7 +88,7 @@ fn automatic(k: &Kit, backups: &Backup, settings: &Value) -> Vec<El> {
         .map_or_else(|| words("profile_backup.no_automatic_backup"), common::date);
     out.push(common::note(
         k,
-        format!("{}: {last}", words("profile_backup.last_automatic_backup")),
+        i18n::labelled(words("profile_backup.last_automatic_backup"), &last),
     ));
     let folder = str_at(settings, "autoTargetDir");
     let folder =
@@ -134,7 +134,7 @@ fn stepper(k: &Kit, field: &'static str, shown: String) -> El {
         .gap(6.0)
         .items_center()
         .child(step("−", -1))
-        .child(text(shown).font(k.ty.ui).color(k.c.text_base).w(72.0))
+        .child(text(shown).font(k.ty.ui).color(k.c.text_base).w(64.0).align(rune::Align::Center))
         .child(step("+", 1))
 }
 

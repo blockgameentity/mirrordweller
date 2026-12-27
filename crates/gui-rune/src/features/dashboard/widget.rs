@@ -1,13 +1,13 @@
 //! The frame every widget shares: header, settings and the states without rows.
 
-use rune::{El, ScrollSpec, col, el, icon, row, spacer, text};
+use rune::{El, ScrollSpec, col, el, row, text};
 use rune_kit::{IconButton, IconButtonVariant, Kit};
 use serde_json::{Map, Value};
 
 use super::data::{self, Query};
-use super::{Address, instance, lists, storage};
+use super::{Address, instance, lists, names, storage};
 use crate::dashboard::{
-    INSTANCE_COLUMN_DEFINITIONS, filter_active, known_instance_columns, next_filter_config,
+    INSTANCE_COLUMN_DEFINITIONS, definition, filter_active, known_instance_columns, next_filter_config,
     next_instance_column_config, panel_config, resolve_panel_key, widget_panel_value,
 };
 use crate::i18n;
@@ -25,34 +25,17 @@ pub fn widget(s: &State, k: &Kit, value: &Value, address: Address) -> El {
     let key = resolve_panel_key(Some(value)).unwrap_or_default();
     let query = data::query_of(value);
     let cell = query.as_ref().and_then(|q| s.features.dashboard.data.get(q));
-    let (title, glyph, route) = match key.as_str() {
-        "widget:feed" => ("dashboard.registry.feed", &icons::RSS, Route::Feed),
-        "widget:game-log" => ("dashboard.registry.game_log", &icons::HISTORY, Route::GameLog),
-        _ => ("dashboard.widget.instance", &icons::USERS, Route::PlayerList),
-    };
+    let (title, glyph) = definition(Some(&key)).map_or_else(
+        || (String::new(), &icons::LAYOUT_DASHBOARD),
+        |found| (names::name(found), names::glyph(found)),
+    );
+    let route = definition(Some(&key)).and_then(names::route).unwrap_or(Route::Dashboard);
     let count = cell.map_or(0, |cell| cell.lines.len());
     let open = s.features.dashboard.menu == Some(address);
     let pre = prefix(address);
 
-    let link = row()
-        .key(format!("{pre}-open"))
-        .role("link")
-        .label(i18n::display(title))
-        .h(24.0)
-        .px(6.0)
-        .gap(6.0)
-        .items_center()
-        .radius(6.0)
-        .hover_fill(k.c.hover)
-        .on_press_tx(move |s: &mut State, tx| crate::shell::go(s, route, tx))
-        .child(icon(glyph, 14.0).color(k.c.icon_muted))
-        .child(text(i18n::display(title)).font(k.ty.ui_medium).color(k.c.text_base))
-        .children(
-            (count > 0)
-                .then(|| text(count.to_string()).font(k.ty.small).color(k.c.text_faint)),
-        )
-        .child(icon(&icons::EXTERNAL_LINK, 12.0).color(k.c.icon_faint));
-    let configure = IconButton::new(&icons::SETTINGS)
+    // While editing they stand beside the rows.
+    let configure = s.features.dashboard.draft.is_none().then(|| IconButton::new(&icons::SETTINGS)
         .variant(IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.configure"))
         .help(i18n::display("common.actions.configure"))
@@ -63,24 +46,22 @@ pub fn widget(s: &State, k: &Kit, value: &Value, address: Address) -> El {
         })
         .build(k)
         .key(format!("{pre}-configure"))
-        .size(24.0, 24.0);
+        .size(24.0, 24.0));
     let no_history = key == "widget:feed" && s.features.dashboard.prefs.no_history;
-    let header = row()
-        .w_full()
-        .h(32.0)
-        
-        .px(4.0)
-        .gap(4.0)
-        .items_center()
-        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
-        .child(link)
-        .child(spacer())
-        .children(no_history.then(|| {
-            text(i18n::t("ui.dashboard.history_off", "Feed history is off"))
-                .font(k.ty.small)
-                .color(k.c.warning.fg)
-        }))
-        .child(configure);
+    let warning = no_history.then(|| {
+        text(i18n::t("ui.dashboard.history_off", "Feed history is off"))
+            .font(k.ty.small)
+            .color(k.c.warning.fg)
+    });
+    let header = super::panel::head(
+        k,
+        format!("{pre}-open"),
+        glyph,
+        title,
+        count,
+        route,
+        warning.into_iter().chain(configure),
+    );
 
     let menu = open.then(|| {
         settings(k, value, address)
@@ -113,7 +94,7 @@ pub fn message(k: &Kit, title: &str, detail: &str) -> El {
             .gap(4.0)
             .max_w(320.0)
             .child(text(title.to_owned()).font(k.ty.ui_medium).color(k.c.text_base))
-            .child(text(detail.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap()),
+            .child(text(detail.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()),
     )
 }
 
@@ -179,7 +160,6 @@ fn body(
         };
     }
     let config = Value::Object(panel_config(Some(value)));
-    
     match key {
         "widget:instance" => instance::rows(s, k, &cell.room, &config, address),
         "widget:feed" => lists::feed(s, k, &cell.lines, &config, address),
@@ -242,7 +222,7 @@ pub fn settings(k: &Kit, value: &Value, address: Address) -> El {
         let on = flag("favoritesOnly");
         extra.push(toggle(
             "favorites",
-            i18n::display("view.feed.toolbar.grouped_friends_only"),
+            i18n::display("view.feed.label.favorites_only"),
             on,
             with("favoritesOnly", Value::Bool(!on)),
         ));

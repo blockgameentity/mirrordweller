@@ -1,10 +1,10 @@
 //! The schedule and room rule dialogs: the list of rules beside the editor.
 
 use rune::{Color, El, col, el, row, text};
-use rune_kit::{ButtonVariant, IconButton, Kit};
+use rune_kit::{Button, ButtonVariant, IconButton, Kit};
 use serde_json::Value;
 
-use super::frame::{Frame, button, field, note, select, split, switch, waiting, words};
+use super::frame::{Frame, button, field, note, nothing, select, split, switch, waiting, words};
 use super::presence::{self, Presence};
 use super::presence_model as model;
 use super::{presence_context, presence_parts as parts, presence_time};
@@ -37,11 +37,12 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             )),
         ],
         Load::Ready => {
-            let editor = match data.current() {
-                Some(rule) => editor(s, k, layer, data, rule),
-                None => empty(k, time),
-            };
-            vec![split(rules(k, data), editor)]
+            let editor = data.current().map(|rule| editor(s, k, layer, data, rule));
+            match editor {
+                _ if data.rules.is_empty() => vec![empty(k, time)],
+                Some(editor) => vec![split(rules(k, data), editor)],
+                None => vec![rules(k, data)],
+            }
         }
     };
     Frame { key: name, title: key(title), detail: Some(key(detail)), width: 760.0, body, footer: Vec::new() }
@@ -54,13 +55,7 @@ fn empty(k: &Kit, time: bool) -> El {
     } else {
         ("empty_state.context_rules_title", "empty_state.context_rules_description")
     };
-    col()
-        .w_full()
-        .py(48.0)
-        .px(16.0)
-        .gap(6.0)
-        .child(text(words(title)).font(k.ty.ui_medium).color(k.c.text_base).wrap().w_full())
-        .child(note(k, words(detail)))
+    nothing(k, &icons::CALENDAR, title, detail, add_button(k))
 }
 
 fn title_of(rule: &Value, time: bool) -> String {
@@ -95,7 +90,7 @@ fn rules(k: &Kit, data: &Presence) -> El {
     let mut list = col()
         .gap(6.0)
         .child(text(key(title)).font(k.ty.ui_medium).color(k.c.text_base))
-        .child(note(k, key(detail)));
+        .child(note(k, key(detail)).pb(4.0));
     for rule in &data.rules {
         let id = model::id_of(rule).to_owned();
         let selected = id == data.selected;
@@ -121,7 +116,7 @@ fn rules(k: &Kit, data: &Presence) -> El {
                 .px(8.0)
                 .py(6.0)
                 .radius(6.0)
-                .fill(if selected { k.c.surface_raised } else { Color::TRANSPARENT })
+                .fill(if selected { k.c.hover } else { Color::TRANSPARENT })
                 .items_center()
                 .child(switch(k, &format!("presence-on:{id}"), &name, on, true, move |s, _tx| {
                     presence::set_enabled(s, &toggle, !on);
@@ -129,6 +124,7 @@ fn rules(k: &Kit, data: &Presence) -> El {
                 .child(label)
                 .child(
                     IconButton::new(&icons::TRASH2)
+                        .variant(rune_kit::IconButtonVariant::GhostMuted)
                         .label(remove.clone())
                         .help(remove.clone())
                         .on_press(move |s: &mut State| presence::remove(s, &gone))
@@ -137,9 +133,17 @@ fn rules(k: &Kit, data: &Presence) -> El {
                 ),
         );
     }
-    list.child(button(k, "presence-add", &key("add_rule"), ButtonVariant::Neutral, |s, _tx| {
-        presence::add(s);
-    }))
+    // As wide as its words, not as the list.
+    list.child(row().child(add_button(k)))
+}
+
+fn add_button(k: &Kit) -> El {
+    Button::new(key("add_rule"))
+        .icon(&icons::PLUS)
+        .variant(ButtonVariant::Neutral)
+        .on_press(presence::add)
+        .build(k)
+        .key("presence-add")
 }
 
 fn editor(s: &State, k: &Kit, layer: &mut Vec<El>, data: &Presence, rule: &Value) -> El {

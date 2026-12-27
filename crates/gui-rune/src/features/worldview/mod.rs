@@ -5,6 +5,7 @@ mod actions;
 mod assets;
 mod create;
 mod create_model;
+mod create_fields;
 mod create_view;
 pub use crate::features::gallery::crop;
 
@@ -28,6 +29,8 @@ mod load;
 mod menu;
 mod model;
 mod owner_model;
+mod room_menu;
+mod room_people;
 mod shots;
 mod store;
 #[cfg(test)]
@@ -42,6 +45,7 @@ use crate::backend::events::Event;
 use crate::entitydialog::Kind;
 use crate::state::State;
 use crate::store::Load;
+use crate::ui::{TabItem, tab_line};
 
 /// Kept while another world is shown, so the choice carries over.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -55,7 +59,7 @@ pub enum Tab {
     Json,
 }
 
-/// What this feature remembers. Everything but the tab and when friends arrived
+/// What this feature remembers. Everything but the tab
 /// belongs to the world on screen and goes with it.
 #[derive(Debug, Clone, Default)]
 pub struct Slice {
@@ -102,7 +106,7 @@ impl Slice {
 pub use create_model::Preset;
 pub use demo::{demo, demo_open};
 
-pub use hover::{dismiss as dismiss_hover, hover_card};
+pub use hover::{dismiss as dismiss_hover, hover_card, hover_card_beside};
 pub use load::ahead;
 
 
@@ -157,10 +161,6 @@ fn enter(s: &mut State) {
 fn on_event(s: &mut State, event: &Event, _: &mut Tx) {
     match event.name.as_str() {
         "realtimeFriendProjection" => {
-            if let Some(list) = event.payload.get("locationTimeSnapshot").filter(|it| it.is_array()) {
-                s.features.worldview.rooms.times = instance_data::times(list);
-            }
-
             if shown(s).is_some() && s.features.worldview.load == Load::Ready {
                 instance_data::details(s);
             }
@@ -190,13 +190,12 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         Tab::Store => store::view(s, k),
         Tab::Json => json::view(k, world),
     };
-    let tabs = menu::tabs(s).into_iter().map(|(tab, label)| {
-        let key = format!("world-tab-{tab:?}");
-        crate::ui::tab(k, &key, &label, wv.tab == tab, move |s, _| {
-            s.features.worldview.tab = tab;
-            enter(s);
-        })
+    let tabs = menu::tabs(s).into_iter().map(|(tab, name)| TabItem { tab, key: format!("world-tab-{tab:?}"), name });
+    let tabs = tab_line(s, k, layer, "world-tabs", tabs.collect(), wv.tab, |s, tab, _| {
+        s.features.worldview.tab = tab;
+        enter(s);
     });
+    let head = head::view(s, k, layer, world, wide);
     let pad = if wide { 20.0 } else { 12.0 };
     let page = col()
         .key(format!("world-{}", wv.id))
@@ -204,8 +203,8 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         .gap(12.0)
         .px(pad)
         .pb(16.0)
-        .child(head::view(s, k, layer, world, wide))
-        .child(row().key("world-tabs").w_full().flex_wrap().gap(2.0).children(tabs))
+        .child(head)
+        .child(tabs)
         .child(crate::ui::motion::rise(col().key(format!("world-tab-body-{:?}", wv.tab)).w_full().child(content.w_full())));
     Some(body.scroll(ScrollSpec::default()).child(page))
 }

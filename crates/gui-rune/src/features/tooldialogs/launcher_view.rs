@@ -129,6 +129,7 @@ fn editor(k: &Kit, data: &Launcher) -> El {
             )
             .child(
                 IconButton::new(&icons::FOLDER_OPEN)
+                    .variant(rune_kit::IconButtonVariant::GhostMuted)
                     .label(choose.clone())
                     .help(choose)
                     .on_press_tx(launcher::browse)
@@ -268,6 +269,15 @@ fn stop_policy(k: &Kit, entry: &AppLauncherEntry) -> El {
     })
 }
 
+fn add_button(k: &Kit) -> El {
+    Button::new(words("dialog.app_launcher.add_app"))
+        .icon(&icons::PLUS)
+        .variant(ButtonVariant::Neutral)
+        .on_press_tx(launcher::add)
+        .build(k)
+        .key("launcher-add")
+}
+
 pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let data = &s.features.tooldialogs.launcher;
     let body = match &data.load {
@@ -284,10 +294,12 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Load::Idle | Load::Loading => vec![frame::waiting(k, 200.0)],
         Load::Ready => {
             let enabled = data.snapshot.enabled;
+            let none = data.snapshot.entries.is_empty();
             let label = words("dialog.app_launcher.global_enabled");
             vec![
                 row()
                     .w_full()
+                    .flex_wrap()
                     .gap(8.0)
                     .items_center()
                     .child(frame::switch(
@@ -298,17 +310,23 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                         true,
                         move |s, _tx| launcher::set_enabled(s, !enabled),
                     ))
-                    .child(text(label).font(k.ty.ui_medium).color(k.c.text_base))
-                    .child(spacer())
                     .child(
-                        Button::new(words("dialog.app_launcher.add_app"))
-                            .icon(&icons::PLUS)
-                            .variant(ButtonVariant::Neutral)
-                            .on_press_tx(launcher::add)
-                            .build(k)
-                            .key("launcher-add"),
-                    ),
-                frame::split(list(k, data), editor(k, data)),
+                        text(label)
+                            .font(k.ty.ui_medium)
+                            .color(k.c.text_base)
+                            .wrap()
+                            .grow(1.0)
+                            .w(0.0)
+                            // Where that is not to be had, the button goes below.
+                            .min_w(180.0),
+                    )
+                    .children((!none).then(|| add_button(k))),
+                if none {
+                    let title = "empty_state.app_launcher_title";
+                    frame::nothing(k, &icons::ROCKET, title, "empty_state.app_launcher_description", add_button(k))
+                } else {
+                    frame::split(list(k, data), editor(k, data))
+                },
             ]
         }
     };

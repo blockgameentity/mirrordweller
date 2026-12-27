@@ -274,10 +274,7 @@ pub fn ask_clear_remote(s: &mut State, kind: Kind, key: &str) {
     s.ui.confirm = Some(
         Confirm::new(
             i18n::display("view.favorites.modal.clear_favorite_group"),
-            format!(
-                "{}: {}",
-                group.label,
-                i18n::display("view.favorites.modal.remove_all_favorites_from_this_group")
+            i18n::labelled(&group.label, i18n::display("view.favorites.modal.remove_all_favorites_from_this_group")
             ),
             i18n::display("common.actions.clear"),
             move |s: &mut State, _| {

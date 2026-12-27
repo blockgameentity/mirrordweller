@@ -2,9 +2,10 @@
 
 use std::borrow::Cow;
 
-use rune::{Color, El, Icon, ScrollSpec, Tx, col, el, icon, row, text};
+use rune::{Color, El, Icon, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Spinner};
 
+use super::ScrollList as _;
 use super::icons;
 use crate::state::State;
 use crate::store::Load;
@@ -25,14 +26,15 @@ pub fn page(key: &str, bar: Option<El>, content: El) -> El {
 /// The row of search, chips and view options above a page's content.
 #[must_use]
 pub fn filter_bar(children: impl IntoIterator<Item = El>) -> El {
-    row()
+    let bar = row()
         .key("filter-bar")
         .w_full()
-        .px(20.0)
-        .pb(12.0)
+        .px(super::edge())
+        .pb(if super::phone() { 8.0 } else { 12.0 })
         .gap(6.0)
         .items_center()
-        .children(children)
+        .children(children);
+    if super::phone() { bar.flex_wrap() } else { bar }
 }
 
 /// The most a dialog's scrolling body takes. The dialog itself never outgrows the
@@ -51,6 +53,44 @@ pub fn filter_bars(wide: bool, first: Vec<El>, second: Vec<El>) -> El {
         .child(filter_bar(second).key("filter-bar-second").flex_wrap())
 }
 
+/// A dialog's content with the margins of its title. It scrolls where the window is
+/// too short, so what follows it stays in reach.
+#[must_use]
+pub fn dialog_body(key: &str, content: El) -> El {
+    // The room at the top is for the outline of a field that comes first.
+    let content = col().w_full().px(16.0).pt(2.0).pb(16.0).child(content);
+    col()
+        .key(key.to_owned())
+        .w_full()
+        .shrink()
+        .min_h(0.0)
+        .max_h(DIALOG_BODY)
+        .scroll(rune::ScrollSpec::default())
+        .child(content)
+}
+
+/// What stands over a block of facts, on a page and in the panel alike.
+#[must_use]
+pub fn heading(k: &Kit, words: &str) -> El {
+    text(words.to_owned()).font(k.ty.ui_medium).color(k.c.text_base).wrap().w_full()
+}
+
+/// The height of one line in a list of facts.
+const FACT_LINE: f32 = 18.0;
+
+/// A fact in a detail: its name on the left, its value beside it.
+#[must_use]
+pub fn fact(k: &Kit, label: &str, value: El) -> El {
+    let label = text(label.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full();
+    row()
+        .w_full()
+        .gap(8.0)
+        .items_start()
+        // Plain words, a link and a row of icons all stand on the line of the label.
+        .child(col().w(92.0).min_h(FACT_LINE).justify_center().child(label))
+        .child(col().grow(1.0).min_w(0.0).min_h(FACT_LINE).items_start().justify_center().child(value))
+}
+
 /// A scrolling column of blocks, for pages that are not one long list.
 #[must_use]
 pub fn section(k: &Kit, title: &str, children: impl IntoIterator<Item = El>) -> El {
@@ -58,7 +98,7 @@ pub fn section(k: &Kit, title: &str, children: impl IntoIterator<Item = El>) -> 
         .w_full()
         .gap(4.0)
         .pb(16.0)
-        .child(text(title.to_owned()).font(k.ty.small_medium).color(k.c.text_faint).px(12.0).pb(4.0))
+        .child(heading(k, title).px(12.0).pb(4.0))
         .children(children)
 }
 
@@ -78,11 +118,12 @@ pub fn rows(
     row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
     build: impl Fn(&State, usize) -> El + 'static,
 ) -> El {
+    let build = super::roomed(build);
     col()
         .key(key.to_owned())
         .w_full()
         .h_full()
-        .scroll(ScrollSpec::default())
+        .scroll_list(key)
         .child(col().w_full().key(format!("{key}-rows")).px(8.0).growth(rune::GrowthSpec::default()).focus_group().virtual_overscan(AHEAD, REFILL).virtual_rows(count, height, row_key, build))
 }
 
@@ -96,11 +137,13 @@ pub fn rows_versioned(
     row_key: impl for<'a> Fn(&'a State, usize) -> Cow<'a, str> + 'static,
     build: impl Fn(&State, usize) -> El + 'static,
 ) -> El {
+    let build = super::roomed(build);
+    let room = super::measure::room().map(f32::to_bits);
     col()
         .key(key.to_owned())
         .w_full()
         .h_full()
-        .scroll(ScrollSpec::default())
+        .scroll_list(key)
         .child(
             col()
                 .w_full()
@@ -110,7 +153,7 @@ pub fn rows_versioned(
                 .focus_group()
                 .virtual_overscan(AHEAD, REFILL)
                 .virtual_rows(count, height, row_key, build)
-                .virtual_rows_version(version),
+                .virtual_rows_version((version, room, crate::i18n::moment::style())),
         )
 }
 
@@ -123,11 +166,25 @@ pub fn chip(
     on: bool,
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
+    chip_with(k, key, None, label, on, press)
+}
+
+/// A chip with a picture before its words.
+#[must_use]
+pub fn chip_with(
+    k: &Kit,
+    key: &str,
+    picture: Option<El>,
+    label: &str,
+    on: bool,
+    press: impl Fn(&mut State, &mut Tx) + 'static,
+) -> El {
     let (fill, border, color) = if on {
         (k.c.surface_raised, k.c.border_strong, k.c.text_base)
     } else {
         (Color::TRANSPARENT, k.c.border_base, k.c.text_muted)
     };
+    let shown = key.to_owned();
     super::motion::press(row())
         .key(key.to_owned())
         .role("button")
@@ -139,7 +196,13 @@ pub fn chip(
         .fill(fill)
         .border(1.0, border)
         .hover_fill(k.c.hover)
-        .on_press_tx(press)
+        // The one just chosen is not left half out of a line that slides.
+        .on_press_tx(move |s: &mut State, tx| {
+            press(s, tx);
+            tx.scroll_into_view(shown.clone());
+        })
+        .gap(6.0)
+        .children(picture)
         .child(text(label.to_owned()).font(k.ty.ui_compact).color(color))
 }
 
@@ -155,20 +218,28 @@ pub fn stat(k: &Kit, value: &str, label: &str) -> El {
 /// What a page shows when it has nothing: why, and the way out.
 #[must_use]
 pub fn empty(k: &Kit, picture: &'static Icon, title: &str, detail: &str, action: Option<El>) -> El {
-    el().key("empty").w_full().h_full().center().child(
+    el().key("empty").w_full().h_full().px(16.0).center().child(
         col()
             .items_center()
             .gap(6.0)
-            .max_w(360.0)
+            .w_full()
+            .max_w(440.0)
             .child(icon(picture, 28.0).color(k.c.icon_faint))
-            .child(text(title.to_owned()).font(k.ty.body_medium).color(k.c.text_base).pt(6.0))
             .child(
-                text(detail.to_owned())
+                text(super::prose::heading_words(title))
+                    .font(k.ty.body_medium)
+                    .color(k.c.text_base)
+                    .wrap()
+                    .align(rune::Align::Center)
+                    .pt(6.0),
+            )
+            .children((!detail.trim().is_empty()).then(|| {
+                text(super::prose::sentence(detail))
                     .font(k.ty.ui)
                     .color(k.c.text_muted)
                     .wrap()
-                    .align(rune::Align::Center),
-            )
+                    .align(rune::Align::Center)
+            }))
             .children(action.map(|action| el().pt(8.0).child(action))),
     )
 }

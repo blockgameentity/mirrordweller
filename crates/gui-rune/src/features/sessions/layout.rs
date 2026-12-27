@@ -2,6 +2,7 @@
 //! Stored in the shape React's table writes.
 
 use crate::state::State;
+use crate::ui::table_layout::kit::date_width;
 use crate::ui::table_layout::menu::Columns;
 use crate::ui::table_layout::{Format, Layout as Shared};
 
@@ -63,7 +64,7 @@ impl Col {
     /// The width before anyone resizes it; the detail column takes the rest.
     pub fn default_width(self) -> f32 {
         match self {
-            Self::Date => 92.0,
+            Self::Date => date_width(92.0, 10.0),
             Self::Type => {
                 let keys = super::model::KINDS.map(|kind| format!("view.game_log.filters.{kind}"));
                 crate::ui::table_layout::kit::width_for(108.0, keys.iter().map(String::as_str), 6.4, 22.0)
@@ -77,7 +78,7 @@ impl Col {
     /// The width in a narrow table, where world names and video titles come first.
     pub fn narrow_width(self) -> f32 {
         match self {
-            Self::Date => 84.0,
+            Self::Date => date_width(84.0, 10.0),
             Self::Type => 44.0,
             Self::User => 104.0,
             _ => self.default_width(),

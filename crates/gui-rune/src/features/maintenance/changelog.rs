@@ -209,18 +209,22 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         body.push(section(k, release, note, language, running.as_ref() == Some(&release.version)));
     }
     if !log.releases.is_empty() {
-        body.push(common::actions([
-            common::note(k, words("dialog.change_log.older_releases")),
-            common::link(
-                k,
-                "changelog-older",
-                &words("dialog.change_log.view_on_github"),
-                "https://github.com/Map1en/VRCX-0/releases",
-            ),
-        ]));
+        body.push(
+            row()
+                .w_full()
+                .gap(8.0)
+                .items_center()
+                .flex_wrap()
+                .child(text(words("dialog.change_log.older_releases")).font(k.ty.small).color(k.c.text_muted))
+                .child(common::link(
+                    k,
+                    "changelog-older",
+                    &words("dialog.change_log.view_on_github"),
+                    "https://github.com/Map1en/VRCX-0/releases",
+                )),
+        );
     }
-    body.push(common::note(k, words("dialog.change_log.support_description")));
-    let footer = vec![
+    let support = [
         common::link(
             k,
             "changelog-sponsor",
@@ -233,21 +237,17 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             &words("dialog.change_log.star_on_github"),
             "https://github.com/Map1en/VRCX-0",
         ),
-        button(
-            k,
-            "changelog-close",
-            &words("common.actions.close"),
-            ButtonVariant::Neutral,
-            |s, _tx| super::close(s),
-        ),
     ];
+    body.push(crate::ui::divider(k));
+    body.push(common::note(k, words("dialog.change_log.support_description")));
+    body.push(row().w_full().gap(16.0).flex_wrap().children(support));
     Frame {
         name: "changelog",
         title: words("dialog.change_log.header"),
         detail: None,
         width: 720.0,
         body,
-        footer,
+        footer: Vec::new(),
         close: Some(&common::closes),
     }
     .build(k, layer);
@@ -255,12 +255,12 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
 
 fn section(k: &Kit, release: &Release, notes: &model::Notes, language: &str, running: bool) -> El {
     let version = release.version.canonical();
-    let published = release.published_at.get(..10).unwrap_or_default();
+    let published = i18n::moment::written_day(&release.published_at);
     let mut head = row()
         .gap(8.0)
         .items_center()
-        .child(text(version.clone()).font(k.ty.body_medium).color(k.c.text_base))
-        .child(text(published.to_owned()).font(k.ty.small).color(k.c.text_muted));
+        .child(text(version.clone()).font(rune::TextStyle::new(17.0, 650.0)).color(k.c.text_base))
+        .child(text(published).font(k.ty.small).color(k.c.text_muted));
     if running {
         let current = i18n::display("dialog.change_log.current_version");
         head = head.child(text(current).font(k.ty.small_medium).color(k.c.text_accent));

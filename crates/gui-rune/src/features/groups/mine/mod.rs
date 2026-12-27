@@ -176,6 +176,9 @@ pub struct Mine {
     pub owner: String,
     pub generation: u64,
     pub load: Load,
+    /// Invitations, requests and blocks not answered yet on the first read. They stand above
+    /// the groups, so the page waits for them instead of moving under the pointer.
+    pub waiting: usize,
     pub groups: Vec<GroupRow>,
     pub invited: Vec<GroupRow>,
     pub requested: Vec<GroupRow>,
@@ -205,6 +208,7 @@ impl Default for Mine {
             owner: String::new(),
             generation: 0,
             load: Load::Idle,
+            waiting: 0,
             groups: Vec::new(),
             invited: Vec::new(),
             requested: Vec::new(),

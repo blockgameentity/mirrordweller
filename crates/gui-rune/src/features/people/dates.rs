@@ -1,12 +1,11 @@
 //! The date range of the two people lists: the shared picker, days only.
 
 use rune::{El, Tx};
-use rune_kit::{Button, ButtonVariant, Kit};
+use rune_kit::Kit;
 
 use crate::i18n;
 use crate::state::State;
-use crate::ui::date_range::{Options, Picker, Range, days_label, focus_calendar, panel, popover};
-use crate::ui::icons;
+use crate::ui::date_range::{Options, Picker, Range, days_label, focus_calendar, panel, popover, trigger};
 
 /// One list's picker and the days it is narrowed to.
 pub struct Bind {
@@ -26,19 +25,12 @@ pub fn options(s: &State) -> Options {
 pub fn button(s: &State, k: &Kit, layer: &mut Vec<El>, bind: Bind) -> El {
     let title = i18n::display("view.friend_log.date_range");
     let (from, to) = (bind.chosen)(s);
-    let label = days_label(from, to);
-    let variant = ButtonVariant::Neutral;
     let (key, open) = (bind.key, bind.open);
-    let trigger = Button::new(label.unwrap_or_else(|| title.clone()))
-        .variant(variant)
-        .icon(&icons::CALENDAR)
-        .on_press_tx(move |s: &mut State, tx| {
-            focus_calendar(tx, key);
-            s.ui.toggle(key);
-            open(s);
-        })
-        .build(k)
-        .key(format!("{key}-button"));
+    let trigger = trigger(k, key, &title, days_label(from, to), move |s: &mut State, tx| {
+        focus_calendar(tx, key);
+        s.ui.toggle(key);
+        open(s);
+    });
     popover(s, k, layer, key, title, trigger, || {
         panel(k, key, (bind.picker)(s), options(s), bind.edit, bind.clear, bind.apply)
     })

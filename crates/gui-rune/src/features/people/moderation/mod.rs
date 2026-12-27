@@ -2,7 +2,9 @@
 
 mod data;
 mod demo;
+mod menu;
 mod page;
+mod phone;
 
 use rune::TextEdit;
 pub use demo::demo;
@@ -30,6 +32,8 @@ pub struct State {
     picker: crate::ui::date_range::Picker,
     request: u64,
     deleting: Option<String>,
+    /// The row that was right-clicked, and where.
+    menu: Option<(String, rune::PointerPress)>,
     detail: String,
     grid: Kept<Columns>,
 }

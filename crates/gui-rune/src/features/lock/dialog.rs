@@ -32,7 +32,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
                     Method::Password if saved => code::account_password(s, k, actions::submit),
                     Method::Password => {
                         text(i18n::display("privacy_lock.recover.password_unavailable"))
-                            .font(k.ty.small)
+                            .font(crate::ui::small_print(k))
                             .color(k.c.text_muted)
                             .wrap()
                             .w_full()
@@ -75,7 +75,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     body = body.children(lock.errors.form.clone().map(|error| {
         text(error)
             .key("lock-form-error")
-            .font(k.ty.small)
+            .font(crate::ui::small_print(k))
             .color(k.c.danger.fg)
             .wrap()
             .w_full()
@@ -147,7 +147,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     .fit()
     .click_outside(false)
     .close_disabled(lock.submitting)
-    .child(body.child(buttons))
+    .child(crate::ui::dialog_body("lock-dialog-body", body.child(buttons)))
     .on_close(actions::close_dialog)
     .build(k, layer);
 }

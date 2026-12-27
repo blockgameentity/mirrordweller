@@ -76,6 +76,8 @@ fn file_select(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let labels: Vec<String> = log.files.iter().map(file_label).collect();
     let current = log.files.iter().find(|f| f.name == log.selected_file).map(file_label);
     Select::new(id, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
         .label(say("file_placeholder"))
         .placeholder(say("file_placeholder"))
         .appearance(SelectAppearance::Field)
@@ -135,7 +137,7 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let search = TextInput::new(&log.search)
         .label(say("search_placeholder"))
         .placeholder(say("search_placeholder"))
-        .width(Some(200.0))
+        .width(None)
         .leading_icon(&icons::SEARCH)
         .clear_when_filled(&log.search.text)
         .invalid(log.bad_pattern())
@@ -143,7 +145,7 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.tools.log.search })
         .build(k)
         .key("log-search");
-    let mut first = vec![file_select(s, k, layer), search];
+    let mut first = vec![file_select(s, k, layer), ui::search_box(search, 200.0)];
     first.push(ui::chip(k, "log-case", &say("match_case"), log.prefs.search_case_sensitive, |s, _| {
         toggle_case(s);
     }));
@@ -179,17 +181,8 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     col()
         .key("log-toolbar")
         .w_full()
-        .children([first, second].into_iter().enumerate().map(|(i, items)| {
-            row()
-                .key(format!("log-bar-{i}"))
-                .w_full()
-                .px(20.0)
-                .pb(8.0)
-                .gap(6.0)
-                .items_center()
-                .flex_wrap()
-                .children(items)
-        }))
+        .child(ui::filter_bar(first).key("log-files").flex_wrap().pb(8.0))
+        .child(ui::chip_bar("log-levels", second))
 }
 
 fn selection_bar(s: &State, k: &Kit) -> Option<El> {
@@ -209,7 +202,7 @@ fn selection_bar(s: &State, k: &Kit) -> Option<El> {
     let bar = row()
             .key("log-selection")
             .w_full()
-            .px(20.0)
+            .px(crate::ui::edge())
             .py(8.0)
             .gap(8.0)
             .items_center()
@@ -236,7 +229,7 @@ fn entry_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     let (line, at) = log.menu?;
     let entry: Entry = log.entries.iter().find(|e| e.line_number == line)?.clone();
     let item = |label: String, text: String| {
-        MenuItem::new(label).on_select_tx(move |s: &mut State, tx| {
+        MenuItem::new(label).icon(&icons::COPY).on_select_tx(move |s: &mut State, tx| {
             s.features.tools.log.menu = None;
             copy(s, text.clone(), tx);
         })
@@ -276,7 +269,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     }
     let bar = toolbar(s, k, layer);
     let error = log.error.as_ref().map(|error| {
-        text(error.clone()).font(k.ty.small).color(k.c.danger.fg).px(20.0).pb(8.0).wrap()
+        text(error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).px(crate::ui::edge()).pb(8.0).wrap()
     });
     let menu = entry_menu(s, k, layer);
     let body = col()

@@ -10,7 +10,7 @@ use crate::entitydialog::Kind;
 use crate::features::now::decorations;
 use crate::i18n;
 use crate::state::State;
-use crate::ui::icons;
+use crate::ui;
 
 pub(super) fn inspect(el: El, kind: Kind, id: &str, name: &str) -> El {
     if id.is_empty() {
@@ -43,12 +43,7 @@ pub(super) fn friend(
     let mut name = row().gap(4.0).items_center().child(
         text(person.display_name.clone()).font(k.ty.ui).color(k.c.text_base).truncate().max_w(130.0),
     );
-    if favorite {
-        let words = i18n::display("view.favorite.label.favorite");
-        name = name.child(
-            rune::icon(&icons::HEART, 11.0).color(k.c.icon_accent).label(words.clone()).help(words),
-        );
-    }
+    name = name.children(ui::favorite_mark(k, favorite));
     let mut words = col().grow(1.0).w(0.0).child(name);
     if two_lines && person.shared_ms > 0 {
         words =

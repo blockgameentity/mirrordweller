@@ -107,6 +107,24 @@ fn filters_hide_and_labels_do_not_pile_up() {
 }
 
 #[test]
+fn a_filtered_graph_is_shown_close_up() {
+    let mut s = crate::state::State::default();
+    crate::demo::fill(&mut s);
+    assert_eq!(load::shown_area(&s.features.mutual), None, "everyone: the whole graph");
+    s.features.mutual.filters.focused_community = Some(0);
+    load::refilter(&mut s);
+    let slice = &s.features.mutual;
+    let [x, y, width, height] = load::shown_area(slice).expect("a circle has an area");
+    assert!(width * height < slice.size[0] * slice.size[1]);
+    for (at, _) in slice.at.iter().zip(slice.shown.iter()).filter(|(_, shown)| **shown) {
+        assert!(at[0] > x && at[0] < x + width && at[1] > y && at[1] < y + height);
+    }
+    s.features.mutual.filters.search_query = "no such person".to_owned();
+    load::refilter(&mut s);
+    assert_eq!(load::shown_area(&s.features.mutual), None);
+}
+
+#[test]
 fn only_newer_fetch_events_of_this_account_count() {
     let mut s = crate::state::State::default();
     crate::demo::fill(&mut s);
@@ -254,4 +272,16 @@ fn a_crowded_person_graph_has_no_covered_names() {
             assert!(!covered, "{a:?} {b:?}");
         }
     }
+}
+
+#[test]
+fn a_name_found_later_replaces_the_bare_id() {
+    let ids = ids(3);
+    let graph = model::build(&demo::snapshot(&ids), |_| None, &[]);
+    let mut scene = model::Scene::new(graph, &Layout::default());
+    let label = |scene: &model::Scene| scene.graph.nodes[scene.index[&ids[1]]].label.clone();
+    assert_eq!(label(&scene), ids[1]);
+    scene.name(&ids[1], "Ada");
+    assert_eq!(label(&scene), "Ada");
+    assert!(scene.communities.iter().all(|circle| circle.label != ids[1]));
 }

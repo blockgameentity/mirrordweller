@@ -212,7 +212,9 @@ fn discord_legacy_embed(
         json!({ "url": render.image_url })
     };
     let author = build_discord_author(entry, &enrichment.actor_icon_url);
+    // A boop in words of its own does not say who it is from; ours does.
     let title = if entry.kind == ActivityKind::Boop
+        && entry.content.body.as_message().is_none()
         && !entry.actor_display_name.trim().is_empty()
         && !render.body.trim().is_empty()
     {

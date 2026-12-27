@@ -3,9 +3,10 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use rune::{El, GrowthSpec, ScrollSpec, col, el, row, text};
+use rune::{El, GrowthSpec, col, el, row, text};
 use rune_kit::{IconButton, IconButtonVariant, Kit, Menu};
 
+use crate::ui::ScrollList as _;
 use super::super::control;
 use super::super::details;
 use super::super::layout::{self, Col, TableLayout};
@@ -14,44 +15,71 @@ use super::super::prefs;
 use super::super::row::Row;
 use super::super::time;
 use super::menus;
-use super::{detail, head, list, now_ms, summary};
+use super::{detail, head, list, summary};
 use crate::state::State;
-use crate::ui::table_layout::menu as columns_menu;
+use crate::ui::table_layout::{kit, menu as columns_menu};
 use crate::ui::icons;
-use crate::{i18n, shell};
+use crate::{i18n, shell, ui};
 
-pub(super) fn compact_columns(s: &State) -> bool {
+/// How much room the page leaves the columns.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Room {
+    Narrow,
+    Usual,
+    Wide,
+}
+
+pub(super) fn room(s: &State) -> Room {
     let w = shell::page_width(s);
-    w > 0.0 && w < 560.0
-}
-
-fn default_width(column: Col, compact: bool) -> f32 {
-    if compact {
-        return match column {
-            Col::Date => 74.0,
-            Col::Person => 78.0,
-            Col::Type => 24.0,
-            Col::Detail => 140.0,
-        };
-    }
-    match column {
-        Col::Date => 96.0,
-        Col::Person => 130.0,
-        Col::Type => 86.0,
-        Col::Detail => 260.0,
+    if w > 0.0 && w < 560.0 {
+        Room::Narrow
+    } else if w > ui::SPREAD_FROM {
+        Room::Wide
+    } else {
+        Room::Usual
     }
 }
 
-pub(super) fn width_of(layout: &TableLayout, column: Col) -> f32 {
-    layout.width(column).unwrap_or_else(|| default_width(column, false))
+/// The names in the type column, which decide how wide it is.
+const TYPE_KEYS: [&str; 6] = [
+    "view.feed.filters.GPS",
+    "view.feed.filters.Online",
+    "view.feed.filters.Offline",
+    "view.feed.filters.Status",
+    "view.feed.filters.Avatar",
+    "view.feed.filters.Bio",
+];
+
+fn default_width(column: Col, room: Room) -> f32 {
+    let [narrow, usual, wide] = match column {
+        Col::Date => {
+            let date = kit::date_width(74.0, 8.0);
+            [date, date.max(96.0), 180.0]
+        }
+        Col::Person => [78.0, 130.0, 320.0],
+        Col::Type => {
+            let named = kit::width_for(86.0, TYPE_KEYS, 6.6, 28.0);
+            [24.0, named, 200.0]
+        }
+        Col::Detail => [140.0, 260.0, 260.0],
+    };
+    match room {
+        Room::Narrow => narrow,
+        Room::Usual => usual,
+        Room::Wide => wide,
+    }
+}
+
+pub(super) fn width_of(layout: &TableLayout, column: Col, room: Room) -> f32 {
+    layout.width(column).unwrap_or_else(|| default_width(column, room))
 }
 
 /// Gives a cell its column's width; an unsized detail column takes the rest.
-pub(super) fn sized(cell: El, layout: &TableLayout, column: Col, compact: bool) -> El {
+pub(super) fn sized(cell: El, layout: &TableLayout, column: Col, room: Room) -> El {
     match layout.width(column) {
         None if column == Col::Detail => cell.grow(1.0).w(0.0).min_w(0.0),
-        Some(_) if !compact => cell.w(width_of(layout, column)).min_w(0.0),
-        _ => cell.w(default_width(column, compact)).min_w(0.0),
+        Some(_) if room != Room::Narrow => cell.w(width_of(layout, column, room)).min_w(0.0),
+        _ => cell.w(default_width(column, room)).min_w(0.0),
     }
 }
 
@@ -147,15 +175,15 @@ pub fn build(s: &State, k: &Kit) -> El {
                 let row = keys.get(index).and_then(|at| s.features.feed.main.rows.get(*at));
                 row.map_or_else(|| "foot".to_owned(), Row::id).into()
             },
-            move |s: &State, index| {
+            crate::ui::roomed(move |s: &State, index| {
                 let row = order.get(index).and_then(|at| s.features.feed.main.rows.get(*at));
                 row.map_or_else(|| list::foot(s, &kit), |item| line(s, &kit, item))
-            },
+            }),
         )
-        .virtual_rows_version((stream.revision, s.features.feed.tick, s.store.closed.revision, sorting(s).map(|(column, down)| (column.id(), down))))
+        .virtual_rows_version((crate::i18n::moment::style(), crate::ui::measure::room().map(f32::to_bits), stream.revision, s.features.feed.tick, s.store.closed.revision, sorting(s).map(|(column, down)| (column.id(), down))))
         .on_visible_rows(move |s: &mut State, range| control::seen(s, None, &range, count))
         .growth(GrowthSpec::default());
-    let compact = compact_columns(s);
+    let compact = room(s) == Room::Narrow;
     col()
         .key("feed-table")
         .w_full()
@@ -170,7 +198,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 .w_full()
                 .grow(1.0)
                 .h(0.0)
-                .scroll(ScrollSpec::default())
+                .scroll_list("feed-table-scroll")
                 .child(body),
         )
 }
@@ -179,7 +207,8 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
     let id = item.id();
     let layout = &s.features.feed.prefs.table;
     let prefs = &s.features.feed.prefs;
-    let compact = compact_columns(s);
+    let room = room(s);
+    let compact = room == Room::Narrow;
     let height = if prefs.compact_rows { 30.0 } else { 36.0 };
     let open = s.features.feed.expanded.contains(&id);
     let name = names::of(s, item);
@@ -212,11 +241,11 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
     }
     for column in layout.visible() {
         let content = match column {
-            Col::Date => text(time::short(item.at_ms, now_ms(), prefs.hour12))
+            Col::Date => text(time::short(item.at_ms))
                 .key(format!("feed-date-{id}"))
                 .font(k.ty.small)
                 .color(k.c.text_muted)
-                .help(time::full(item.at_ms, prefs.hour12))
+                .help(time::full(item.at_ms))
                 .truncate(),
             Col::Person => {
                 let (user, title) = (item.user_id.clone(), name.clone());
@@ -252,13 +281,12 @@ fn line(s: &State, k: &Kit, item: &Row) -> El {
             Col::Detail => summary::build(s, k, item, "table"),
         };
         let cell_px = if compact { 4.0 } else { 6.0 };
-        line = line.child(sized(row().px(cell_px).items_center().child(content), layout, column, compact));
+        line = line.child(sized(row().px(cell_px).items_center().child(content), layout, column, room));
     }
     let more =
         IconButton::new(&icons::ELLIPSIS)
             .variant(IconButtonVariant::GhostMuted)
             .label(i18n::display("accessibility.more"))
-            .help(i18n::display("accessibility.more"))
             .on_press_tx(move |s: &mut State, tx| menus::open_here(s, None, &more_row, tx))
             .build(k)
             .key(format!("feed-more-{id}"));

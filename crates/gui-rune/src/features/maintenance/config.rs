@@ -18,7 +18,6 @@ pub(super) const FIELDS: [&str; 5] = [
     "picture_output_folder",
     "fpv_steadycam_fov",
 ];
-const GIB: f64 = 1_073_741_824.0;
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct ConfigForm {
@@ -94,7 +93,7 @@ pub(super) fn refresh_size(s: &mut State) {
 pub(super) fn size_words(bytes: Option<i64>) -> String {
     bytes.map_or_else(
         || words("common.loading"),
-        |bytes| format!("{:.2} GB", bytes as f64 / GIB),
+        |bytes| crate::bytes::gigabytes(bytes as f64),
     )
 }
 

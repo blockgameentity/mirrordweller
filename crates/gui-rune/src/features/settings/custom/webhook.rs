@@ -187,34 +187,42 @@ fn record(k: &Kit, label: &str, record: Option<&WebhookDeliveryRecord>) -> El {
             let status = record
                 .status
                 .map_or_else(|| words("delivery_no_status"), |status| format!("HTTP {status}"));
+            // The other channel has the one event it is named after.
+            let event = if record.event.starts_with("auth.") {
+                words("delivery_auth")
+            } else {
+                filters::event_name(&record.event)
+            };
             i18n::display_with(
                 "view.settings.notifications.notifications.webhook.delivery_record",
                 &[
-                    ("event", &record.event),
+                    ("event", &event),
                     ("status", &status),
                     ("attempts", &record.attempts.to_string()),
-                    ("time", &record.observed_at),
+                    ("time", &i18n::moment::written(&record.observed_at, i18n::moment::recent)),
                 ],
             )
         }
     };
-    rows::note(k, &format!("{label}: {said}"))
+    rows::note(k, &i18n::labelled(label, &said))
 }
 
-fn channel(k: &Kit, title: &str, snapshot: Option<&WebhookDeliveryChannelSnapshot>) -> El {
-    let dropped = snapshot.map_or(0, |s| s.dropped_count);
-    col()
+/// What became of one kind of message, once there was one.
+fn channel(k: &Kit, title: &str, snapshot: &WebhookDeliveryChannelSnapshot) -> Option<El> {
+    let dropped = snapshot.dropped_count;
+    if snapshot.last_success.is_none() && snapshot.last_failure.is_none() && dropped == 0 {
+        return None;
+    }
+    let lines = col()
         .gap(2.0)
         .child(text(title.to_owned()).font(k.ty.small_medium).color(k.c.text_base))
-        .child(record(k, &words("delivery_last_success"), snapshot.and_then(|s| s.last_success.as_ref())))
-        .child(record(k, &words("delivery_last_failure"), snapshot.and_then(|s| s.last_failure.as_ref())))
-        .child(rows::note(
-            k,
-            &i18n::display_with(
-                "view.settings.notifications.notifications.webhook.delivery_dropped",
-                &[("count", &dropped.to_string())],
-            ),
-        ))
+        .child(record(k, &words("delivery_last_success"), snapshot.last_success.as_ref()))
+        .child(record(k, &words("delivery_last_failure"), snapshot.last_failure.as_ref()))
+        .children((dropped > 0).then(|| {
+            let key = "view.settings.notifications.notifications.webhook.delivery_dropped";
+            rows::note(k, &i18n::display_with(key, &[("count", &dropped.to_string())]))
+        }));
+    Some(lines)
 }
 
 #[must_use]
@@ -227,7 +235,7 @@ pub fn row(s: &State, k: &Kit, entry: &Entry) -> Option<El> {
     let data = &s.features.settings.custom.webhook;
     let control = match entry.id {
         "notifications.webhook.url" => {
-            let field = rows::input(k, s, URL, &label, 280.0, save_url);
+            let field = rows::input(k, s, URL, &label, "https://\u{2026}", 280.0, save_url);
             let changed = drafts::peek(s, URL).text.trim() != prefs.str(URL);
             let save = changed.then(|| {
                 rows::button(k, "webhook-url-save", &i18n::display("common.actions.save"), save_url)
@@ -258,15 +266,28 @@ pub fn row(s: &State, k: &Kit, entry: &Entry) -> Option<El> {
                     load(s);
                 })
             };
+            let channels: Vec<El> = data
+                .delivery
+                .iter()
+                .flat_map(|delivery| {
+                    [
+                        channel(k, &words("delivery_activity"), &delivery.notification),
+                        channel(k, &words("delivery_auth"), &delivery.auth),
+                    ]
+                })
+                .flatten()
+                .collect();
+            if channels.is_empty() {
+                let nothing = i18n::t("ui.settings.webhook_nothing", "Nothing sent yet");
+                return Some(rows::line(k, s, entry.id, &label, Some(&nothing), refresh));
+            }
             let head = rows::line(k, s, entry.id, &label, detail.as_deref(), refresh);
-            let delivery = data.delivery.as_ref();
             let body = col()
                 .w_full()
-                .px(12.0)
+                .px(if ui::phone() { 8.0 } else { 12.0 })
                 .pb(8.0)
                 .gap(8.0)
-                .child(channel(k, &words("delivery_activity"), delivery.map(|d| &d.notification)))
-                .child(channel(k, &words("delivery_auth"), delivery.map(|d| &d.auth)));
+                .children(channels);
             return Some(col().w_full().child(head).child(body));
         }
         _ => return None,
@@ -306,12 +327,12 @@ fn fields(s: &State, k: &Kit, entry: &Entry, label: &str, detail: Option<&str>, 
         col()
             .gap(2.0)
             .child(text(title).font(k.ty.small_medium).color(k.c.text_base))
-            .child(text(body.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap())
+            .child(text(body.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap())
     };
     col().w_full().child(head).child(
         col()
             .w_full()
-            .px(12.0)
+            .px(if ui::phone() { 8.0 } else { 12.0 })
             .pb(8.0)
             .gap(8.0)
             .child(rows::note(k, &words("fields_dialog_note")))

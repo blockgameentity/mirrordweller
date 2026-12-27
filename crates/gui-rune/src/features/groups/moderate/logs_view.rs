@@ -10,7 +10,7 @@ use super::logs::{self, COLUMNS};
 use super::{Tab, grid, grid_menu};
 use crate::entitydialog::Kind as Entity;
 use crate::features::now::info;
-use crate::features::groups::host::{str_of, when};
+use crate::features::groups::host::str_of;
 use crate::features::groups::widgets::{button, dialog_body, icon_button, item, menu, search};
 use crate::i18n;
 use crate::location::parse_location;
@@ -47,14 +47,15 @@ fn type_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     list = list.separator().item(item(&i18n::display("common.actions.clear"), |s, _| {
         s.features.groups.moderate.logs.chosen.clear();
         logs::load(s);
-    }));
+    }).icon(&icons::X));
     list.build(k, layer)
 }
 
 fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, shown: usize) -> El {
     let logs_state = &s.features.groups.moderate.logs;
-    let hint = i18n::display("dialog.group_member_moderation.description");
-    let count = format!("{shown}/{}", logs_state.rows.len());
+    let hint = i18n::display("dialog.group.posts.search_placeholder");
+    let count = logs_state.rows.len();
+    let count = if shown == count { String::new() } else { format!("{shown}/{count}") };
     row()
         .key("log-toolbar")
         .w_full()
@@ -62,29 +63,29 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, shown: usize) -> El {
         .gap(6.0)
         .items_center()
         .flex_wrap()
-        .child(
+        .child(ui::search_box(
             search(k, "log-search", &logs_state.search, &hint, |s: &mut State| {
                 &mut s.features.groups.moderate.logs.search
-            })
-            .w(180.0),
-        )
+            }),
+            220.0,
+        ))
         .child(type_menu(s, k, layer))
         .child(text(count).font(k.ty.small).color(k.c.text_muted))
-        .child(spacer())
-        .child(icon_button(k, "log-refresh", &icons::REFRESH_CW, &i18n::display("common.actions.refresh"), |s, _| {
-            logs::load(s);
-        }))
-        .child(grid_menu::button(s, k, layer, Tab::Logs))
-        .child(button(k, "log-json", "JSON", ButtonVariant::Neutral, |s, tx| {
-            super::view::export_json(s, tx);
-        }))
-        .child(button(
-            k,
-            "log-csv",
-            &i18n::display("dialog.group_member_moderation.export_logs"),
-            ButtonVariant::Neutral,
-            |s, _| s.features.groups.moderate.logs.export_open = true,
-        ))
+        .children((!ui::phone()).then(spacer))
+        .children((!s.features.groups.moderate.listed()).then(|| grid_menu::button(s, k, layer, Tab::Logs)))
+        .child(export_menu(s, k, layer))
+}
+
+/// The two kinds of file the log can be saved as.
+fn export_menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+    let name = i18n::display("view.favorite.export");
+    let trigger = icon_button(k, "log-export-button", &icons::DOWNLOAD, &name, |s, _| s.ui.toggle("log-export-menu"));
+    menu(s, "log-export-menu", trigger)
+        .item(item(&i18n::t("ui.groups.export_json", "Export JSON"), super::view::export_json).icon(&icons::DATABASE))
+        .item(item(&i18n::display("dialog.group_member_moderation.export_logs"), |s, _| {
+            s.features.groups.moderate.logs.export_open = true;
+        }).icon(&icons::FILE_TEXT))
+        .build(k, layer)
 }
 
 /// The filtered events in the header's order.
@@ -97,16 +98,15 @@ fn cell(s: &State, k: &Kit, entry: &Value, column: &str) -> El {
     let small = |value: String| text(value).font(k.ty.small).color(k.c.text_muted).truncate().w_full();
     let or_dash = |value: &str| if value.is_empty() { "\u{2014}".to_owned() } else { value.to_owned() };
     match column {
-        "created" => small(super::cells::day_over_time(&s.features.groups.moderate, or_dash(&when(logs::created(entry))))).wrap().max_lines(2),
+        "created" => small(or_dash(&super::cells::day_over_time(&s.features.groups.moderate, logs::created(entry)))).wrap().max_lines(2),
         "type" => {
             let kind = str_of(entry, "eventType");
             let name = if kind.is_empty() { or_dash(kind) } else { logs::type_name(kind) };
             text(name).font(k.ty.small_medium).color(k.c.text_base).wrap().max_lines(2).w_full()
         }
         "actor" => {
-            let actor = str_of(entry, "actorDisplayName").to_owned();
             let id = str_of(entry, "actorId").to_owned();
-            let shown = if actor.is_empty() { id.clone() } else { actor };
+            let shown = logs::actor(entry);
             text(or_dash(&shown))
                 .key(format!("actor-{}", str_of(entry, "id")))
                 .role("button")
@@ -123,7 +123,7 @@ fn cell(s: &State, k: &Kit, entry: &Value, column: &str) -> El {
         }
         "description" => {
             let about = or_dash(str_of(entry, "description"));
-            let words = text(about.clone()).font(k.ty.small).color(k.c.text_base).wrap().max_lines(3).w_full().help(about);
+            let words = text(about.clone()).font(crate::ui::small_print(k)).color(k.c.text_base).wrap().max_lines(3).w_full().help(about);
             let target = str_of(entry, "targetId");
             if target.starts_with("wrld_") { world_target(s, k, entry, target, words) } else { words }
         }
@@ -159,7 +159,7 @@ fn column(id: &str) -> TableColumn {
     let sized = match id {
         "created" => base.flex(180.0).min(96.0),
         "type" => base.flex(190.0).min(80.0),
-        "actor" => base.flex(180.0).min(70.0),
+        "actor" => base.flex(200.0).min(100.0),
         _ => base.flex(320.0).min(100.0),
     };
     grid::sortable(Tab::Logs, id, sized)
@@ -197,6 +197,8 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             &[("value", &i18n::display("dialog.group_member_moderation.logs"))],
         );
         ui::empty(k, &icons::SHIELD_USER, &title, "", None)
+    } else if s.features.groups.moderate.listed() {
+        super::phone::log(k, rows)
     } else {
         col().w_full().h_full().px(16.0).child(build(s, k, rows).grow(1.0).min_h(0.0))
     };
@@ -217,9 +219,9 @@ pub fn export_dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     }
     let rows: Vec<&Value> = logs_state.rows.iter().collect();
     let content = logs::csv(&rows, &logs_state.skipped);
-    let mut columns = row().w_full().gap(12.0).flex_wrap();
+    let mut columns = Vec::new();
     for (key, label) in COLUMNS {
-        columns = columns.child(
+        columns.push(
             Checkbox::new(!logs_state.skipped.contains(key))
                 .label(i18n::display(label))
                 .on_toggle(move |s: &mut State| {
@@ -245,7 +247,7 @@ pub fn export_dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let content = col()
         .w_full()
         .gap(12.0)
-        .child(columns)
+        .child(crate::ui::ticks(columns))
         .child(TextArea::new(&preview).rows(12).width(None).label("CSV").build(k).key("csv-preview"))
         .child(row().w_full().justify_end().child(copy));
     Dialog::new("log-export", i18n::display("dialog.group_member_moderation.export_logs"))

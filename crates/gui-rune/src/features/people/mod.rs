@@ -4,11 +4,12 @@
 pub(crate) mod colour;
 mod dates;
 mod demo;
-mod grid_menu;
+pub(crate) mod grid_menu;
 mod host;
 pub(crate) mod list;
 mod log;
 mod moderation;
+mod phone;
 #[cfg(test)]
 pub mod tests;
 
@@ -117,6 +118,11 @@ fn follow_account(s: &mut State) {
     if s.features.people.moderation.owner != me {
         s.features.people.moderation = moderation::State::for_account(me, &s.features.people.moderation);
     }
+}
+
+/// Closes the right-click menu of the friends list.
+pub fn close_menu(s: &mut State) {
+    s.features.people.list.menu = None;
 }
 
 /// A profile's mutual friends were just added to the stored graph: read the

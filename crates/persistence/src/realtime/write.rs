@@ -35,8 +35,15 @@ pub fn write_realtime_batch(
     db.with_store(|store| {
         let mut wb = store.batch();
         let mut counts = RealtimeWriteCounts::default();
+        let mut newest_number = 0;
         for entry in &batch.friend_log_upserts {
-            counts.add_realtime_rows(upsert_friend_log_current(store, &mut wb, &owner, entry)?);
+            counts.add_realtime_rows(upsert_friend_log_current(
+                store,
+                &mut wb,
+                &owner,
+                entry,
+                &mut newest_number,
+            )?);
         }
         for entry in &batch.friend_log_deletes {
             counts.add_realtime_rows(delete_friend_log_current(store, &mut wb, &owner, entry)?);

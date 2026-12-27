@@ -2,20 +2,22 @@
 //! picture, or for the banner a solid colour.
 
 use rune::{El, col, row, text};
-use rune_kit::{Button, ButtonVariant, ColorPicker, ControlSize, Hsv, Kit};
+use rune_kit::{Button, ButtonVariant, ColorPicker, Hsv, Kit};
 use serde_json::{Value, json};
 
 use super::model::{self, Chosen, MediaField};
 use super::state::Listing;
-use super::widgets::{self, Tile};
+use super::widgets::{self, Shape, Tile};
 use super::{editor, host};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
 use crate::vrchatendpoint::convert_file_url_to_image_url;
 
-const ICON: [f32; 2] = [72.0, 72.0];
-const BANNER: [f32; 2] = [120.0, 68.0];
+const ICON: Shape = Shape { phone: (4, 74.0), wide: (6, 82.0) };
+const BANNER: Shape = Shape { phone: (2, 86.0), wide: (4, 72.0) };
+/// How wide a picture is asked for.
+const PIXELS: f32 = 160.0;
 
 fn listing(s: &mut State, field: MediaField) -> &mut Listing {
     let editor = &mut s.features.selfprofile.editor;
@@ -94,7 +96,6 @@ fn color_editor(s: &State, k: &Kit, current: &str) -> El {
         .key("banner-color");
     let apply = Button::new(i18n::display("dialog.user.profile_edit.apply_color"))
         .variant(ButtonVariant::Contrast)
-        .control_size(ControlSize::Small)
         .disabled(me.busy || color.value().hex().eq_ignore_ascii_case(current))
         .on_press(apply_color)
         .build(k)
@@ -106,7 +107,8 @@ fn tiles(s: &State, k: &Kit, user: &Value, field: MediaField) -> El {
     let me = &s.features.selfprofile;
     let chosen = Chosen::of(user, field);
     let banner = field == MediaField::Banner;
-    let size = if banner { BANNER } else { ICON };
+    let shape = if banner { BANNER } else { ICON };
+    let size = shape.height();
     let plus = model::is_vrc_plus(user);
     let listing = if banner { &me.editor.banners } else { &me.editor.icons };
 
@@ -122,7 +124,7 @@ fn tiles(s: &State, k: &Kit, user: &Value, field: MediaField) -> El {
         size,
     );
     avatar.caption = true;
-    avatar.pixels = s.ui.images.get(&s.backend, &avatar_url, size[0]);
+    avatar.pixels = s.ui.images.get(&s.backend, &avatar_url, PIXELS);
     avatar.current = chosen.is_avatar();
     let mut all = vec![avatar.build(k, move |s, _tx| apply(s, field, ""))];
 
@@ -154,7 +156,7 @@ fn tiles(s: &State, k: &Kit, user: &Value, field: MediaField) -> El {
             "dialog.gallery_icons.use_profile_icon"
         });
         let mut tile = Tile::new(format!("file-{field:?}-{id}"), label, size);
-        tile.pixels = s.ui.images.get(&s.backend, model::file_url(file), size[0]);
+        tile.pixels = s.ui.images.get(&s.backend, model::file_url(file), PIXELS);
         tile.current = chosen.file_id == id;
         tile.locked = locked;
         all.push(tile.build(k, move |s, _tx| apply(s, field, &id)));
@@ -167,7 +169,7 @@ fn tiles(s: &State, k: &Kit, user: &Value, field: MediaField) -> El {
     if banner && me.editor.banner_editor {
         body = body.child(color_editor(s, k, &chosen.color));
     }
-    body = body.child(widgets::grid(all));
+    body = body.child(widgets::grid(shape, all));
     body = match &listing.load {
         Load::Ready if listing.rows.is_empty() => body.child(widgets::note(
             k,

@@ -39,6 +39,7 @@ impl Default for State {
             shortcut_hints_visible: true,
             notified_keys: Vec::new(),
             zoom_level: crate::themes::DEFAULT_ZOOM_LEVEL,
+            zoom_early: None,
             shell_status_input: rune::TextEdit::default(),
             shell_dialog_input: rune::TextEdit::default(),
             search_page_tab: "user".to_owned(),
@@ -96,20 +97,30 @@ impl State {
 
     /// Zooms in one step, keeping the status bar's zoom segment in sync.
     pub fn zoom_in(&mut self) {
-        self.zoom_level = crate::themes::zoom_in(self.zoom_level);
-        self.zoom = self.zoom_level as f32 / 100.0;
+        self.zoom_by_hand(crate::themes::zoom_in(self.zoom_level));
     }
 
     /// Zooms out one step.
     pub fn zoom_out(&mut self) {
-        self.zoom_level = crate::themes::zoom_out(self.zoom_level);
-        self.zoom = self.zoom_level as f32 / 100.0;
+        self.zoom_by_hand(crate::themes::zoom_out(self.zoom_level));
     }
 
     /// Back to 100%.
     pub fn zoom_reset(&mut self) {
-        self.zoom_level = crate::themes::DEFAULT_ZOOM_LEVEL;
-        self.zoom = 1.0;
+        self.zoom_by_hand(crate::themes::DEFAULT_ZOOM_LEVEL);
+    }
+
+    fn zoom_by_hand(&mut self, level: u32) {
+        if !crate::shell::config_loaded(self) {
+            self.zoom_early = Some(level);
+        }
+        self.set_zoom(level);
+    }
+
+    /// Draws the window at `level` percent.
+    pub fn set_zoom(&mut self, level: u32) {
+        self.zoom_level = level;
+        self.zoom = level as f32 / 100.0;
     }
 
     /// Rebuilds the sidebar from stored preferences.

@@ -26,11 +26,14 @@ const SIZES: [u16; 7] = [48, 96, 192, 384, 768, 1536, 3072];
 const AHEAD: usize = 4;
 /// Upper bound on remembered prefetch URLs so idle heap never grows unboundedly.
 const MAX_AHEAD_REMEMBERED: usize = 512;
+/// How long after a picture failed it is asked for again; every further failure makes the
+/// wait four times as long. The host itself refuses to ask again within a minute.
+const RETRY: Duration = Duration::from_secs(75);
 
 enum Picture {
     Pending,
     Ready(rune::Image),
-    Failed,
+    Failed(Instant),
 }
 
 struct Slot {
@@ -38,6 +41,32 @@ struct Slot {
     /// The view that last asked for it, and when.
     drawn: u64,
     seen: Instant,
+    /// How often in a row it failed.
+    failures: u32,
+}
+
+impl Slot {
+    fn new(view: u64, now: Instant) -> Self {
+        Self { picture: Picture::Pending, drawn: view, seen: now, failures: 0 }
+    }
+
+    fn fail(&mut self, now: Instant) {
+        self.failures = self.failures.saturating_add(1);
+        self.picture = Picture::Failed(now);
+    }
+
+    fn failed(&self) -> bool {
+        match &self.picture {
+            Picture::Failed(_) => true,
+            Picture::Ready(image) => image.is_ready() && image.error().is_some(),
+            Picture::Pending => false,
+        }
+    }
+
+    fn worth_another_try(&self, now: Instant) -> bool {
+        let wait = RETRY * 4_u32.pow(self.failures.saturating_sub(1).min(5));
+        matches!(self.picture, Picture::Failed(at) if now.duration_since(at) >= wait)
+    }
 }
 
 #[derive(Default)]
@@ -132,15 +161,22 @@ impl Images {
             if let Some((_, slot)) = variants.iter_mut().find(|(s, _)| *s == size) {
                 slot.drawn = view;
                 slot.seen = now;
+                if slot.worth_another_try(now) {
+                    slot.picture = Picture::Pending;
+                    let meanwhile = other_size_in(variants);
+                    drop(slots);
+                    self.spawn_fetch(backend, decoder, url, size);
+                    return meanwhile;
+                }
                 return match &slot.picture {
                     Picture::Ready(image) if image.is_ready() => {
                         image.error().is_none().then(|| image.pixels().clone())
                     }
-                    Picture::Failed => None,
+                    Picture::Failed(_) => None,
                     _ => other_size_in(variants),
                 };
             }
-            variants.push((size, Slot { picture: Picture::Pending, drawn: view, seen: now }));
+            variants.push((size, Slot::new(view, now)));
             let meanwhile = other_size_in(variants);
             drop(slots);
             self.spawn_fetch(backend, decoder, url, size);
@@ -148,11 +184,18 @@ impl Images {
         }
         slots
             .by_url
-            .insert(url.to_owned(), vec![(size, Slot { picture: Picture::Pending, drawn: view, seen: now })]);
+            .insert(url.to_owned(), vec![(size, Slot::new(view, now))]);
         drop(slots);
         self.spawn_fetch(backend, decoder, url, size);
         let _ = tasks;
         None
+    }
+
+    /// Whether the picture at `url` was asked for and is not to be had, so that nothing need
+    /// keep its place.
+    #[must_use]
+    pub fn failed(&self, url: &str) -> bool {
+        self.slots().by_url.get(url).is_some_and(|variants| variants.iter().all(|(_, slot)| slot.failed()))
     }
 
     fn spawn_fetch(&self, backend: &Backend, decoder: &Arc<ImageCache>, url: &str, size: u16) {
@@ -165,18 +208,26 @@ impl Images {
             let picture = match host.media().cached_image(&url).await {
                 Ok(path) => tokio::fs::read(path).await.ok(),
                 Err(error) => {
-                    tracing::debug!(%error, "picture not fetched");
+                    let error = error.to_string();
+                    // A picture from there never shows until its host is let in.
+                    if error.contains("invalid image host") {
+                        tracing::warn!(%error, "picture refused");
+                    } else {
+                        tracing::debug!(%error, "picture not fetched");
+                    }
                     None
                 }
             };
             // Decoding wakes the window by itself; a failure has nothing to show.
-            let picture = picture.map_or(Picture::Failed, |bytes| {
-                Picture::Ready(decoder.load_scaled(bytes, f32::from(size), 1.0))
-            });
+            let picture = picture
+                .map(|bytes| Picture::Ready(decoder.load_scaled(bytes, f32::from(size), 1.0)));
             let mut slots = images.slots();
             if let Some(variants) = slots.by_url.get_mut(&url) {
                 if let Some((_, slot)) = variants.iter_mut().find(|(s, _)| *s == size) {
-                    slot.picture = picture;
+                    match picture {
+                        Some(picture) => slot.picture = picture,
+                        None => slot.fail(Instant::now()),
+                    }
                 }
             }
         });
@@ -300,11 +351,40 @@ mod tests {
     }
 
     #[test]
+    fn a_picture_that_failed_is_asked_for_again_ever_more_rarely() {
+        let start = Instant::now();
+        let mut slot = Slot::new(1, start);
+        assert!(!slot.worth_another_try(start + RETRY * 100));
+        slot.fail(start);
+        assert!(!slot.worth_another_try(start + RETRY / 2));
+        assert!(slot.worth_another_try(start + RETRY));
+        slot.fail(start);
+        assert!(!slot.worth_another_try(start + RETRY * 3));
+        assert!(slot.worth_another_try(start + RETRY * 4));
+    }
+
+    #[test]
+    fn a_picture_is_gone_once_every_size_of_it_failed() {
+        let (images, now) = (Images::default(), Instant::now());
+        let sizes = vec![(48, Slot::new(1, now)), (96, Slot::new(1, now))];
+        images.slots().by_url.insert("gone".to_owned(), sizes);
+        let fail = |at: usize| {
+            if let Some(sizes) = images.slots().by_url.get_mut("gone") {
+                sizes[at].1.fail(now);
+            }
+        };
+        fail(0);
+        assert!(!images.failed("gone") && !images.failed("never asked for"));
+        fail(1);
+        assert!(images.failed("gone"));
+    }
+
+    #[test]
     fn only_what_left_the_screen_is_given_up() {
         let start = Instant::now();
         let mut slots = Slots { view: 2, ..Slots::default() };
         for (url, drawn) in [("shown", 2), ("gone", 1)] {
-            let slot = Slot { picture: Picture::Pending, drawn, seen: start };
+            let slot = Slot::new(drawn, start);
             slots.by_url.insert(url.to_owned(), vec![(48, slot)]);
         }
         slots.tidy(false, start + LINGER / 2);

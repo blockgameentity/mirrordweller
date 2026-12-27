@@ -25,7 +25,7 @@ struct Style {
 
 fn style(density: Density) -> Style {
     match density {
-        Density::Standard => Style { world: 128.0, photo: 112.0 },
+        Density::Standard => Style { world: if crate::ui::phone() { 96.0 } else { 128.0 }, photo: 112.0 },
         Density::Compact => Style { world: 108.0, photo: 92.0 },
         Density::Dense => Style { world: 76.0, photo: 72.0 },
     }
@@ -46,7 +46,7 @@ fn world_of<'a>(s: &'a State, visit: &'a ActivityJourneyVisit) -> (String, &'a s
     (name, image)
 }
 
-/// The kind of instance, the group it belongs to and the region.
+/// The kind of instance and the group it belongs to.
 pub(super) fn access(s: &State, location: &str) -> String {
     let parsed = parse_location(location);
     let mut words = crate::accesstype::AccessType::parse(&parsed.access_type_name)
@@ -57,9 +57,6 @@ pub(super) fn access(s: &State, location: &str) -> String {
         .filter(|group| !group.name.is_empty());
     if let Some(group) = group {
         words = format!("{words} ({})", group.name);
-    }
-    if !parsed.region.is_empty() {
-        words = format!("{words} · {}", parsed.region.to_uppercase());
     }
     words
 }
@@ -114,14 +111,13 @@ fn photos(k: &Kit, style: &Style, found: &Photos, limit: usize, key: &str) -> El
 }
 
 /// The time column: when it began, dated if it began the day before.
-fn when(s: &State, visit: &ActivityJourneyVisit, day: &str) -> String {
-    let prefs = &s.features.activity.prefs;
+fn when(visit: &ActivityJourneyVisit, day: &str) -> String {
     let began = local_day(visit.start_ms);
-    let at = clock(visit.start_ms, prefs.hour12);
+    let at = clock(visit.start_ms);
     if began == day {
         at
     } else {
-        format!("{} {at}", short_date(&began, prefs.iso_dates))
+        format!("{} {at}", short_date(&began))
     }
 }
 
@@ -139,7 +135,7 @@ fn brief(
         .w_full()
         .gap(12.0)
         .items_center()
-        .child(text(when(s, visit, day)).font(k.ty.small).color(k.c.text_faint).w(64.0))
+        .child(text(when(visit, day)).font(k.ty.small).color(k.c.text_faint).w(64.0))
         .child(el().size(5.0, 5.0).radius(2.5).fill(k.c.border_strong));
     let world = inspect(
         row()
@@ -151,6 +147,7 @@ fn brief(
         &name,
     );
     line.child(world)
+        .children(crate::ui::location_flag(k, &visit.location))
         .child(text(access(s, &visit.location)).font(k.ty.small).color(k.c.text_faint))
         .child(text(duration(view.duration_ms)).font(k.ty.small).color(k.c.text_faint))
 }
@@ -182,11 +179,11 @@ pub fn entry(
     }
     let style = style(slice.prefs.density);
     let (name, image) = world_of(s, visit);
-    let time = col()
-        .w(64.0)
-        .child(text(when(s, visit, day)).font(k.ty.ui_medium).color(k.c.text_base))
-        .child(text(duration(view.duration_ms)).font(k.ty.small).color(k.c.text_muted));
-    let picture = inspect(
+    // A phone has no column to spare for the time: it stands with the name, and the
+    // people and pictures take the whole line below.
+    let phone = crate::ui::phone();
+    let (began, stayed) = (when(visit, day), duration(view.duration_ms));
+    let mut picture = Some(inspect(
         el().key(format!("activity-visit-picture-{key}")).child(parts::picture(
             s,
             k,
@@ -199,7 +196,7 @@ pub fn entry(
         Kind::World,
         &visit.world_id,
         &name,
-    );
+    ));
     // The name leads to this stay on the Visited page.
     let link = Link::Visit {
         user_id: String::new(),
@@ -213,15 +210,23 @@ pub fn entry(
         .label(name.clone())
         .help(i18n::t("ui.activity.open_visited", "Open the Visited page"))
         .gap(8.0)
-        .items_end()
+        .items_center()
         .flex_wrap()
         .hover_fill(k.c.hover)
         .on_press_tx(move |s: &mut State, tx: &mut Tx| {
             worlds::show_visit(s, link.clone(), tx);
         })
         .child(text(name.clone()).font(k.ty.body_medium).color(k.c.text_base))
+        .children(crate::ui::location_flag(k, &visit.location))
         .child(text(access(s, &visit.location)).font(k.ty.small).color(k.c.text_muted));
-    let mut body = col().grow(1.0).w(0.0).gap(6.0).items_start().child(title);
+    let mut body = if phone {
+        let times = text(format!("{began} \u{b7} {stayed}")).font(k.ty.small).color(k.c.text_muted);
+        let about = col().grow(1.0).w(0.0).gap(2.0).items_start().child(title).child(times);
+        let head = row().w_full().gap(10.0).items_center().children(picture.take()).child(about);
+        col().w_full().gap(8.0).items_start().child(head)
+    } else {
+        col().grow(1.0).w(0.0).gap(6.0).items_start().child(title)
+    };
     if !view.close.is_empty() {
         body = body.child(
             row()
@@ -260,7 +265,12 @@ pub fn entry(
         })
         .gap(12.0)
         .items_start()
-        .child(time)
-        .child(picture)
+        .children((!phone).then(|| {
+            col()
+                .w(64.0)
+                .child(text(began).font(k.ty.ui_medium).color(k.c.text_base))
+                .child(text(stayed).font(k.ty.small).color(k.c.text_muted))
+        }))
+        .children(picture)
         .child(body)
 }

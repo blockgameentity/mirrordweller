@@ -314,9 +314,15 @@ pub(super) async fn start(host: &Host, location: &str, token: &str, desktop: boo
     if launched {
         Ok(())
     } else if path.is_empty() {
-        Err("Failed to find VRChat. Configure a custom launch path in launch options.".to_owned())
+        Err(i18n::t(
+            "ui.invites.game_not_found",
+            "VRChat wasn't found on this computer. Set its path in VRChat launch options.",
+        ))
     } else {
-        Err("Failed to launch VRChat from the configured custom path.".to_owned())
+        Err(i18n::t(
+            "ui.invites.game_path_failed",
+            "VRChat couldn't be started from the path set in VRChat launch options.",
+        ))
     }
 }
 

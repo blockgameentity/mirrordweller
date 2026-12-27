@@ -14,7 +14,7 @@
         "feed_title": "Zatím žádná aktivita přátel",
         "feed_description": "Dokud běží Mirrordweller, zobrazí se tu, když se přátelé připojí, změní svět nebo upraví profil.",
         "game_log_title": "Zatím žádná aktivita ve VRChatu",
-        "game_log_description": "Nechte Mirrordweller spuštěné a zapněte VRChat. Navštívené světy, hráči a další aktivita se tu budou zobrazovat během hraní.",
+        "game_log_description": "Nechte Mirrordweller spuštěný a zapněte VRChat. Navštívené světy, hráči a další aktivita se tu budou zobrazovat během hraní.",
         "game_log_disabled_description": "Ukládání herního záznamu je vypnuté, takže se nová aktivita neukládá.",
         "game_log_enable_action": "Zapnout v nastavení",
         "game_log_unavailable_description": "Mirrordweller na tomto počítači nenašlo složku s logy VRChatu, takže se nová aktivita nezaznamenává. Logy ale můžete importovat ručně.",
@@ -122,7 +122,7 @@
         "remove_failed": "Položku se nepodařilo odebrat z historie."
     },
     "user_hover_card": {
-        "note_local": "Lokální poznámka",
+        "note_local": "Místní poznámka",
         "note_synced": "VRChat poznámka",
         "last_online": "Naposledy online před {duration}",
         "in_private_world": "V soukromém světě",
@@ -384,7 +384,7 @@
             "close": "Zavřít",
             "accept": "Přijmout",
             "decline": "Odmítnout",
-            "copy": "Kopírovat",
+            "copy": "Zkopírovat",
             "copied": "Zkopírováno",
             "open_link": "Otevřít odkaz",
             "view_on_website": "Zobrazit na webu",
@@ -450,7 +450,7 @@
             "action_failed": "Akci se nepodařilo dokončit",
             "failed_to_load_data": "Data se nepodařilo načíst",
             "failed_open_instance_in_vrchat_falling_back_to_self_invite": "Nepodařilo se otevřít instanci ve VRChat, použije se pozvání sebe sama",
-            "failed_to_save_memo": "Nepodařilo se uložit lokální poznámku",
+            "failed_to_save_memo": "Nepodařilo se uložit místní poznámku",
             "page_crashed": "Jejda, něco se pokazilo."
         },
         "picker": {
@@ -493,7 +493,7 @@
         "permanent": "Trvalé",
         "owned": "Vlastněno",
         "store_header": "Obchod",
-        "store_read_only_hint": "Nakupovat můžeš ve VRChatu nebo na webu.",
+        "store_read_only_hint": "Nakupovat můžete ve VRChatu nebo na webu.",
         "store_failed_to_load": "Obchod se nepodařilo načíst",
         "store_empty": "Nic tu není na prodej",
         "duration": {
@@ -634,7 +634,7 @@
                 "undo": "Zpět",
                 "redo": "Znovu",
                 "cut": "Vyjmout",
-                "copy": "Kopírovat",
+                "copy": "Zkopírovat",
                 "paste": "Vložit",
                 "selectAll": "Vybrat vše"
             },
@@ -656,7 +656,7 @@
     },
     "nav_tooltip": {
         "friends_locations": "Lokace přátel",
-        "feed": "Zdroj",
+        "feed": "Feed",
         "game_log": "Záznam hry",
         "instance_history": "Historie instancí",
         "player_list": "Seznam hráčů",
@@ -732,7 +732,7 @@
             "add_vertical_row": "Přidat svislý řádek"
         },
         "widget": {
-            "feed": "Widget zdroje",
+            "feed": "Widget Feedu",
             "game_log": "Widget záznamu hry",
             "instance": "Widget instance",
             "config": {
@@ -749,12 +749,12 @@
             "delete_description": "Opravdu chcete odstranit tuto nástěnku? Tuto akci nelze vrátit zpět."
         },
         "registry": {
-            "feed_widget": "Widget zdroje",
-            "compact_feed_widget_configuration": "Kompaktní konfigurace widgetu zdroje.",
+            "feed_widget": "Widget Feedu",
+            "compact_feed_widget_configuration": "Nedávná aktivita přátel na první pohled.",
             "game_log_widget": "Widget záznamu hry",
-            "compact_game_log_widget_configuration": "Kompaktní konfigurace widgetu záznamu hry.",
+            "compact_game_log_widget_configuration": "Nedávné události ze záznamu hry na první pohled.",
             "instance_widget": "Widget instance",
-            "compact_in_game_status_widget_configuration": "Kompaktní konfigurace widgetu stavu ve hře.",
+            "compact_in_game_status_widget_configuration": "Vaše aktuální instance na první pohled.",
             "icon": "Ikona",
             "display_name": "Zobrazované jméno",
             "rank": "Hodnost",
@@ -762,34 +762,34 @@
             "platform": "Platforma",
             "language": "Jazyk",
             "status": "Stav",
-            "feed": "Zdroj",
-            "feed_table_page": "Stránka tabulky zdroje.",
+            "feed": "Feed",
+            "feed_table_page": "Celý přehled aktivity vašich přátel.",
             "friend_locations": "Lokace přátel",
-            "live_friend_location_board": "Živá tabule lokací přátel.",
+            "live_friend_location_board": "Kde jsou vaši přátelé právě teď.",
             "game_log": "Záznam hry",
-            "game_log_table_page": "Stránka tabulky záznamu hry.",
+            "game_log_table_page": "Celý váš záznam hry.",
             "current_players": "Aktuální hráči",
-            "current_instance_player_page": "Stránka hráčů aktuální instance.",
+            "current_instance_player_page": "Hráči ve vaší aktuální instanci.",
             "search": "Vyhledávání",
             "search_worlds_and_groups": "Vyhledávání světů a skupin.",
             "favorite_friends": "Oblíbení přátelé",
-            "favorite_friends_page": "Stránka oblíbených přátel.",
+            "favorite_friends_page": "Vaši oblíbení přátelé.",
             "favorite_worlds": "Oblíbené světy",
-            "favorite_worlds_page": "Stránka oblíbených světů.",
+            "favorite_worlds_page": "Vaše oblíbené světy.",
             "favorite_avatars": "Oblíbení avataři",
-            "favorite_avatars_page": "Stránka oblíbených avatarů.",
+            "favorite_avatars_page": "Vaši oblíbení avataři.",
             "friend_history": "Historie přátel",
-            "friend_history_table_page": "Stránka tabulky historie přátel.",
+            "friend_history_table_page": "Změny ve vašem seznamu přátel.",
             "friends": "Přátelé",
             "friend_management_page": "Stránka správy přátel.",
             "moderation": "Moderace",
             "moderation_table_page": "Stránka tabulky moderace.",
             "notification_center": "Centrum oznámení",
-            "notification_center_page": "Stránka centra oznámení.",
+            "notification_center_page": "Všechna vaše oznámení.",
             "my_avatars": "Moji avataři",
-            "avatar_collection_page": "Stránka sbírky avatarů.",
+            "avatar_collection_page": "Avataři, které jste nahráli.",
             "vrchat_log": "Prohlížeč záznamů VRChat",
-            "vrchat_log_page": "Živý výstupní protokol VRChat s filtry.",
+            "vrchat_log_page": "Výstupní protokol VRChatu živě a s filtry.",
             "tools": "Nástroje",
             "tools_launcher_page": "Stránka spouštěče nástrojů."
         }
@@ -857,7 +857,7 @@
             "checking": "Kontrola zkratky",
             "background_hint": "Při skrytí se použije nastavení režimu na pozadí a zpoždění.",
             "global": "Globální",
-            "title": "Zobrazit / Skrýt Mirrordweller",
+            "title": "Zobrazit / skrýt Mirrordweller",
             "description": "Zobrazte nebo skryjte Mirrordweller z libovolné aplikace. Po skrytí Mirrordweller běží dál na pozadí.",
             "configure": "Nastavit globální zkratku",
             "unset": "Nenastaveno",
@@ -921,10 +921,10 @@
             "change_title": "Změnit heslo zámku",
             "change_description": "Zadejte aktuální heslo zámku a poté zvolte nové.",
             "clear_title": "Odebrat heslo zámku",
-            "clear_description": "Potvrďte svou totožnost heslem k účtu VRChat nebo QR kódem a kód zámku se odebere. Heslo k účtu se porovnává pouze s heslem uloženým lokálně ve Mirrordweller; na servery VRChat se nic neposílá."
+            "clear_description": "Potvrďte svou totožnost heslem k účtu VRChat nebo QR kódem a kód zámku se odebere. Heslo k účtu se porovnává pouze s heslem uloženým místně ve Mirrordweller; na servery VRChat se nic neposílá."
         },
         "recover": {
-            "description": "Zadejte heslo k účtu VRChat, aby se zámek odebral. Porovnává se pouze s heslem uloženým lokálně ve Mirrordweller; na servery VRChat se nic neposílá.",
+            "description": "Zadejte heslo k účtu VRChat, aby se zámek odebral. Porovnává se pouze s heslem uloženým místně ve Mirrordweller; na servery VRChat se nic neposílá.",
             "method_password": "Heslo k účtu",
             "method_qr": "Ověření QR kódem",
             "password_unavailable": "U tohoto účtu není uložené heslo. Použijte ověření QR kódem.",
@@ -966,7 +966,7 @@
         "search_no_results": "Nenalezeny žádné výsledky",
         "search_categories": "Hledat",
         "search_recent": "Naposledy otevřené",
-        "search_scope_all": "Jméno, lokální poznámka a poznámka",
+        "search_scope_all": "Jméno, místní poznámka a poznámka",
         "search_scope_avatars": "Vlastní a oblíbené",
         "search_scope_worlds": "Vlastní a oblíbené",
         "search_scope_joined": "Vlastní a navštívené",
@@ -1067,7 +1067,7 @@
                 "add_favorite_tab": "Přidat oblíbenou kartu",
                 "favorite_collection_default": "Kolekce oblíbených",
                 "remote_groups": "Oblíbené skupiny VRChat",
-                "local_groups": "Lokální oblíbené skupiny",
+                "local_groups": "Místní oblíbené skupiny",
                 "no_favorite_groups": "Nejsou načteny žádné oblíbené skupiny",
                 "empty_favorite_collection": "V této oblíbené kartě nejsou žádní přátelé.",
                 "dynamic": {
@@ -1130,7 +1130,7 @@
             "proxy_description": "Nastavte proxy server, který se použije před přihlášením. Podporováno je 127.0.0.1:7890, http://127.0.0.1:7890 a socks5://127.0.0.1:7890.",
             "more_options": "Další možnosti",
             "field": {
-                "username": "Jméno nebo Email",
+                "username": "Jméno nebo e-mail",
                 "password": "Heslo",
                 "saveCredentials": "Uložit přihlašovací údaje",
                 "saveCredentialsHint": "Při výpadku relace se automaticky znovu přihlásí"
@@ -1186,7 +1186,7 @@
             "search_placeholder": "Vyhledat",
             "date_range": "Časové rozmezí",
             "filters": {
-                "GPS": "GPS",
+                "GPS": "Lokace",
                 "Online": "Online",
                 "Offline": "Offline",
                 "Status": "Status",
@@ -1237,7 +1237,7 @@
                 "favorite_groups": "Oblíbené skupiny",
                 "types": "Typy",
                 "restore_preset": "Obnovit výchozí předvolbu",
-                "restore_preset_title": "Obnovit výchozí sloupce Zdroje?",
+                "restore_preset_title": "Obnovit výchozí sloupce Feedu?",
                 "restore_preset_description": "Tímto se obnoví předvolené sloupce: Oblíbení, Lokace, Profil, Přítomnost.",
                 "restore_preset_confirm": "Obnovit předvolbu",
                 "empty_title": "Tento sloupec je zatím prázdný",
@@ -1266,10 +1266,10 @@
                 "vrchat_launch_request_sent": "Otevřeno ve VRChatu"
             },
             "loading": {
-                "loading_feed_rows": "Načítání řádků Zdroje"
+                "loading_feed_rows": "Načítání řádků Feedu"
             },
             "empty": {
-                "no_feed_rows_match_the_current_filters": "Žádné řádky Zdroje neodpovídají aktuálním filtrům"
+                "no_feed_rows_match_the_current_filters": "Aktuálním filtrům neodpovídá žádná aktivita"
             },
             "first_run_tip": {
                 "title": "Vítejte ve Mirrordweller",
@@ -1326,7 +1326,7 @@
             "show_favorites_in_online": "Zobrazit oblíbené přátele v Online",
             "loading_more": "Načítání dalších",
             "busy": "Zaneprázdněn",
-            "local_group": "Lokální: {name}",
+            "local_group": "Místní: {name}",
             "all_matching_friends": "Všichni odpovídající přátelé",
             "no_favorite_group": "Žádná oblíbená skupina",
             "favorite_group_segment": "Segment oblíbené skupiny",
@@ -1382,7 +1382,7 @@
             },
             "action": {
                 "open_link": "Otevřít odkaz",
-                "copy_detail": "Kopírovat detail",
+                "copy_detail": "Zkopírovat detail",
                 "show_instance_history": "Zobrazit historii instancí",
                 "enable_game_log_ingestion_in_settings_before_this_page_can_load_local_vrchat_activity": "Nové záznamy GameLogu se nebudou ukládat; stávající historie a funkce živého protokolu zůstanou dostupné."
             },
@@ -1394,7 +1394,7 @@
             },
             "empty": {
                 "no_game_log_sessions_match_the_current_filters": "Žádné relace záznamu hry neodpovídají aktuálním filtrům",
-                "no_game_log_rows_match_the_current_filters": "Žádné řádky záznamu hry neodpovídají aktuálním filtrům",
+                "no_game_log_rows_match_the_current_filters": "Aktuálním filtrům neodpovídá žádný záznam ze hry",
                 "no_authenticated_user_is_available_for_the_game_log_snapshot": "Přihlaste se a zobrazte záznam hry."
             },
             "description": {
@@ -1489,7 +1489,7 @@
             },
             "action": {
                 "select_style": "Vybrat styl",
-                "add_local_tag": "Přidat lokální štítek",
+                "add_local_tag": "Přidat místní štítek",
                 "add": "Přidat",
                 "open_avatar_actions": "Otevřít akce avataru",
                 "clear_filters": "Vymazat filtry",
@@ -1500,7 +1500,7 @@
                 "open_local_test_avatars": "Místní testovací avatary"
             },
             "empty": {
-                "this_avatar_has_no_local_tags_yet": "Tento avatar zatím nemá žádné lokální štítky",
+                "this_avatar_has_no_local_tags_yet": "Tento avatar zatím nemá žádné místní štítky",
                 "no_avatars_match_the_current_filters": "Žádné avatary neodpovídají aktuálním filtrům",
                 "no_authenticated_user_is_available_for_the_avatar_inventory": "Pro inventář avatarů není k dispozici žádný přihlášený uživatel.",
                 "no_local_test_avatars": "Žádné místní testovací avatary",
@@ -1529,7 +1529,7 @@
                 "delete_local_test_avatar_description": "Soubor bude z tohoto počítače odstraněn. Při příštím otevření nabídky avatarů ve VRChatu zmizí ze SDK Test Avatars."
             },
             "dynamic": {
-                "updated_local_tags_for_value": "Lokální štítky pro {value} aktualizovány",
+                "updated_local_tags_for_value": "Místní štítky pro {value} aktualizovány",
                 "avatar_image_updated_for_value": "Obrázek avataru pro {value} aktualizován",
                 "open_value": "Otevřít {value}"
             }
@@ -1590,8 +1590,8 @@
                 "failed_to_search_worlds": "Nepodařilo se vyhledat světy",
                 "failed_to_search_groups": "Nepodařilo se vyhledat skupiny",
                 "failed_to_search_avatars": "Nepodařilo se vyhledat avatary",
-                "avatar_provider_blocked": "Server poskytovatele avatarů požadavek zablokoval (HTTP {{status}}). Zkuste to později nebo vyberte jiného poskytovatele.",
-                "avatar_search_http_error": "Nepodařilo se vyhledat avatary (HTTP {{status}})",
+                "avatar_provider_blocked": "Server poskytovatele avatarů požadavek zablokoval (HTTP {status}). Zkuste to později nebo vyberte jiného poskytovatele.",
+                "avatar_search_http_error": "Nepodařilo se vyhledat avatary (HTTP {status})",
                 "failed_to_save_avatar_provider": "Nepodařilo se uložit poskytovatele avatarů",
                 "failed_to_load_hot_worlds": "Nepodařilo se načíst populární světy"
             }
@@ -1603,16 +1603,16 @@
                 "search_mode_tag": "Štítek",
                 "search_mode": "Hledat podle",
                 "search_tags": "Hledat štítky",
-                "vrchat_favorites": "VRChat Oblíbené",
-                "local_favorites": "Lokální Oblíbené",
+                "vrchat_favorites": "Oblíbené na VRChatu",
+                "local_favorites": "Místní oblíbené",
                 "new_group": "Nová skupina"
             },
             "avatars": {
                 "search": "Vyhledávání",
-                "vrchat_favorites": "VRChat Oblíbené",
-                "local_favorites": "Lokální Oblíbené (Potřeba VRC+)",
+                "vrchat_favorites": "Oblíbené na VRChatu",
+                "local_favorites": "Místní oblíbené (potřeba VRC+)",
                 "new_group": "Nová skupina",
-                "local_history": "Lokální historie",
+                "local_history": "Místní historie",
                 "styles": "Styly",
                 "almost_nuisance": "Téměř na hraně obtěžování"
             },
@@ -1637,12 +1637,12 @@
                 "favorite": "Oblíbené",
                 "favorited": "Přidáno do oblíbených",
                 "favorite_added": "Přidáno do oblíbených",
-                "local_favorite_added": "Přidáno do lokálních oblíbených",
+                "local_favorite_added": "Přidáno do místních oblíbených",
                 "vrchat_favorites": "VRChat oblíbené",
                 "review_the_csv_content_before_copying_it_to_the_clipboard": "Před zkopírováním do schránky zkontrolujte obsah CSV",
                 "vrchat_group": "Skupina VRChat",
                 "all_vrchat_favorites": "Všechny VRChat oblíbené",
-                "local_group": "Lokální skupina",
+                "local_group": "Místní skupina",
                 "item_s": "položka/y",
                 "sort_favorites": "Seřadit oblíbené",
                 "sort_by_date": "Seřadit dle data",
@@ -1651,7 +1651,7 @@
                 "group": "Skupina",
                 "favorite_group_renamed": "Skupina oblíbených přejmenována",
                 "group_visibility_changed": "Viditelnost skupiny změněna",
-                "local_favorite_group_renamed": "Lokální skupina oblíbených přejmenována",
+                "local_favorite_group_renamed": "Místní skupina oblíbených přejmenována",
                 "the_favorites_baseline_did_not_finish_loading": "Oblíbené položky se nenačetly celé",
                 "try_a_different_search_term": "Zkuste jiný hledaný výraz",
                 "online_favorites_copy_hint": "Online oblíbené položky lze přesouvat pouze mezi online skupinami. Položky, které jsou již online oblíbené, nelze zkopírovat do jiné online skupiny.",
@@ -1659,12 +1659,12 @@
             },
             "success": {
                 "favorite_removed": "Odebráno z oblíbených",
-                "local_favorite_removed": "Odebráno z lokálních oblíbených",
+                "local_favorite_removed": "Odebráno z místních oblíbených",
                 "copied_favorite_export_data": "Exportovaná data oblíbených zkopírována",
                 "favorites_refreshed": "Oblíbené obnoveny",
                 "vrchat_favorite_removed": "Odebráno z VRChat oblíbených",
                 "favorite_group_cleared": "Skupina oblíbených vyprázdněna",
-                "local_favorite_group_deleted": "Lokální skupina oblíbených smazána",
+                "local_favorite_group_deleted": "Místní skupina oblíbených smazána",
                 "avatar_history_cleared": "Historie avatarů vymazána",
                 "vrchat_launch_request_sent": "Otevřeno ve VRChat",
                 "avatar_selected": "Avatar vybrán",
@@ -1678,13 +1678,13 @@
                 "export_favorite": "Exportovat oblíbené",
                 "move": "Přesunout",
                 "move_to": "Přesunout do",
-                "copy_ids": "Kopírovat ID",
-                "copy_to": "Kopírovat do"
+                "copy_ids": "Zkopírovat ID",
+                "copy_to": "Zkopírovat do"
             },
             "empty": {
                 "no_favorite_groups_loaded": "Nejsou načteny žádné skupiny oblíbených",
-                "no_local_favorite_groups_loaded": "Nejsou načteny žádné lokální skupiny oblíbených",
-                "no_local_group": "Žádná lokální skupina",
+                "no_local_favorite_groups_loaded": "Nejsou načteny žádné místní skupiny oblíbených",
+                "no_local_group": "Žádná místní skupina",
                 "no_favorites_available_to_export": "Nejsou k dispozici žádné oblíbené k exportu",
                 "the_selected_group_currently_has_no_items": "Vybraná skupina momentálně neobsahuje žádné položky"
             },
@@ -1708,7 +1708,7 @@
                 "action": {
                     "menu": "Sdílet tuto skupinu",
                     "share": "Sdílet",
-                    "copy_share_url": "Kopírovat odkaz ke sdílení",
+                    "copy_share_url": "Zkopírovat odkaz ke sdílení",
                     "open_share_page": "Otevřít stránku",
                     "open_manage": "Spravovat moje sdílení",
                     "done": "Hotovo",
@@ -1725,7 +1725,7 @@
                     "worlds": "Ke sdílení připraveno {count}/{total} světů",
                     "truncated": "Nahraje se pouze prvních {cap} světů.",
                     "share_url": "Odkaz ke sdílení",
-                    "manage_hint": "Úpravy, skrytí i mazání provedeš v části „Správa mých sdílení“."
+                    "manage_hint": "Úpravy, skrytí i mazání provedete v části „Správa mých sdílení“."
                 },
                 "success": {
                     "title": "Sbírka sdílena",
@@ -1750,7 +1750,7 @@
                     "forget_success": "Uložené sdílení bylo odebráno",
                     "forget_failed": "Uložené sdílení se nepodařilo odebrat",
                     "no_worlds": "Tato skupina nemá žádné ID světů ke sdílení",
-                    "too_many": "Najednou můžeš sdílet nejvýše {cap} světů. Nejdřív tuto skupinu rozděl.",
+                    "too_many": "Najednou můžete sdílet nejvýše {cap} světů. Nejdřív tuto skupinu rozdělte.",
                     "skipped": "Sdíleno. Přeskočeno {count} světů (nesynchronizované nebo neúplné)."
                 }
             },
@@ -1794,7 +1794,7 @@
                 "broaden_the_type_filters_or_search_query_to_see_more_history": "Pro zobrazení další historie rozšiřte filtry typu nebo hledaný výraz"
             },
             "empty": {
-                "no_friend_history_rows_match_the_current_filters": "Žádné záznamy historie přátel neodpovídají aktuálním filtrům"
+                "no_friend_history_rows_match_the_current_filters": "Aktuálním filtrům neodpovídá žádná změna přátel"
             }
         },
         "moderation": {
@@ -1821,7 +1821,7 @@
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "Pro zobrazení dalších výsledků rozšiřte filtry typu nebo hledaný výraz"
             },
             "empty": {
-                "no_moderation_rows_match_the_current_filters": "Žádné záznamy moderace neodpovídají aktuálním filtrům"
+                "no_moderation_rows_match_the_current_filters": "Aktuálním filtrům neodpovídá žádná moderace"
             },
             "dynamic": {
                 "deleted_value_for_value": "Smazáno {value} pro {value2}"
@@ -1985,7 +1985,7 @@
                 "rank": "Hodnost",
                 "status": "Stav",
                 "note": "Poznámka",
-                "memo": "Lokální poznámka",
+                "memo": "Místní poznámka",
                 "bio": "Bio a odkazy"
             },
             "label": {
@@ -2195,15 +2195,15 @@
                 "my_groups_description": "Řadit, skrývat a opouštět skupiny"
             },
             "user": {
-                "discord_names_description": "Najděte Discord uživatelská jména svých přátel z VRChat",
-                "export_friend_list_description": "Exportujte svůj seznam přátel z VRChat",
-                "export_own_avatars_description": "Exportujte své osobní avatary z VRChat"
+                "discord_names_description": "Najít discordová jména vašich přátel z VRChatu",
+                "export_friend_list_description": "Exportovat seznam přátel z VRChatu",
+                "export_own_avatars_description": "Exportovat osobní avatary z VRChatu"
             },
             "export": {
                 "header": "Export",
-                "export_notes": "Export lokálních poznámek uživatelů",
-                "export_notes_description": "Exportujte své poznámky Mirrordweller do poznámek VRChat",
-                "discord_names": "Discord Jména",
+                "export_notes": "Export místních poznámek uživatelů",
+                "export_notes_description": "Exportovat vaše poznámky z Mirrordwelleru do poznámek VRChatu",
+                "discord_names": "Jména na Discordu",
                 "export_friend_list": "Exportovat seznam přátel",
                 "export_own_avatars": "Exportovat vlastní avatary"
             },
@@ -2211,8 +2211,8 @@
                 "pictures": {
                     "vrc_photos": "Fotky VRChat",
                     "steam_screenshots": "Snímky obrazovky Steam",
-                    "vrc_photos_description": "Otevře složku s fotkami VRChat",
-                    "steam_screenshots_description": "Otevře složku se snímky obrazovky Steam"
+                    "vrc_photos_description": "Otevřít složku s fotkami z VRChatu",
+                    "steam_screenshots_description": "Otevřít složku se snímky obrazovky ze Steamu"
                 },
                 "header": "Média",
                 "screenshot": "Snímek obrazovky",
@@ -2220,7 +2220,7 @@
                 "gallery": "Galerie",
                 "gallery_description": "Fotky, profilové ikony a printy",
                 "inventory": "Inventář",
-                "inventory_description": "Spravujte emoji, samolepky, předměty a kosmetiku"
+                "inventory_description": "Spravovat emoji, samolepky, předměty a kosmetiku"
             },
             "shortcuts": {
                 "header": "Složky",
@@ -2236,12 +2236,12 @@
                 "vrchat_config": "Konfigurace VRChat",
                 "vrchat_config_description": "Otevřít nastavení konfigurace VRChatu",
                 "vrchat_log": "Prohlížeč záznamů VRChat",
-                "vrchat_log_description": "Číst lokální výstupní záznamy VRChat",
+                "vrchat_log_description": "Číst místní výstupní záznamy VRChat",
                 "launch_options_description": "Upravit možnosti spuštění VRChat",
                 "app_launcher": "Spouštěč aplikací",
                 "app_launcher_description": "Spouštět aplikace při startu VRChat",
                 "registry_backup": "Záloha registru VRChat",
-                "registry_backup_description": "Vytvořte nebo obnovte zálohu registru VRChat",
+                "registry_backup_description": "Vytvořit nebo obnovit zálohu registru VRChatu",
                 "llm_endpoints": "Připojení AI",
                 "llm_endpoints_description": "AI připojení pro překlad"
             },
@@ -2252,9 +2252,9 @@
                 "search_placeholder": "Hledat v logu",
                 "follow_latest": "Sledovat",
                 "clear_categories": "Vymazat kategorie",
-                "copy_selected": "Kopírovat vybrané",
-                "copy_entry": "Kopírovat řádek",
-                "copy_message": "Kopírovat zprávu",
+                "copy_selected": "Zkopírovat vybrané",
+                "copy_entry": "Zkopírovat řádek",
+                "copy_message": "Zkopírovat zprávu",
                 "copied": "Text záznamu zkopírován do schránky",
                 "copy_failed": "Nepodařilo se zkopírovat text záznamu",
                 "continuation_count": "+{count} řádků",
@@ -2361,7 +2361,7 @@
             "other": {
                 "header": "Ostatní",
                 "edit_invite_message": "Šablony zpráv",
-                "edit_invite_message_description": "Upravte šablony zpráv pro pozvánky a žádosti",
+                "edit_invite_message_description": "Upravit šablony zpráv pro pozvánky a žádosti",
                 "moderation_reports": "Moje nahlášení",
                 "moderation_reports_description": "Zobrazit odeslaná nahlášení",
                 "purchase_history": "Historie nákupů",
@@ -2551,7 +2551,7 @@
             },
             "screenshot_print": {
                 "menu": "Přidat rámeček",
-                "copy": "Kopírovat",
+                "copy": "Zkopírovat",
                 "copied": "Snímek s rámečkem zkopírován",
                 "save": "Uložit do složky…",
                 "saved": "Uloženo snímků s rámečkem: {count}",
@@ -2645,13 +2645,13 @@
             "sections": "Sekce",
             "chatbox": {
                 "title": "Chatbox",
-                "description": "Zobrazuje v Chatboxu ve hře čas, právě hrající hudbu a vlastní texty. Zprávy můžeš poslat přímo nebo přeložené.",
+                "description": "Zobrazovat v Chatboxu ve hře čas, hrající hudbu a vlastní texty, posílat zprávy přímo nebo přeložené",
                 "save_failed": "Nastavení Chatboxu se nepodařilo uložit.",
                 "load_failed": "Nastavení Chatboxu se nepodařilo načíst.",
                 "enabled": "Posílat do VRChatu",
                 "status": {
                     "off": "Vypnuto",
-                    "manual": "Zobrazuje tvou zprávu",
+                    "manual": "Zobrazuje vaši zprávu",
                     "afk": "AFK",
                     "game_not_running": "Pozastaveno · VRChat neběží",
                     "isolated": "Pozastaveno · Oddělení od hry je zapnuté",
@@ -2659,7 +2659,7 @@
                 },
                 "composer": {
                     "title": "Napsat a poslat",
-                    "placeholder": "Napiš zprávu",
+                    "placeholder": "Napište zprávu",
                     "translation": "Překlad",
                     "send": "Poslat",
                     "translate": "Přeložit",
@@ -2669,16 +2669,16 @@
                     "shorten": "Zkrátit pomocí AI",
                     "too_long": "Přesahuje limit {max} znaků",
                     "hint_direct": "Enter odešle · Shift+Enter přidá řádek",
-                    "hint_translate": "Enter přeloží · zkontroluj a pošli",
+                    "hint_translate": "Enter přeloží · zkontrolujte a odešlete",
                     "translation_failed": "Tuto zprávu se nepodařilo přeložit.",
                     "send_failed": "Zprávu se nepodařilo odeslat.",
-                    "disabled": "Zapni „Posílat do VRChatu“, abys mohl posílat zprávy.",
-                    "game_not_running": "Spusť VRChat, abys mohl posílat zprávy.",
-                    "isolated": "Vypni oddělení od hry, abys mohl posílat zprávy.",
+                    "disabled": "Zapněte „Posílat do VRChatu“, abyste mohli posílat zprávy.",
+                    "game_not_running": "Spusťte VRChat, abyste mohli posílat zprávy.",
+                    "isolated": "Vypněte oddělení od hry, abyste mohli posílat zprávy.",
                     "translation_settings": "Nastavení překladu",
                     "options": "Možnosti zpráv",
                     "set_up_translation": "Nastavit překlad",
-                    "shorten_needs_llm": "Ke zkrácení pomocí AI nastav v nastavení překladu LLM.",
+                    "shorten_needs_llm": "Ke zkrácení pomocí AI nastavte v nastavení překladu LLM.",
                     "send_phrase": "Poslat",
                     "remove_phrase": "Odebrat",
                     "save_phrase": "Uložit jako rychlou zprávu",
@@ -2691,7 +2691,7 @@
                     "seconds": "Sekundy",
                     "add_page": "Přidat stránku",
                     "remove_page": "Odebrat stránku",
-                    "empty_page": "Přidej řádek, aby tato stránka něco zobrazovala.",
+                    "empty_page": "Přidejte řádek, aby tato stránka něco zobrazovala.",
                     "enabled": "Zobrazit stav",
                     "summary": "Zapnuto stránek: {on} z {total}",
                     "add_line": "Přidat řádek",
@@ -2710,12 +2710,12 @@
                 "afk": {
                     "title": "AFK",
                     "go_afk": "Přepnout na AFK",
-                    "active": "Právě jsi AFK",
+                    "active": "Právě jste AFK",
                     "auto_headset": "Po sundání headsetu přepnout na AFK",
                     "auto_headset_hint": "Vyžaduje zapnutý Zápěstní overlay nebo Oznámení v headsetu.",
                     "text": "Text AFK",
                     "text_placeholder": "AFK",
-                    "show_duration": "Zobrazit, jak dlouho jsi pryč"
+                    "show_duration": "Zobrazit, jak dlouho jste pryč"
                 },
                 "settings": {
                     "connection": "Připojení OSC",
@@ -2731,7 +2731,7 @@
                     "insert_variable": "Vložit hodnotu",
                     "insert_symbol": "Symboly",
                     "presets": "Předvolby",
-                    "template_placeholder": "Napiš text a vlož hodnoty"
+                    "template_placeholder": "Napište text a vložte hodnoty"
                 },
                 "variables": {
                     "time": "Čas",
@@ -2792,14 +2792,14 @@
                     "incompatible": "Toto zařízení neposkytuje tepovou frekvenci. Připoj se znovu a vybere se jiné.",
                     "permission_denied": "Přístup k Bluetooth je zablokovaný. Povol ho v nastavení systému a připoj se znovu.",
                     "device": "zařízení pro měření tepu",
-                    "hint": "Pro zobrazení v Chatboxu vlož {variable} do řádku stavu.",
+                    "hint": "Pro zobrazení v Chatboxu vložte {variable} do řádku stavu.",
                     "save_failed": "Nastavení tepové frekvence se nepodařilo uložit.",
                     "send_parameters": "Posílat do parametrů avatara",
                     "send_parameters_hint": "Ve výchozím stavu se posílají HR a isHRBeat (Pulsoid a mnoho prefabů z Boothu) a VRCOSC/Heartrate z VRCOSC. Jen když je zapnuté „Posílat do VRChatu“.",
-                    "devices": "Funguje se standardními Bluetooth snímači tepu: hrudní pásy a pásky na paži, Garmin, COROS, Huawei, Amazfit, Xiaomi Smart Band 10 a další. Na zařízení zapni vysílání tepové frekvence. Některá zařízení se připojí jen k jednomu přístroji, takže se aplikace v telefonu může odpojit.",
+                    "devices": "Funguje se standardními Bluetooth snímači tepu: hrudní pásy a pásky na paži, Garmin, COROS, Huawei, Amazfit, Xiaomi Smart Band 10 a další. Na zařízení zapněte vysílání tepové frekvence. Některá zařízení se připojí jen k jednomu přístroji, takže se aplikace v telefonu může odpojit.",
                     "parameters": {
                         "title": "Parametry avatara",
-                        "description": "Nastav, do kterých parametrů avatara se posílá tep. Více názvů odděl čárkou, prázdné pole se neposílá.",
+                        "description": "Nastavte, do kterých parametrů avatara se posílá tep. Více názvů oddělte čárkou, prázdné pole se neposílá.",
                         "value": "Tep (Int)",
                         "value_hint": "Údery za minutu, např. HR, HeartRateInt",
                         "beat": "Úder (Bool)",
@@ -2819,7 +2819,7 @@
         },
         "profile": {
             "game_info": {
-                "online_users": "Online Hráči",
+                "online_users": "Hráči online",
                 "user_online": "{count} hráčů online.",
                 "instances_active": "{count} aktivních instancí."
             },
@@ -2918,11 +2918,13 @@
                     "vr_device_status": "Stav VR zařízení",
                     "battery_percentage": "Procento baterie",
                     "show_seconds": "Zobrazit sekundy",
-                    "wrist_feed_notifications": "Filtry oznámení zápěstního overlaye"
+                    "wrist_feed_notifications": "Filtry oznámení zápěstního overlaye",
+                    "backend": "Technologie overlaye",
+                    "backend_auto": "Automaticky"
                 },
                 "test_mode": {
                     "header": "Test overlaye",
-                    "description": "Vynutí v zápěstním overlayi a v oznámení v headsetu zobrazení testovací karty, abys mohl s nasazeným headsetem zkontrolovat pozici, velikost a průhlednost. Nastavení se neukládá a po restartu Mirrordweller se vypne.",
+                    "description": "Vynutí v zápěstním overlayi a v oznámení v headsetu zobrazení testovací karty, abyste mohli s nasazeným headsetem zkontrolovat pozici, velikost a průhlednost. Nastavení se neukládá a po restartu Mirrordweller se vypne.",
                     "force_display": "Vynutit zobrazení overlaye",
                     "requires_steamvr": "Vyžaduje spuštěný SteamVR."
                 }
@@ -2997,21 +2999,21 @@
             "general": {
                 "application": {
                     "startup_header": "Spuštění",
-                    "window_header": "Okno a systémová lišta",
+                    "window_header": "Okno a oznamovací oblast",
                     "updates_header": "Aktualizace",
                     "network_header": "Přihlášení a síť",
                     "startup": "Spustit při startu Windows",
                     "startup_system": "Spustit při startu systému",
                     "startup_system_description": "Vytvoří položku automatického spouštění na ploše, která spustí Mirrordweller s parametrem --autostart.",
                     "minimized": "Spustit minimalizované",
-                    "tray": "Minimalizovat do systémové lišty při zavření",
-                    "tray_description": "Při zavření minimalizovat do systémové lišty místo ukončení.",
+                    "tray": "Minimalizovat do oznamovací oblasti při zavření",
+                    "tray_description": "Při zavření minimalizovat do oznamovací oblasti místo ukončení.",
                     "system_window_frame": "Režim kompatibility okna",
                     "system_window_frame_description": "Použije standardní systémový styl okna. Zapněte, pokud okno bliká nebo skrz něj prosvítá plocha.",
                     "system_window_frame_saved": "Uloženo. Restartujte Mirrordweller, aby se změna projevila.",
                     "system_window_frame_restart_now": "Restartovat nyní",
-                    "background_mode": "Režim na pozadí v liště",
-                    "background_mode_description": "Šetří ~90 % paměti v liště. Po obnovení se stav některých stránek může resetovat.",
+                    "background_mode": "Režim na pozadí v oznamovací oblasti",
+                    "background_mode_description": "Šetří ~90 % paměti v oznamovací oblasti. Po obnovení se stav některých stránek může resetovat.",
                     "background_mode_delay": "Zpoždění režimu na pozadí",
                     "background_mode_delay_description": "Počká před přepnutím — pokud okno znovu otevřete během nastaveného času, obnoví se okamžitě.",
                     "background_mode_delay_button": "Nastavit zpoždění v minutách",
@@ -3024,7 +3026,7 @@
                 },
                 "favorites": {
                     "header": "Filtr skupin oblíbených",
-                    "header_tooltip": "Když je ve Feedu, Záznamu hry, na stránce Oznámení nebo v VR overlayi zapnutý filtr oblíbených, zobrazí se pouze položky z vybraných skupin",
+                    "header_tooltip": "Když je ve Feedu, Záznamu hry, na stránce Oznámení nebo v VR overlayi zapnutý filtr oblíbených, zobrazí se pouze položky z vybraných skupin.",
                     "group_placeholder": "Vybrat skupiny"
                 },
                 "logging": {
@@ -3080,7 +3082,7 @@
                     "theme_mode_blue": "Modré",
                     "theme_mode_darkblue": "Tmavě modré",
                     "theme_mode_amoled": "AMOLED",
-                    "theme_mode_darkvanillaold": "Tmavá Vanilka (starý)",
+                    "theme_mode_darkvanillaold": "Tmavá vanilka (stará)",
                     "theme_mode_darkvanilla": "Tmavá vanilka",
                     "theme_mode_pink": "Růžový",
                     "theme_mode_material3": "Material 3",
@@ -3091,11 +3093,11 @@
                     "age_gated_instances": "Zobrazit věkově omezené instance",
                     "age_gated_instances_description": "Zobrazí věkově omezené instance. Když je vypnuto, jsou tyto instance skryty a zobrazeny jako omezené.",
                     "nicknames": "Přezdívky v poznámkách",
-                    "nicknames_description": "Zobrazí vaše vlastní lokální poznámkové názvy za uživatelskými jmény.",
+                    "nicknames_description": "Zobrazí vaše vlastní místní poznámkové názvy za uživatelskými jmény.",
                     "table_page_sizes": "Velikosti stránek tabulky",
                     "table_page_sizes_description": "Přidávejte, odebírejte a vybírejte možnosti velikosti stránky zobrazené v ovládacích prvcích tabulek.",
                     "table_page_sizes_error": "Velikost stránky musí být číslo mezi 1 a 1000",
-                    "show_notification_icon_dot": "Tečka oznámení v liště",
+                    "show_notification_icon_dot": "Tečka oznámení v oznamovací oblasti",
                     "show_taskbar_icon_dot": "Tečka oznámení na hlavním panelu",
                     "show_taskbar_icon_dot_description": "Zobrazí červenou tečku na tlačítku Mirrordweller na hlavním panelu, dokud jsou nepřečtená oznámení.",
                     "striped_data_table_mode": "Pruhované tabulky",
@@ -3115,8 +3117,8 @@
                 "timedate": {
                     "header": "Čas/Datum",
                     "time_format": "Časový formát",
-                    "time_format_24": "24 Hodin",
-                    "time_format_12": "12 Hodin",
+                    "time_format_24": "24 hodin",
+                    "time_format_12": "12 hodin",
                     "force_iso_date_format": "Vynutit formát data ISO",
                     "week_starts_on": "Týden začíná",
                     "week_starts_on_description": "Zvolte první den týdne. Ovlivňuje kalendáře, grafy a přehledy aktivit.",
@@ -3154,10 +3156,10 @@
                 },
                 "user_dialog": {
                     "header": "Dialog uživatele",
-                    "vrchat_notes": "VRChat poznámky",
-                    "vrchat_notes_description": "Zobrazuje poznámky uložené ve VRChat",
-                    "vrcx_memos": "Mirrordweller poznámky",
-                    "vrcx_memos_description": "Zobrazuje lokální poznámky uložené ve Mirrordweller",
+                    "vrchat_notes": "Poznámky VRChatu",
+                    "vrchat_notes_description": "Zobrazuje poznámky uložené ve VRChat.",
+                    "vrcx_memos": "Místní poznámky",
+                    "vrcx_memos_description": "Zobrazuje místní poznámky uložené ve Mirrordweller.",
                     "recent_action_cooldown": "Ikona nedávné akce",
                     "recent_action_cooldown_description": "Zobrazí ikonu hodin u nedávných akcí pozvání a žádostí."
                 },
@@ -3214,20 +3216,20 @@
                         "end_on_game_start": "Vypnout při spuštění VRChat",
                         "end_on_game_start_description": "Platí pouze při přechodu VRChat z vypnutého do spuštěného stavu. Během hraní lze režim Nerušit znovu zapnout.",
                         "busy_status": "Zapnout při stavu Busy",
-                        "busy_status_description": "Dokud je tvůj stav ve VRChatu Busy, oznámení se pozastaví stejně jako v režimu Nerušit.",
+                        "busy_status_description": "Dokud je váš stav ve VRChatu Busy, oznámení se pozastaví stejně jako v režimu Nerušit.",
                         "hide_video_errors": "Neoznamovat chyby přehrávání videa",
                         "hide_video_errors_description": "Při chybách přehrávače videa (například když se YouTube nenačte) se neodešle oznámení na ploše, TTS, VR oznámení ani webhook."
                     },
                     "vr_notifications": {
-                        "header": "Oznámení v překryvné vrstvě VR",
-                        "when_to_display": "Zobrazovat oznámení VR overlaye",
+                        "header": "Oznámení VR overlaye",
+                        "when_to_display": "Kdy zobrazovat oznámení VR overlaye",
                         "when_to_display_description": "Platí pro oznámení v headsetu, XSOverlay a OVR Toolkit.",
                         "when_to_display_description_linux": "Platí pro oznámení v headsetu a WayVR.",
                         "xsoverlay_notifications": "Oznámení XSOverlay",
                         "wayvr_notifications": "Oznámení WayVR",
                         "ovrtoolkit_hud_notifications": "Oznámení OVR Toolkit HUD",
                         "ovrtoolkit_wrist_notifications": "Oznámení OVR Toolkit na zápěstí",
-                        "notification_filters": "Filtry oznámení v překryvné vrstvě VR",
+                        "notification_filters": "Filtry oznámení VR overlaye",
                         "user_images": "Zobrazit ikony přátel",
                         "notification_opacity": "Neprůhlednost oznámení",
                         "notification_timeout": "Doba zobrazení oznámení"
@@ -3245,14 +3247,14 @@
                         "header": "Desktopová oznámení",
                         "when_to_display": "Zobrazovat desktopová oznámení",
                         "notification_filters": "Filtry desktopových oznámení",
-                        "desktop_notification_while_afk": "Desktop Notifications While AFK",
+                        "desktop_notification_while_afk": "Oznámení na ploše, i když jste AFK",
                         "notification_sound": "Zvuk oznámení",
                         "friend_icons": "Zobrazit ikony přátel"
                     },
                     "desktop_widget": {
                         "header": "Desktopový overlay",
                         "description": "Zobrazuje nedávné aktivity v okně na ploše a uchovává nejvýše 50 položek.",
-                        "usage_hint": "Zapíná a vypíná se na stavovém řádku. Kliknutím pravým tlačítkem na okno nastavíte Vždy navrchu nebo propouštění kliknutí myši. Když okno propouští kliknutí, vypněte to v nabídce na hlavním panelu.",
+                        "usage_hint": "Zapíná a vypíná se na stavovém řádku. Kliknutím pravým tlačítkem na okno nastavíte Vždy navrchu nebo propouštění kliknutí myši. Když okno propouští kliknutí, vypněte to v nabídce v oznamovací oblasti.",
                         "background_opacity": "Neprůhlednost pozadí",
                         "order": "Pořadí",
                         "order_newest_top": "Nejnovější nahoře",
@@ -3297,7 +3299,7 @@
                         "field_title_message": "title a message obsahují lokalizovaný text oznámení.",
                         "field_user": "user.id a user.displayName identifikují souvisejícího uživatele VRChat, pokud je k dispozici.",
                         "field_location": "location je zobrazovaná lokace; locationId uchovává surovou hodnotu lokace VRChat. worldId a worldName poskytují rozpoznaný kontext světa, pokud je dostupný.",
-                        "field_timestamp": "timestamp je v UTC; localTime je stejný čas formátovaný lokálně.",
+                        "field_timestamp": "timestamp je v UTC; localTime je stejný čas podle místního časového pásma.",
                         "field_discord": "Formát Discord mapuje stejná data do polí content a embeds pro webhooky Discordu.",
                         "fields": "Pole obecného JSON",
                         "fields_description": "Vyberte, která pole se zahrnou do payloadů webhooku ve formátu obecný JSON.",
@@ -3327,7 +3329,7 @@
                         "name_mode_username": "Uživatelské jméno",
                         "name_mode_note": "Poznámka",
                         "name_mode_username_and_note": "Uživatelské jméno a poznámka",
-                        "use_memo_nicknames": "Use Memo Nicknames",
+                        "use_memo_nicknames": "Používat přezdívky z poznámek",
                         "play": "Přehrát",
                         "tts_test_placeholder": "Test TTS",
                         "tts_enabled_preview": "Čtení oznámení je zapnuté",
@@ -3338,9 +3340,9 @@
             },
             "discord_presence": {
                 "discord_presence": {
-                    "header": "Discord Presence",
+                    "header": "Stav na Discordu",
                     "enable": "Povolit",
-                    "enable_tooltip": "Recommended to disable Rich Presence in VRChat config.json to stop it from conflicting",
+                    "enable_tooltip": "Vypněte Rich Presence ve VRChatu, aby se obě funkce nerušily.",
                     "instance_type_player_count": "Instance type/player count",
                     "join_button": "Tlačítko Join",
                     "join_button_description": "Zobrazuje se pouze ve veřejných instancích.",
@@ -3348,7 +3350,7 @@
                     "show_images": "Zobrazit obrázky světů",
                     "show_current_platform": "Zobrazit aktuální platformu",
                     "world_integration": "Zobrazit, co se přehrává",
-                    "world_integration_tooltip": "Zobrazí ve stavu na Discordu přehrávané video a jeho průběh. Funguje v Popcorn Palace, PyPyDance, VRDancing a LS Media a ve světech, jejichž přehrávač podporuje informace o přehrávání z ProTV",
+                    "world_integration_tooltip": "Zobrazí ve stavu na Discordu přehrávané video a jeho průběh. Funguje v Popcorn Palace, PyPyDance, VRDancing a LS Media a ve světech, jejichž přehrávač podporuje informace o přehrávání z ProTV.",
                     "display_world_name_as_discord_status": "Použít název světa jako aktivitu"
                 },
                 "rpc": {
@@ -3388,8 +3390,8 @@
                         "description": "Nástroje protokolování a diagnostiky pro hledání problémů.",
                         "gamelog": "Ukládat historii herního záznamu",
                         "gamelog_description": "Při vypnutí se nová historie neukládá. Živé funkce jako Seznam hráčů a Nyní hraje zůstanou dostupné.",
-                        "feed_history": "Ukládat historii Zdroje",
-                        "feed_history_description": "Při vypnutí začne Zdroj každou relaci prázdný. Funkce v reálném čase jako postranní panel přátel zůstanou dostupné.",
+                        "feed_history": "Ukládat historii Feedu",
+                        "feed_history_description": "Při vypnutí začne Feed každou relaci prázdný. Funkce v reálném čase jako postranní panel přátel zůstanou dostupné.",
                         "tools": "Diagnostika",
                         "database_usage": "Využití databáze",
                         "refresh_database_usage": "Obnovit využití databáze",
@@ -3419,7 +3421,7 @@
                             "status_account_mismatch_skipped": "Patří jinému účtu · přeskočeno",
                             "status_live_file": "VRChat do souboru zapisuje · ukončete hru a zkuste to znovu",
                             "status_unreadable": "Soubor nelze přečíst",
-                            "inserted": "Importované záznamy: {{count}}",
+                            "inserted": "Importované záznamy: {count}",
                             "nothing_new": "Všechny záznamy již existují",
                             "unverified_warning": "Některé logy neobsahují údaje o přihlášeném účtu. Pokud pocházejí z vašeho účtu, zaškrtněte volbu níže a budou zahrnuty. Pokud to nelze potvrdit, ponechte volbu nezaškrtnutou; záznamy jiného účtu by narušily vaši historii.",
                             "confirm_unverified": "Potvrzuji, že tyto logy pocházejí z mého účtu",
@@ -3441,24 +3443,24 @@
                     "vrc_registry_backup": "Záloha registru VRChat",
                     "relaunch_vrchat": {
                         "header": "Relaunch VRChat after crashing",
-                        "description": "Rejoin last instance when VRChat crashes"
+                        "description": "Když VRChat spadne, znovu se připojí do poslední instance."
                     },
                     "vrchat_quit_fix": {
-                        "header": "VRChat Quit Fix",
+                        "header": "Ukončit zbylé procesy VRChatu",
                         "description": "Kill VRChat after exiting game"
                     },
                     "auto_cache_management": {
-                        "header": "Automatically Manage Cache When Closing VRChat",
-                        "description": "Auto delete old versions from cache"
+                        "header": "Automaticky spravovat mezipaměť při zavření VRChatu",
+                        "description": "Po zavření VRChatu automaticky odstraní stará data z mezipaměti."
                     },
                     "save_instance_prints_to_file": {
-                        "header": "Save Instance Prints To File",
+                        "header": "Ukládat Prints z instance do souboru",
                         "header_tooltip": "Requires \"--enable-sdk-log-levels\" VRC launch option",
                         "description": "Uloží vyvolané tisky do složky VRChat Pictures",
                         "crop": "Automaticky odstranit bílý okraj z tisků"
                     },
                     "save_instance_stickers_to_file": {
-                        "header": "Save Instance Stickers To File",
+                        "header": "Ukládat samolepky z instance do souboru",
                         "description": "Uloží umístěné samolepky do složky VRChat Pictures"
                     },
                     "save_instance_emoji_to_file": {
@@ -3492,12 +3494,12 @@
                     },
                     "screenshot_helper": {
                         "header": "Pomocník pro snímky obrazovky",
-                        "description": "Store world ID, world name and players inside the instance inside the file metadata of any pictures you take in-game.",
+                        "description": "Ukládá do snímků obrazovky z VRChatu údaje o světě a instanci jako metadata PNG.",
                         "description_tooltip": "Unfortunately, windows doesn't support viewing PNG text chunks(few things do) natively, but you can view it using a command-line tool like exiftool, a png chunk inspector, or a hex editor.",
                         "enable": "Povolit metadata snímků obrazovky",
                         "modify_filename": "Upravit název souboru",
                         "modify_filename_tooltip": "Přidá ID světa do názvu souboru snímku obrazovky, kromě metadat souboru.",
-                        "copy_to_clipboard": "Kopírovat do schránky"
+                        "copy_to_clipboard": "Zkopírovat do schránky"
                     },
                     "data_directory": {
                         "header": "Datový adresář",
@@ -3612,7 +3614,7 @@
                 "failed_to_save_proxy_settings": "Nepodařilo se uložit nastavení proxy",
                 "failed_to_crop_existing_prints": "Nepodařilo se oříznout existující tisky",
                 "failed_to_save_translation_settings": "Nepodařilo se uložit nastavení překladu",
-                "failed_to_save_feed_filters": "Nepodařilo se uložit filtry zdroje"
+                "failed_to_save_feed_filters": "Nepodařilo se uložit filtry Feedu"
             },
             "modal": {
                 "crop_existing_prints": "Oříznout existující tisky",
@@ -3641,11 +3643,11 @@
         },
         "dashboard": {
             "loading": {
-                "loading_dashboard_panel": "Načítání panelu dashboardu",
-                "loading_feed_widget": "Načítání widgetu zdroje",
+                "loading_dashboard_panel": "Načítání panelu nástěnky",
+                "loading_feed_widget": "Načítání widgetu Feedu",
                 "loading_game_log_widget": "Načítání widgetu záznamu hry",
                 "loading_instance_widget": "Načítání widgetu instance",
-                "loading_dashboard_configuration": "Načítání konfigurace dashboardu"
+                "loading_dashboard_configuration": "Načítání konfigurace nástěnky"
             },
             "label": {
                 "status": "Status",
@@ -3654,73 +3656,73 @@
                 "favorites": "Oblíbené",
                 "notifications": "Upozornění",
                 "panel_not_configured": "Panel není nastaven",
-                "sign_in_before_the_dashboard_can_query_feed_rows": "Přihlaste se a zobrazte aktivitu zdroje na tomto dashboardu",
+                "sign_in_before_the_dashboard_can_query_feed_rows": "Přihlaste se a uvidíte zde aktivitu z Feedu",
                 "recent_rows": "nedávné řádky",
                 "type_column_enabled": "Sloupec typu zapnut",
                 "favorite": "Oblíbené",
-                "sign_in_before_the_dashboard_can_query_game_log_rows": "Přihlaste se a zobrazte aktivitu záznamu hry na tomto dashboardu",
+                "sign_in_before_the_dashboard_can_query_game_log_rows": "Přihlaste se a zobrazte aktivitu záznamu hry na této nástěnce",
                 "detail_expanded": "Detail rozbalen",
                 "instance_widget_idle": "Widget instance je nečinný",
                 "all": "Vše",
                 "visible_columns": "Viditelné sloupce",
-                "feed_filters": "Filtry zdroje",
+                "feed_filters": "Filtry Feedu",
                 "game_log_filters": "Filtry záznamu hry",
                 "not_configured": "Nenastaveno",
                 "row": "Řádek",
                 "horizontal": "Horizontálně",
                 "vertical": "Vertikálně",
-                "dashboard_name": "Název dashboardu",
+                "dashboard_name": "Název nástěnky",
                 "route_available": "Připraveno",
                 "the_current_filter_set_did_not_return_any_recent_feed_activity": "Aktuálním filtrům neodpovídá žádná nedávná aktivita ve zdroji",
                 "the_current_filter_set_did_not_return_any_recent_game_log_activity": "Aktuálním filtrům neodpovídá žádná nedávná aktivita v záznamu hry"
             },
             "error": {
                 "unsupported_panel": "Nepodporovaný panel:",
-                "feed_unavailable": "Zdroj není dostupný",
-                "feed_widget_failed": "Widget zdroje selhal",
+                "feed_unavailable": "Feed není dostupný",
+                "feed_widget_failed": "Widget Feedu selhal",
                 "game_log_unavailable": "Záznam hry není dostupný",
                 "game_log_widget_failed": "Widget záznamu hry selhal",
                 "instance_widget_failed": "Widget instance selhal",
                 "current_players_are_not_available_yet": "Aktuální hráči zatím nejsou dostupní",
-                "changes_not_saved_after_reset": "Dashboardy byly resetovány dřív, než se změna uložila. Zkuste to znovu.",
-                "dashboard_not_found": "Tento dashboard už neexistuje",
-                "create_produced_invalid_config": "Dashboard nelze vytvořit, protože jeho nastavení je neplatné.",
-                "update_produced_invalid_config": "Dashboard nelze uložit, protože jeho nastavení je neplatné."
+                "changes_not_saved_after_reset": "Nástěnky byly resetovány dřív, než se změna uložila. Zkuste to znovu.",
+                "dashboard_not_found": "Tato nástěnka už neexistuje",
+                "create_produced_invalid_config": "Nástěnku nelze vytvořit, protože její nastavení je neplatné.",
+                "update_produced_invalid_config": "Nástěnku nelze uložit, protože její nastavení je neplatné."
             },
             "empty": {
-                "no_feed_rows": "Žádné řádky zdroje",
-                "no_game_log_rows": "Žádné řádky záznamu hry",
-                "that_dashboard_no_longer_exists_in_the_stored_config": "Tento dashboard už neexistuje",
-                "no_dashboard_definitions_are_stored_yet": "Zatím nejsou uloženy žádné definice dashboardu"
+                "no_feed_rows": "Žádná aktivita",
+                "no_game_log_rows": "Žádné záznamy ze hry",
+                "that_dashboard_no_longer_exists_in_the_stored_config": "Tato nástěnka už neexistuje",
+                "no_dashboard_definitions_are_stored_yet": "Zatím jste nevytvořili žádnou nástěnku"
             },
             "action": {
                 "show_type_column": "Zobrazit sloupec typu",
                 "show_detail": "Zobrazit detail",
                 "select_panel": "Vybrat panel",
-                "open_first_dashboard": "Otevřít první dashboard",
-                "back_to_feed": "Zpět na zdroj",
-                "add_a_row_to_start_building_this_dashboard": "Přidejte řádek a začněte sestavovat tento dashboard",
+                "open_first_dashboard": "Otevřít první nástěnku",
+                "back_to_feed": "Zpět na Feed",
+                "add_a_row_to_start_building_this_dashboard": "Přidejte řádek a začněte sestavovat tuto nástěnku",
                 "add_row": "Přidat řádek:",
                 "start_vrchat_before_the_dashboard_can_rebuild_the_current_instance_roster": "Před obnovením seznamu hráčů aktuální instance spusťte VRChat"
             },
             "description": {
-                "matches_the_stored_feed_widget_config": "Používá uložená nastavení widgetu zdroje",
+                "matches_the_stored_feed_widget_config": "Používá uložená nastavení widgetu Feedu",
                 "expands_the_compact_game_log_description": "Rozbalí zkrácený popis záznamu hry"
             },
             "success": {
                 "panel_not_selected": "Vyberte panel",
-                "dashboard_saved": "Dashboard uložen"
+                "dashboard_saved": "Nástěnka uložena"
             },
             "toast": {
-                "failed_to_update_dashboard_panel": "Nepodařilo se aktualizovat panel dashboardu",
-                "failed_to_save_dashboard": "Nepodařilo se uložit dashboard",
-                "failed_to_delete_dashboard": "Nepodařilo se odstranit dashboard",
-                "failed_to_create_dashboard": "Nepodařilo se vytvořit dashboard",
-                "failed_to_load_dashboard_configuration": "Nepodařilo se načíst konfiguraci dashboardu"
+                "failed_to_update_dashboard_panel": "Nepodařilo se aktualizovat panel nástěnky",
+                "failed_to_save_dashboard": "Nepodařilo se uložit nástěnku",
+                "failed_to_delete_dashboard": "Nepodařilo se odstranit nástěnku",
+                "failed_to_create_dashboard": "Nepodařilo se vytvořit nástěnku",
+                "failed_to_load_dashboard_configuration": "Nepodařilo se načíst konfiguraci nástěnky"
             },
             "modal": {
-                "delete_dashboard": "Odstranit dashboard?",
-                "this_removes_the_dashboard_definition_from_the_s": "Tento dashboard bude odstraněn z uložené navigace"
+                "delete_dashboard": "Odstranit nástěnku?",
+                "this_removes_the_dashboard_definition_from_the_s": "Tato nástěnka bude trvale odstraněna."
             },
             "dynamic": {
                 "widget_value": "Widget · {value}",
@@ -3830,36 +3832,36 @@
             "toast": {
                 "failed_to_copy_favorite_export_data": "Nepodařilo se zkopírovat exportovaná data oblíbených",
                 "failed_to_refresh_favorites": "Nepodařilo se obnovit oblíbené",
-                "failed_to_remove_local_favorite": "Nepodařilo se odebrat lokální oblíbenou položku",
+                "failed_to_remove_local_favorite": "Nepodařilo se odebrat místní oblíbenou položku",
                 "failed_to_remove_vrchat_favorite": "Nepodařilo se odebrat oblíbenou položku VRChat",
                 "failed_to_rename_favorite_group": "Nepodařilo se přejmenovat skupinu oblíbených",
                 "failed_to_change_group_visibility": "Nepodařilo se změnit viditelnost skupiny",
                 "failed_to_clear_favorite_group": "Nepodařilo se vyprázdnit skupinu oblíbených",
-                "failed_to_rename_local_favorite_group": "Nepodařilo se přejmenovat lokální skupinu oblíbených",
-                "failed_to_delete_local_favorite_group": "Nepodařilo se odstranit lokální skupinu oblíbených",
+                "failed_to_rename_local_favorite_group": "Nepodařilo se přejmenovat místní skupinu oblíbených",
+                "failed_to_delete_local_favorite_group": "Nepodařilo se odstranit místní skupinu oblíbených",
                 "failed_to_refresh_avatar_history": "Nepodařilo se obnovit historii avatarů",
                 "failed_to_clear_avatar_history": "Nepodařilo se vymazat historii avatarů",
                 "failed_to_launch_instance": "Nepodařilo se spustit instanci",
                 "failed_to_send_self_invite": "Nepodařilo se odeslat pozvánku sobě",
                 "failed_to_send_invite": "Nepodařilo se odeslat pozvánku",
                 "failed_to_select_avatar": "Nepodařilo se vybrat avatara",
-                "failed_to_create_local_favorite_group": "Nepodařilo se vytvořit lokální skupinu oblíbených",
+                "failed_to_create_local_favorite_group": "Nepodařilo se vytvořit místní skupinu oblíbených",
                 "failed_to_copy_selected_favorites": "Nepodařilo se zkopírovat vybrané oblíbené položky",
                 "failed_to_move_selected_favorites": "Nepodařilo se přesunout vybrané oblíbené položky",
                 "favorites_refresh_unavailable": "Bez přihlášeného účtu nelze oblíbené položky obnovit",
                 "failed_to_save_order": "Pořadí se nepodařilo uložit"
             },
             "modal": {
-                "remove_local_favorite": "Odebrat lokální oblíbenou položku?",
+                "remove_local_favorite": "Odebrat místní oblíbenou položku?",
                 "remove_vrchat_favorite": "Odebrat oblíbenou položku VRChat?",
                 "change_favorite_group_name": "Změnit název skupiny oblíbených",
                 "enter_the_new_display_name": "Zadejte nový zobrazovaný název",
                 "change": "Změnit",
                 "clear_favorite_group": "Vyprázdnit skupinu oblíbených?",
                 "remove_all_favorites_from_this_group": "Odebrat všechny oblíbené položky z této skupiny?",
-                "rename_local_favorite_group": "Přejmenovat lokální skupinu oblíbených",
-                "enter_the_new_local_group_name": "Zadejte nový název lokální skupiny",
-                "delete_local_favorite_group": "Odstranit lokální skupinu oblíbených?",
+                "rename_local_favorite_group": "Přejmenovat místní skupinu oblíbených",
+                "enter_the_new_local_group_name": "Zadejte nový název místní skupiny",
+                "delete_local_favorite_group": "Odstranit místní skupinu oblíbených?",
                 "delete_value": "Odstranit {value}?",
                 "clear_avatar_history": "Vymazat historii avatarů?",
                 "send_invite": "Odeslat pozvánku?",
@@ -3867,7 +3869,7 @@
                 "send": "Odeslat",
                 "delete_value_favorites": "Odstranit {value} oblíbených položek?",
                 "this_action_cannot_be_undone": "Tuto akci nelze vrátit zpět",
-                "clear_local_avatar_history": "Vymazat lokální historii avatarů?"
+                "clear_local_avatar_history": "Vymazat místní historii avatarů?"
             },
             "empty": {
                 "favorite_fallback": "oblíbená položka",
@@ -3891,7 +3893,7 @@
             },
             "dynamic": {
                 "remove_value_from_value": "Odebrat {value} z {value2}?",
-                "local_group_value_already_exists": "Lokální skupina {value} již existuje",
+                "local_group_value_already_exists": "Místní skupina {value} již existuje",
                 "removed_value_value_failed": "Odebráno {value}; {value2} selhalo",
                 "search_results_singular": "{count} výsledek",
                 "search_results_plural": "{count} výsledků",
@@ -4005,7 +4007,7 @@
                 "placeholder": ":root {\n  --vrcx-0-main-content-surface: transparent;\n}"
             },
             "developer": {
-                "header": "Náhled lokálního motivu",
+                "header": "Náhled místního motivu",
                 "description": "Při vývoji motivů načtěte místní složku s motivem. Složka by měla obsahovat theme.css a může obsahovat theme.json.",
                 "no_folder": "Není vybrána žádná složka",
                 "select_folder": "Vybrat složku",
@@ -4013,9 +4015,9 @@
                 "start_watch": "Spustit sledování",
                 "stop_watch": "Zastavit sledování",
                 "stop_preview": "Zastavit náhled",
-                "loaded": "Náhled lokálního motivu byl načten.",
-                "stopped": "Náhled lokálního motivu byl zastaven.",
-                "load_failed": "Načtení náhledu lokálního motivu se nezdařilo.",
+                "loaded": "Náhled místního motivu byl načten.",
+                "stopped": "Náhled místního motivu byl zastaven.",
+                "load_failed": "Načtení náhledu místního motivu se nezdařilo.",
                 "css_size": "Velikost CSS v bajtech"
             },
             "toast": {
@@ -4027,8 +4029,8 @@
                 "override_disabled": "Vlastní CSS bylo zakázáno.",
                 "override_cleared": "Upravené CSS bylo vymazáno.",
                 "disable_failed": "Aktualizace nastavení komunitního motivu se nezdařila.",
-                "update_available": "Je k dispozici nová verze motivu {{name}}",
-                "theme_updated": "Komunitní motiv byl aktualizován na verzi {{version}}.",
+                "update_available": "Je k dispozici nová verze motivu {name}",
+                "theme_updated": "Komunitní motiv byl aktualizován na verzi {version}.",
                 "update_failed": "Aktualizace komunitního motivu se nezdařila."
             },
             "confirm": {
@@ -4042,8 +4044,8 @@
             "header": "Motivy",
             "settings": {
                 "header": "Motivy",
-                "description": "Spravujte zdroj motivu, obrázek na pozadí, komunitní motivy, zvýrazňující barvu a vlastní CSS.",
-                "current_source": "Aktuální zdroj"
+                "description": "Spravujte obrázek na pozadí, komunitní motivy, zvýrazňující barvu a vlastní CSS.",
+                "current_source": "Aktuální motiv"
             },
             "summary": {
                 "header": "Aktuální motiv",
@@ -4060,7 +4062,7 @@
                 "custom": "Vlastní",
                 "hex_label": "Hexadecimální kód barvy",
                 "override_theme": "Přepsat barvu motivu",
-                "provided_by_theme": "Určuje komunitní motiv „{{name}}“",
+                "provided_by_theme": "Určuje komunitní motiv „{name}“",
                 "override_hint": "Vaše barva nemusí ladit s barvami motivu"
             },
             "custom_css": {
@@ -4076,7 +4078,7 @@
                 "hide": "Skrýt nástroje"
             },
             "action": {
-                "open_themes": "Otevřít Motivy"
+                "open_themes": "Otevřít motivy"
             },
             "menu": {
                 "header": "Motiv"
@@ -4182,16 +4184,16 @@
             },
             "empty": {
                 "title": "Zatím nic zaznamenáno",
-                "description": "Nech Mirrordweller spuštěné, když hraješ VRChat, a aktivita se objeví tady.",
+                "description": "Nechte Mirrordweller spuštěný, když hrajete VRChat, a aktivita se objeví tady.",
                 "window_title": "V tomto období nic nezaznamenáno",
                 "unsupported": "Na této platformě Mirrordweller neumí číst herní logy VRChatu, takže se tu aktivita nezaznamenává.",
-                "unavailable": "Mirrordweller nenašel složku s logy VRChatu, takže teď nezaznamenává novou aktivitu. Existující logy můžeš importovat."
+                "unavailable": "Mirrordweller nenašel složku s logy VRChatu, takže teď nezaznamenává novou aktivitu. Existující logy můžete importovat."
             },
             "error": {
                 "failed_to_load": "Aktivitu se nepodařilo načíst"
             },
             "caveat": {
-                "recorded_since": "Zaznamenáváno jen za běhu aplikace."
+                "recorded_since": "Zaznamenává se jen při spuštěném Mirrordwelleru (od {date})."
             },
             "worlds": {
                 "visit_count": "návštěv: {count}",
@@ -4252,7 +4254,7 @@
                 "photo_count_other": "{count} snímků",
                 "empty": {
                     "title": "Zatím žádné návštěvy",
-                    "description": "Nech Mirrordweller spuštěné, když hraješ VRChat. Návštěva se tu zobrazí, jakmile opustíš svět.",
+                    "description": "Nechte Mirrordweller spuštěný, když hrajete VRChat. Návštěva se tu zobrazí, jakmile opustíte svět.",
                     "filtered_title": "V tomto období žádné návštěvy"
                 },
                 "all_dates": "Všechna data",
@@ -4414,7 +4416,7 @@
                 "edit_status": "Upravit sociální stav",
                 "report_user": "Nahlásit uživatele…",
                 "unfriend": "Odebrat z přátel",
-                "edit_note_memo": "Upravit poznámku a lokální poznámku",
+                "edit_note_memo": "Upravit poznámku a místní poznámku",
                 "edit_profile": "Upravit profil",
                 "vrchat_account": "Účet VRChat"
             },
@@ -4458,10 +4460,10 @@
                 "header": "Info",
                 "current_status": "Aktuální stav",
                 "profile_details": "Údaje profilu",
-                "notes_memo": "Poznámka a lokální poznámka",
+                "notes_memo": "Poznámka a místní poznámka",
                 "activity_summary": "Přehled aktivity",
                 "launch_invite_tooltip": "Spustit/Pozvat",
-                "self_invite_tooltip": "Pozvat sám sebe",
+                "self_invite_tooltip": "Pozvat sebe",
                 "refresh_instance_info": "Obnovit informace o instanci",
                 "instance_creator": "Tvůrce instance",
                 "note": "Poznámka",
@@ -4493,9 +4495,9 @@
                 "url": "VRChat URL",
                 "username": "Uživatelské jméno",
                 "display_name": "Zobrazované jméno",
-                "copy_id": "Kopírovat ID",
-                "copy_url": "Kopírovat URL",
-                "copy_display_name": "Kopírovat zobrazované jméno",
+                "copy_id": "Zkopírovat ID",
+                "copy_url": "Zkopírovat URL",
+                "copy_display_name": "Zkopírovat zobrazované jméno",
                 "instance_closed": "Instance uzavřena",
                 "instance_age_restricted": "Omezeno",
                 "instance_age_restricted_tooltip": "Ve věkově omezené instanci",
@@ -4603,7 +4605,7 @@
                 "failed_to_load": "Nepodařilo se načíst aktivitu"
             },
             "note_memo": {
-                "header": "Upravit poznámku a lokální poznámku"
+                "header": "Upravit poznámku a místní poznámku"
             },
             "report": {
                 "header": "Nahlásit uživatele",
@@ -4627,7 +4629,7 @@
                 "search_worlds": "Hledat světy",
                 "search_favorite_worlds": "Hledat oblíbené světy",
                 "search_avatars": "Hledat avatary",
-                "unfriend_was_not_sent_because_the_active_account_changed": "Unfriend wasn't sent because the active account changed. Refresh and try again."
+                "unfriend_was_not_sent_because_the_active_account_changed": "Přítel nebyl odebrán, protože se změnil aktivní účet. Obnovte stránku a zkuste to znovu."
             },
             "loading": {
                 "loading_activity": "Načítání aktivity",
@@ -4644,7 +4646,7 @@
                 "pronouns": "Zájmena",
                 "bio_links": "Odkazy v bio",
                 "bio": "Bio",
-                "vrchat_language_list_unavailable_using_local_language_codes": "Seznam jazyků VRChat není dostupný, používají se lokální kódy jazyků",
+                "vrchat_language_list_unavailable_using_local_language_codes": "Seznam jazyků VRChat není dostupný, používají se místní kódy jazyků",
                 "previous_display_names": "Předchozí zobrazovaná jména",
                 "visibility_everyone": "Všichni",
                 "visibility_friends": "Přátelé",
@@ -4696,9 +4698,9 @@
                 "clear_status_description": "Vymazat stavovou zprávu"
             },
             "toast": {
-                "memo_saved": "Lokální poznámka uložena",
-                "memo_cleared": "Lokální poznámka vymazána",
-                "failed_to_save_memo": "Nepodařilo se uložit lokální poznámku",
+                "memo_saved": "Místní poznámka uložena",
+                "memo_cleared": "Místní poznámka vymazána",
+                "failed_to_save_memo": "Nepodařilo se uložit místní poznámku",
                 "failed_to_save_status_preset": "Nepodařilo se uložit předvolbu stavu",
                 "failed_to_remove_status_preset": "Nepodařilo se odebrat předvolbu stavu",
                 "failed_to_update_social_status": "Nepodařilo se aktualizovat sociální stav",
@@ -4782,7 +4784,7 @@
                     "account_standing": "Stav účtu"
                 },
                 "content_filters": {
-                    "description": "Skryje avatary a světy, které autoři označili tímto obsahem. Změny se uloží do tvého účtu VRChat a platí ve hře.",
+                    "description": "Skryje avatary a světy, které autoři označili tímto obsahem. Změny se uloží do vašeho účtu VRChat a platí ve hře.",
                     "unavailable": "VRChat pro tento účet filtry obsahu nenabízí.",
                     "update_failed": "Filtry obsahu se nepodařilo aktualizovat",
                     "items": {
@@ -4819,8 +4821,8 @@
         },
         "world": {
             "tags": {
-                "public": "Veřejné",
-                "private": "Soukromé",
+                "public": "Veřejný",
+                "private": "Soukromý",
                 "avatar_scaling_disabled": "Škálování avatarů zakázáno",
                 "focus_view_disabled": "Zaměřený pohled zakázán",
                 "future_proofing": "Budoucí kompatibilita",
@@ -4859,9 +4861,9 @@
                 "change_allowed_video_player_domains": "Upravit povolené domény pro video přehrávač",
                 "download_package": "Stáhnout balíček Unity",
                 "publish": "Publikovat",
-                "publish_to_labs": "Publish To Labs",
+                "publish_to_labs": "Publikovat do Labs",
                 "unpublish": "Zrušit publikaci",
-                "local_records": "Lokální data",
+                "local_records": "Místní data",
                 "open_cache": "Otevřít mezipaměť",
                 "delete_persistent_data": "Odstranit trvalá data",
                 "delete": "Odstranit"
@@ -4891,7 +4893,7 @@
                 "name": "Název",
                 "description": "Popis",
                 "memo": "Memo",
-                "memo_placeholder": "Click to add a memo",
+                "memo_placeholder": "Kliknutím přidáte místní poznámku",
                 "translate_description": "Přeložit popis",
                 "show_original_description": "Zobrazit originál",
                 "id": "ID světa",
@@ -5035,9 +5037,9 @@
                 "home_world_reset": "Domovský svět obnoven",
                 "failed_to_update_home_world": "Nepodařilo se aktualizovat domovský svět",
                 "failed_to_update_rating": "Hodnocení se nepodařilo aktualizovat",
-                "memo_saved": "Lokální poznámka uložena",
-                "memo_cleared": "Lokální poznámka vymazána",
-                "failed_to_save_memo": "Nepodařilo se uložit lokální poznámku",
+                "memo_saved": "Místní poznámka uložena",
+                "memo_cleared": "Místní poznámka vymazána",
+                "failed_to_save_memo": "Nepodařilo se uložit místní poznámku",
                 "failed_to_open_world_cache_folder": "Nepodařilo se otevřít složku mezipaměti světa",
                 "failed_to_delete_world_cache": "Nepodařilo se odstranit mezipaměť světa",
                 "world_published": "Svět publikován",
@@ -5060,7 +5062,7 @@
                 "translation_failed": "Překlad se nezdařil"
             },
             "modal": {
-                "edit_local_memo": "Upravit lokální poznámku",
+                "edit_local_memo": "Upravit místní poznámku",
                 "rename_world": "Přejmenovat svět",
                 "change_world_description": "Změnit popis světa",
                 "change_youtube_preview": "Změnit náhled YouTube",
@@ -5090,8 +5092,8 @@
         },
         "avatar": {
             "tags": {
-                "public": "Veřejné",
-                "private": "Soukromé",
+                "public": "Veřejný",
+                "private": "Soukromý",
                 "fallback": "Záložní",
                 "impostor": "Impostor",
                 "future_proofing": "Budoucí kompatibilita",
@@ -5141,7 +5143,7 @@
                 "visibility": "Viditelnost",
                 "tags": "Štítky",
                 "memo": "Memo",
-                "memo_placeholder": "Click to add a memo",
+                "memo_placeholder": "Kliknutím přidáte místní poznámku",
                 "listings": "Výpisy",
                 "gallery": "Galerie",
                 "gallery_move_earlier": "Posunout dopředu",
@@ -5241,7 +5243,7 @@
             "label": {
                 "avatar_gallery_image_uploaded": "Obrázek galerie avatara nahrán",
                 "avatar_gallery_image_deleted": "Obrázek z galerie odstraněn",
-                "local_tags": "Lokální štítky",
+                "local_tags": "Místní štítky",
                 "vrchat_tags": "Štítky VRChat",
                 "built_in_content_tags": "Vestavěné obsahové štítky",
                 "raw_content_tags": "Nezpracované obsahové štítky",
@@ -5269,9 +5271,9 @@
                 "value_avatar_state_refresh_failed": "Obnovení stavu avatara se nezdařilo pro {value}",
                 "avatar_unblocked": "Avatar odblokován",
                 "failed_to_update_avatar_moderation": "Nepodařilo se aktualizovat moderaci avatara",
-                "memo_saved": "Lokální poznámka uložena",
-                "memo_cleared": "Lokální poznámka vymazána",
-                "failed_to_save_memo": "Nepodařilo se uložit lokální poznámku",
+                "memo_saved": "Místní poznámka uložena",
+                "memo_cleared": "Místní poznámka vymazána",
+                "failed_to_save_memo": "Nepodařilo se uložit místní poznámku",
                 "failed_to_open_avatar_cache_folder": "Nepodařilo se otevřít složku mezipaměti avatara",
                 "failed_to_delete_avatar_cache": "Nepodařilo se odstranit mezipaměť avatara",
                 "selected_file_is_too_large": "Vybraný soubor je příliš velký",
@@ -5293,7 +5295,7 @@
                 "select_fallback": "Vybrat záložního",
                 "delete_avatar": "Odstranit avatara?",
                 "delete_gallery_image": "Odstranit tento obrázek z galerie?",
-                "edit_local_memo": "Upravit lokální poznámku",
+                "edit_local_memo": "Upravit místní poznámku",
                 "create_impostor_title": "Vytvořit impostora?",
                 "create": "Vytvořit",
                 "delete_impostor_title": "Odstranit impostora?",
@@ -5322,7 +5324,7 @@
                 "share": "Sdílet",
                 "unsubscribe": "Zrušit odběr oznámení",
                 "subscribe": "Odebírat oznámení",
-                "invite_to_group": "Invite To Group",
+                "invite_to_group": "Pozvat do skupiny",
                 "visibility": "Viditelnost skupiny",
                 "visibility_everyone": "Všichni",
                 "visibility_friends": "Přátelé",
@@ -5453,7 +5455,7 @@
             },
             "empty": {
                 "no_group_id_was_provided_for_this_dialog": "Pro toto dialogové okno nebylo zadáno ID skupiny",
-                "no_rows": "Žádné řádky",
+                "no_rows": "Žádné záznamy",
                 "no_roles": "Žádné role",
                 "no_gallery_images": "Žádné obrázky v galerii"
             },
@@ -5569,8 +5571,8 @@
         },
         "favorite": {
             "vrchat_favorites": "VRChat oblíbené",
-            "local_favorites": "Lokální oblíbené",
-            "local_avatar_favorites": "Local Favorites (Requires VRC+)"
+            "local_favorites": "Místní oblíbené",
+            "local_avatar_favorites": "Místní oblíbené (potřeba VRC+)"
         },
         "social_status": {
             "presets": "Předvolby"
@@ -5593,7 +5595,7 @@
             "group_access_type": "Přístup skupiny",
             "group_access_type_members": "Členové",
             "group_access_type_plus": "Skupina+",
-            "group_access_type_public": "Veřejná",
+            "group_access_type_public": "Skupina veřejná",
             "minimum_avatar_performance": "Minimální výkon avatara",
             "minimum_avatar_performance_none": "Bez omezení",
             "minimum_avatar_performance_poor": "Nízký",
@@ -5607,7 +5609,7 @@
             "instance_id": "ID instance",
             "group_placeholder": "Vyberte skupinu",
             "group_id": "Skupina",
-            "url": "URL",
+            "url": "Odkaz",
             "create_instance": "Vytvořit instanci",
             "create_and_invite": "Vytvořit a pozvat",
             "queueEnabled": "Fronta",
@@ -5680,9 +5682,9 @@
             "more_copy_options": "Další možnosti kopírování",
             "invite": "Pozvat",
             "open_ingame": "Otevřít ve hře",
-            "self_invite": "Pozvat sám sebe",
+            "self_invite": "Pozvat sebe",
             "label": {
-                "self_invite": "Pozvat sám sebe"
+                "self_invite": "Pozvat sebe"
             },
             "subtitle_fallback": "Instance VRChatu",
             "avatar_switch": {
@@ -5712,16 +5714,16 @@
         "launch_options": {
             "header": "Možnosti spuštění VRChat",
             "description": "Tyto možnosti jsou určeny pouze pro pokročilé uživatele.",
-            "example": "(to change max fps: --fps=<N> e.g.)",
+            "example": "(např. změna max. FPS: --fps=<N>)",
             "path_override": "Vlastní cesta k VRChat",
             "vrchat_docs": "Dokumentace VRChat",
             "unity_manual": "Manuál Unity",
             "save": "Uložit"
         },
         "invite": {
-            "add_self": "Přidat sebe",
-            "add_friends_in_instance": "Přidat přátele v instanci",
-            "add_favorite_friends": "Přidat oblíbené přátele",
+            "add_self": "Sebe",
+            "add_friends_in_instance": "Přátele v instanci",
+            "add_favorite_friends": "Oblíbené přátele",
             "invite": "Pozvat",
             "error": {
                 "cannot_invite_location_is_not_a_concrete_instance": "Nelze pozvat: momentálně nejste v instanci, do které lze pozvat"
@@ -5742,7 +5744,7 @@
             "invite": "Pozvat"
         },
         "invite_message": {
-            "header": "Odeslat se zprávou",
+            "header": "Pozvat se zprávou",
             "clear_selected_image": "Odstranit vybraný obrázek",
             "error": {
                 "message_required": "Zpráva nesmí být prázdná.",
@@ -5816,21 +5818,21 @@
         },
         "note_export": {
             "header": "Export poznámek",
-            "description1": "This process will export all of your Mirrordweller memos and import them into VRChat notes.",
-            "description2": "Mějte na paměti následující omezení:",
-            "description3": "- API endpoint má limit počtu požadavků, mezi kterými je nutná dlouhá prodleva.",
+            "description1": "Zkopíruje všechny vaše místní poznámky z Mirrordwelleru do poznámek ve VRChatu.",
+            "description2": "Než začnete:",
+            "description3": "- VRChat omezuje, jak rychle lze poznámky měnit, takže export může chvíli trvat.",
             "description4": "- Limit 256 znaků na poznámku.",
-            "description5": "- Filtr sprostých slov (žádná legrace).",
+            "description5": "- Platí filtr nevhodných slov.",
             "description6": "- Bez nových řádků (budou nahrazeny mezerou).",
             "description7": "- Toto přepíše veškeré existující VRChat poznámky u těchto uživatelů.",
-            "description8": "- Any edits made here wont affect Mirrordweller memos but will affect VRChat notes once exported.",
+            "description8": "- Úpravy provedené zde nezmění místní poznámky v Mirrordwelleru, po exportu ale změní poznámky ve VRChatu.",
             "refresh": "Obnovit",
             "export": "Exportovat",
             "cancel": "Zrušit",
             "progress": "Průběh:",
             "clear_errors": "Vymazat chyby",
-            "failed_to_update_local_note": "Nepodařilo se aktualizovat lokální poznámku.",
-            "no_local_note_differences": "Nebyly nalezeny žádné rozdíly v lokálních poznámkách.",
+            "failed_to_update_local_note": "Nepodařilo se aktualizovat místní poznámku.",
+            "no_local_note_differences": "Nebyly nalezeny žádné rozdíly v místních poznámkách.",
             "current_note": "Aktuálně na VRChat",
             "include": "Zahrnout"
         },
@@ -5866,7 +5868,7 @@
             "emoji_animation_fps": "FPS:",
             "emoji_animation_frame_count": "Počet snímků:",
             "emoji_loop_pingpong": "Smyčka tam a zpět",
-            "flipbook_info": "Select a 1024x1024 PNG spritesheet to use as an animated emoji, available frame grid sizes: 4, 16 or 64 (max FPS 64, max frames 64)",
+            "flipbook_info": "Vyberte PNG se snímky animace v rozměru 1024x1024, které se použije jako animované emoji. Možné počty snímků: 4, 16 nebo 64 (max. 64 FPS, max. 64 snímků)",
             "note": "Poznámka",
             "crop_print_border": "Oříznout existující okraj (znovu nahrát)",
             "upload_options": "Možnosti nahrávání",
@@ -5886,7 +5888,7 @@
             },
             "crop_image": "Potvrdit nahrání",
             "locked_title": "Nahrané obrázky jsou dočasně uzamčené",
-            "locked_description": "Zůstávají uložené. Po připojení k VRC+ je můžeš znovu používat."
+            "locked_description": "Zůstávají uložené. Po připojení k VRC+ je můžete znovu používat."
         },
         "inventory": {
             "header": "Inventář",
@@ -5941,7 +5943,7 @@
             "zoom_in": "Přiblížit",
             "zoom_out": "Oddálit",
             "zoom_level": "Úroveň přiblížení",
-            "mode_fit": "Přepnout na režim Přizpůsobit",
+            "mode_fit": "Přepnout na přizpůsobení",
             "mode_free": "Přepnout na volný režim",
             "reset": "Resetovat"
         },
@@ -5955,7 +5957,7 @@
             "header": "Snímek obrazovky",
             "drag": "Přetáhněte sem snímek obrazovky",
             "browse": "Procházet",
-            "copy_image": "Kopírovat obrázek",
+            "copy_image": "Zkopírovat obrázek",
             "open_folder": "Zobrazit ve složce",
             "delete_metadata": "Smazat metadata",
             "delete_file": "Smazat snímek obrazovky",
@@ -6053,7 +6055,7 @@
         "config_json": {
             "header": "Konfigurace VRChat (JSON)",
             "description1": "Tyto možnosti jsou určeny pouze pro pokročilé uživatele.",
-            "description2": "Leave field empty to set as default, game restart required to apply settings.",
+            "description2": "Prázdné pole znamená výchozí hodnotu. Změny se projeví až po restartu hry.",
             "cache_size": "Velikost mezipaměti",
             "section_cache": "Mezipaměť",
             "section_pictures": "Obrázky",
@@ -6131,12 +6133,12 @@
             "reset": "Obnovit výchozí"
         },
         "vr_notifications": {
-            "title": "Filtry VR overlay oznámení",
-            "description": "Vyberte, která běhová oznámení se odesílají do XSOverlay a OVR Toolkit, když je spuštěno SteamVR."
+            "title": "Filtry oznámení VR overlaye",
+            "description": "Vyberte, která oznámení se odesílají do XSOverlay a OVR Toolkit, když je spuštěno SteamVR."
         },
         "tts_notifications": {
             "title": "Filtry oznámení TTS",
-            "description": "Vyberte, která běhová oznámení se přečtou pomocí převodu textu na řeč. Výše uvedená podmínka přehrávání TTS stále platí."
+            "description": "Vyberte, která oznámení se přečtou pomocí převodu textu na řeč. Výše uvedená podmínka přehrávání TTS stále platí."
         },
         "hmd_notifications": {
             "title": "Filtry oznámení v headsetu",
@@ -6151,12 +6153,12 @@
             "description": "Vyberte, které aktivity se zobrazí v desktopovém overlayi."
         },
         "webhook_notifications": {
-            "title": "Filtry webhook oznámení",
-            "description": "Vyberte, která běhová oznámení se odesílají na nakonfigurovaný webhook."
+            "title": "Filtry oznámení webhooku",
+            "description": "Vyberte, která oznámení se odesílají na nakonfigurovaný webhook."
         },
         "wrist_feed_notifications": {
-            "title": "Filtry oznámení náramkového overlay",
-            "description": "Vyberte, co se zobrazuje v náramkovém feedu. Desktopová oznámení používají samostatné filtry.",
+            "title": "Filtry oznámení zápěstního overlaye",
+            "description": "Vyberte, co se zobrazuje ve Feedu na zápěstí. Desktopová oznámení používají samostatné filtry.",
             "scopes": {
                 "off": "Vypnuto",
                 "on": "Zapnuto",
@@ -6179,7 +6181,7 @@
                 "favoriteMovement": {
                     "label": "Aktivita přátel",
                     "description": "Změny online/offline stavu, lokace a stavu u přátel.",
-                    "example": "Online, GPS"
+                    "example": "Online, lokace"
                 },
                 "profileChange": {
                     "label": "Změny profilu",
@@ -6250,8 +6252,8 @@
         },
         "previous_instances": {
             "action": {
-                "copy_instance_id": "Kopírovat ID instance",
-                "copy_world_name": "Kopírovat název světa",
+                "copy_instance_id": "Zkopírovat ID instance",
+                "copy_world_name": "Zkopírovat název světa",
                 "more_actions": "Další akce"
             },
             "header": "Historie instancí",
@@ -6260,10 +6262,10 @@
             "table_view": "Hráči",
             "chart_view": "Časová osa",
             "empty": {
-                "no_player_detail_rows": "Žádné řádky s detaily hráčů",
-                "there_are_no_timeline_rows_for_this_instance": "Pro tuto instanci nejsou žádné řádky časové osy",
+                "no_player_detail_rows": "Žádní zaznamenaní hráči",
+                "there_are_no_timeline_rows_for_this_instance": "Pro tuto instanci není žádná časová osa",
                 "no_instance_selected": "Není vybrána žádná instance",
-                "no_player_detail_rows_for_this_instance": "Pro tuto instanci nejsou žádné řádky s detaily hráčů",
+                "no_player_detail_rows_for_this_instance": "Pro tuto instanci nejsou zaznamenaní žádní hráči",
                 "no_instance_records": "Žádné záznamy instancí"
             },
             "description": {
@@ -6285,7 +6287,7 @@
                 "search_limited_to_recent": "Prohledává se posledních {count} návštěv — hledat v celé historii",
                 "players_count": "{count} hráčů",
                 "recorded_instance_visits": "zaznamenaných návštěv instance",
-                "recorded_instance_visits_count": "{count} zaznamenaných návštěv instance.",
+                "recorded_instance_visits_count": "{count} zaznamenaných návštěv instance",
                 "rows": "Řádky",
                 "location": "Lokace",
                 "page": "Stránka",
@@ -6298,7 +6300,7 @@
             }
         },
         "group_member_moderation": {
-            "filter_type": "Typ filtru",
+            "filter_type": "Filtrovat podle typu",
             "members": "Členové",
             "bans": "Zákazy",
             "invites": "Pozvánky",
@@ -6480,9 +6482,9 @@
             "today": "Dnes",
             "previous_month": "Předchozí měsíc",
             "next_month": "Následující měsíc",
-            "list_view": "Zobrazení seznamu",
-            "calendar_view": "Zobrazení kalendáře",
-            "timeline_view": "Zobrazení časové osy",
+            "list_view": "Seznam",
+            "calendar_view": "Měsíc",
+            "timeline_view": "Časová osa",
             "discover_view": "Objevovat",
             "discover": {
                 "live": "Právě probíhá",
@@ -6529,7 +6531,7 @@
             "failed_to_load_emojis": "Nepodařilo se načíst emoji"
         },
         "vrcx_updater": {
-            "latest_version": "Mirrordweller is up to date.",
+            "latest_version": "Mirrordweller je aktuální",
             "ready_for_update": "Aktualizace {value} je připravena",
             "channel": {
                 "label": "Kanál aktualizací",
@@ -6576,7 +6578,7 @@
             "no_version": "Chybí metadata verze"
         },
         "registry_backup": {
-            "header": "VRC Registry Settings Backup",
+            "header": "Záloha registru VRChatu",
             "backup": "Zálohovat",
             "restore": "Obnovit",
             "save_to_file": "Uložit do souboru",
@@ -6585,7 +6587,7 @@
             "reset": "Obnovit výchozí",
             "name": "Název",
             "date": "Datum",
-            "auto_backup": "Weekly Auto Backup",
+            "auto_backup": "Automatická týdenní záloha",
             "ask_to_restore": "Zeptat se na obnovení, pokud nejsou k dispozici žádná nastavení registru VRChat"
         },
         "avatar_database_provider": {
@@ -6642,7 +6644,7 @@
                 "unfollow_event": "Přestat sledovat událost"
             },
             "action": {
-                "copy_event_link": "Kopírovat odkaz na událost"
+                "copy_event_link": "Zkopírovat odkaz na událost"
             },
             "error": {
                 "failed_to_download_ics_file_invalid_icalendar_content": "Nepodařilo se stáhnout soubor .ics, neplatný obsah iCalendar"
@@ -6680,7 +6682,7 @@
                 "instance_queuing_enabled": "Fronta do instance povolena",
                 "disabled_content": "Zakázaný obsah",
                 "instance_closed": "Instance uzavřena",
-                "self_invite": "Pozvání sebe sama"
+                "self_invite": "Pozvat sebe"
             },
             "action": {
                 "close_instance": "Uzavřít instanci",
@@ -6700,7 +6702,7 @@
                 "failed_to_load_own_avatars": "Nepodařilo se načíst vlastní avatary"
             },
             "dynamic": {
-                "value_rolled_back_value_avatar_s": "{value} Vráceno zpět {value2} avatar(ů)",
+                "value_rolled_back_value_avatar_s": "{value} Vráceno zpět avatarů: {value2}",
                 "value_rolled_back_value_avatar_s_but_value_rollback": "{value} Vráceno zpět {value2} avatar(ů), ale {value3} vrácení se nezdařilo"
             }
         },
@@ -6768,7 +6770,7 @@
         "logout": "Odhlásit se?",
         "delete_log": "Smazat záznam?",
         "disable_gamelog": "Přestat ukládat novou historii herního záznamu? Seznam hráčů, Nyní hraje, metadata snímků, média instance a další živé funkce zůstanou dostupné.",
-        "disable_feed_persistence": "Přestat ukládat historii Zdroje? Zdroj začne prázdným živým zobrazením a v analýzách založených na historii zůstane trvalá mezera. Postranní panel přátel a další funkce v reálném čase zůstanou dostupné.",
+        "disable_feed_persistence": "Přestat ukládat historii Feedu? Feed začne prázdným živým zobrazením a v analýzách založených na historii zůstane trvalá mezera. Postranní panel přátel a další funkce v reálném čase zůstanou dostupné.",
         "delete_vrc_registry": "Smazat stávající nastavení registru VRChat?",
         "clear_cache": "Vymazat celou mezipaměť VRChat?"
     },
@@ -6823,7 +6825,7 @@
         },
         "proxy_settings": {
             "header": "Nastavení proxy",
-            "description": "Enter proxy server address and port",
+            "description": "Zadejte adresu a port proxy serveru",
             "restart": "Uložit a restartovat",
             "enabled": "Povolit proxy",
             "enabled_description": "Když je povoleno bez zadané adresy, Mirrordweller se připojuje přímo a přepínač proxy zůstává zapnutý.",
@@ -6845,7 +6847,7 @@
         },
         "table_entries_settings": {
             "header": "Limity velikosti tabulky",
-            "description": "Limit amount of entries loaded from database to UI pages, larger table sizes will impact RAM usage and performance",
+            "description": "Omezí, kolik položek se načítá z databáze do rozhraní. Vysoké hodnoty mohou zvýšit spotřebu paměti a snížit výkon.",
             "table_max_entries": "Maximální počet položek v tabulce",
             "table_max_entries_error": "Zadejte číslo mezi {min} a {max}",
             "table_max_entries_hint": "Platný rozsah: {min} – {max}",
@@ -6997,7 +6999,7 @@
             "preview_title": "Náhled obrázku",
             "loading": "Načítání obrázku",
             "load_failed": "Načtení obrázku se nezdařilo",
-            "copy": "Kopírovat obrázek",
+            "copy": "Zkopírovat obrázek",
             "download": "Stáhnout obrázek",
             "downloaded": "Obrázek uložen",
             "zoom_out": "Oddálit",
@@ -7045,7 +7047,7 @@
         "update_success": "Aktualizace úspěšná",
         "external_link": {
             "open_failed": "Odkaz se nepodařilo otevřít v prohlížeči",
-            "copy_link": "Kopírovat odkaz",
+            "copy_link": "Zkopírovat odkaz",
             "copied": "Odkaz zkopírován do schránky"
         }
     },
@@ -7199,10 +7201,10 @@
             "instance_name": "Název instance",
             "instance_creator": "Tvůrce instance",
             "avatars": "Avatary",
-            "time": "Čas",
+            "time": "Doba",
             "action": "Akce",
-            "joined": "Připojen(a)",
-            "left": "Odešel(odešla)"
+            "joined": "Příchod",
+            "left": "Odchod"
         },
         "label": {
             "table_layout": "Rozvržení tabulky",
@@ -7249,7 +7251,7 @@
         "remove_status_preset": "Odebrat předvolbu stavu",
         "select_avatar": "Vybrat avatara: {avatar}",
         "avatar": "avatar",
-        "copy_value": "Kopírovat {value}",
+        "copy_value": "Zkopírovat {value}",
         "open_link": "Otevřít odkaz: {link}",
         "open_player": "Otevřít profil hráče: {player}",
         "player": "hráč",
@@ -7662,7 +7664,7 @@
     },
     "app": {
         "routes": {
-            "feed": "Zdroj",
+            "feed": "Feed",
             "table_heavy_social_feed_page": "Stránka sociálního zdroje s bohatou tabulkou.",
             "friend_locations": "Polohy přátel",
             "live_friend_location_board_for_finding_people": "Přehled poloh přátel v reálném čase pro hledání lidí.",
@@ -7723,7 +7725,7 @@
         "confirm_description": "Bez potvrzení do 30 sekund od spuštění Mirrordweller vypne hardwarovou akceleraci a restartuje se.",
         "restore": "Obnovit a restartovat",
         "keep": "Zobrazení je správné, ponechat",
-        "failed": "Nepodařilo se změnit nastavení vykreslování. Zkus to znovu."
+        "failed": "Nepodařilo se změnit nastavení vykreslování. Zkuste to znovu."
     },
     "mutual_graph_hint": {
         "build": "Graf společných přátel zatím neexistuje · Vytvořit",

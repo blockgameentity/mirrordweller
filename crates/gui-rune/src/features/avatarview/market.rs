@@ -72,20 +72,6 @@ pub fn owned(purchases: &[Value], me: &str) -> BTreeSet<String> {
     ids
 }
 
-/// `1200` as `1,200V`.
-pub fn credits(amount: i64) -> String {
-    let digits = amount.unsigned_abs().to_string();
-    let mut out = String::from(if amount < 0 { "-" } else { "" });
-    for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out.push('V');
-    out
-}
-
 pub fn term(listing: &Listing) -> String {
     if let Some((count, unit)) = &listing.duration {
         let known = unit.to_lowercase();
@@ -113,7 +99,7 @@ fn line(s: &State, k: &Kit, avatar: &Avatar, listing: &Listing) -> El {
     let price = if listing.price <= 0 {
         i18n::display("economy.free")
     } else {
-        credits(listing.price)
+        i18n::credits(listing.price)
     };
     let mut words = col()
         .grow(1.0)
@@ -128,7 +114,7 @@ fn line(s: &State, k: &Kit, avatar: &Avatar, listing: &Listing) -> El {
     words = words.child(text(price).font(k.ty.small_medium).color(k.c.text_base));
     let plus = listing.plus_price.filter(|plus| listing.price > 0 && *plus != listing.price);
     if let Some(plus) = plus {
-        let plus = credits(plus);
+        let plus = i18n::credits(plus);
         words = words.child(note(
             k,
             &i18n::display_with("economy.vrc_plus_price", &[("price", &plus)]),

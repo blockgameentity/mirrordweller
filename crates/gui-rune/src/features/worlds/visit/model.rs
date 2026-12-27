@@ -19,11 +19,24 @@ pub struct Visit {
 }
 
 impl Visit {
+    /// Who may enter, the number, and the group last: in a narrow list it is what gets cut.
+    pub fn room(&self) -> String {
+        let parsed = crate::location::parse_location(&self.location);
+        let number = match parsed.instance_name.as_str() {
+            "" => String::new(),
+            number => format!("#{number}"),
+        };
+        [crate::accesstype::name(&parsed.access_type_name), number, self.group_name.clone()]
+            .into_iter()
+            .filter(|part| !part.trim().is_empty())
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ")
+    }
+
     pub(crate) fn joined_ms(&self) -> i64 {
         util::ms(&self.created_at)
     }
 
-    /// When the user was last seen there.
     /// When the user was last seen there.
     pub(crate) fn left_ms(&self) -> i64 {
         if self.last_ts > 0 { self.last_ts } else { self.joined_ms() }

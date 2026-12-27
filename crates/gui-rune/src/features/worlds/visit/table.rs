@@ -8,7 +8,7 @@ use super::{Details, Place, Player, panel};
 use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
-use crate::ui::{self, icons};
+use crate::ui::{self, table_layout::kit};
 
 pub(super) fn no_rows(k: &Kit) -> El {
     col().center().child(
@@ -22,17 +22,11 @@ pub(super) fn no_rows(k: &Kit) -> El {
 }
 
 /// A favourite's star or a friend's heart.
+/// How wide the friend or favourite sign before a name is, and the gap after it.
+const MARK: (f32, f32) = (14.0, 6.0);
+
 pub(super) fn mark(s: &State, k: &Kit, id: &str) -> El {
-    let picture = if s.store.favorites.is_friend_favorite(id) {
-        Some(&icons::STAR)
-    } else {
-        s.store.roster.friends.contains_key(id).then_some(&icons::HEART)
-    };
-    let slot = el().size(14.0, 14.0);
-    match picture {
-        Some(picture) => slot.child(rune::icon(picture, 13.0).color(k.c.icon_faint)),
-        None => slot,
-    }
+    el().size(MARK.0, MARK.0).center().children(ui::Affinity::of(s, id).map(|it| it.mark(k, 12.0)))
 }
 
 pub(super) fn player_name(s: &State, details: &Details, id: &str, logged: &str) -> String {
@@ -47,25 +41,71 @@ pub(super) fn player_name(s: &State, details: &Details, id: &str, logged: &str) 
 /// The time alone on the day the visit started, with the date on any other.
 pub(super) fn clock(at_ms: i64, start_ms: i64) -> String {
     let same = util::day_of(at_ms) == util::day_of(start_ms);
-    util::stamp(at_ms, if same { "%H:%M:%S" } else { "%m-%d %H:%M" })
+    util::written(at_ms, if same { crate::i18n::moment::clock_seconds } else { crate::i18n::moment::recent })
 }
 
-pub(super) fn players(k: &Kit, place: Place, details: &Details) -> El {
+/// Whether only names, arrivals and lengths fit; the timeline has the rest.
+fn narrow(s: &State, place: Place) -> bool {
+    ui::phone() || (place.width)(s) < 420.0
+}
+
+/// How often somebody came into the room during this visit.
+fn visits_label() -> String {
+    i18n::t("ui.worlds.visits", "Visits")
+}
+
+/// How wide the columns after the name are: what their heads and their times need. The
+/// times carry a date when the visit went past midnight.
+#[derive(Clone, Copy)]
+struct Widths {
+    visits: f32,
+    joined: f32,
+    left: f32,
+    time: f32,
+}
+
+impl Widths {
+    fn new(details: &Details, wide: bool) -> Self {
+        let joined_ms = details.visit.joined_ms();
+        let start = util::day_of(joined_ms);
+        // A twelve-hour clock is longer.
+        let sample = util::written(joined_ms, crate::i18n::moment::clock_seconds);
+        let clock = (kit::units(&sample) as f32 * 6.4 + 4.0).max(62.0);
+        let stamp = |at: fn(&Player) -> i64, label: &str| {
+            let dated = details.players.iter().any(|player| {
+                let day = util::day_of(at(player));
+                day.is_some() && day != start
+            });
+            let clock = if dated { kit::date_width(clock, 4.0) } else { clock };
+            if wide { kit::width_for(clock, [label], 6.4, 4.0) } else { clock }
+        };
+        Self {
+            visits: (kit::units(&visits_label()) as f32 * 6.4 + 4.0).max(40.0),
+            joined: stamp(|player| player.joined_ms, "table.previous_instances.joined"),
+            left: stamp(|player| player.left_ms, "table.previous_instances.left"),
+            time: kit::width_for(62.0, ["table.previous_instances.time"], 6.4, 4.0),
+        }
+    }
+}
+
+pub(super) fn players(s: &State, k: &Kit, place: Place, details: &Details) -> El {
     if details.players.is_empty() {
         return no_rows(k);
     }
     let cell = |value: String, width: f32| {
         text(value).font(k.ty.small).color(k.c.text_faint).w(width).truncate()
     };
+    let wide = !narrow(s, place);
+    let widths = Widths::new(details, wide);
     let head = row()
         .w_full()
-        .px(8.0)
+        .px(16.0)
         .gap(8.0)
-        .child(cell(i18n::display("table.previous_instances.display_name"), 0.0).grow(1.0))
-        .child(cell(i18n::display("dialog.world.info.visits"), 40.0))
-        .child(cell(i18n::display("table.previous_instances.joined"), 62.0))
-        .child(cell(i18n::display("table.previous_instances.left"), 62.0))
-        .child(cell(i18n::display("table.previous_instances.time"), 62.0));
+        .child(cell(i18n::display("table.previous_instances.display_name"), 0.0).pl(MARK.0 + MARK.1).grow(1.0))
+        .children(wide.then(|| cell(visits_label(), widths.visits)))
+        .child(cell(i18n::display("table.previous_instances.joined"), widths.joined))
+        .children(wide.then(|| cell(i18n::display("table.previous_instances.left"), widths.left)))
+        .child(cell(i18n::display("table.previous_instances.time"), widths.time));
     let start = details.visit.joined_ms();
     let rows = ui::rows(
         "visit-players",
@@ -82,7 +122,7 @@ pub(super) fn players(k: &Kit, place: Place, details: &Details) -> El {
             let details = (place.get)(s);
             details
                 .and_then(|d| d.players.get(at).map(|p| (d, p)))
-                .map_or_else(el, |(d, p)| line(s, &k, place, d, p, start))
+                .map_or_else(el, |(d, p)| line(s, &k, place, d, p, (start, widths)))
         },
     );
     col().gap(4.0).child(head).child(rows.grow(1.0).min_h(0.0))
@@ -94,7 +134,7 @@ fn line(
     place: Place,
     details: &Details,
     player: &Player,
-    start: i64,
+    (start, widths): (i64, Widths),
 ) -> El {
     let id = player.user_id.clone();
     let name = player_name(s, details, &id, &player.name);
@@ -104,6 +144,7 @@ fn line(
     let visits = if player.visits > 0 { player.visits.to_string() } else { "-".to_owned() };
     let marker = mark(s, k, &id);
     let title = name.clone();
+    let wide = !narrow(s, place);
     row()
         .role("button")
         .label(name.clone())
@@ -119,15 +160,15 @@ fn line(
             row()
                 .grow(1.0)
                 .w(0.0)
-                .gap(6.0)
+                .gap(MARK.1)
                 .items_center()
                 .child(marker)
                 .child(text(name).font(k.ty.ui).color(k.c.text_base).truncate()),
         )
-        .child(cell(visits, 40.0))
-        .child(cell(clock(player.joined_ms, start), 62.0))
-        .child(cell(clock(player.left_ms, start), 62.0))
-        .child(cell(util::length(player.time), 62.0))
+        .children(wide.then(|| cell(visits, widths.visits)))
+        .child(cell(clock(player.joined_ms, start), widths.joined))
+        .children(wide.then(|| cell(clock(player.left_ms, start), widths.left)))
+        .child(cell(util::length(player.time), widths.time))
 }
 
 /// Opens a player's profile. Old log lines have a name only, so the person is

@@ -279,13 +279,14 @@ fn to_base36(mut value: u32) -> String {
 ///
 /// The `social/` prefixed and short aliases resolve to the same page as their
 /// canonical key, exactly as the web registry does.
-pub static PAGE_PANELS: [(&str, crate::Route); 18] = [
+pub static PAGE_PANELS: [(&str, crate::Route); 19] = [
     ("feed", crate::Route::Feed),
     ("friends-locations", crate::Route::FriendLocations),
     ("game-log", crate::Route::GameLog),
     ("player-list", crate::Route::PlayerList),
     ("search", crate::Route::Search),
     ("favorite-friends", crate::Route::FavoriteFriends),
+    ("favorite-groups", crate::Route::FavoriteGroups),
     ("favorite-worlds", crate::Route::FavoriteWorlds),
     ("favorite-avatars", crate::Route::FavoriteAvatars),
     ("social/friend-log", crate::Route::FriendLog),

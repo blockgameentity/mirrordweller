@@ -80,7 +80,7 @@ pub fn fill(s: &State, mut menu: Menu) -> Menu {
             .into_iter()
             .map(|text| {
                 let chosen = text.clone();
-                MenuEntry::item(MenuItem::new(text.clone()).checked(me.status_text == text).on_select(
+                MenuEntry::item(MenuItem::new(crate::searchpage::replace_bio_symbols(&text)).checked(me.status_text == crate::searchpage::replace_bio_symbols(&text)).on_select(
                     move |s: &mut State| {
                         close(s);
                         super::actions::set_status(s, None, Some(chosen.clone()), UPDATED);
@@ -89,6 +89,7 @@ pub fn fill(s: &State, mut menu: Menu) -> Menu {
             })
             .collect();
         menu = menu.item(sub(
+            &icons::HISTORY,
             i18n::display("side_panel.status_menu.recently_used"),
             "history",
             entries,
@@ -115,6 +116,7 @@ pub fn fill(s: &State, mut menu: Menu) -> Menu {
             })
             .collect();
         menu = menu.item(sub(
+            &icons::BOOKMARK,
             i18n::display("side_panel.status_menu.presets"),
             "presets",
             entries,
@@ -123,7 +125,7 @@ pub fn fill(s: &State, mut menu: Menu) -> Menu {
     }
     if current_host_capabilities().game_process_monitor.available {
         menu = menu.separator().item(
-            MenuItem::new(i18n::display("game_isolation.menu_item")).on_select(|s: &mut State| {
+            MenuItem::new(i18n::display("game_isolation.menu_item")).icon(&icons::SHIELD).on_select(|s: &mut State| {
                 close(s);
                 crate::shell::status::ask_isolation(s);
             }),
@@ -152,8 +154,8 @@ fn dot(status: &str) -> El {
     rune::el().size(8.0, 8.0).radius(4.0).fill(crate::ui::status_color(status))
 }
 
-fn sub(label: String, key: &'static str, entries: Vec<MenuEntry>, open: Option<&str>) -> MenuItem {
-    MenuItem::new(label).submenu(entries, open == Some(key)).on_submenu(move |s: &mut State, on| {
+fn sub(icon: &'static rune::Icon, label: String, key: &'static str, entries: Vec<MenuEntry>, open: Option<&str>) -> MenuItem {
+    MenuItem::new(label).icon(icon).submenu(entries, open == Some(key)).on_submenu(move |s: &mut State, on| {
         slice::edit(s, |sh| sh.submenu = on.then(|| key.to_owned()));
     })
 }
@@ -161,6 +163,8 @@ fn sub(label: String, key: &'static str, entries: Vec<MenuEntry>, open: Option<&
 /// Closes whichever shell menu is open.
 pub fn close(s: &mut State) {
     s.ui.open = None;
+    // A friend's menu also opens from the People list.
+    crate::features::people::close_menu(s);
     slice::edit(s, |sh| {
         sh.context = None;
         sh.submenu = None;
@@ -215,13 +219,13 @@ pub fn accounts(s: &State, mut menu: Menu) -> Menu {
                 }),
         )
         .separator()
-        .item(MenuItem::new(i18n::display("view.login.useOtherAccount")).on_select_tx(
+        .item(MenuItem::new(i18n::display("view.login.useOtherAccount")).icon(&icons::USER_PLUS).on_select_tx(
             |s: &mut State, tx| {
                 close(s);
                 crate::features::login::sign_out(s, tx);
             },
         ))
-        .item(MenuItem::new(i18n::display("app_menu.logout")).danger(true).on_select(
+        .item(MenuItem::new(i18n::display("app_menu.logout")).icon(&icons::LOG_OUT).danger(true).on_select(
             |s: &mut State| {
                 close(s);
                 crate::features::login::request_sign_out(s);

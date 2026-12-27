@@ -73,10 +73,7 @@ fn delete(s: &mut State, file: String) {
                 }
             }
             if let Err(error) = result {
-                s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    i18n::display("view.my_avatars.toast.failed_to_delete_local_test_avatar")
-                ));
+                s.ui.toasts.error(i18n::labelled(i18n::display("view.my_avatars.toast.failed_to_delete_local_test_avatar"), &error));
             }
         },
     );

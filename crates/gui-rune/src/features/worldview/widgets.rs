@@ -1,47 +1,20 @@
 //! Small pieces the head and the tabs share.
 
-use rune::{El, TextEdit, Tx, col, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Progress, Select, TextInput, Tooltip};
+use rune::{El, TextEdit, col, row, text};
+use rune_kit::{Kit, Progress, Select, SelectAppearance, TextInput, Tooltip};
 
 
 use crate::state::State;
 
-pub fn line(k: &Kit, content: &str) -> El {
-    text(content.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap().w_full()
-}
-
 pub fn note(k: &Kit, content: &str) -> El {
-    text(content.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
+    text(content.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full()
 }
 
 pub fn caption(k: &Kit, content: &str) -> El {
-    text(content.to_owned()).font(k.ty.small_medium).color(k.c.text_faint).wrap().w_full()
+    text(content.to_owned()).font(k.ty.small_medium).color(k.c.text_muted).wrap().w_full()
 }
 
-pub fn small(
-    k: &Kit,
-    key: impl Into<String>,
-    label: impl Into<String>,
-    press: impl Fn(&mut State, &mut Tx) + 'static,
-) -> El {
-    Button::new(label.into())
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
-        .on_press_tx(press)
-        .build(k)
-        .key(key.into())
-}
-
-/// A quiet bordered label.
-pub fn tag(k: &Kit, label: &str) -> El {
-    row()
-        .h(20.0)
-        .px(8.0)
-        .items_center()
-        .radius(10.0)
-        .border(1.0, k.c.border_muted)
-        .child(text(label.to_owned()).font(k.ty.small).color(k.c.text_muted))
-}
+pub use crate::ui::detail::row_button as small;
 
 /// A score out of ten as a bar.
 pub fn meter(k: &Kit, label: &str, score: i64) -> El {
@@ -83,29 +56,19 @@ pub fn fact(k: &Kit, label: &str, value: &str) -> El {
         .w_full()
         .gap(8.0)
         // The label is the smaller of the two, so their first lines meet here.
-        .child(text(label.to_owned()).pt(2.0).font(k.ty.small).color(k.c.text_muted).w(116.0).wrap())
+        .child(text(label.to_owned()).pt(2.0).font(crate::ui::small_print(k)).color(k.c.text_muted).w(116.0).wrap())
         .child(text(value.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).min_w(0.0))
 }
 
-/// An ISO timestamp as local `2025-03-04 12:30`; anything else unchanged.
+/// An ISO timestamp as local `4 Mar 2025, 12:30`; anything else unchanged.
 #[must_use]
 pub fn date_time(iso: &str) -> String {
-    stamp(iso, "%Y-%m-%d %H:%M")
+    if iso.is_empty() { "—".into() } else { crate::i18n::moment::written(iso, crate::i18n::moment::full) }
 }
 
 #[must_use]
 pub fn date(iso: &str) -> String {
-    stamp(iso, "%Y-%m-%d")
-}
-
-fn stamp(iso: &str, format: &str) -> String {
-    if iso.is_empty() {
-        return "—".into();
-    }
-    chrono::DateTime::parse_from_rfc3339(iso.trim()).map_or_else(
-        |_| iso.to_owned(),
-        |time| time.with_timezone(&chrono::Local).format(format).to_string(),
-    )
+    if iso.is_empty() { "—".into() } else { crate::i18n::moment::written_day(iso) }
 }
 
 pub fn input(k: &Kit, key: &str, label: &str, edit: &TextEdit, on: fn(&mut State) -> &mut TextEdit) -> El {
@@ -128,9 +91,30 @@ pub fn select(
     options: Vec<(String, String)>,
     pick: impl Fn(&mut State, &str) + Clone + 'static,
 ) -> El {
+    let control = choice(s, k, layer, key, label, current, options, pick);
+    col().w_full().gap(4.0).child(caption(k, label)).child(control)
+}
+
+/// The drop-down itself; `label` stands in it until something is chosen.
+#[allow(clippy::too_many_arguments)]
+pub fn choice(
+    s: &State,
+    k: &Kit,
+    layer: &mut Vec<El>,
+    key: &'static str,
+    label: &str,
+    current: &str,
+    options: Vec<(String, String)>,
+    pick: impl Fn(&mut State, &str) + Clone + 'static,
+) -> El {
     let labels: Vec<String> = options.iter().map(|(_, label)| label.clone()).collect();
     let chosen = options.iter().find(|(value, _)| value == current).map(|(_, label)| label.clone());
-    let control = Select::new(key, &labels)
+    Select::new(key, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
+        .appearance(SelectAppearance::Field)
+        .fill()
+        .placeholder(label.to_owned())
         .label(label.to_owned())
         .current(chosen.as_deref())
         .open(s.ui.is_open(key))
@@ -142,6 +126,5 @@ pub fn select(
                 pick(s, value);
             }
         })
-        .build(k, layer);
-    col().w_full().gap(4.0).child(caption(k, label)).child(control)
+        .build(k, layer)
 }

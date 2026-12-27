@@ -18,8 +18,7 @@ pub fn more(k: &Kit, id: &str, key: String) -> El {
     let label = i18n::display("view.my_avatars.action.open_avatar_actions");
     IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
-        .label(label.clone())
-        .help(label)
+        .label(label)
         .on_press_tx(move |s: &mut State, tx: &mut Tx| {
             let at = tx.press_point().map_or_else(filters::fallback_point, |point| point.window());
             open(s, &target, at);
@@ -65,34 +64,34 @@ fn entries(s: &State, menu: Menu, row: &Row) -> Menu {
     let wear_id = id.clone();
     let mut menu = menu
         .group_label(name.clone())
-        .item(item("details", i18n::display("common.actions.view_details"), move |s, tx| {
+        .item(item("details", i18n::t("ui.avatars.view_avatar", "View avatar"), move |s, tx| {
             crate::shell::inspect(s, Kind::Avatar, &details_id, &details_name, tx);
-        }))
+        }).icon(&icons::PERSON_STANDING))
         .item(
             item("wear", i18n::t("ui.avatars.wear", "Wear"), move |s, _| {
                 actions::wear(s, &wear_id);
-            })
+            }).icon(&icons::SHIRT)
             .disabled(busy || worn),
         );
     if row.licensed {
         return menu;
     }
-    let edit = |key: &'static str, label: &str, act: fn(&mut State, &str, &mut Tx)| {
+    let edit = |key: &'static str, label: &str, icon: &'static rune::Icon, act: fn(&mut State, &str, &mut Tx)| {
         let id = id.clone();
-        item(key, i18n::display(label), move |s, tx| act(s, &id, tx)).disabled(busy)
+        item(key, i18n::display(label), move |s, tx| act(s, &id, tx)).icon(icon).disabled(busy)
     };
     menu = menu
         .separator()
-        .item(edit("tags", "dialog.avatar.actions.manage_tags", |s, id, _| {
+        .item(edit("tags", "dialog.avatar.actions.manage_tags", &icons::TAG, |s, id, _| {
             editor::manage_tags(s, id);
         }))
-        .item(edit("edit", "dialog.avatar.actions.edit_details", |s, id, _| {
+        .item(edit("edit", "dialog.avatar.actions.edit_details", &icons::PENCIL, |s, id, _| {
             editor::edit_details(s, id);
         }))
-        .item(edit("content", "dialog.avatar.actions.change_content_tags", |s, id, _| {
+        .item(edit("content", "dialog.avatar.actions.change_content_tags", &icons::TAGS, |s, id, _| {
             editor::edit_content_tags(s, id);
         }))
-        .item(edit("picture", "dialog.avatar.actions.change_image", |s, id, tx| {
+        .item(edit("picture", "dialog.avatar.actions.change_image", &icons::IMAGE, |s, id, tx| {
             picture::pick(s, id, tx);
         }))
         .separator();
@@ -108,19 +107,19 @@ fn entries(s: &State, menu: Menu, row: &Row) -> Menu {
         .item(
             item("release", i18n::display(label), move |s, _| {
                 actions::set_release(s, &release_id, &release_name, !public);
-            })
+            }).icon(if public { &icons::LOCK } else { &icons::GLOBE })
             .disabled(busy),
         )
         .item(
             item("impostor", i18n::display("dialog.avatar.actions.create_impostor"), move |s, _| {
                 actions::impostor(s, &impostor_id, &impostor_name, actions::Impostor::Create);
-            })
+            }).icon(&icons::SPARKLES)
             .disabled(busy),
         );
     menu.separator().item(
         item("delete", i18n::display("common.actions.delete"), move |s, _| {
             actions::delete(s, &id, &name);
-        })
+        }).icon(&icons::TRASH2)
         .danger(true)
         .disabled(busy),
     )

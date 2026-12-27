@@ -378,7 +378,7 @@
             "reset": "リセット",
             "back": "戻る",
             "view_details": "詳細を表示",
-            "view_profile": "プロフィールを見る",
+            "view_profile": "プロフィールを表示",
             "configure": "設定",
             "refresh": "更新",
             "close": "閉じる",
@@ -1226,7 +1226,7 @@
                 "types": "種類",
                 "restore_preset": "プリセットに戻す",
                 "restore_preset_title": "フィードカラムのプリセットに戻しますか？",
-                "restore_preset_description": "プリセットのカラム（Favorites、Location、Profile、Presence）に戻します。",
+                "restore_preset_description": "プリセットのカラム（お気に入り、場所、プロフィール、オンライン状況）に戻します。",
                 "restore_preset_confirm": "プリセットに戻す",
                 "empty_title": "このカラムにはまだ何もありません",
                 "empty_description": "このカラムの対象フレンドと種類に合うアクティビティがここに表示されます。"
@@ -1568,8 +1568,8 @@
                 "failed_to_search_worlds": "ワールド検索に失敗しました",
                 "failed_to_search_groups": "グループ検索に失敗しました",
                 "failed_to_search_avatars": "アバター検索に失敗しました",
-                "avatar_provider_blocked": "アバタープロバイダーのサーバー側でリクエストがブロックされました（HTTP {{status}}）。時間をおいて再試行するか、別のプロバイダーをお試しください。",
-                "avatar_search_http_error": "アバター検索に失敗しました（HTTP {{status}}）",
+                "avatar_provider_blocked": "アバタープロバイダーのサーバー側でリクエストがブロックされました（HTTP {status}）。時間をおいて再試行するか、別のプロバイダーをお試しください。",
+                "avatar_search_http_error": "アバター検索に失敗しました（HTTP {status}）",
                 "failed_to_save_avatar_provider": "アバタープロバイダーの保存に失敗しました",
                 "failed_to_load_hot_worlds": "人気ワールドを読み込めませんでした"
             }
@@ -2888,7 +2888,9 @@
                     "vr_device_status": "VR デバイス状態",
                     "battery_percentage": "バッテリー残量を表示",
                     "show_seconds": "秒まで表示",
-                    "wrist_feed_notifications": "手首オーバーレイ通知フィルター"
+                    "wrist_feed_notifications": "手首オーバーレイ通知フィルター",
+                    "backend": "オーバーレイの方式",
+                    "backend_auto": "自動"
                 },
                 "test_mode": {
                     "header": "オーバーレイのテスト",
@@ -3072,12 +3074,12 @@
                     "reduced_motion_and_blur": "エフェクトを減らす",
                     "reduced_motion_and_blur_description": "アニメーション、トランジション、背景のぼかしを無効にして、低スペック環境での動作を軽くします。",
                     "accessible_status_indicators": "アクセシブルなステータスインジケーター",
-                    "accessible_status_indicators_description": "色に加え、アイコンの形状を変えることで、ステータスを識別しやすくします",
+                    "accessible_status_indicators_description": "色に加え、アイコンの形状を変えることで、ステータスを識別しやすくします。",
                     "table_density": "テーブルの行の高さ",
                     "table_density_standard": "標準",
                     "table_density_compact": "低め",
                     "table_entries_settings": "最大読み込み件数",
-                    "table_entries_settings_description": "表示や検索で読み込む、最大エントリ数を設定します"
+                    "table_entries_settings_description": "表示や検索で読み込む、最大エントリ数を設定します。"
                 },
                 "display": {
                     "header": "表示"
@@ -3125,9 +3127,9 @@
                 "user_dialog": {
                     "header": "ユーザーダイアログ",
                     "vrchat_notes": "VRChat のノート",
-                    "vrchat_notes_description": "VRChat のノートを表示",
+                    "vrchat_notes_description": "VRChat のノートを表示。",
                     "vrcx_memos": "ローカルノート",
-                    "vrcx_memos_description": "Mirrordweller に保存されたローカルノートを表示",
+                    "vrcx_memos_description": "Mirrordweller に保存されたローカルノートを表示。",
                     "recent_action_cooldown": "最近のアクションアイコン",
                     "recent_action_cooldown_description": "招待または招待リクエストを最近送信した場合、時計のアイコンが表示されます。"
                 },
@@ -3318,7 +3320,7 @@
                     "show_images": "ワールド画像を表示",
                     "show_current_platform": "現在のプラットフォームを表示",
                     "world_integration": "再生中のメディアを表示",
-                    "world_integration_tooltip": "Discord のステータスに再生中の動画と進行状況を表示します。Popcorn Palace、PyPyDance、VRDancing、LS Media と、ProTV の再生情報に対応したプレイヤーがあるワールドで使えます",
+                    "world_integration_tooltip": "Discord のステータスに再生中の動画と進行状況を表示します。Popcorn Palace、PyPyDance、VRDancing、LS Media と、ProTV の再生情報に対応したプレイヤーがあるワールドで使えます。",
                     "display_world_name_as_discord_status": "ワールド名を Discord のアクティビティに表示"
                 },
                 "rpc": {
@@ -3389,7 +3391,7 @@
                             "status_account_mismatch_skipped": "別アカウントのログ・スキップ済み",
                             "status_live_file": "VRChat が書き込み中・ゲームを終了してから再試行してください",
                             "status_unreadable": "ファイルを読み込めません",
-                            "inserted": "{{count}} 件の記録を補完しました",
+                            "inserted": "{count} 件の記録を補完しました",
                             "nothing_new": "すべての記録が登録済みです",
                             "unverified_warning": "一部のログにはログイン中のアカウント情報が含まれていません。ご自身のアカウントで生成されたログであれば、下の項目にチェックを入れると併せて補完されます。確認できない場合はチェックしないでください。他のアカウントの記録が混在すると履歴が正しくなくなります。",
                             "confirm_unverified": "これらのログは自分のアカウントで生成されたものです",
@@ -3411,7 +3413,7 @@
                     "vrc_registry_backup": "VRChat のレジストリバックアップ",
                     "relaunch_vrchat": {
                         "header": "VRChat がクラッシュした場合に自動再起動する",
-                        "description": "クラッシュ時、自動で再起動し、インスタンスに再参加を試みます"
+                        "description": "クラッシュ時、自動で再起動し、インスタンスに再参加を試みます。"
                     },
                     "vrchat_quit_fix": {
                         "header": "VRChat 終了時にプロセスを強制終了",
@@ -3993,8 +3995,8 @@
                 "override_disabled": "カスタム CSS を無効化しました。",
                 "override_cleared": "カスタム CSS をクリアしました。",
                 "disable_failed": "コミュニティテーマ設定の更新に失敗しました。",
-                "update_available": "テーマ「{{name}}」の新しいバージョンがあります",
-                "theme_updated": "コミュニティテーマを {{version}} に更新しました。",
+                "update_available": "テーマ「{name}」の新しいバージョンがあります",
+                "theme_updated": "コミュニティテーマを {version} に更新しました。",
                 "update_failed": "コミュニティテーマを更新できませんでした。"
             },
             "confirm": {
@@ -4008,8 +4010,8 @@
             "header": "テーマ",
             "settings": {
                 "header": "テーマ",
-                "description": "テーマソース、背景画像、コミュニティテーマ、アクセントカラー、カスタム CSS を管理します。",
-                "current_source": "現在のソース"
+                "description": "背景画像、コミュニティテーマ、アクセントカラー、カスタム CSS を管理します。",
+                "current_source": "現在のテーマ"
             },
             "summary": {
                 "header": "現在のテーマ",
@@ -4026,7 +4028,7 @@
                 "custom": "カスタム",
                 "hex_label": "16進カラーコード",
                 "override_theme": "テーマのアクセントを上書き",
-                "provided_by_theme": "コミュニティテーマ「{{name}}」の配色を使用中",
+                "provided_by_theme": "コミュニティテーマ「{name}」の配色を使用中",
                 "override_hint": "テーマの配色と合わない場合があります"
             },
             "custom_css": {
@@ -4862,10 +4864,10 @@
                 "copy_vrcx_url": "共有リンクをコピー",
                 "youtube_preview": "YouTube プレビュー動画",
                 "author_tags": "作者タグ",
-                "players": "プレイヤー数",
-                "favorites": "お気に入り数",
-                "visits": "総参加回数",
-                "capacity": "最大人数",
+                "players": "プレイヤー",
+                "favorites": "お気に入り",
+                "visits": "参加回数",
+                "capacity": "定員",
                 "heat": "ヒート",
                 "popularity": "人気度",
                 "created_at": "作成日時",
@@ -4913,7 +4915,7 @@
                 "user_id": "ユーザーID",
                 "strict": "厳格",
                 "location": "場所",
-                "self_invite": "自分への招待",
+                "self_invite": "自分を招待",
                 "the_instance_was_created_but_vrchat_did_not_return_a_launch_location": "インスタンスは作成されましたが、VRChat から起動位置が返されませんでした",
                 "youtube_preview_must_be_a_video_id_or_valid_url": "YouTube プレビューには動画 ID または有効な URL が必要です",
                 "recommended_capacity": "推奨定員",
@@ -5411,7 +5413,7 @@
             },
             "empty": {
                 "no_group_id_was_provided_for_this_dialog": "このグループを開けませんでした",
-                "no_rows": "項目はありません",
+                "no_rows": "記録はありません",
                 "no_roles": "ロールがありません",
                 "no_gallery_images": "ギャラリー画像がありません"
             },
@@ -5565,7 +5567,7 @@
             "instance_id": "インスタンスID",
             "group_placeholder": "グループを選択",
             "group_id": "グループID",
-            "url": "URL",
+            "url": "リンク",
             "create_instance": "インスタンスを作成",
             "create_and_invite": "作成して招待",
             "queueEnabled": "キュー",
@@ -5640,7 +5642,7 @@
             "open_ingame": "ゲーム内で開く",
             "self_invite": "自分を招待",
             "label": {
-                "self_invite": "自分への招待"
+                "self_invite": "自分を招待"
             },
             "subtitle_fallback": "VRChat のインスタンス",
             "avatar_switch": {
@@ -5677,9 +5679,9 @@
             "save": "保存"
         },
         "invite": {
-            "add_self": "自分を追加",
-            "add_friends_in_instance": "インスタンス内のフレンドを追加",
-            "add_favorite_friends": "お気に入りのフレンドを追加",
+            "add_self": "自分",
+            "add_friends_in_instance": "インスタンス内のフレンド",
+            "add_favorite_friends": "お気に入りのフレンド",
             "invite": "招待を送信",
             "error": {
                 "cannot_invite_location_is_not_a_concrete_instance": "招待できません: 参加可能なインスタンスにいません"
@@ -5700,7 +5702,7 @@
             "invite": "招待"
         },
         "invite_message": {
-            "header": "メッセージ付きで送信",
+            "header": "メッセージ付きで招待",
             "clear_selected_image": "選択した画像をクリア",
             "error": {
                 "message_required": "メッセージを入力してください。",
@@ -5774,8 +5776,8 @@
         },
         "note_export": {
             "header": "ノートをエクスポート",
-            "description1": "これにより、Mirrordweller のローカルノートがすべて VRChat のノートにインポートされます。",
-            "description2": "以下の制限にご注意ください:",
+            "description1": "Mirrordweller のローカルノートをすべて VRChat のノートにコピーします。",
+            "description2": "エクスポートの前に:",
             "description3": "- VRChat ではノートを更新できる頻度が制限されているため、エクスポートに時間がかかる場合があります。",
             "description4": "- ノート1つにつき256文字の制限があります。",
             "description5": "- 不適切な表現はフィルタリングされます。",
@@ -6438,9 +6440,9 @@
             "today": "今日",
             "previous_month": "前の月",
             "next_month": "次の月",
-            "list_view": "リスト表示",
-            "calendar_view": "カレンダー表示",
-            "timeline_view": "タイムライン表示",
+            "list_view": "リスト",
+            "calendar_view": "月",
+            "timeline_view": "タイムライン",
             "discover_view": "見つける",
             "discover": {
                 "live": "開催中",
@@ -7180,7 +7182,7 @@
             "instance_name": "インスタンス名",
             "instance_creator": "インスタンス作成者",
             "avatars": "アバター",
-            "time": "時間",
+            "time": "滞在時間",
             "action": "アクション",
             "joined": "参加",
             "left": "退出"

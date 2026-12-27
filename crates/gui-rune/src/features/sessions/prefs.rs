@@ -35,7 +35,6 @@ pub struct Prefs {
     pub layout: Layout,
     pub max_table_size: i64,
     pub search_limit: i64,
-    pub hour12: bool,
     pub compact_rows: bool,
     pub show_instance_id: bool,
     /// Age-restricted instances are named.
@@ -58,7 +57,6 @@ impl Default for Prefs {
             layout: Layout::default(),
             max_table_size: 0,
             search_limit: 0,
-            hour12: false,
             compact_rows: false,
             show_instance_id: false,
             show_age_gated: true,
@@ -129,7 +127,6 @@ pub fn read(host: &Host) -> Prefs {
         layout,
         max_table_size: number("maxTableSize_v2"),
         search_limit: number("searchLimit"),
-        hour12: flag("dtHour12"),
         compact_rows: density == "compact" || (density.is_empty() && flag("compactTableMode")),
         show_instance_id: flag("showInstanceIdInLocation"),
         show_age_gated: host.config_bool("VRCX_isAgeGatedInstancesVisible", true),

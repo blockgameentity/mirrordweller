@@ -113,3 +113,25 @@ fn ctrl_plus_minus_and_0_scale_the_whole_window() {
     press(&mut window, "zoom-in");
     assert_eq!(window.state.zoom_level, 105);
 }
+
+#[test]
+fn a_changed_setting_does_not_undo_what_the_window_was_given() {
+    let mut window = window();
+    ctrl(&mut window, '+');
+    window.state.nav_collapsed = true;
+    crate::shell::config::persist_window(&mut window.state);
+    let level = window.state.zoom_level;
+    assert_ne!(level, 100);
+    // Every change in Settings puts its whole copy on the window.
+    crate::features::settings::save(&mut window.state, "stripedDataTableMode", "true");
+    assert_eq!(window.state.zoom_level, level);
+    assert!(window.state.nav_collapsed);
+}
+
+#[test]
+fn a_zoom_before_the_stored_one_is_read_stays() {
+    let mut window = window();
+    crate::shell::slice::edit(&mut window.state, |sh| sh.config_loaded = false);
+    ctrl(&mut window, '+');
+    assert_eq!(window.state.zoom_early, Some(105));
+}

@@ -50,7 +50,7 @@ fn footer(k: &Kit, data: &Data) -> El {
             test,
         ));
     }
-    buttons.child(rows::button(
+    buttons.child(rows::primary(
         k,
         "translation-save",
         &i18n::display("dialog.translation_api.save"),
@@ -64,20 +64,15 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let mut body = vec![rows::note(k, &i18n::display("dialog.translation_api.description"))];
 
     let label = i18n::display("view.settings.appearance.appearance.bio_language");
-    let languages = i18n::LANGUAGES
-        .iter()
-        .map(|language| (language.0.to_owned(), language.1.to_owned()))
-        .collect();
-    let picker = rows::select(
-        k,
-        s,
-        &mut popups,
-        "translation-language",
-        &label,
-        languages,
-        &data.lang,
-        |s, value, _tx| super::translation::data(s).lang = value,
-    );
+    let picker = crate::ui::LanguageSelect {
+        key: "translation-language",
+        label: label.clone(),
+        width: rows::select_width(s),
+        current: &data.lang,
+        list: &s.ui.languages,
+        reach: |s| &mut s.ui.languages,
+    }
+    .build(k, &mut popups, |s, code, _tx| super::translation::data(s).lang = code.to_owned());
     body.push(labelled(k, label, picker));
 
     let label = i18n::display("dialog.translation_api.mode");

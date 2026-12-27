@@ -337,8 +337,7 @@ pub(super) fn respond(s: &mut State, id: &str, response: Response, tx: &mut Tx) 
         open_link(s, response.data.as_str().unwrap_or(""), tx);
         return;
     }
-    let kind = response.kind.to_lowercase();
-    if note.kind() == "boop" && (kind == "reply" || kind == "boop" || response.icon == "reply") {
+    if note.kind() == "boop" && response.replies_to_boop() {
         reply_boop(s, id, tx);
         return;
     }

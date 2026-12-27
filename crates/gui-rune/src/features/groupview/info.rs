@@ -6,11 +6,11 @@ use rune_kit::{ButtonVariant, Kit};
 use serde_json::Value;
 
 use super::model::{date, first, str_of, strings};
-use super::widgets::{button, caption, scroller};
+use super::widgets::{button, scroller};
 use super::{Tab, actions, events_view, head, load, posts, translate};
 use crate::i18n;
 use crate::state::State;
-use crate::ui::{text_button, text_link};
+use crate::ui::{fact, icon_button, icons, row_button, text_link};
 
 fn block(k: &Kit, title: &str, action: Option<El>, body: El) -> El {
     let head = row()
@@ -19,13 +19,7 @@ fn block(k: &Kit, title: &str, action: Option<El>, body: El) -> El {
         .gap(8.0)
         .child(text(title.to_owned()).font(k.ty.ui_medium).color(k.c.text_base).grow(1.0).w(0.0).truncate())
         .children(action);
-    col().w_full().gap(4.0).pb(16.0).child(head).child(body)
-}
-
-/// A name over its value, every value as tall as one that can be pressed.
-fn fact(k: &Kit, label: &str, value: El) -> El {
-    let value = row().w_full().min_h(24.0).items_center().child(value);
-    col().w_full().child(caption(k, label)).child(value)
+    col().key(format!("block-{title}")).w_full().gap(4.0).pb(16.0).child(head).child(body)
 }
 
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
@@ -73,7 +67,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
 
     if events_view::has_summary(s) {
         let label = i18n::display("dialog.group.overview.open_events");
-        let open = text_button(k, "group-open-events", &label, |s, tx| load::show(s, Tab::Events, tx));
+        let open = row_button(k, "group-open-events", label, |s, tx| load::show(s, Tab::Events, tx));
         blocks.push((3.0, block(
             k,
             &i18n::display("dialog.group.overview.recent_events"),
@@ -92,15 +86,17 @@ fn link_row(k: &Kit, key: &str, shown: &str, full: &str, openable: bool) -> El {
     let (copy, open) = (full.to_owned(), full.to_owned());
     let mut line = row()
         .w_full()
-        .gap(6.0)
+        // Its icons are taller than the words; the line is not.
+        .my(-5.0)
+        .gap(2.0)
         .items_center()
         .child(text(shown.to_owned()).font(k.ty.small).color(k.c.text_base).grow(1.0).w(0.0).truncate());
     if openable {
-        line = line.child(text_button(k, &format!("{key}-open"), &i18n::display("common.actions.open_link"), move |s, tx| {
+        line = line.child(icon_button(k, format!("{key}-open"), &icons::EXTERNAL_LINK, &i18n::display("common.actions.open_link"), false, move |s, tx| {
             actions::open_link(s, tx, &open);
         }));
     }
-    line.child(text_button(k, &format!("{key}-copy"), &i18n::display("common.actions.copy"), move |s, tx| {
+    line.child(icon_button(k, format!("{key}-copy"), &icons::COPY, &i18n::display("common.actions.copy"), false, move |s, tx| {
         actions::copy(s, tx, &copy);
     }))
 }
@@ -109,7 +105,7 @@ fn basics(s: &State, k: &Kit) -> El {
     let gv = &s.features.groupview;
     let group = &gv.profile;
     let mut body = col().w_full().gap(4.0);
-    let plain = |value: String| text(value).font(k.ty.small).color(k.c.text_base).wrap();
+    let plain = |value: String| text(value).font(crate::ui::small_print(k)).color(k.c.text_base).wrap();
     let created = first(group, &["createdAt", "created_at"]);
     if !created.is_empty() {
         body = body.child(fact(k, &i18n::display("dialog.group.info.created_at"), plain(date(created))));

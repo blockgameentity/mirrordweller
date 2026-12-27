@@ -102,7 +102,7 @@ pub fn reload(s: &mut State) {
 }
 
 fn failed(s: &mut State, key: &str, error: &str) {
-    s.ui.toasts.error(format!("{}: {error}", i18n::display(key)));
+    s.ui.toasts.error(i18n::labelled(i18n::display(key), error));
 }
 
 /// After a change: say so, read the roles and the group again.

@@ -1,6 +1,8 @@
 //! Sorting a group's calendar into what is coming and what is over.
 
 use chrono::{DateTime, Local, Utc};
+
+use crate::i18n::dates;
 use serde_json::Value;
 
 use super::model::{first, str_of};
@@ -78,22 +80,22 @@ fn local(at: DateTime<Utc>) -> DateTime<Local> {
     at.with_timezone(&Local)
 }
 
-/// "Sat 12-27 20:00 - 22:00", or just the times without the date.
+/// "Sat 27 Dec 20:00 – 22:00", or just the times without the date.
 pub fn range(event: &Value, with_date: bool) -> String {
     let Some(start) = starts(event).map(local) else {
         return String::new();
     };
-    let format = if with_date { "%a %m-%d %H:%M" } else { "%H:%M" };
-    let from = start.format(format).to_string();
+    let dated = |at: DateTime<Local>| format!("{} {}", dates::short_day(at.date_naive()), crate::i18n::moment::clock(&at));
+    let from = if with_date { dated(start) } else { crate::i18n::moment::clock(&start) };
     match time(str_of(event, "endsAt")).map(local) {
-        Some(end) if end.date_naive() == start.date_naive() => format!("{from} - {}", end.format("%H:%M")),
-        Some(end) => format!("{from} - {}", end.format("%a %m-%d %H:%M")),
+        Some(end) if end.date_naive() == start.date_naive() => format!("{from} – {}", crate::i18n::moment::clock(&end)),
+        Some(end) => format!("{from} – {}", dated(end)),
         None => from,
     }
 }
 
 pub fn day(event: &Value) -> String {
-    starts(event).map(|at| local(at).format("%a %m-%d").to_string()).unwrap_or_default()
+    starts(event).map(|at| dates::short_day(local(at).date_naive())).unwrap_or_default()
 }
 
 /// The weekday of a series whose every date is the same day and time.
@@ -101,13 +103,12 @@ pub fn weekly(series: &[&Value]) -> Option<String> {
     if series.len() < 2 {
         return None;
     }
-    let slots: Vec<Option<String>> =
-        series.iter().map(|event| starts(event).map(|at| local(at).format("%A %H:%M").to_string())).collect();
-    let first = slots.first()?.clone()?;
-    if slots.iter().any(|slot| slot.as_deref() != Some(first.as_str())) {
-        return None;
-    }
-    first.split(' ').next().map(str::to_owned)
+    let first = local(starts(series.first()?)?);
+    let slot = |at: DateTime<Local>| at.format("%w %H:%M").to_string();
+    series
+        .iter()
+        .all(|event| starts(event).is_some_and(|at| slot(local(at)) == slot(first)))
+        .then(|| dates::weekday(first.date_naive()).to_owned())
 }
 
 /// The date a series shows first: the next one not over, else the last.

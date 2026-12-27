@@ -12,7 +12,7 @@ use crate::dashboard::known_instance_columns;
 use crate::i18n;
 use crate::state::State;
 use crate::store::Friend;
-use crate::ui::{self, icons};
+use crate::ui::{self, Affinity, icons};
 
 pub use crate::i18n::duration::text as elapsed;
 
@@ -20,7 +20,7 @@ fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
-fn summary(k: &Kit, room: &Room, hour12: bool) -> El {
+fn summary(k: &Kit, room: &Room) -> El {
     let parsed = crate::location::parse_location(&room.location);
     let world = if room.world_name.is_empty() {
         i18n::display("dashboard.widget.unknown_world")
@@ -31,10 +31,10 @@ fn summary(k: &Kit, room: &Room, hour12: bool) -> El {
     let created = crate::iso::parse_millis(&room.created_at)
         .and_then(|at| Local.timestamp_millis_opt(at).single())
         .map_or_else(String::new, |t| {
-            crate::features::sessions::time::short(t.timestamp_millis(), hour12)
+            crate::features::sessions::time::short(t.timestamp_millis())
         });
     let facts = [
-        format!("{count} {}", i18n::display("dashboard.widget.instance_players")),
+        i18n::plural("ui.sessions.players_count", usize::try_from(count).unwrap_or(0)),
         if parsed.instance_name.is_empty() { String::new() } else { format!("#{}", parsed.instance_name) },
         crate::accesstype::name(&parsed.access_type_name),
         room.group_name.clone(),
@@ -62,29 +62,25 @@ fn summary(k: &Kit, room: &Room, hour12: bool) -> El {
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
         .child(row().w_full().child(name))
         .child(
-            text(line.join(" • ")).font(k.ty.small).color(k.c.text_muted).truncate().help(line.join(" • ")),
+            row()
+                .w_full()
+                .gap(5.0)
+                .items_center()
+                .children(crate::ui::location_flag(k, &room.location))
+                .child(text(line.join(" · ")).font(k.ty.small).color(k.c.text_muted).truncate().shrink().help(line.join(" · "))),
         )
 }
 
 fn marks(s: &State, k: &Kit, player: &Player) -> El {
-    let friend = s.store.roster.friends.contains_key(&player.user_id);
-    let favorite = s.store.favorites.is_friend_favorite(&player.user_id);
-    let mut slot = row().w(30.0).gap(2.0).items_center();
-    if favorite {
-        slot = slot.child(icon(&icons::STAR, 12.0).color(k.c.warning.icon));
-    }
-    if friend {
-        slot = slot.child(icon(&icons::HEART, 12.0).color(k.c.icon_accent));
-    }
-    if !friend && !favorite {
-        slot = slot.child(icon(&icons::USER, 12.0).color(k.c.icon_faint));
-    }
-    slot
+    row().w(16.0).items_center().child(match Affinity::of(s, &player.user_id) {
+        Some(affinity) => affinity.mark(k, 12.0),
+        None => icon(&icons::USER, 12.0).color(k.c.icon_faint),
+    })
 }
 
 /// A friend's rank, in the colour the user gave that rank.
 fn rank(s: &State, k: &Kit, friend: Option<&Friend>) -> El {
-    let Some(friend) = friend else { return el().w(80.0) };
+    let Some(friend) = friend else { return el().w(96.0) };
     let tags: Vec<String> = friend
         .extra
         .get("tags")
@@ -98,11 +94,11 @@ fn rank(s: &State, k: &Kit, friend: Option<&Friend>) -> El {
     let user = serde_json::json!({ "$trustClass": level.trust_class() });
     let chosen = crate::trust::trust_color_for(Some(&user), s.features.dashboard.prefs.trust_colors.as_ref());
     let color = ui::contrast::hex_on_page(&chosen, k).unwrap_or(k.c.text_muted);
-    let label = level.trust_level();
-    text(label).font(k.ty.small).color(color).w(80.0).truncate().help(label)
+    let label = crate::trust::rank_name(level.trust_level());
+    text(label.clone()).font(k.ty.small).color(color).w(96.0).truncate().help(label)
 }
 
-fn platform(k: &Kit, name: &str) -> El {
+fn platform(k: &Kit, name: &str, narrow: bool) -> El {
     let (label, glyph) = match name.to_ascii_lowercase().as_str() {
         "standalonewindows" | "pc" | "windows" => ("PC".to_owned(), Some(&icons::MONITOR)),
         "android" | "quest" => ("Android".to_owned(), Some(&icons::SMARTPHONE)),
@@ -110,15 +106,19 @@ fn platform(k: &Kit, name: &str) -> El {
         other => (other.to_owned(), None),
     };
     row()
-        .w(70.0)
+        .w(if narrow { 16.0 } else { 70.0 })
         .gap(4.0)
         .items_center()
+        .help(label.clone())
         .children(glyph.map(|g| icon(g, 12.0).color(k.c.icon_muted)))
-        .child(text(label).font(k.ty.small).color(k.c.text_muted))
+        .children((!narrow).then(|| text(label).font(k.ty.small).color(k.c.text_muted)))
 }
 
-fn player(s: &State, k: &Kit, player: &Player, columns: &[String], key: &str, now: i64) -> El {
-    let has = |column: &str| columns.iter().any(|c| c == column);
+/// Below this width a player's rank is left out and the platform is only its picture.
+const NARROW: f32 = 420.0;
+
+fn player(s: &State, k: &Kit, player: &Player, columns: &[String], key: &str, now: i64, narrow: bool) -> El {
+    let has = |column: &str| columns.iter().any(|c| c == column) && !(narrow && column == "rank");
     let friend = s.store.roster.friends.get(&player.user_id);
     let name = if player.name.is_empty() {
         friend.map_or("", |f| f.name.as_str())
@@ -139,7 +139,7 @@ fn player(s: &State, k: &Kit, player: &Player, columns: &[String], key: &str, no
             el().size(9.0, 9.0)
                 .radius(4.5)
                 .fill(ui::kit::status_color(&status))
-                .help(status.clone())
+                .help(ui::status_name(&status))
         })));
     }
     if has("timer") {
@@ -147,13 +147,13 @@ fn player(s: &State, k: &Kit, player: &Player, columns: &[String], key: &str, no
         out = out.child(text(words).font(k.ty.small).color(k.c.text_muted).w(52.0));
     }
     if has("platform") {
-        out = out.child(platform(k, friend.map_or("", |f| f.platform.as_str())));
+        out = out.child(platform(k, friend.map_or("", |f| f.platform.as_str()), narrow));
     }
     if has("language") {
         let record = friend.map(|f| Value::Object((*f.extra).clone()));
         let languages = crate::trust::profile_language_rows(record.as_ref());
         let shown = &languages[..languages.len().min(2)];
-        out = out.child(crate::features::people::list::language::badges(k, shown).w(56.0));
+        out = out.child(crate::ui::language_flags(k, shown.iter().map(|(code, _)| code)).w(56.0));
     }
     out
 }
@@ -162,10 +162,11 @@ pub fn rows(s: &State, k: &Kit, room: &Room, config: &Value, address: Address) -
     let columns = known_instance_columns(Some(config));
     let now = now_ms();
     let prefix = super::widget::prefix(address);
+    let narrow = super::panel_width(s, address) < NARROW;
     let players = room
         .players
         .iter()
         .enumerate()
-        .map(|(at, p)| player(s, k, p, &columns, &format!("{prefix}-{at}"), now));
-    col().child(summary(k, room, s.features.dashboard.prefs.hour12)).child(col().w_full().px(10.0).py(4.0).children(players))
+        .map(|(at, p)| player(s, k, p, &columns, &format!("{prefix}-{at}"), now, narrow));
+    col().child(summary(k, room)).child(col().w_full().px(10.0).py(4.0).children(players))
 }

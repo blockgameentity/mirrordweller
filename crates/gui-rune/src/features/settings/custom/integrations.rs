@@ -227,7 +227,7 @@ pub fn youtube(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let save = if data.checking {
         rune_kit::Spinner::new().build(k)
     } else {
-        rows::button(k, "youtube-save", &i18n::display("dialog.youtube_api.save"), save_youtube)
+        rows::primary(k, "youtube-save", &i18n::display("dialog.youtube_api.save"), save_youtube)
     };
     let body = vec![
         rows::note(k, &i18n::display("dialog.youtube_api.description")),
@@ -255,7 +255,7 @@ pub fn providers(s: &State, k: &Kit, layer: &mut Vec<El>) {
     for (index, edit) in list.iter().enumerate() {
         let label = format!("{name} {}", index + 1);
         let field = TextInput::new(edit)
-            .label(label.clone())
+            .label(label)
             .width(None)
             .on_edit(move |s: &mut State| {
                 &mut s.features.settings.custom.integrations.providers[index]
@@ -270,8 +270,10 @@ pub fn providers(s: &State, k: &Kit, layer: &mut Vec<El>) {
             })
             .build(k)
             .key(format!("provider:{index}"))
-            .grow(1.0);
+            .grow(1.0)
+            .w(0.0);
         let delete = IconButton::new(&icons::X)
+            .variant(rune_kit::IconButtonVariant::GhostMuted)
             .label(remove.clone())
             .help(remove.clone())
             .on_press_tx(move |s: &mut State, _tx| {
@@ -290,17 +292,18 @@ pub fn providers(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .w_full()
                 .gap(8.0)
                 .items_center()
-                .child(text(label).font(k.ty.small).color(k.c.text_muted))
+                .child(text(format!("{}.", index + 1)).font(k.ty.small).color(k.c.text_muted))
                 .child(field)
                 .child(delete),
         );
     }
-    body.push(rows::button(
+    let add = rows::button(
         k,
         "provider-add",
         &i18n::display("dialog.avatar_database_provider.add_provider"),
         |s, _tx| s.features.settings.custom.integrations.providers.push(TextEdit::default()),
-    ));
+    );
+    body.push(rune::row().w_full().child(add));
     dialog(k, layer, "settings-providers", title, 520.0, body);
 }
 

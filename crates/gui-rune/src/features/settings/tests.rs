@@ -1,3 +1,4 @@
+use rune::{Env, Runtime};
 use rune_kit::Kit;
 
 use super::control::{Control, control};
@@ -113,3 +114,57 @@ fn wrist_overlay_backend_setting_is_wired() {
     assert!(page::shown(&s, entry));
 }
 
+
+#[test]
+fn search_finds_rows_that_are_not_in_the_manifest() {
+    let mut ids = std::collections::HashSet::new();
+    for row in super::beyond() {
+        assert!(settingsmanifest::entry(row.id).is_none(), "{} is listed twice", row.id);
+        assert!(ids.insert(row.id));
+        assert!(TABS.iter().any(|(tab, _)| *tab == row.tab), "{}", row.id);
+        assert!(!row.label.is_empty() && !row.label.contains('.'), "{}: {}", row.id, row.label);
+        assert!(!row.place().contains("view."), "{}: {}", row.id, row.place());
+        // The row it leads to is really drawn on that page.
+        let mut window = Runtime::new(loaded(row.tab), crate::view, (1600.0, 6000.0), Env::new(true, 1.0));
+        window.frame(0.0);
+        window.frame(1.0);
+        let drawn = window.elements().iter().any(|found| found.key.as_deref() == Some(row.id));
+        assert!(drawn, "{} is not on its page", row.id);
+    }
+}
+
+#[test]
+fn a_computer_without_a_voice_is_not_asked_how_it_should_speak() {
+    let mut s = State::default();
+    s.features.settings.prefs.put("notificationTTS", "Always".to_owned());
+    let rows = |s: &State| {
+        settingsmanifest::entries()
+            .filter(|entry| entry.card_id == "notifications.tts" && page::shown(s, entry))
+            .count()
+    };
+    assert!(rows(&s) > 2);
+    s.features.settings.custom.notify.mute = true;
+    assert_eq!(rows(&s), 2);
+}
+
+#[test]
+fn a_row_that_does_nothing_yet_waits_behind_the_one_that_brings_it() {
+    let mut s = State::default();
+    let behind = |s: &State, id: &str| super::behind::behind(s, settingsmanifest::entry(id).expect("known"));
+    let sound = "notifications.desktop.sound";
+    assert_eq!(behind(&s, sound), Some("notifications.desktop.when-to-display"));
+    assert_eq!(behind(&s, "notifications.desktop.when-to-display"), None);
+    s.features.settings.prefs.put("desktopToast", "Always".to_owned());
+    assert_eq!(behind(&s, sound), None);
+    // Of a chain of switches the first one to press counts.
+    let minutes = "system.window.background-mode-delay-minutes";
+    assert_eq!(behind(&s, minutes), Some("system.window.background-mode"));
+    s.features.settings.prefs.put("backgroundModeEnabled", "true".to_owned());
+    assert_eq!(behind(&s, minutes), Some("system.window.background-mode-delay"));
+    // Failed sign-ins are posted to the same address.
+    let address = "notifications.webhook.url";
+    s.features.settings.prefs.put("webhookAuthEventsEnabled", "false".to_owned());
+    assert_eq!(behind(&s, address), Some("notifications.webhook.enabled"));
+    s.features.settings.prefs.put("webhookAuthEventsEnabled", "true".to_owned());
+    assert_eq!(behind(&s, address), None);
+}

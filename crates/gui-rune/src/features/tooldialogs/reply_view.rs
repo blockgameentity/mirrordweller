@@ -3,7 +3,7 @@
 use rune::{El, col, row};
 use rune_kit::{ButtonVariant, Kit};
 
-use super::frame::{Frame, button, field, line, note, retry, select, switch, waiting};
+use super::frame::{Frame, button, field, line, note, retry, select, switch, waiting, wide_line};
 use super::presence_model as model;
 use super::presence_options as options;
 use super::presence_parts::check;
@@ -60,10 +60,10 @@ fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
             (ALL.to_owned(), key("all_favorite_friends")),
             (SELECTED.to_owned(), key("selected_favorite_groups")),
         ];
-        body.push(line(
+        body.push(wide_line(
             k,
             &label,
-            Some(&key("allowlist_mode_description")),
+            &key("allowlist_mode_description"),
             select(s, k, layer, "reply-mode", &label, 220.0, modes, &values.mode, |s, mode, _tx| {
                 reply::change(s, |values| values.mode = mode);
             }),
@@ -96,9 +96,9 @@ fn groups(s: &State, k: &Kit) -> El {
 
 fn statuses(s: &State, k: &Kit) -> El {
     let chosen = &s.features.tooldialogs.reply.values.statuses;
-    let mut list = row().w_full().gap(20.0).flex_wrap();
+    let mut list = Vec::new();
     for (value, label) in model::STATUSES {
-        list = list.child(check(
+        list.push(check(
             k,
             format!("reply-status:{value}"),
             &i18n::display(label),
@@ -109,7 +109,11 @@ fn statuses(s: &State, k: &Kit) -> El {
     field(
         k,
         &key("allowed_statuses_label"),
-        col().w_full().gap(4.0).child(list).child(note(k, key("allowed_statuses_description"))),
+        col()
+            .w_full()
+            .gap(4.0)
+            .child(crate::ui::ticks(list))
+            .child(note(k, key("allowed_statuses_description"))),
     )
 }
 
@@ -150,7 +154,7 @@ fn message(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     col()
         .w_full()
         .gap(6.0)
-        .child(line(k, &label, Some(&key("invite_message_description")), picker))
+        .child(wide_line(k, &label, &key("invite_message_description"), picker))
         .child(row().child(manage))
 }
 

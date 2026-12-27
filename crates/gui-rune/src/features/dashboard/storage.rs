@@ -21,7 +21,6 @@ pub struct Prefs {
     pub hide_all: bool,
     pub groups: Vec<String>,
     pub no_history: bool,
-    pub hour12: bool,
     /// Names in colours of their own, in the style named here.
     pub name_style: Option<String>,
     pub trust_colors: Option<serde_json::Value>,
@@ -72,7 +71,6 @@ pub fn apply(s: &mut State, rows: &HashMap<String, String>) {
         hide_all: get("feedHiddenUsersHideAll") == "true",
         groups: strings(get("localFavoriteFriendsGroups")),
         no_history: get("feedPersistenceDisabled") == "true",
-        hour12: get("dtHour12") == "true",
         name_style: (get("randomUserColours") == "true").then(|| {
             let style = get("randomUserColourStyle");
             if style.is_empty() { "classic" } else { style }.to_owned()
@@ -94,6 +92,9 @@ pub fn load(s: &mut State, _tx: &mut Tx) {
                 let map = rows.into_iter().map(|row| (row.key, row.value)).collect();
                 apply(s, &map);
                 super::settle(s, tx);
+                if s.features.dashboard.edit_when_read {
+                    edit(s);
+                }
             }
             Err(error) => {
                 s.features.dashboard.load = Load::Failed(error);
@@ -117,7 +118,7 @@ fn write(s: &State, key: &str, value: String, failed: &'static str) {
         move |s, result, tx| match result {
             Ok(_) if listed => crate::shell::reload_navigation(s, tx),
             Ok(_) => {}
-            Err(error) => s.ui.toasts.error(format!("{}: {error}", i18n::display(failed))),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display(failed), &error)),
         },
     );
 }
@@ -153,6 +154,7 @@ pub fn create(s: &mut State, tx: &mut Tx) {
 
 pub fn edit(s: &mut State) {
     let slice = &mut s.features.dashboard;
+    slice.edit_when_read = slice.load != Load::Ready;
     let Some(board) = slice.boards.iter().find(|b| b.id == slice.current) else { return };
     slice.draft = Some(Draft {
         board: board.clone(),

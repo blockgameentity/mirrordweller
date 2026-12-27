@@ -128,6 +128,11 @@ fn settings() -> Vec<Entry> {
                 .detail(place.clone());
             entry(Group::Settings, item, format!("{words} {place}"))
         })
+        .chain(crate::features::settings::beyond().into_iter().map(|row| {
+            let place = row.place();
+            let words = format!("{} {place}", row.words);
+            entry(Group::Settings, Item::new(Target::Setting(row.id), row.label).detail(place), words)
+        }))
         .collect()
 }
 

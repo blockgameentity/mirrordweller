@@ -8,6 +8,7 @@ use reqwest::Client;
 use vrcx_0_core::proxy::with_remote_dns;
 use vrcx_0_core::vrchat_endpoints::{
     VRCHAT_API_HOST, VRCHAT_ASSETS_HOST, VRCHAT_FILES_HOST, VRCHAT_LEGACY_CLOUDFRONT_HOST,
+    VRCHAT_WIKI_FILES_HOST,
 };
 
 pub type Result<T> = std::result::Result<T, ImageFetchError>;
@@ -25,6 +26,8 @@ impl vrcx_0_contracts::ApplicationErrorSource for ImageFetchError {
         }
     }
 }
+
+const ART_INSTITUTE_HOST: &str = "www.artic.edu";
 
 pub struct ImageFetcher {
     client: Client,
@@ -71,9 +74,13 @@ impl ImageFetcher {
     pub async fn fetch_image(&self, url: &str) -> Result<Bytes> {
         let parsed = validate_image_url(url, &self.allowed_hosts.lock().unwrap())?;
 
-        let response = self
-            .client
-            .get(parsed)
+        // The Art Institute of Chicago turns away programs that do not name themselves here.
+        let names_itself = parsed.host_str() == Some(ART_INSTITUTE_HOST);
+        let mut request = self.client.get(parsed);
+        if names_itself {
+            request = request.header("AIC-User-Agent", build_vrcx_user_agent(""));
+        }
+        let response = request
             .send()
             .await
             .map_err(|e| ImageFetchError::Custom(format!("image fetch: {e}")))?;
@@ -94,13 +101,31 @@ impl ImageFetcher {
     }
 }
 
+/// Pictures the app itself points at that are not on VRChat's own servers: the default
+/// emoji, the picture of the day behind the window, the community themes and the people
+/// who made the app. No cookie goes there.
+fn public_picture(url: &reqwest::Url) -> bool {
+    if url.scheme() != "https" || url.port().is_some() {
+        return false;
+    }
+    match url.host_str() {
+        Some(VRCHAT_WIKI_FILES_HOST | "avatars.githubusercontent.com") => true,
+        Some("epic.gsfc.nasa.gov" | "apod.nasa.gov" | "www.nasa.gov") => true,
+        Some("images-assets.nasa.gov" | ART_INSTITUTE_HOST) => true,
+        Some("raw.githubusercontent.com") => {
+            url.path().starts_with("/Map1en/VRCX-0-Community-Themes/")
+        }
+        _ => false,
+    }
+}
+
 fn validate_image_url(url: &str, allowed_hosts: &HashSet<String>) -> Result<reqwest::Url> {
     let parsed = reqwest::Url::parse(url)
         .map_err(|e| ImageFetchError::Custom(format!("invalid image url: {e}")))?;
     let host = parsed
         .host_str()
         .ok_or_else(|| ImageFetchError::Custom("image url has no host".into()))?;
-    if !allowed_hosts.contains(host) {
+    if !allowed_hosts.contains(host) && !public_picture(&parsed) {
         return Err(ImageFetchError::Custom(format!(
             "invalid image host: {host}"
         )));
@@ -178,6 +203,30 @@ mod tests {
             "https://api.vrchat.cloud@evil.example/image.png",
             "https://vrchat.cloud/image.png",
             "https://127.0.0.1/image.png",
+        ] {
+            assert!(validate_image_url(url, &hosts).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn image_url_policy_accepts_the_public_pictures_the_app_points_at() {
+        let hosts = original_vrcx_hosts();
+
+        for url in [
+            "https://wiki-files.vrchat.com/Handwave.webp",
+            "https://avatars.githubusercontent.com/u/1?v=4",
+            "https://epic.gsfc.nasa.gov/archive/natural/2026/07/02/jpg/epic_new.jpg",
+            "https://apod.nasa.gov/high.jpg",
+            "https://www.artic.edu/iiif/2/an-id/full/1686,/0/default.jpg",
+            "https://raw.githubusercontent.com/Map1en/VRCX-0-Community-Themes/master/themes/a/preview.webp",
+        ] {
+            assert!(validate_image_url(url, &hosts).is_ok(), "{url}");
+        }
+        for url in [
+            "http://wiki-files.vrchat.com/Handwave.webp",
+            "https://wiki-files.vrchat.com:8443/Handwave.webp",
+            "https://raw.githubusercontent.com/someone/else/master/a.png",
+            "https://raw.githubusercontent.com/Map1en/VRCX-0-Community-Themes/../../someone/a.png",
         ] {
             assert!(validate_image_url(url, &hosts).is_err(), "{url}");
         }

@@ -3,10 +3,11 @@
 use std::rc::Rc;
 
 use rune::{El, col, el, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, SegmentedControl, TextInput};
+use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, SegmentedControl, TextInput};
 
-use super::{circles, groups, header, layout, load, mutual, rows, table};
+use super::{circles, groups, header, layout, load, mutual, phone, rows, table};
 use crate::features::now::info::now_ms;
+use crate::features::now::places::menu;
 use crate::i18n::{self, display, display_with};
 use crate::location::parse_location;
 use crate::playerlist::Scope;
@@ -14,14 +15,17 @@ use crate::state::{Route, State};
 use crate::store::Load;
 use crate::ui::{self, icons};
 
-/// "mostly from the communities of ...", when the strangers share a circle or two.
-fn circle_summary(s: &State, k: &Kit) -> Vec<El> {
+/// How many share friends, then "mostly from the communities of ...", when they
+/// have a circle or two between them.
+fn circle_summary(s: &State, k: &Kit, count: String) -> Vec<El> {
     let found = mutual::room_circles(s);
-    if found.is_empty() {
-        return Vec::new();
-    }
     let words = |value: String| text(value).font(k.ty.small).color(k.c.text_muted);
-    let mut out = vec![words(format!("\u{b7} {}", display("view.player_list.mutual_friends.circles_prefix")))];
+    if found.is_empty() {
+        return vec![words(count).wrap().shrink().min_w(0.0)];
+    }
+    // One text, so that where it wraps no line starts with the dot.
+    let prefix = display("view.player_list.mutual_friends.circles_prefix");
+    let mut out = vec![words(format!("{count} \u{b7} {prefix}")).wrap().shrink().min_w(0.0)];
     let circles = &s.features.now.players.scan.circles;
     out.extend(found.into_iter().map(|circle| {
         row()
@@ -81,7 +85,18 @@ fn mutual_controls(s: &State, k: &Kit) -> Vec<El> {
             out.push(start(query));
         }
         let label = display("view.player_list.mutual_friends.hide");
-        out.push(button("players-mutual-hide", label, mutual::hide));
+        out.push(if ui::phone() {
+            // An icon, so that the bar stays one line.
+            IconButton::new(&icons::EYE_OFF)
+                .variant(IconButtonVariant::GhostMuted)
+                .label(label.clone())
+                .help(label)
+                .on_press(mutual::hide)
+                .build(k)
+                .key("players-mutual-hide")
+        } else {
+            button("players-mutual-hide", label, mutual::hide)
+        });
     }
     out
 }
@@ -96,8 +111,8 @@ fn mutual_notes(s: &State, k: &Kit) -> Vec<El> {
     }
     if let Some(count) = mutual::matched(s).filter(|_| !scan.running()) {
         let count = count.to_string();
-        out.push(words(display_with("view.player_list.mutual_friends.summary", &[("count", &count)])));
-        out.extend(circle_summary(s, k));
+        let summary = display_with("view.player_list.mutual_friends.summary", &[("count", &count)]);
+        out.extend(circle_summary(s, k, summary));
     }
     if mutual::needs_graph(s) {
         out.push(
@@ -119,6 +134,14 @@ fn mutual_notes(s: &State, k: &Kit) -> Vec<El> {
 /// The width from which who is listed and the search share a line.
 const ONE_LINE: f32 = 1100.0;
 
+/// Below this the table would hide the marks, the platform and the languages
+/// past its edge, so the players are two-line rows (a phone, a portrait screen).
+const TABLE: f32 = 860.0;
+
+fn as_rows(s: &State) -> bool {
+    ui::phone() || crate::shell::page_width(s) < TABLE
+}
+
 fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[super::model::Row]) -> El {
     let players = &s.features.now.players;
     let counts = rows::counts(all);
@@ -134,6 +157,18 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[super::model::Row]) -
             format!("{} {}", display(key), counts.get(scope))
         })
         .collect();
+    let two_lined = as_rows(s);
+    let chips = two_lined.then(|| {
+        let open = rows::scope(s);
+        ui::chip_bar(
+            "players-scope",
+            Scope::ALL.into_iter().zip(&labels).enumerate().map(|(at, (scope, label))| {
+                ui::chip(k, &format!("players-scope-{at}"), label, scope == open, move |s, _| {
+                    s.features.now.players.scope = Some(scope);
+                })
+            }),
+        )
+    });
     let labels: Vec<&str> = labels.iter().map(String::as_str).collect();
     let selected = Scope::ALL.iter().position(|scope| *scope == rows::scope(s));
     let scopes = SegmentedControl::new(&labels, selected)
@@ -142,18 +177,24 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[super::model::Row]) -
         .on_pick(|s: &mut State, i, _| s.features.now.players.scope = Scope::ALL.get(i).copied())
         .build(k)
         .key("players-scope");
-    let search = TextInput::new(&players.query)
+    let search = TextInput::new(&players.query).leading_icon(&icons::SEARCH)
         .placeholder(display("common.actions.search"))
         .label(display("common.actions.search"))
         .on_edit(|s: &mut State| &mut s.features.now.players.query)
         .build(k)
         .key("players-search");
     let wide = crate::shell::page_width(s) >= ONE_LINE;
-    let columns = layout::columns_button(s, k, layer);
-    let mut second = vec![search.w(180.0)];
+    let mut second = vec![ui::search_box(search, 180.0)];
     second.extend(mutual_controls(s, k));
-    second.push(el().grow(1.0));
+    second.extend((!ui::phone()).then(|| el().grow(1.0)));
     second.extend(groups::controls(s, k, layer));
+    let line = || row().w_full().px(crate::ui::edge()).pb(8.0).gap(6.0).items_center();
+    let notes = mutual_notes(s, k);
+    let notes = (!notes.is_empty()).then(|| line().flex_wrap().children(notes));
+    if let Some(chips) = chips {
+        return col().w_full().child(chips).child(line().flex_wrap().children(second)).children(notes);
+    }
+    let columns = layout::columns_button(s, k, layer);
     let mut first = vec![scopes];
     if wide {
         first.append(&mut second);
@@ -161,13 +202,11 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[super::model::Row]) -
     } else {
         first.extend([el().grow(1.0), columns]);
     }
-    let line = || row().w_full().px(20.0).pb(8.0).gap(6.0).items_center();
-    let notes = mutual_notes(s, k);
     col()
         .w_full()
         .child(ui::filter_bar(first))
         .children((!second.is_empty()).then(|| line().children(second)))
-        .children((!notes.is_empty()).then(|| line().flex_wrap().children(notes)))
+        .children(notes)
 }
 
 /// Why there is no one to list.
@@ -231,12 +270,14 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             if shown.is_empty() {
                 ui::empty(k, &icons::SEARCH, &display("common.no_matching_records"), "", None)
                     .key("players-no-match")
+            } else if as_rows(s) {
+                phone::list(k, Rc::new(shown), now)
             } else {
                 table::build(s, k, Rc::new(shown), now)
             }
         }
     };
-    let mut body = body.child(el().key("players-body").w_full().px(20.0).grow(1.0).h(0.0).child(content));
-    body = body.child(layout::header_menu(s, k, layer));
+    let mut body = body.child(el().key("players-body").w_full().px(if as_rows(s) { 4.0 } else { ui::edge() }).grow(1.0).h(0.0).child(content));
+    body = body.child(layout::header_menu(s, k, layer)).children(menu::build(s, k, layer, true));
     ui::page("now-players", None, body)
 }

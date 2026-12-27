@@ -30,7 +30,7 @@ fn store_list(s: &mut State, key: &str, value: &[String]) {
 }
 
 fn heading(k: &Kit, key: &str) -> El {
-    text(i18n::display(key)).font(k.ty.small_medium).color(k.c.text_faint).pt(4.0)
+    text(i18n::display(key)).font(k.ty.small_medium).color(k.c.text_faint).pt(6.0)
 }
 
 fn switch(k: &Kit, label_key: &str, key: &'static str, on: bool, stored: bool) -> El {
@@ -44,6 +44,7 @@ fn switch(k: &Kit, label_key: &str, key: &'static str, on: bool, stored: bool) -
         .child(
             Switch::new(on)
                 .label(label)
+                .hide_label()
                 .on_toggle(move |s: &mut State| store(s, key, (!stored).to_string()))
                 .build(k)
                 .key(key),
@@ -69,11 +70,12 @@ fn auto_hide(k: &Kit) -> El {
                 .w(0.0)
                 .gap(2.0)
                 .child(text(label.clone()).font(k.ty.ui).color(k.c.text_base))
-                .child(text(about).font(k.ty.small).color(k.c.text_faint).w_full().wrap()),
+                .child(text(about).font(crate::ui::small_print(k)).color(k.c.text_faint).w_full().wrap()),
         )
         .child(
             Switch::new(on)
                 .label(label)
+                .hide_label()
                 .on_toggle(move |s: &mut State| autohide::set_enabled(s, !on))
                 .build(k)
                 .key("auto-hide"),
@@ -97,6 +99,8 @@ fn sort_select(k: &Kit, layer: &mut Vec<El>, at: usize, sh: &Shell) -> El {
         _ => "side_panel.settings.sort_tertiary",
     };
     let select = Select::new(id, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
         .label(i18n::display(hint))
         .appearance(SelectAppearance::Field)
         .width(268.0)
@@ -145,7 +149,7 @@ fn ordered(sh: &Shell, sets: &[FavoriteSet]) -> Vec<String> {
 fn favorite_rows(k: &Kit, sh: &Shell, sets: &[FavoriteSet]) -> El {
     if sets.is_empty() {
         return text(i18n::display("view.favorite.empty.no_favorite_groups_loaded"))
-            .font(k.ty.small)
+            .font(crate::ui::small_print(k))
             .color(k.c.text_muted)
             .wrap();
     }
@@ -164,22 +168,16 @@ fn favorite_rows(k: &Kit, sh: &Shell, sets: &[FavoriteSet]) -> El {
         if next.len() == all.len() {
             next.clear();
         }
-        row()
-            .gap(8.0)
-            .items_center()
-            .child(
-                Checkbox::new(chosen.contains(&set.key))
-                    .label(set.label.clone())
-                    .on_toggle(move |s: &mut State| store_list(s, prefs::FAVORITE_GROUPS, &next))
-                    .build(k)
-                    .key(format!("favorite-{key}")),
-            )
-            .child(text(set.label.clone()).font(k.ty.ui).color(k.c.text_base).truncate())
+        Checkbox::new(chosen.contains(&set.key))
+            .label(set.label.clone())
+            .on_toggle(move |s: &mut State| store_list(s, prefs::FAVORITE_GROUPS, &next))
+            .build(k)
+            .key(format!("favorite-{key}"))
     }))
 }
 
 fn button(k: &Kit, key: &'static str, label: String, press: impl Fn(&mut State) + 'static) -> El {
-    Button::new(label).variant(ButtonVariant::Neutral).on_press(press).build(k).key(key)
+    Button::new(label).variant(ButtonVariant::Neutral).on_press(press).build(k).key(key).mt(4.0)
 }
 
 fn body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -191,7 +189,7 @@ fn body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .w(292.0)
         .max_h(520.0)
         .padding(12.0)
-        .gap(4.0)
+        .gap(6.0)
         .scroll(rune::ScrollSpec::default())
         .child(button(k, "refresh", i18n::display("side_panel.refresh_tooltip"), |s| {
             s.ui.open = None;
@@ -249,7 +247,8 @@ fn body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                     slice::edit(s, |sh| sh.advanced_open = !sh.advanced_open);
                 })
                 .build(k)
-                .key("advanced"),
+                .key("advanced")
+                .mt(4.0),
         );
     if sh.advanced_open {
         out = out.child(heading(k, "side_panel.settings.sorting"));

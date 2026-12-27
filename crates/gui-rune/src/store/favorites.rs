@@ -60,6 +60,12 @@ impl Favorites {
         }
     }
 
+    /// Whether a world is a favourite.
+    #[must_use]
+    pub fn has_world(&self, id: &str) -> bool {
+        self.world_ids.iter().chain(self.worlds_by_group.values().flatten()).any(|it| it == id)
+    }
+
     /// Whether `user_id` is a favourite on VRChat or on this machine.
     #[must_use]
     pub fn is_friend_favorite(&self, user_id: &str) -> bool {

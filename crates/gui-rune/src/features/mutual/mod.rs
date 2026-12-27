@@ -85,6 +85,8 @@ pub struct Slice {
     progress: fetch::Progress,
     /// Pictures of people who are not friends.
     pictures: HashMap<String, String>,
+    /// Names of people the friends list does not have.
+    names: HashMap<String, String>,
     settings_open: bool,
     exclude_search: TextEdit,
     /// A non-friend whose refresh waits to be confirmed.

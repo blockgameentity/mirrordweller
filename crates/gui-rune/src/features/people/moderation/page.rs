@@ -1,12 +1,12 @@
 //! The moderation table and the controls above it.
 
-use rune::{Align, El, Icon, TextEdit, Tx, col, icon, row, spacer, text};
+use rune::{Align, El, Icon, TextEdit, Tx, col, icon, row, text};
 use rune_kit::{
     Button, ButtonVariant, Cell, IconButton, IconButtonVariant, Kit, MenuItem, TableColumn,
     TextInput,
 };
 
-use super::{Columns, data, refilter, set_range};
+use super::{Columns, data, menu as row_menu, phone, refilter, set_range};
 use crate::entitydialog::Kind;
 use crate::features::people::dates::Bind;
 use crate::ui::table_layout::kit::{self, Persisted};
@@ -32,26 +32,22 @@ pub fn target_name(row: &Row) -> &str {
     if row.target_display_name.is_empty() { &row.target_user_id } else { &row.target_display_name }
 }
 
-fn source_name(row: &Row) -> &str {
+pub(super) fn source_name(row: &Row) -> &str {
     if row.source_display_name.is_empty() { &row.source_user_id } else { &row.source_display_name }
 }
 
 pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let busy = s.features.people.moderation.load == Load::Loading;
-    let refresh = Button::new(i18n::display("common.actions.refresh"))
-        .icon(&icons::REFRESH_CW)
-        .variant(ButtonVariant::Neutral)
-        .disabled(busy || s.store.me().is_empty())
-        .on_press(|s: &mut State| {
+    let refresh = ui::refresh_button(k, "moderation-refresh", busy || s.store.me().is_empty(), |s: &mut State, _| {
             s.features.people.moderation.detail.clear();
             data::refresh(s);
-        })
-        .build(k)
-        .key("moderation-refresh");
-    vec![refresh, grid_menu::columns(Columns, s, k, layer)]
+        });
+    // Rows have no columns to pick, and no headers to sort by.
+    let view = if ui::phone() { grid_menu::sorting(Columns, s, k, layer) } else { grid_menu::columns(Columns, s, k, layer) };
+    vec![refresh, view]
 }
 
-fn set_types(s: &mut State, types: Vec<String>) {
+pub(super) fn set_types(s: &mut State, types: Vec<String>) {
     host::save(s, host::TYPE_FILTERS_MODERATION, serde_json::json!(types).to_string());
     s.features.people.moderation.types = types;
     refilter(s);
@@ -95,15 +91,16 @@ fn search(s: &State, k: &Kit) -> El {
         .placeholder(name.clone())
         .label(name)
         .leading_icon(&icons::SEARCH)
-        .width(Some(240.0))
+        .width(None)
         .on_change(|s: &mut State, _tx| refilter(s));
     if !edit.text.is_empty() {
         input = input.clear_button();
     }
-    input
+    let input = input
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.people.moderation.search })
         .build(k)
-        .key("moderation-search")
+        .key("moderation-search");
+    ui::search_box(input, 240.0)
 }
 
 /// Narrows the list by the day each moderation was made.
@@ -129,7 +126,7 @@ fn dates(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let moderation = &s.features.people.moderation;
-    let bar = ui::filter_bar([types(s, k, layer), search(s, k), dates(s, k, layer), spacer()]);
+    let bar = ui::filter_bar([types(s, k, layer), search(s, k), dates(s, k, layer)]);
     let content = match ui::loading(k, &moderation.load, |s: &mut State, _tx| data::refresh(s)) {
         Some(state) if moderation.rows.is_empty() => state,
         _ if moderation.shown.is_empty() => empty(s, k),
@@ -141,7 +138,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .key("moderation-detail")
             .font(k.ty.small)
             .color(k.c.text_muted)
-            .px(20.0)
+            .px(crate::ui::edge())
             .pb(8.0)
     });
     let content = col()
@@ -150,7 +147,8 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .min_h(0.0)
         .child(header)
         .children(detail)
-        .child(content.grow(1.0).min_h(0.0));
+        .child(content.grow(1.0).min_h(0.0))
+        .child(row_menu::entry(s, k, layer));
     ui::page("people-moderation", Some(bar), content)
 }
 
@@ -182,23 +180,25 @@ fn body(s: &State, k: &Kit) -> El {
     } else {
         i18n::display("view.moderation.label.moderation_rows")
     };
+    let on_phone = ui::phone();
+    let rows = if on_phone { phone::list(s, k) } else { table(s, k) };
     col()
         .w_full()
         .h_full()
         .min_h(0.0)
         .child(
-            col().key("moderation-table-box").w_full().grow(1.0).min_h(0.0).px(8.0).child(table(s, k)),
+            col().key("moderation-table-box").w_full().grow(1.0).min_h(0.0).px(if on_phone { 0.0 } else { 8.0 }).child(rows),
         )
         .child(
             row()
                 .w_full()
-                .px(20.0)
+                .px(crate::ui::edge())
                 .py(4.0)
                 .child(text(format!("{count} {noun}")).font(k.ty.small).color(k.c.text_faint)),
         )
 }
 
-fn type_icon(kind: &str) -> &'static Icon {
+pub(super) fn type_icon(kind: &str) -> &'static Icon {
     match kind {
         "block" => &icons::BAN,
         "unblock" => &icons::USER_ROUND_CHECK,
@@ -210,20 +210,19 @@ fn type_icon(kind: &str) -> &'static Icon {
     }
 }
 
-fn delete_button(s: &State, k: &Kit, entry: &Row) -> El {
+pub(super) fn delete_button(s: &State, k: &Kit, entry: &Row) -> El {
     let key = row_key(entry);
     let busy = s.features.people.moderation.deleting.as_ref() == Some(&key);
     let id = key.clone();
     let quick = crate::shell::shift_held(s);
-    let button = IconButton::new(if quick { &icons::X } else { &icons::TRASH2 })
+    let button = if quick { ui::tinted(&icons::X, k.c.danger.icon) } else { IconButton::new(&icons::TRASH2) };
+    button
         .variant(IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.delete"))
         .help(i18n::t("ui.people.delete_hint", "Delete (Shift-click to skip the question)"))
         .disabled(busy)
         .on_press_tx(move |s: &mut State, tx| data::ask_delete(s, &id, tx))
-        .build(k);
-    let button = if quick { button.color(k.c.danger.icon) } else { button };
-    button
+        .build(k)
         .key(format!("moderation-delete-{key}"))
 }
 
@@ -280,7 +279,7 @@ fn cell(s: &State, k: &Kit, at: usize, column: &str) -> Cell {
     }
 }
 
-fn open_target(s: &mut State, key: &str, tx: &mut Tx) {
+pub(super) fn open_target(s: &mut State, key: &str, tx: &mut Tx) {
     let Some(entry) = s.features.people.moderation.by_key(key) else { return };
     let (id, name) = (entry.target_user_id.clone(), target_name(entry).to_owned());
     crate::shell::inspect(s, Kind::User, &id, &name, tx);
@@ -296,20 +295,30 @@ fn table(s: &State, k: &Kit) -> El {
     )
     .name(i18n::display("table.moderation.action"))
     .cell(move |s: &State, i, id| cell(s, &kit, i, id))
-    .on_open(open_target);
-    for id in Columns.format().columns {
+    .on_open(open_target)
+    .row(|s: &State, i, el| {
+        let Some(entry) = s.features.people.moderation.row(i) else { return el };
+        let key = row_key(entry);
+        el.on_secondary_press(move |s: &mut State, press, _| row_menu::open(s, key.clone(), press))
+    });
+    // Little room goes to what was done to whom; who did it is nearly always you.
+    let narrow = crate::shell::page_width(s) < 640.0;
+    let wide = crate::shell::page_width(s) > ui::SPREAD_FROM;
+    let shown = Columns.format().columns.iter().filter(|id| !narrow || **id != "sourceDisplayName");
+    for id in shown {
         let title = if *id == "action" { String::new() } else { Columns.label(id) };
         let base = TableColumn::new(*id, title);
         let column = match *id {
-            "created" => base.width(146.0).min(140.0),
+            "created" => base.width(kit::date_width(146.0, 46.0)).min(130.0),
             "type" => {
                 let keys: Vec<String> = TYPES.iter().map(|kind| format!("view.moderation.filters.{kind}")).collect();
                 base.width(kit::width_for(128.0, keys.iter().map(String::as_str), 6.8, 40.0)).min(110.0)
             }
             "sourceDisplayName" => base.width(200.0).min(80.0),
-            "targetDisplayName" => base.width(130.0).flex(2.0).min(120.0),
+            "targetDisplayName" => base.width(130.0).flex(2.0).min(100.0),
             _ => base.width(48.0).resizable(false).align(Align::End),
         };
+        let column = if wide { ui::spread(column) } else { column };
         let column = if Columns.format().sortable.contains(id) { column.sortable() } else { column };
         table = table.column(column);
     }

@@ -8,6 +8,7 @@ mod auto;
 mod cards;
 mod data_dialogs;
 mod dialogs;
+mod foot;
 mod page;
 mod qr;
 mod qr_card;

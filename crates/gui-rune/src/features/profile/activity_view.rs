@@ -131,7 +131,7 @@ fn own_hours(s: &State, k: &Kit) -> El {
         }
     }
     if !flag(view, "hasAnyData") {
-        return note(k, &i18n::display("dialog.user.activity.preparing_data_hint"));
+        return note(k, &i18n::display("dialog.user.activity.no_data_in_period"));
     }
     let mut block = col().w_full().gap(6.0);
     if number(view, "filteredEventCount") == 0 {
@@ -189,8 +189,11 @@ fn overlap(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             text(i18n::display("dialog.user.activity.overlap.header"))
                 .font(k.ty.ui_medium)
                 .color(k.c.text_base),
-        )
-        .child(exclude_controls(s, k, layer));
+        );
+    // Without anything to compare there are no hours to leave out, unless that is the reason.
+    if flag(view, "hasOverlapData") || s.features.profile.prefs.exclude_on {
+        block = block.child(exclude_controls(s, k, layer));
+    }
     match &state.overlap_load {
         Load::Loading if view.is_null() => return block.child(Spinner::new().build(k)),
         Load::Failed(error) => return block.child(note(k, error)),
@@ -217,6 +220,7 @@ fn overlap(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let refresh = IconButton::new(&icons::REFRESH_CW)
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.refresh"))
         .help(i18n::display("dialog.user.activity.refresh_hint"))
         .on_press(|s: &mut State| activity::fetch(s, true))
@@ -229,7 +233,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         let line = if label.contains("{count}") {
             i18n::display_with("dialog.user.activity.total_events", &[("count", &count.to_string())])
         } else {
-            format!("{label}: {count}")
+            i18n::labelled(&label, count)
         };
         header = header.child(text(line).font(k.ty.small).color(k.c.text_muted));
     }

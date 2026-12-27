@@ -29,7 +29,7 @@ fn words(key: &str) -> String {
 }
 
 fn failed(s: &mut State, error: &str) {
-    s.ui.toasts.error(format!("{}: {error}", words("failed")));
+    s.ui.toasts.error(i18n::labelled(words("failed"), error));
 }
 
 /// Asks for log files and looks at what each holds.
@@ -217,14 +217,14 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let close = |s: &mut State, _tx: &mut Tx| s.features.settings.custom.open = Open::None;
     let mut buttons = row().w_full().gap(8.0).child(rune::spacer());
     if data.done {
-        buttons = buttons.child(rows::button(k, "import-done", &words("done"), close));
+        buttons = buttons.child(rows::primary(k, "import-done", &words("done"), close));
     } else if data.running {
         buttons = buttons.child(Spinner::new().build(k));
     } else {
         let cancel = i18n::display("confirm.cancel_button");
         buttons = buttons.child(rows::button(k, "import-cancel", &cancel, close));
         if importable(data) {
-            buttons = buttons.child(rows::button(k, "import-run", &words("import"), import));
+            buttons = buttons.child(rows::primary(k, "import-run", &words("import"), import));
         }
     }
     body.push(buttons);

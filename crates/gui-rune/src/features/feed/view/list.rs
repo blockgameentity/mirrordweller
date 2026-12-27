@@ -2,9 +2,10 @@
 
 use std::rc::Rc;
 
-use rune::{El, GrowthSpec, ScrollSpec, col, el, row, spacer, text};
+use rune::{El, GrowthSpec, col, el, row, spacer, text};
 use rune_kit::{IconButtonVariant, Button, ButtonVariant, IconButton, Kit, Spinner};
 
+use crate::ui::ScrollList as _;
 use super::super::control;
 use super::super::details;
 use super::super::names;
@@ -12,7 +13,7 @@ use super::super::row::Row;
 use super::super::stream::Stream;
 use super::super::time;
 use super::sentence::{self, Part};
-use super::{detail, marks, menus, now_ms};
+use super::{detail, marks, menus};
 use crate::features::worldview::hover_card;
 use crate::location::parse_location;
 use crate::state::State;
@@ -164,7 +165,7 @@ pub fn build(s: &State, k: &Kit) -> El {
     let columns = flow::across(crate::shell::page_width(s).min(1800.0) - 24.0, ROW_MIN).min(3);
     let (entries, lines) = layout_cached(stream, columns);
     let count = lines.len();
-    let height = if s.features.feed.prefs.compact_rows { 36.0 } else { 44.0 };
+    let height = row_height(s);
     let (keys, built) = (entries.clone(), entries);
     let (key_lines, built_lines) = (lines.clone(), lines);
     let kit = k.clone();
@@ -186,7 +187,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 }
                 .into()
             },
-            move |s: &State, index| {
+            ui::roomed(move |s: &State, index| {
                 let rows = &s.features.feed.main.rows;
                 let Some(line) = built_lines.get(index) else { return el() };
                 flow::line(*line, columns, |index| match built.get(index) {
@@ -194,7 +195,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                         rows.get(*at).map_or_else(el, |item| entry(s, &kit, item))
                     }
                     Some(Entry::Day(at)) => rows.get(*at).map_or_else(el, |item| {
-                        text(time::day_heading(item.at_ms, now_ms()))
+                        text(time::day_heading(item.at_ms))
                             .font(kit.ty.small_medium)
                             .color(kit.c.text_faint)
                             .px(8.0)
@@ -203,9 +204,9 @@ pub fn build(s: &State, k: &Kit) -> El {
                     }),
                     _ => foot(s, &kit),
                 })
-            },
+            }),
         )
-        .virtual_rows_version((stream.revision, s.features.feed.tick, s.store.closed.revision))
+        .virtual_rows_version((crate::i18n::moment::style(), ui::measure::room().map(f32::to_bits), stream.revision, s.features.feed.tick, s.store.closed.revision))
         .on_visible_rows(move |s: &mut State, range| {
             // Headings count too; the control only needs how near the end is.
             control::seen(s, None, &range, count)
@@ -223,7 +224,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 .w_full()
                 .grow(1.0)
                 .h(0.0)
-                .scroll(ScrollSpec::default())
+                .scroll_list("feed-scroll")
                 .child(rows),
         )
 }
@@ -237,7 +238,7 @@ pub fn foot(s: &State, k: &Kit) -> El {
     if stream.loading_older || stream.wants_older(limits).is_some() {
         return line.child(Spinner::new().build(k));
     }
-    let count = format!("{} {}", stream.rows.len(), i18n::display("view.feed.label.rows"));
+    let count = i18n::t_count("ui.list.entries", "{count} entries", stream.rows.len());
     line.child(text(count).font(k.ty.small).color(k.c.text_faint))
 }
 
@@ -324,19 +325,29 @@ pub fn face(s: &State, k: &Kit, user_id: &str, name: &str, size: f32) -> El {
     }
 }
 
+fn row_height(s: &State) -> f32 {
+    if ui::phone() {
+        56.0
+    } else if s.features.feed.prefs.compact_rows {
+        36.0
+    } else {
+        44.0
+    }
+}
+
 /// One entry: the sentence, its time, and its details when open.
 fn entry(s: &State, k: &Kit, item: &Row) -> El {
     let id = item.id();
     let name = names::of(s, item);
     let parts = sentence::parts(s, item);
-    let compact = s.features.feed.prefs.compact_rows;
+    let phone = ui::phone();
+    let compact = s.features.feed.prefs.compact_rows && !phone;
     let open = s.features.feed.expanded.contains(&id);
-    let prefs = &s.features.feed.prefs;
     let mut line = row()
         .key(format!("feed-row-{id}"))
         .label(sentence::spoken(&parts, &name))
         .w_full()
-        .h(if compact { 36.0 } else { 44.0 })
+        .h(row_height(s))
         .px(8.0)
         .gap(8.0)
         .items_center()
@@ -346,31 +357,32 @@ fn entry(s: &State, k: &Kit, item: &Row) -> El {
     if s.features.feed.fresh.contains(&id) {
         line = line.fill(k.c.surface_raised);
     }
-    let mut words = row().gap(4.0).items_center().grow(1.0).w(0.0).min_w(0.0);
-    for (index, value) in parts.iter().enumerate() {
-        words = words.child(part(s, k, item, index, value, &name));
-    }
+    let when = (time::clock(item.at_ms), time::full(item.at_ms));
+    let words = if phone {
+        super::columns::two_lines(s, k, item, "list", false, when.clone())
+    } else {
+        let parts = parts.iter().enumerate().map(|(index, value)| part(s, k, item, index, value, &name));
+        row().gap(4.0).items_center().grow(1.0).w(0.0).min_w(0.0).children(parts)
+    };
     line = line.child(words);
     if item.can_expand() {
         line = line.child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint));
         let row_id = id.clone();
         line = line.role("button").on_press(move |s: &mut State| details::toggle(s, &row_id));
+    } else {
+        // Its place stays, so that the times line up.
+        line = line.child(el().w(14.0));
     }
     let menu_row = id.clone();
     let more_row = id.clone();
     let line = line
-        .child(
-            text(time::clock(item.at_ms, prefs.hour12))
-                .key(format!("feed-time-{id}"))
-                .font(k.ty.small)
-                .color(k.c.text_faint)
-                .help(time::full(item.at_ms, prefs.hour12)),
-        )
+        .children((!phone).then(|| {
+            text(when.0).key(format!("feed-time-{id}")).font(k.ty.small).color(k.c.text_faint).help(when.1)
+        }))
         .child(
             IconButton::new(&icons::ELLIPSIS)
                 .variant(IconButtonVariant::GhostMuted)
                 .label(i18n::display("accessibility.more"))
-                .help(i18n::display("accessibility.more"))
                 .on_press_tx(move |s: &mut State, tx| menus::open_here(s, None, &more_row, tx))
                 .build(k)
                 .key(format!("feed-more-{id}")),

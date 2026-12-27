@@ -37,7 +37,7 @@ fn search(s: &State, k: &Kit, kind: Kind) -> El {
     };
     let mut input = TextInput::new(&page.search)
         .placeholder(say(placeholder))
-        .width(Some(160.0))
+        .width(None)
         .leading_icon(&icons::SEARCH)
         .on_change(move |s: &mut State, tx| {
             let page = &mut s.features.favorites.pages[kind as usize];
@@ -50,12 +50,13 @@ fn search(s: &State, k: &Kit, kind: Kind) -> El {
     if !page.search.text.is_empty() {
         input = input.clear_button();
     }
-    input
+    let input = input
         .on_edit(move |s: &mut State| -> &mut TextEdit {
             &mut s.features.favorites.pages[kind as usize].search
         })
         .build(k)
-        .key("favorites-search")
+        .key("favorites-search");
+    crate::ui::search_box(input, 160.0)
 }
 
 fn sort(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
@@ -69,9 +70,11 @@ fn sort(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
     let ordering = s.features.favorites.pages[kind as usize].ordering;
     let id = "favorites-sort";
     Select::new(id, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
         .label(say("dialog.previous_instances.label.sort_by"))
         .appearance(SelectAppearance::Field)
-        .width(labels.iter().map(|label| label.chars().count() as f32 * 6.8 + 36.0).fold(140.0, f32::max))
+        .width(crate::ui::kit::select_width(&labels))
         .current(Some(&current))
         .open(s.ui.is_open(id) && !ordering)
         .on_toggle(move |s: &mut State| s.ui.toggle(id))

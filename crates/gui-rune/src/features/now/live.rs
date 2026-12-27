@@ -15,30 +15,6 @@ fn next_live_rev() -> u64 {
     NEXT_LIVE_REV.fetch_add(1, Ordering::Relaxed)
 }
 
-/// A friend's presence details the store drops.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Extra {
-    pub pending_offline: bool,
-    /// The place tag, kept while the store already calls the friend offline.
-    pub place: String,
-    pub traveling_to: String,
-    pub online_since: Option<i64>,
-}
-
-impl Extra {
-    pub fn from_view(view: &Value) -> Self {
-        let tag = |pointer: &str| {
-            view.pointer(pointer).and_then(Value::as_str).unwrap_or_default().to_owned()
-        };
-        Self {
-            pending_offline: view.get("kind").and_then(Value::as_str) == Some("pendingOffline"),
-            place: tag("/place/location/tag"),
-            traveling_to: tag("/place/travelingTo/tag"),
-            online_since: view.get("onlineSinceMs").and_then(Value::as_i64),
-        }
-    }
-}
-
 /// Someone the game log saw join my instance.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Observed {
@@ -57,11 +33,8 @@ pub struct Live {
     /// The last location in the log, for when the runtime has none yet.
     pub log_location: String,
     pub log_started_at: String,
-    pub presence: HashMap<String, Extra>,
-    /// The first times the runtime sent. It stamps everyone already somewhere
-    /// with the moment it first looked, which is not when they got there.
-    pub baseline: HashMap<String, (String, Option<i64>)>,
-    /// User id to (location, since).
+    /// User id to (location, since), without a time for those already there when
+    /// the app started.
     pub times: HashMap<String, (String, Option<i64>)>,
     /// Globally unique revision bumped whenever live state changes.
     pub revision: u64,
@@ -78,8 +51,6 @@ impl Default for Live {
             observed: Vec::new(),
             log_location: String::new(),
             log_started_at: String::new(),
-            presence: HashMap::new(),
-            baseline: HashMap::new(),
             times: HashMap::new(),
             revision: next_live_rev(),
         }
@@ -114,50 +85,23 @@ impl Live {
         self.touch();
     }
 
-    /// Takes the friend patches of a realtime projection or a baseline.
-    pub fn friend_event(&mut self, name: &str, payload: &Value) {
-        if name == "authenticatedRuntimePhase" {
-            let by_id = payload
-                .pointer("/friendBaseline/snapshot/presenceById")
-                .and_then(Value::as_object);
-            if let Some(by_id) = by_id {
-                self.presence = by_id
-                    .iter()
-                    .filter_map(|(id, entry)| Some((id.clone(), Extra::from_view(entry.get("view")?))))
-                    .collect();
-                self.touch();
-            }
-            return;
-        }
+    /// Takes since when friends are where they are.
+    pub fn friend_event(&mut self, payload: &Value) {
         let mut changed = false;
-        for patch in payload.get("patches").and_then(Value::as_array).into_iter().flatten() {
-            if let Some(view) = patch.pointer("/presence/view") {
-                self.presence.insert(text(patch, "userId"), Extra::from_view(view));
-                changed = true;
-            }
-        }
         for removed in payload.get("removals").and_then(Value::as_array).into_iter().flatten() {
             if let Some(id) = removed.as_str() {
-                changed |= self.presence.remove(id).is_some();
                 changed |= self.times.remove(id).is_some();
             }
         }
         if let Some(times) = payload.get("locationTimeSnapshot").and_then(Value::as_array) {
             changed = true;
-            let first = self.baseline.is_empty();
-            let mut next = HashMap::new();
-            for time in times {
-                let user = text(time, "userId");
-                let entry = (text(time, "location"), time.get("sinceMs").and_then(Value::as_i64));
-                if first {
-                    self.baseline.insert(user.clone(), entry.clone());
-                }
-                // The game log saw them arrive, or they moved while we watched.
-                let seen = text(time, "source") == "gameLog"
-                    || self.baseline.get(&user) != Some(&entry);
-                next.insert(user, (entry.0, entry.1.filter(|_| seen)));
-            }
-            self.times = next;
+            self.times = times
+                .iter()
+                .map(|time| {
+                    let since = time.get("sinceMs").and_then(Value::as_i64);
+                    (text(time, "userId"), (text(time, "location"), since))
+                })
+                .collect();
         }
         if changed {
             self.touch();
@@ -227,19 +171,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_start_is_known_only_if_the_friend_moved_or_the_log_saw_it() {
+    fn only_an_arrival_that_was_seen_has_a_time() {
         let mut live = Live::default();
-        let times = |a: (&str, i64), source: &str| {
-            json!({ "locationTimeSnapshot": [
-                { "userId": "usr_a", "location": a.0, "sinceMs": a.1, "source": source },
-            ] })
+        let since = |live: &mut Live, since: Value| {
+            let times = json!([{ "userId": "usr_a", "location": "wrld_a:1", "sinceMs": since }]);
+            live.friend_event(&json!({ "locationTimeSnapshot": times }));
+            live.times["usr_a"].1
         };
-        let since = |live: &Live| live.times["usr_a"].1;
-        live.friend_event("realtimeFriendProjection", &times(("wrld_a:1", 100), "realtime"));
-        assert_eq!(since(&live), None);
-        live.friend_event("realtimeFriendProjection", &times(("wrld_a:1", 100), "gameLog"));
-        assert_eq!(since(&live), Some(100));
-        live.friend_event("realtimeFriendProjection", &times(("wrld_b:2", 500), "realtime"));
-        assert_eq!(since(&live), Some(500));
+        assert_eq!(since(&mut live, Value::Null), None);
+        assert_eq!(since(&mut live, json!(100)), Some(100));
     }
 }

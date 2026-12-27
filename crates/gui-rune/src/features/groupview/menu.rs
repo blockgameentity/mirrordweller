@@ -2,7 +2,7 @@
 //! rest.
 
 use rune::{El, Tx};
-use rune_kit::{Kit, Menu, MenuItem, IconButton};
+use rune_kit::{Kit, Menu, MenuItem};
 use serde_json::json;
 
 use super::editor::{self, Open};
@@ -99,12 +99,7 @@ fn saved(s: &mut State, result: Result<(), String>, _: &mut Tx) {
 /// An icon that opens the menu; `label` is its name and tooltip.
 fn trigger(k: &Kit, key: &str, label: &str, icon: &'static rune::Icon) -> El {
     let name = key.to_owned();
-    IconButton::new(icon)
-        .label(label.to_owned())
-        .help(label.to_owned())
-        .on_press(move |s: &mut State| s.ui.toggle(&name))
-        .build(k)
-        .key(format!("{key}-button"))
+    crate::ui::icon_button(k, format!("{key}-button"), icon, label, false, move |s, _| s.ui.toggle(&name))
 }
 
 fn menu(s: &State, k: &Kit, key: &str, label: &str, icon: &'static rune::Icon) -> Menu {
@@ -132,7 +127,7 @@ pub fn favorite(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let icon = if holder.is_some() { &icons::STAR } else { &icons::BOOKMARK };
     let mut menu = menu(s, k, "group-favorite", &label, icon);
     if holder.is_some() {
-        menu = menu.item(item(&i18n::display("saved_group_favorites.remove"), |s, _| remove_saved(s)));
+        menu = menu.item(item(&i18n::display("saved_group_favorites.remove"), |s, _| remove_saved(s)).icon(&icons::STAR_OFF));
         menu = menu.separator();
     }
     menu = menu.group_label(i18n::display("saved_group_favorites.choose_collection"));
@@ -144,7 +139,7 @@ pub fn favorite(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     menu.separator()
         .item(item(&i18n::display("saved_group_favorites.new_collection"), |s, _| {
             editor::open(s, Open::Collection);
-        }))
+        }).icon(&icons::PLUS))
         .build(k, layer)
 }
 
@@ -160,8 +155,11 @@ pub fn settings(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) ->
         menu = menu
             .separator()
             .group_label(i18n::t("ui.groupview.visibility", "Who sees your membership"));
-        for (value, english) in [("visible", "Everyone"), ("friends", "Friends"), ("hidden", "Hidden")] {
-            let label = i18n::t(&format!("ui.groupview.visibility_{value}"), english);
+        for (value, label) in [
+            ("visible", i18n::t("ui.groupview.visibility_visible", "Everyone")),
+            ("friends", i18n::t("ui.groupview.visibility_friends", "Friends")),
+            ("hidden", i18n::t("ui.groupview.visibility_hidden", "Hidden")),
+        ] {
             let on = standing.visibility == value;
             menu = menu.item(item(&label, move |s, _| actions::set_visibility(s, value)).checked(on));
         }
@@ -178,41 +176,41 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El 
         .item(item(&i18n::display("common.actions.refresh"), |s, _| {
             load::profile(s);
             s.ui.toasts.info(i18n::display("dialog.group.success.group_refreshed"));
-        }))
+        }).icon(&icons::REFRESH_CW))
         .item(item(&i18n::display("message.external_link.copy_link"), move |s, tx| {
             actions::copy(s, tx, &share);
-        }))
-        .item(item(&i18n::t("ui.groupview.open_link", "Open on the web"), move |s, tx| {
+        }).icon(&icons::LINK))
+        .item(item(&i18n::display("common.actions.view_on_website"), move |s, tx| {
             actions::open_link(s, tx, &open);
-        }))
-        .item(item(&i18n::t("ui.groupview.copy_id", "Copy group ID"), move |s, tx| {
+        }).icon(&icons::EXTERNAL_LINK))
+        .item(item(&i18n::display("dialog.user.info.copy_id"), move |s, tx| {
             actions::copy(s, tx, &copy);
-        }));
+        }).icon(&icons::COPY));
     if standing.member {
         menu = menu.separator();
         if standing.owner || can(group, "group-data-manage") {
             menu = menu
                 .item(item(&i18n::t("ui.groupview.edit_profile", "Edit profile"), |s, _| {
                     super::profile_form::open(s);
-                }))
+                }).icon(&icons::PENCIL))
                 .item(item(&i18n::t("ui.groupview.edit_media", "Change banner and icon"), |s, _| {
                     super::profile_form::open_media(s);
-                }));
+                }).icon(&icons::IMAGE));
         }
         if standing.owner || can(group, "group-invites-manage") {
             menu = menu.item(item(&i18n::t("ui.groupview.invite", "Invite to group"), |s, _| {
                 actions::invite_prompt(s);
-            }));
+            }).icon(&icons::USER_PLUS));
         }
         if standing.owner || can(group, "group-announcement-manage") {
             menu = menu.item(item(&i18n::t("ui.groupview.create_post", "Create post"), |s, _| {
                 super::post_form::open(s, None);
-            }));
+            }).icon(&icons::MESSAGE_SQUARE_TEXT));
         }
         if standing.owner || can(group, "group-calendar-manage") {
             menu = menu.item(item(&i18n::t("ui.groupview.create_event", "Create event"), |s, _| {
                 super::event_form::open(s, None);
-            }));
+            }).icon(&icons::CALENDAR));
         }
         let manage = can_any(group, &["group-roles-manage", "group-default-role-manage"]);
         let roles = if manage {
@@ -220,7 +218,7 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El 
         } else {
             i18n::display("dialog.group_roles.view_header")
         };
-        menu = menu.item(item(&roles, |s, _| super::roles::open(s)));
+        menu = menu.item(item(&roles, |s, _| super::roles::open(s)).icon(&icons::SHIELD));
         if can_any(
             group,
             &[
@@ -234,17 +232,17 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El 
         ) {
             menu = menu.item(item(&i18n::t("ui.groupview.moderation", "Moderation tools"), |s, tx| {
                 crate::shell::go(s, Route::GroupModeration, tx);
-            }));
+            }).icon(&icons::SHIELD_USER));
         }
     }
     if standing.can_leave() {
         let label = i18n::display("dialog.group.modal.leave");
-        menu = menu.separator().item(item(&label, actions::leave).danger(true));
+        menu = menu.separator().item(item(&label, actions::leave).icon(&icons::LOG_OUT).danger(true));
     }
     let blocked = standing.status == "userblocked";
     if standing.can_delete(group) {
         menu = menu.separator().item(
-            item(&i18n::t("ui.groupview.delete_group", "Delete group"), actions::delete).danger(true),
+            item(&i18n::t("ui.groupview.delete_group", "Delete group"), actions::delete).icon(&icons::TRASH2).danger(true),
         );
     } else if !standing.member {
         let label = if blocked {
@@ -254,7 +252,7 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El 
         };
         menu = menu
             .separator()
-            .item(item(&label, move |s, _| actions::block(s, !blocked)).danger(!blocked));
+            .item(item(&label, move |s, _| actions::block(s, !blocked)).icon(&icons::BAN).danger(!blocked));
     }
     menu.build(k, layer)
 }

@@ -34,7 +34,7 @@ impl Span for Range {
 
     fn label(self) -> String {
         let end = |at: Option<i64>| {
-            at.map_or_else(|| "\u{2026}".to_owned(), |at| util::stamp(at, "%m-%d %H:%M"))
+            at.map_or_else(|| "\u{2026}".to_owned(), |at| util::written(at, crate::i18n::moment::recent))
         };
         format!("{} \u{2013} {}", end(self.from), end(self.to))
     }

@@ -144,7 +144,7 @@ pub fn card_extra(s: &State, k: &Kit, layer: &mut Vec<El>, card: &str) -> Vec<El
         "interface.user-colors" => trust::rows(s, k),
         "advanced.storage" => advanced::storage_extra(s, k),
         "advanced.troubleshooting" => advanced::troubleshooting_extra(s, k),
-        "advanced.import-recovery" => advanced::recovery_extra(k),
+        "advanced.import-recovery" => advanced::recovery_extra(s, k),
         _ => Vec::new(),
     }
 }
@@ -168,6 +168,7 @@ pub fn dialog(k: &Kit, layer: &mut Vec<El>, key: &str, title: String, width: f32
             col()
                 .key("settings-dialog-body")
                 .px(16.0)
+                .pt(2.0)
                 .pb(16.0)
                 .w_full()
                 .shrink()

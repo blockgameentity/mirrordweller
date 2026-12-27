@@ -13,17 +13,6 @@ use crate::store::{Friend, Place, Presence};
 /// A match in a note ranks below any match in the name.
 const NOTE_SCORE: u32 = 200;
 
-fn status_label(status: &str) -> String {
-    let key = match status {
-        "join me" => "join_me",
-        "ask me" => "ask_me",
-        "busy" => "busy",
-        "active" => "online",
-        _ => "offline",
-    };
-    i18n::display(&format!("dialog.user.status.{key}"))
-}
-
 /// Status and place in one line.
 fn whereabouts(s: &State, friend: &Friend) -> String {
     let place = match &friend.presence {
@@ -38,7 +27,7 @@ fn whereabouts(s: &State, friend: &Friend) -> String {
         }
         Presence::InGame(Place::Unknown) => i18n::display("view.settings.notifications.notifications.conditions.inside_vrchat"),
     };
-    format!("{} \u{b7} {place}", status_label(&friend.status))
+    format!("{} \u{b7} {place}", crate::ui::status_name(&friend.status))
 }
 
 #[must_use]
@@ -47,6 +36,7 @@ pub fn item(s: &State, friend: &Friend) -> Item {
         .detail(whereabouts(s, friend));
     item.image.clone_from(&friend.icon_url);
     item.status = (friend.presence != Presence::Offline).then(|| friend.status.clone());
+    item.reachable = matches!(friend.presence, Presence::InGame(_));
     item.join = friend.instance().map(str::to_owned);
     item.favorite = s.store.favorites.is_friend_favorite(&friend.id);
     item
@@ -77,9 +67,9 @@ pub fn search(s: &State, needle: &Folded, notes: bool) -> Vec<(u32, Item)> {
             // The answer may be for an earlier query: check again.
             let held = |text: &str| score(needle, &Folded::new(text)).is_some();
             let line = if held(memo) {
-                format!("{}: {memo}", i18n::display("dialog.user.info.memo"))
+                i18n::labelled(i18n::display("dialog.user.info.memo"), memo)
             } else if held(note) {
-                format!("{}: {note}", i18n::display("dialog.user.info.note"))
+                i18n::labelled(i18n::display("dialog.user.info.note"), note)
             } else {
                 return None;
             };
@@ -122,12 +112,18 @@ pub fn recent(s: &State, entry: &HistoryEntry) -> Item {
         EntityType::World => Kind::World,
         EntityType::Group => Kind::Group,
     };
+    let what = i18n::display(match kind {
+        Kind::World => "view.search.world.header",
+        Kind::Group => "view.search.group.header",
+        Kind::Avatar => "view.search.avatar.header",
+        Kind::User => "view.search.user.header",
+    });
     let name = if entry.name.trim().is_empty() {
-        entry.kind.label().to_owned()
+        what.clone()
     } else {
         entry.name.clone()
     };
-    let mut item = Item::new(Target::Entity(kind, entry.id.clone()), name).detail(entry.kind.label());
+    let mut item = Item::new(Target::Entity(kind, entry.id.clone()), name).detail(what);
     item.image.clone_from(&entry.image_url);
     item
 }

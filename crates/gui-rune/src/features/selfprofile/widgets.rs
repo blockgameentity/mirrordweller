@@ -23,7 +23,7 @@ pub(super) fn counter(k: &Kit, count: usize, limit: usize) -> El {
 }
 
 pub(super) fn note(k: &Kit, words: &str) -> El {
-    text(words.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
+    text(words.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full()
 }
 
 /// A named part of a dialog, with something at the far end of its heading.
@@ -59,11 +59,12 @@ pub(super) fn toggle(
 ) -> El {
     row()
         .w_full()
-        .h(34.0)
+        .min_h(34.0)
         .gap(8.0)
         .items_center()
-        .child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_base))
-        .child(spacer())
+        .child(
+            text(label.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).w(0.0).min_w(0.0),
+        )
         .child(
             Switch::new(on)
                 .label(label.to_owned())
@@ -85,12 +86,11 @@ pub(super) struct Tile {
     pub swatch: Option<[rune::Color; 2]>,
     pub current: bool,
     pub locked: bool,
-    pub width: f32,
     pub height: f32,
 }
 
 impl Tile {
-    pub(super) fn new(key: impl Into<String>, label: impl Into<String>, size: [f32; 2]) -> Self {
+    pub(super) fn new(key: impl Into<String>, label: impl Into<String>, height: f32) -> Self {
         Self {
             key: key.into(),
             label: label.into(),
@@ -99,8 +99,7 @@ impl Tile {
             swatch: None,
             current: false,
             locked: false,
-            width: size[0],
-            height: size[1],
+            height,
         }
     }
 
@@ -109,11 +108,12 @@ impl Tile {
         k: &Kit,
         press: impl Fn(&mut State, &mut Tx) + 'static,
     ) -> El {
-        let (w, h) = (self.width, self.height);
-        let mut face = el().size(w, h).radius(k.radius.sm).fill(k.c.surface_raised);
+        let h = self.height;
+        let mut face = el().w_full().h(h).radius(k.radius.sm).fill(k.c.surface_raised);
         if let Some([top, bottom]) = self.swatch {
             face = col()
-                .size(w, h)
+                .w_full()
+                .h(h)
                 .clip_rounded(k.radius.sm)
                 .child(el().w_full().h(h / 2.0).fill(top))
                 .child(el().w_full().h(h / 2.0).fill(bottom));
@@ -130,25 +130,29 @@ impl Tile {
             None
         };
         let mark = mark.map(|picture| {
-            el()
-                .absolute(w - 20.0, 4.0)
+            let disc = el()
                 .size(18.0, 18.0)
                 .radius(9.0)
                 .fill(k.c.layer_01)
                 .center()
-                .child(rune::icon(picture, 12.0).color(k.c.text_base))
+                .child(rune::icon(picture, 12.0).color(k.c.text_base));
+            row().absolute(0.0, 0.0).w_full().padding(4.0).justify_end().child(disc)
         });
         let frame = el()
-            .size(w + 4.0, h + 4.0)
+            .w_full()
+            .h(h + 4.0)
             .padding(1.0)
             .radius(k.radius.sm + 2.0)
             .border(1.0, border)
-            .child(el().size(w, h).child(face.opacity(if self.locked { 0.45 } else { 1.0 })).children(mark));
+            .child(el().w_full().h(h).child(face.opacity(if self.locked { 0.45 } else { 1.0 })).children(mark));
         let mut tile = col()
             .key(self.key)
             .role("button")
             .label(self.label.clone())
             .checked(self.current)
+            .grow(1.0)
+            .w(0.0)
+            .min_w(0.0)
             .gap(2.0)
             .items_center()
             .child(frame);
@@ -158,7 +162,8 @@ impl Tile {
                     .font(k.ty.small)
                     .color(k.c.text_muted)
                     .truncate()
-                    .max_w(w + 4.0),
+                    .w_full()
+                    .align(rune::Align::Center),
             );
         }
         if self.locked || self.current {
@@ -169,9 +174,37 @@ impl Tile {
     }
 }
 
-/// Tiles filling as many columns as fit.
-pub(super) fn grid(tiles: Vec<El>) -> El {
-    row().w_full().gap(6.0).flex_wrap().items_start().children(tiles)
+/// The shape of a set of tiles: how many stand in a line, on a phone and elsewhere, and how
+/// tall one is in each. They share the width.
+#[derive(Clone, Copy)]
+pub(super) struct Shape {
+    pub phone: (usize, f32),
+    pub wide: (usize, f32),
+}
+
+impl Shape {
+    fn now(self) -> (usize, f32) {
+        if crate::ui::phone() { self.phone } else { self.wide }
+    }
+
+    pub(super) fn height(self) -> f32 {
+        self.now().1
+    }
+}
+
+/// Tiles in lines that reach from side to side.
+pub(super) fn grid(shape: Shape, tiles: Vec<El>) -> El {
+    let across = shape.now().0;
+    let blanks = (across - tiles.len() % across) % across;
+    let mut all = tiles.into_iter().chain((0..blanks).map(|at| el().key(format!("blank-{at}")).grow(1.0).w(0.0)));
+    let mut out = col().w_full().gap(8.0);
+    loop {
+        let line: Vec<El> = all.by_ref().take(across).collect();
+        if line.is_empty() {
+            return out;
+        }
+        out = out.child(row().w_full().gap(8.0).items_start().children(line));
+    }
 }
 
 /// A small square picture, or `fallback` while there is none to draw.

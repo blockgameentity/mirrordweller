@@ -133,7 +133,7 @@ pub fn done(s: &mut State, id: &str, generation: u64, result: Result<(), String>
             current
         }
         Err(error) => {
-            s.ui.toasts.error(format!("{failed}: {error}"));
+            s.ui.toasts.error(i18n::labelled(failed, &error));
             false
         }
     }

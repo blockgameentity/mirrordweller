@@ -59,6 +59,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     let description = if editing {
         TextInput::new(&s.shell_status_input)
             .label(edit_label.clone())
+            .placeholder(edit_label.clone())
             .width(None)
             .on_edit(slice::status_input)
             // Clicking away saves, as leaving the field did.
@@ -131,7 +132,6 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
     let more = IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
         .label(i18n::display("side_panel.self_more_actions"))
-        .help(i18n::display("side_panel.self_more_actions"))
         .on_press_tx(|s: &mut State, tx| {
             crate::features::login::refresh_accounts(s, tx);
             s.ui.toggle("shell-accounts");

@@ -41,17 +41,6 @@ impl EntityType {
             _ => None,
         }
     }
-
-    /// `entityTypeLabel`: the fallback word a nameless row shows.
-    #[must_use]
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Friend => "User",
-            Self::Avatar => "Avatar",
-            Self::World => "World",
-            Self::Group => "Group",
-        }
-    }
 }
 
 /// `RESULT_LIMIT`.

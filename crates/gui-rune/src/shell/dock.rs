@@ -7,16 +7,19 @@ mod colour;
 pub(super) mod facts;
 mod friends;
 mod groups;
+mod groups_view;
 pub(super) mod groups_data;
 pub(super) mod hover;
 pub(super) mod looks;
-mod menus;
+pub mod menus;
 pub(crate) use menus::{can_self_invite, self_invite};
 mod model;
 pub(super) mod open_instance;
 pub(super) mod places;
 pub(super) mod prefs;
 pub(super) mod rooms;
+mod rooms_view;
+mod place_rows;
 mod rows;
 pub(super) mod self_header;
 pub(super) mod self_menu;
@@ -26,7 +29,7 @@ mod tab_dialog;
 pub(super) mod tabs;
 pub(super) mod text;
 
-use rune::{El, TextEdit, col, el, icon, row, spacer, text as words};
+use rune::{El, TextEdit, col, el, row, spacer};
 use rune_kit::{IconButton, IconButtonVariant, Kit, TextInput};
 
 use super::slice;
@@ -68,6 +71,11 @@ fn detail_column_width(s: &State) -> f32 {
     if super::is_ultrawide(s) { ULTRAWIDE_DETAIL_WIDTH } else { DETAIL_WIDTH }
 }
 
+/// How wide what is open is drawn beside the page.
+pub(super) fn detail_width(s: &State) -> f32 {
+    if super::is_wide(s) { detail_column_width(s) } else { list_width(s) }
+}
+
 /// Whether what is open and the friends list stand side by side.
 pub(super) fn both(s: &State) -> bool {
     super::is_wide(s) && s.dialog.is_open() && super::panel::list_wanted(s)
@@ -94,21 +102,32 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .pt(8.0)
             .fill(k.c.bg_deep)
             .border_sides([0.0, 0.0, 0.0, 1.0], k.c.border_muted)
-            .child(body)
+            .child(body.w_full().grow(1.0).min_h(0.0))
     };
-    if both(s) {
-        let detail_w = detail_column_width(s);
-        let beside = column("dock-detail", detail_w, detail(s, k, layer, false));
-        let friends = column("dock", list_width(s), list(s, k, layer));
-        return row().h_full().items_stretch().child(beside).child(friends);
+    if !super::is_wide(s) {
+        return column("dock", width(s), list_or_detail(s, k, layer));
     }
-    let body = if s.dialog.is_open() { detail(s, k, layer, false) } else { list(s, k, layer) };
-    column("dock", width(s), body)
+    // The list has the same place whether something is open beside it or not, or it would
+    // start over at its top.
+    let open = s.dialog.is_open();
+    let beside = open.then(|| column("dock-detail", detail_column_width(s), detail(s, k, layer, false)));
+    let friends = (!open || both(s)).then(|| column("dock", list_width(s), list(s, k, layer)));
+    row().key("dock-sides").h_full().items_stretch().children(beside).children(friends)
+}
+
+/// The list, or what was opened over it.
+fn list_or_detail(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+    if !s.dialog.is_open() {
+        return ui::stacked("dock-body", list(s, k, layer), None);
+    }
+    // The menus of a list that cannot be reached stay shut.
+    let under = list(s, k, &mut Vec::new());
+    ui::stacked("dock-body", under, Some(detail(s, k, layer, false)))
 }
 
 /// The list with nothing around it, for the window's sidebar mode.
 pub(super) fn full(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let body = if s.dialog.is_open() { detail(s, k, layer, false) } else { list(s, k, layer) };
+    let body = list_or_detail(s, k, layer).w_full().grow(1.0).min_h(0.0);
     col().key("dock").w_full().h_full().min_h(0.0).pt(8.0).fill(k.c.bg_deep).child(body)
 }
 
@@ -159,21 +178,7 @@ pub(super) fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> El 
         .px(8.0)
         .gap(2.0)
         .items_center()
-        .child(
-            row()
-                .key("detail-back")
-                .role("button")
-                .label(format!("{} {back}", i18n::display("common.actions.back")))
-                .h(28.0)
-                .px(6.0)
-                .gap(4.0)
-                .items_center()
-                .radius(6.0)
-                .hover_fill(k.c.hover)
-                .on_press_tx(super::back)
-                .child(icon(&icons::CHEVRON_LEFT, 14.0).color(k.c.icon_muted))
-                .child(words(back).font(k.ty.ui).color(k.c.text_muted).truncate()),
-        )
+        .child(ui::back_button(k, "detail-back", &back, super::back))
         .child(spacer())
         // In a tiny window there is no beside.
         .children((!super::is_tiny(s)).then(|| {

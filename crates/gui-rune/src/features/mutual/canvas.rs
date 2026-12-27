@@ -262,14 +262,16 @@ fn links(s: &State, k: &Kit, scale: f32, focus: Option<usize>, selected: Option<
     };
     let curve = slice.settings.edge_curvature as f32;
     let thin = 1.0 / scale.clamp(0.5, 1.5);
+    // A circle looked at alone has only links inside it, so they need not stand back.
+    let alone = slice.filters.focused_community.is_some();
     let mut shape = Shape::new();
     // Quiet first, so the links that matter lie on top.
     for layer in 0..3 {
         for &(a, b) in &shown {
             let crossing = scene.community_of[a] != scene.community_of[b];
             let lit = focus.or(selected).is_some_and(|f| f == a || f == b);
-            let own = if lit { 2 } else { usize::from(crossing) };
-            if own != layer || (slice.cross_only && !crossing && !lit) {
+            let own = if lit { 2 } else { usize::from(crossing || alone) };
+            if own != layer || (slice.cross_only && !crossing && !lit && !alone) {
                 continue;
             }
             let (mut color, width) = match own {

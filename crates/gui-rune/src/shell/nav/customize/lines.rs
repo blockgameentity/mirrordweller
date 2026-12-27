@@ -82,7 +82,6 @@ pub(super) fn item_line(
         .key(format!("nav-line-{}", leaf.key))
         .w_full()
         .h(34.0)
-        
         .gap(4.0)
         .items_center()
         .child(picture)

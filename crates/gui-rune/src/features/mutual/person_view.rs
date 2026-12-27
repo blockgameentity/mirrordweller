@@ -52,13 +52,14 @@ pub fn person_view(s: &State, k: &Kit, id: &str, height: f32) -> El {
     stage = match ready {
         Some(built) => stage.child(drawing(s, k, built, height).absolute(0.0, 0.0)),
         None if person.center.id == id && !person.error.is_empty() => stage.center().child(
-            text(person.error.clone()).font(k.ty.small).color(k.c.danger.fg).wrap(),
+            text(person.error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap(),
         ),
         None => stage.center().child(Spinner::new().build(k)),
     };
     if person.center.id == id {
         stage = stage.child(
             IconButton::new(&icons::SETTINGS)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
                 .label(key("settings.title"))
                 .help(key("settings.title"))
                 .on_press(|s: &mut State| {

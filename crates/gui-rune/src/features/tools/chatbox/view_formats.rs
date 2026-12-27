@@ -52,6 +52,8 @@ fn select<V: Copy + PartialEq + 'static>(
     let toggled = id.clone();
     let values = options.clone();
     let control = Select::new(id.clone(), &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
         .label(label.clone())
         .appearance(SelectAppearance::Field)
         .width(if values.iter().any(|(label, _)| label.chars().count() > 4) { 170.0 } else { 76.0 })

@@ -91,8 +91,10 @@ fn a_visit_opens_its_details_and_back_returns() {
 #[test]
 fn deleting_a_visit_asks_first() {
     let mut runtime = frame(visited(), Route::InstanceHistory, SIZE);
-    press(&mut runtime, "visit-delete-wrld_a:1-2026-03-05T10:00:00Z");
-    assert!(runtime.state.ui.confirm.is_some());
+    press(&mut runtime, "visit-more-wrld_a:1-2026-03-05T10:00:00Z");
+    press(&mut runtime, "visit-delete");
+    let asked = runtime.state.ui.confirm.as_ref().expect("a question");
+    assert!(asked.detail.starts_with("Great Pug"), "{}", asked.detail);
     assert_eq!(runtime.state.features.worlds.visited.rows.len(), 2);
 }
 

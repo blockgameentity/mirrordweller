@@ -59,11 +59,11 @@ pub(super) fn slider(s: &State, k: &Kit, at: usize, width: f32) -> El {
                         apply(s, name);
                     }
                 })
-                .build(k),
+                .build(&crate::ui::bright_knobs(k)),
         )
         .child(
             text(key(&format!("settings.{words}_help")))
-                .font(k.ty.small)
+                .font(crate::ui::small_print(k))
                 .color(k.c.text_muted)
                 .wrap()
                 .w_full(),
@@ -167,6 +167,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .shrink()
         .min_h(0.0)
         .px(16.0)
+        .pt(2.0)
         .pb(16.0)
         .gap(14.0)
         .scroll(rune::ScrollSpec::default())
@@ -194,7 +195,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         )
         .children((0..SLIDERS.len()).map(|at| slider(s, k, at, 440.0)))
         .child(text(key("settings.exclude_friends")).font(k.ty.small_medium).color(k.c.text_muted))
-        .child(text(key("settings.exclude_friends_help")).font(k.ty.small).color(k.c.text_muted).wrap().w_full())
+        .child(text(key("settings.exclude_friends_help")).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full())
         .child(
             TextInput::new(&slice.exclude_search)
                 .label(key("settings.exclude_friends_placeholder"))

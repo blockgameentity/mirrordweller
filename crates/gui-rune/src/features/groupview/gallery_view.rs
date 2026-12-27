@@ -64,7 +64,7 @@ fn actions(k: &Kit, selected: Option<&Value>, rights: Rights) -> El {
             }));
         }
     }
-    bar.child(spacer()).child(button(k, "gallery-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
+    bar.child(spacer()).child(crate::ui::refresh_button(k, "gallery-refresh", false, |s, _| {
         gallery::reload(s);
     }))
 }

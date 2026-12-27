@@ -64,6 +64,12 @@ fn date(value: &Value, key: &str) -> String {
 }
 
 impl World {
+    /// Whether the description tells more than the name already does.
+    pub fn says_more(&self) -> bool {
+        let words = self.description.trim();
+        !words.is_empty() && words != self.name.trim()
+    }
+
     /// `None` when the answer is not a world.
     #[must_use]
     pub fn parse(raw: Value) -> Option<Self> {
@@ -251,8 +257,7 @@ impl Platform {
 #[must_use]
 pub fn compact(value: i64) -> String {
     let scaled = |divisor: f64, unit: &str| {
-        let number = format!("{:.1}", value as f64 / divisor);
-        format!("{}{unit}", number.strip_suffix(".0").unwrap_or(&number))
+        format!("{}{unit}", crate::i18n::tenths(value as f64 / divisor))
     };
     match value {
         v if v >= 1_000_000 => scaled(1_000_000.0, "M"),
@@ -261,20 +266,11 @@ pub fn compact(value: i64) -> String {
     }
 }
 
-pub use crate::i18n::duration::precise as duration;
+pub use crate::i18n::duration::text as duration;
 
 /// The answer VRChat gave, or the message it refused with.
 pub fn answer(status: i32, data: &str) -> Result<Value, String> {
-    let json: Value = serde_json::from_str(data).unwrap_or(Value::Null);
-    if (200..300).contains(&status) {
-        return Ok(json);
-    }
-    let message = json
-        .pointer("/error/message")
-        .or_else(|| json.get("error"))
-        .and_then(Value::as_str)
-        .map(|text| text.trim_matches('"').to_owned());
-    Err(message.unwrap_or_else(|| format!("VRChat answered with status {status}")))
+    crate::answer::parse(status, data)
 }
 
 #[cfg(test)]

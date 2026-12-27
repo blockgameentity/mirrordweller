@@ -1,21 +1,21 @@
 //! The "Mine" tab: the bar over the list, and the list or why there is none.
 
-use rune::{El, TextEdit, Tx, col, el, row, spacer};
+use rune::{El, TextEdit, Tx, col, row, spacer};
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, SegmentedControl,
+    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, SegmentedControl,
     TextInput,
 };
 
 use super::layout::{self, View};
 use super::model::Filters;
-use super::{Source, filters, grid, load, localtest, menu, table};
+use super::{Source, filters, grid, load, localtest, menu, phone, table};
 use crate::i18n;
 use crate::state::{Route, State};
 use crate::store::Load;
 use crate::ui::{self, icons};
 
 /// Under this width the bar's less used controls move to a second line.
-pub const NARROW: f32 = 620.0;
+pub const NARROW: f32 = 760.0;
 
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El> {
     if route != Route::MyAvatars {
@@ -42,33 +42,28 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
     Some(ui::page("my-avatars", Some(bar), content))
 }
 
-pub fn actions(s: &State, k: &Kit, _: &mut Vec<El>, route: Route) -> Vec<El> {
+pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Vec<El> {
     if route != Route::MyAvatars {
         return Vec::new();
     }
-    let mut out = Vec::new();
+    let mut named = Vec::new();
     if localtest::available() {
-        out.push(
-            Button::new(i18n::display("view.my_avatars.action.open_local_test_avatars"))
-                .variant(ButtonVariant::Neutral)
-                .control_size(ControlSize::Small)
-                .on_press(localtest::open)
-                .build(k)
-                .key("my-avatars-local-test"),
-        );
+        let label = i18n::display("view.my_avatars.action.open_local_test_avatars");
+        named.push(ui::HeadAction::new("my-avatars-local-test", label, |s, _| localtest::open(s)));
     }
     let loading = s.features.avatars.load == Load::Loading;
     let label = i18n::display("view.my_avatars.action.refresh_avatar_inventory");
-    out.push(
-        IconButton::new(&icons::REFRESH_CW)
-            .variant(IconButtonVariant::GhostMuted)
-            .label(label.clone())
-            .help(label)
-            .disabled(loading || s.store.me().is_empty())
-            .on_press(load::load)
-            .build(k)
-            .key("my-avatars-refresh"),
-    );
+    let refresh = IconButton::new(&icons::REFRESH_CW)
+        .variant(IconButtonVariant::GhostMuted)
+        .label(label.clone())
+        .help(label)
+        .disabled(loading || s.store.me().is_empty())
+        .on_press(load::load)
+        .build(k)
+        .key("my-avatars-refresh");
+    let mut out = ui::head_actions(s, k, layer, "my-avatars-more", named);
+    // The menu is last, as everywhere.
+    out.insert(if ui::phone() { 0 } else { out.len() }, refresh);
     out
 }
 
@@ -118,12 +113,14 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, width: f32) -> El {
                 .shrink(),
         );
     }
-    first = first.child(el().grow(1.0).w(0.0).min_w(120.0).child(search.w_full()));
+    first = first.child(if narrow { search.grow(1.0).w(0.0).min_w(120.0) } else { search.w(300.0).shrink() });
 
     let mut tools: Vec<El> = vec![filters::button(s, k, layer)];
     if slice.view == View::Grid {
         tools.push(filters::sort(s, k, layer));
         tools.push(filters::density(s, k, layer));
+    } else if ui::phone() {
+        tools.push(crate::features::people::grid_menu::sorting(layout::Columns, s, k, layer));
     } else {
         tools.push(table::columns_button(s, k, layer));
     }
@@ -147,13 +144,13 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, width: f32) -> El {
             .shrink(),
     );
 
-    let bar = col().key("filter-bar").w_full().px(20.0).pb(12.0).gap(6.0);
+    let bar = col().key("filter-bar").w_full().px(crate::ui::edge()).pb(12.0).gap(6.0);
     if narrow {
         bar.child(first).child(
-            row().w_full().gap(6.0).items_center().child(spacer()).children(tools),
+            row().w_full().gap(6.0).items_center().children((!ui::phone()).then(spacer)).children(tools),
         )
     } else {
-        bar.child(first.children(tools))
+        bar.child(first.child(spacer()).children(tools))
     }
 }
 
@@ -202,6 +199,7 @@ fn body(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     }
     match slice.view {
         View::Grid => grid::view(s, k),
+        View::Table if ui::phone() => phone::list(s, k),
         View::Table => table::view(s, k, layer),
     }
 }

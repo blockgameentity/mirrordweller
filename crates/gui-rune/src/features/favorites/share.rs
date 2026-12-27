@@ -101,10 +101,7 @@ fn create(s: &mut State) {
             share.busy = false;
             match result {
                 Ok(created) => share.created = Some(created),
-                Err(error) => s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    say("view.favorite.share_collection.toast.create_failed")
-                )),
+                Err(error) => s.ui.toasts.error(i18n::labelled(say("view.favorite.share_collection.toast.create_failed"), &error)),
             }
         },
     );
@@ -149,7 +146,7 @@ fn switch(
 }
 
 fn note(k: &Kit, words: String) -> El {
-    text(words).font(k.ty.small).color(k.c.text_muted).wrap()
+    text(words).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()
 }
 
 fn button(
@@ -168,6 +165,7 @@ fn button(
 
 fn form(k: &Kit, share: &Share) -> El {
     let title = TextInput::new(&share.title)
+        .width(None)
         .on_edit(|s: &mut State| -> &mut TextEdit {
             &mut s.features.favorites.share.get_or_insert_with(Share::default).title
         })
@@ -311,7 +309,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .description(subtitle)
         .width(480.0)
         .fit()
-        .child(col().px(20.0).py(16.0).child(body))
+        .child(col().px(16.0).py(16.0).child(body))
         .on_close(close)
         .build(k, layer);
 }

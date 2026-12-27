@@ -100,12 +100,16 @@ fn a_reloaded_visit_replaces_the_old_one() {
 }
 
 #[test]
-fn the_second_press_closes_a_range_either_way_round() {
-    let mut picker = range::Picker::new(None, day("2026-03-15"));
-    picker.pick(day("2026-03-10"));
-    assert_eq!(picker.range(), Some((day("2026-03-10"), day("2026-03-10"))));
-    picker.pick(day("2026-03-04"));
-    assert_eq!(picker.range(), Some((day("2026-03-04"), day("2026-03-10"))));
+fn a_range_left_open_is_closed() {
+    use crate::ui::date_range::{Options, Picker};
+    let chosen = |from: &str, to: &str| {
+        let range = Picker::for_days(from, to, Options::default()).range(Options::default());
+        range::closed(range.unwrap(), day("2026-03-15"))
+    };
+    assert_eq!(chosen("2026-03-04", "2026-03-10"), Some((day("2026-03-04"), day("2026-03-10"))));
+    assert_eq!(chosen("2026-03-04", ""), Some((day("2026-03-04"), day("2026-03-15"))));
+    assert_eq!(chosen("", "2026-03-10"), Some((day("2026-03-10"), day("2026-03-10"))));
+    assert_eq!(chosen("", ""), None);
 }
 
 #[test]
@@ -144,7 +148,7 @@ fn a_group_instance_is_named_by_its_group() {
     s.features.now.info.groups.insert("grp_a".to_owned(), Some(group));
     let after = super::journey_row::access(&s, location);
     assert!(!before.contains("Night Owls"));
-    assert!(after.contains("(Night Owls)") && after.ends_with("EU"), "{after}");
+    assert!(after.ends_with("(Night Owls)"), "{after}");
 }
 
 #[test]
@@ -157,4 +161,10 @@ fn journey_cosmetics_are_asked_for_only_when_switched_on() {
     crate::features::now::decorations::want_for(&mut s, true, false);
     let asked: Vec<&String> = s.features.now.decorations.templates.keys().collect();
     assert_eq!(asked, ["demo-frame"]);
+}
+
+#[test]
+fn time_is_told_in_hours_and_minutes_and_a_lot_of_it_in_hours() {
+    let told = [0, 3, 18, 113, 240, 606, 2529].map(super::model::spent);
+    assert_eq!(told, ["0h", "3m", "18m", "1h 53m", "4h", "10h", "42h"]);
 }

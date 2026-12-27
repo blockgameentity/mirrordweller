@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::calendar::{self, load, model, month, timeline};
 use super::mine::{self, GroupRow, Sort};
-use super::widgets::counted;
+use crate::i18n::counted;
 use super::moderate::{self, Tab, actions::Bulk, import, logs, record};
 use crate::state::{Route, State};
 use crate::ui::table_layout::Layout;
@@ -179,7 +179,9 @@ fn the_log_export_quotes_and_drops_skipped_columns() {
         logs::csv(&[&row], &skipped),
         "created_at,eventType,actorDisplayName,data\n2026-12-22T00:00:00Z,group.update,\"A, \"\"B\"\"\",\"{\"\"name\"\":\"\"x\"\"}\""
     );
-    assert_eq!(logs::type_name("group.member.role_assign"), "Member Role Assign");
+    assert_eq!(logs::type_name("group.member.role_assign"), "Role given");
+    assert_eq!(logs::type_name("group.member.role.unassign"), "Role taken away");
+    assert_eq!(logs::type_name("group.banner.swap-now"), "Banner swap now");
     let change = json!({ "name": { "old": "a", "new": "b" }, "tag": { "new": "c" } });
     assert_eq!(logs::data_lines(&change), "name: a \u{2192} b\ntag: \u{2014} \u{2192} c");
 }
@@ -304,6 +306,15 @@ fn every_invitation_is_listed() {
         lines.iter().filter(|line| matches!(line, mine::view::Line::Pending(_, mine::Kind::Invited))).count()
     };
     assert_eq!(pending(&s), 18);
+}
+
+#[test]
+fn a_group_lists_its_fullest_rooms_first() {
+    let mut s = demo();
+    let room = |group: &str, people| mine::Room { group_id: group.into(), people, ..Default::default() };
+    s.features.groups.mine.instances = vec![room("grp_a", 3), room("grp_b", 99), room("grp_a", 40), room("grp_a", 0)];
+    let people: Vec<i64> = mine::rows::fullest(&s, "grp_a").iter().map(|room| room.people).collect();
+    assert_eq!(people, [40, 3, 0]);
 }
 
 #[test]

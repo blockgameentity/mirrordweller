@@ -76,9 +76,11 @@ pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let on = config.enabled;
     let label = say("enabled");
     let mut actions = Vec::new();
-    if let Some(status) = &chatbox.status {
+    // The switch beside it already says that it is off.
+    let status = chatbox.status.as_ref().map(|status| status.label_key());
+    if let Some(status) = status.filter(|key| *key != "view.tools.chatbox.status.off") {
         actions.push(
-            text(i18n::display(status.label_key()))
+            text(i18n::display(status))
                 .key("chatbox-status")
                 .font(k.ty.small)
                 .color(k.c.text_muted),
@@ -118,7 +120,6 @@ fn preview(chatbox: &Chatbox, k: &Kit) -> El {
         .fill(k.c.surface_raised)
         .child(screen);
 
-    let lines = if shown.is_empty() { 0 } else { shown.split('\n').count() };
     let mut facts = i18n::display_with(
         "view.tools.chatbox.preview.characters",
         &[
@@ -126,10 +127,7 @@ fn preview(chatbox: &Chatbox, k: &Kit) -> El {
             ("max", &CHATBOX_LIMITS.max_chars.to_string()),
         ],
     );
-    if lines > 0 {
-        facts.push_str(&format!(" · {lines}"));
-    }
-    if let Some((status, number)) = status.and_then(|it| it.page_number.map(|n| (it, n))) {
+    if let Some((status, number)) = status.filter(|it| it.page_count > 1).and_then(|it| it.page_number.map(|n| (it, n))) {
         let page = i18n::display_with(
             "view.tools.chatbox.preview.page",
             &[("current", &number.to_string()), ("total", &status.page_count.to_string())],
@@ -199,7 +197,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .w_full()
         .h_full()
         .min_h(0.0)
-        .px(20.0)
+        .px(crate::ui::edge())
         .pb(16.0)
         .scroll(ScrollSpec::default())
         .on_layout(|s: &mut State, rect| s.features.tools.chatbox.width = rect[2])

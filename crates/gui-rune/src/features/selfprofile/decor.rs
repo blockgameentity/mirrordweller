@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::model;
 use super::state::Color;
-use super::widgets::{self, Tile};
+use super::widgets::{self, Shape, Tile};
 use super::{editor, host};
 use crate::i18n;
 use crate::profilebackgrounds::{background_keys, background_url};
@@ -19,9 +19,11 @@ const SLOTS: [(&str, &str); 3] = [
     ("profileEffect", "dialog.inventory.profile_effect"),
     ("nameplateEffect", "dialog.inventory.nameplate_effect"),
 ];
-const SQUARE: [f32; 2] = [72.0, 72.0];
-const PLATE: [f32; 2] = [164.0, 34.0];
-const BACKGROUND: [f32; 2] = [120.0, 68.0];
+const SQUARE: Shape = Shape { phone: (4, 74.0), wide: (6, 82.0) };
+const PLATE: Shape = Shape { phone: (2, 34.0), wide: (3, 36.0) };
+const BACKGROUND: Shape = Shape { phone: (2, 86.0), wide: (4, 72.0) };
+/// How wide a picture is asked for.
+const PIXELS: f32 = 180.0;
 
 pub(super) fn fetch(s: &mut State) {
     let items = &mut s.features.selfprofile.editor.items;
@@ -120,7 +122,8 @@ fn wear(s: &mut State, slot: &'static str, id: String) {
 
 fn slot_tiles(s: &State, k: &Kit, slot: &'static str, title: &str) -> El {
     let items = &s.features.selfprofile.editor.items;
-    let size = if slot == "nameplateEffect" { PLATE } else { SQUARE };
+    let shape = if slot == "nameplateEffect" { PLATE } else { SQUARE };
+    let size = shape.height();
     let me = s.store.me();
     let own: Vec<&Value> =
         items.rows.iter().filter(|item| model::text(item, "itemType") == slot).collect();
@@ -135,12 +138,12 @@ fn slot_tiles(s: &State, k: &Kit, slot: &'static str, title: &str) -> El {
         let name = model::item_name(item).to_owned();
         let mut tile = Tile::new(format!("item-{id}"), name, size);
         tile.caption = true;
-        tile.pixels = s.ui.images.get(&s.backend, model::item_preview(item), size[0]);
+        tile.pixels = s.ui.images.get(&s.backend, model::item_preview(item), PIXELS);
         tile.current = equipped(item, slot);
         tile.locked = !tile.current && !wearable(item, slot, me);
         all.push(tile.build(k, move |s, _tx| wear(s, slot, id.clone())));
     }
-    widgets::block(k, title, None, widgets::grid(all))
+    widgets::block(k, title, None, widgets::grid(shape, all))
 }
 
 pub(super) fn decorations(s: &State, k: &Kit) -> El {
@@ -246,14 +249,14 @@ pub(super) fn background(s: &State, k: &Kit) -> El {
     let mut plain = Tile::new(
         "background-default",
         i18n::display("dialog.inventory.background_default"),
-        BACKGROUND,
+        BACKGROUND.height(),
     );
     plain.caption = true;
     plain.current = kind == "default";
     let mut gradient = Tile::new(
         "background-gradient",
         i18n::display("dialog.inventory.background_gradient"),
-        BACKGROUND,
+        BACKGROUND.height(),
     );
     gradient.caption = true;
     gradient.swatch = Some([
@@ -271,10 +274,10 @@ pub(super) fn background(s: &State, k: &Kit) -> El {
         }),
     ];
     for id in background_keys() {
-        let mut tile = Tile::new(format!("texture-{id}"), model::texture_label(id), BACKGROUND);
+        let mut tile = Tile::new(format!("texture-{id}"), model::texture_label(id), BACKGROUND.height());
         tile.caption = true;
         let url = background_url(id).unwrap_or_default();
-        tile.pixels = s.ui.images.get(&s.backend, &url, BACKGROUND[0]);
+        tile.pixels = s.ui.images.get(&s.backend, &url, PIXELS);
         tile.current = kind == "texture" && texture == id;
         tile.locked = id != "grid" && !plus;
         all.push(tile.build(k, move |s, _tx| {
@@ -296,5 +299,5 @@ pub(super) fn background(s: &State, k: &Kit) -> El {
     if editor.gradient_editor {
         body = body.child(gradient_editor(s, k, &user));
     }
-    body.child(widgets::grid(all))
+    body.child(widgets::grid(BACKGROUND, all))
 }

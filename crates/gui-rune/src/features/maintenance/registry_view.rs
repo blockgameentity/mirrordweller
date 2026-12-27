@@ -1,11 +1,58 @@
 //! The registry backup dialog.
 
-use rune::{El, col, row, text};
-use rune_kit::{ButtonVariant, Checkbox, Kit, TextInput};
+use rune::{El, Tx, col, el, row, text};
+use rune_kit::{ButtonVariant, Checkbox, Kit, Menu, MenuItem, TextInput};
 
 use super::common::{self, Frame, button, str_at, words};
 use super::registry;
 use crate::state::State;
+use crate::ui;
+
+fn item(label: &str, act: impl Fn(&mut State, &mut Tx) + 'static) -> MenuItem {
+    MenuItem::new(words(label)).on_select_tx(move |s: &mut State, tx| {
+        s.features.maintenance.menu = None;
+        act(s, tx);
+    })
+}
+
+fn menu(
+    s: &State,
+    k: &Kit,
+    layer: &mut Vec<El>,
+    id: &str,
+    items: impl IntoIterator<Item = MenuItem>,
+) -> El {
+    let toggle = id.to_owned();
+    let trigger = ui::icon_button(k, format!("{id}-button"), &ui::icons::ELLIPSIS, &words("accessibility.more"), false, move |s, _tx| {
+        let open = &mut s.features.maintenance.menu;
+        *open = if open.as_deref() == Some(toggle.as_str()) { None } else { Some(toggle.clone()) };
+    });
+    let mut menu = Menu::new(id.to_owned())
+        .trigger(trigger)
+        .open(s.features.maintenance.menu.as_deref() == Some(id))
+        .on_close(|s: &mut State| s.features.maintenance.menu = None);
+    for item in items {
+        menu = menu.item(item);
+    }
+    menu.build(k, layer)
+}
+
+/// What can be done with one backup.
+fn backup_menu(s: &State, k: &Kit, layer: &mut Vec<El>, key: &str, busy: bool) -> El {
+    let with = |label: &str, act: fn(&mut State, &mut Tx)| {
+        let key = key.to_owned();
+        item(label, move |s, tx| {
+            s.features.maintenance.registry.selected = key.clone();
+            act(s, tx);
+        })
+        .disabled(busy)
+    };
+    menu(s, k, layer, &format!("registry-menu-{key}"), [
+        with("dialog.registry_backup.restore", registry::ask_restore).icon(&ui::icons::ROTATE_CCW),
+        with("dialog.registry_backup.save_to_file", registry::save_to_file).icon(&ui::icons::DOWNLOAD),
+        with("common.actions.delete", registry::ask_delete).icon(&ui::icons::TRASH2).danger(true),
+    ])
+}
 
 pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let data = &s.features.maintenance.registry;
@@ -13,6 +60,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let ask = Checkbox::new(data.ask_restore).on_toggle_tx(registry::set_ask_restore);
     let line = |check, key, id: &'static str| common::wrapping_check(k, check, &words(key)).key(id);
     let switches = col()
+        .key("registry-switches")
         .w_full()
         .gap(8.0)
         .child(line(auto, "dialog.registry_backup.auto_backup", "registry-auto"))
@@ -22,29 +70,27 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .font(k.ty.small_medium)
             .color(k.c.text_muted)
     };
-    let mut table = col().w_full().child(
+    let mut table = col().key("registry-table").w_full().child(
         row()
             .w_full()
             .px(8.0)
+            .py(6.0)
+            .gap(8.0)
             .child(head("dialog.registry_backup.name").grow(1.0))
-            .child(head("dialog.registry_backup.date")),
+            .child(head("dialog.registry_backup.date"))
+            // Over the menus.
+            .child(el().w(28.0)),
     );
     for backup in &data.backups {
         let key = str_at(backup, "key").to_owned();
-        let selected = data.selected == key;
-        let pick = key.clone();
-        let mut line = row()
+        table = table.child(ui::divider(k).key(format!("registry-line-{key}")));
+        let line = row()
             .key(format!("registry-{key}"))
             .w_full()
             .px(8.0)
             .py(6.0)
             .gap(8.0)
             .items_center()
-            .radius(6.0)
-            .hover_fill(k.c.hover)
-            .on_press(move |s: &mut State| {
-                s.features.maintenance.registry.selected = pick.clone();
-            })
             .child(
                 text(str_at(backup, "name"))
                     .font(k.ty.ui)
@@ -55,10 +101,8 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 text(common::date(str_at(backup, "date")))
                     .font(k.ty.ui)
                     .color(k.c.text_muted),
-            );
-        if selected {
-            line = line.fill(k.c.layer_01);
-        }
+            )
+            .child(backup_menu(s, k, layer, &key, data.busy));
         table = table.child(line);
     }
     let mut body = vec![switches, table];
@@ -98,54 +142,18 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             ),
         ]));
     }
-    let mut picked = Vec::new();
-    if registry::picked(data).is_some() && !data.busy {
-        picked.push(button(
-            k,
-            "registry-restore",
-            &words("dialog.registry_backup.restore"),
-            ButtonVariant::Outline,
-            registry::ask_restore,
-        ));
-        picked.push(button(
-            k,
-            "registry-export",
-            &words("dialog.registry_backup.save_to_file"),
-            ButtonVariant::Outline,
-            registry::save_to_file,
-        ));
-        picked.push(button(
-            k,
-            "registry-delete",
-            &words("common.actions.delete"),
-            ButtonVariant::Danger,
-            registry::ask_delete,
-        ));
-    }
-    if !picked.is_empty() {
-        body.push(common::actions(picked));
-    }
+    let more = [
+        item("common.actions.refresh", |s, _tx| registry::refresh(s)).icon(&ui::icons::REFRESH_CW),
+        item("dialog.registry_backup.reset", registry::ask_reset).icon(&ui::icons::TRASH2).danger(true),
+    ];
     let footer = vec![
-        button(
-            k,
-            "registry-reset",
-            &words("dialog.registry_backup.reset"),
-            ButtonVariant::Neutral,
-            registry::ask_reset,
-        ),
+        menu(s, k, layer, "registry-more", more),
         button(
             k,
             "registry-import",
             &words("dialog.registry_backup.restore_from_file"),
             ButtonVariant::Neutral,
             registry::ask_import,
-        ),
-        button(
-            k,
-            "registry-refresh",
-            &words("common.actions.refresh"),
-            ButtonVariant::Outline,
-            |s, _tx| registry::refresh(s),
         ),
         button(
             k,

@@ -319,7 +319,7 @@ pub fn types(k: &Kit, layer: &mut Vec<El>) {
         .w_full()
         .gap(10.0)
         .items_center()
-        .child(Checkbox::new(true).label(room.clone()).hide_label().build(k).key("api-type-room"))
+        .child(Checkbox::new(true).label(room.clone()).hide_label().disabled(true).build(k).key("api-type-room"))
         .child(text(room).font(k.ty.ui).color(k.c.text_base).grow(1.0))
         .child(text(words("information_type_fixed")).font(k.ty.small).color(k.c.text_muted));
     let body = vec![

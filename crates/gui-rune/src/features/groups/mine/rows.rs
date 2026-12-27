@@ -1,12 +1,12 @@
 //! One line of the list: a group you belong to, or one waiting on an answer.
 
 use rune::{El, Phase, Tx, el, icon, row, text};
-use rune_kit::{ButtonVariant, Checkbox, Kit, Menu};
+use rune_kit::{Button, ButtonVariant, Checkbox, ControlSize, Kit, Menu};
 
 use super::actions::{self, Answer};
 use super::{GroupRow, Kind, Room, load};
 use crate::entitydialog::Kind as Entity;
-use crate::features::groups::widgets::{button, icon_button, item, more, picture, words};
+use crate::features::groups::widgets::{icon_button, item, more, picture, words};
 use crate::i18n;
 use crate::state::State;
 use crate::ui::icons;
@@ -146,12 +146,24 @@ fn rooms_of<'a>(s: &'a State, group_id: &'a str) -> impl Iterator<Item = &'a Roo
     s.features.groups.mine.instances.iter().filter(move |room| room.group_id == group_id)
 }
 
+/// Rooms the menu lists; a large group's others are on its own page.
+const ROOMS: usize = 8;
+
+/// The open rooms of a group, the fullest first.
+pub fn fullest<'a>(s: &'a State, group_id: &'a str) -> Vec<&'a Room> {
+    let mut rooms: Vec<&Room> = rooms_of(s, group_id).collect();
+    rooms.sort_by_key(|room| std::cmp::Reverse(room.people));
+    rooms
+}
+
+/// The menu of the fullest rooms. Picking one shows the ways into it.
 fn rooms_menu(s: &State, k: &Kit, layer: &mut Vec<El>, key: &str, group_id: &str) {
     let mut list = Menu::new(key.to_owned())
         .open(true)
+        .max_width(380.0)
         .on_close(|s: &mut State| s.ui.open = None);
-    let game = s.store.connection.game_running;
-    for room in rooms_of(s, group_id) {
+    let rooms = fullest(s, group_id);
+    for room in rooms.iter().take(ROOMS) {
         let parsed = crate::location::parse_location(&room.location);
         let world = if room.world.is_empty() {
             match s.features.now.info.worlds.get(&parsed.world_id) {
@@ -161,27 +173,33 @@ fn rooms_menu(s: &State, k: &Kit, layer: &mut Vec<El>, key: &str, group_id: &str
         } else {
             room.world.clone()
         };
-        let mut title = format!("{world} #{}", parsed.instance_name);
-        if room.people > 0 {
-            title = format!("{title} · {}", room.people);
-        }
-        let (join, invite) = (room.location.clone(), room.location.clone());
-        let join_label = if game {
-            i18n::display("dialog.instance.action.open_in_game")
-        } else {
-            i18n::t("ui.groups.launch", "Launch\u{2026}")
+        let title = format!("{} #{}", crate::ui::one_line(&world), parsed.instance_name);
+        let location = room.location.clone();
+        let mut entry = item(&title, move |s, tx| crate::features::invites::launch(s, &location, tx)).key(room.location.clone());
+        entry = match crate::ui::location_flag(k, &room.location) {
+            Some(flag) => entry.lead(flag),
+            None => entry.icon(&icons::GLOBE),
         };
-        list = list
-            .group_label(title)
-            .item(item(&join_label, move |s, tx| {
-                crate::features::invites::join(s, &join, tx);
-            }))
-            .item(item(&i18n::display("dialog.launch.self_invite"), move |s, tx| {
-                let me = s.store.me().to_owned();
-                crate::features::invites::invite_to_instance(s, &invite, vec![me], tx);
-            }));
+        if room.people > 0 {
+            entry = entry.shortcut(i18n::number(room.people));
+        }
+        list = list.item(entry);
+    }
+    if rooms.len() > ROOMS {
+        let label = i18n::t("ui.groups.show_all", "Show all ({count})").replace("{count}", &rooms.len().to_string());
+        let id = group_id.to_owned();
+        list = list.separator().item(item(&label, move |s, tx| show_rooms(s, &id, tx)).icon(&icons::LIST));
     }
     let _ = list.build(k, layer);
+}
+
+/// Opens the group beside the list, on its rooms.
+fn show_rooms(s: &mut State, id: &str, tx: &mut Tx) {
+    let Some(name) = s.features.groups.mine.groups.iter().find(|group| group.id == id).map(|group| group.title().to_owned()) else {
+        return;
+    };
+    s.features.groupview.tab = crate::features::groupview::Tab::Instances;
+    crate::shell::inspect(s, Entity::Group, id, &name, tx);
 }
 
 fn group_menu(s: &State, k: &Kit, layer: &mut Vec<El>, key: &str, group: &GroupRow) {
@@ -200,12 +218,12 @@ fn group_menu(s: &State, k: &Kit, layer: &mut Vec<El>, key: &str, group: &GroupR
     } else {
         i18n::t("ui.groups.unrepresent", "Stop representing")
     };
-    list = list.separator().item(item(&represent, move |s, _| actions::represent(s, &represent_id, on)));
+    list = list.separator().item(item(&represent, move |s, _| actions::represent(s, &represent_id, on)).icon(&icons::BADGE_CHECK));
     if !group.owned_by(s.store.me()) {
         let target = group.clone();
         list = list.item(item(&i18n::display("view.my_groups.leave"), move |s, _| {
             actions::leave(s, vec![target.clone()]);
-        }));
+        }).icon(&icons::LOG_OUT));
     }
     let _ = list.build(k, layer);
 }
@@ -255,8 +273,8 @@ pub fn membership(s: &State, k: &Kit, group: &GroupRow, position: Option<usize>)
             .on_secondary_press(move |s: &mut State, _, _| s.ui.toggle(&key));
     }
     line = line
-        .child(picture(s, k, &group.icon_url, 32.0, 8.0, &icons::USERS_ROUND))
-        .child(words(k, group.title(), &detail(group)));
+        .child(picture(s, k, &group.icon_url, 32.0, 8.0, &icons::BOXES).key("picture"))
+        .child(words(k, group.title(), &detail(group)).key("words"));
     if group.representing {
         line = line.child(mark(k, "representing", &icons::BADGE_CHECK, &i18n::display("dialog.group.members.representing"), k.c.icon_accent));
     }
@@ -276,9 +294,12 @@ pub fn membership(s: &State, k: &Kit, group: &GroupRow, position: Option<usize>)
         let key = format!("rooms-{id}");
         let name = key.clone();
         let label = i18n::t("ui.groups.open_count", "{count} open").replace("{count}", &count.to_string());
-        let trigger = button(k, &format!("{key}-button"), &label, ButtonVariant::Neutral, move |s, _| {
-            s.ui.toggle(&name);
-        });
+        let trigger = Button::new(label)
+            .variant(ButtonVariant::Neutral)
+            .control_size(ControlSize::Small)
+            .on_press(move |s: &mut State| s.ui.toggle(&name))
+            .build(k)
+            .key(format!("{key}-button"));
         line = line.child(anchor(&key, trigger));
     }
     let key = format!("mygroup-{id}");
@@ -288,36 +309,51 @@ pub fn membership(s: &State, k: &Kit, group: &GroupRow, position: Option<usize>)
 
 /// An invitation, a request or a block, with its answers.
 pub fn pending(s: &State, k: &Kit, group: &GroupRow, kind: Kind) -> El {
-    let answers: &[(Answer, &str, ButtonVariant)] = match kind {
-        Kind::Invited => &[
-            (Answer::Accept, "view.my_groups.accept_invite", ButtonVariant::Neutral),
-            (Answer::Decline, "view.my_groups.decline_invite", ButtonVariant::Neutral),
-            (Answer::Block, "view.my_groups.block", ButtonVariant::Neutral),
-        ],
-        Kind::Requested => &[(Answer::Withdraw, "view.my_groups.cancel_request", ButtonVariant::Neutral)],
-        Kind::Blocked => &[(Answer::Unblock, "view.my_groups.unblock", ButtonVariant::Neutral)],
+    // What someone came for is a button with its name; the ways to refuse are icons.
+    type Refusal = (Answer, &'static str, &'static rune::Icon);
+    let (main, others): ((Answer, &str), &[Refusal]) = match kind {
+        Kind::Invited => (
+            (Answer::Accept, "view.my_groups.accept_invite"),
+            &[
+                (Answer::Decline, "view.my_groups.decline_invite", &icons::X),
+                (Answer::Block, "view.my_groups.block", &icons::BAN),
+            ],
+        ),
+        Kind::Requested => ((Answer::Withdraw, "view.my_groups.cancel_request"), &[]),
+        Kind::Blocked => ((Answer::Unblock, "view.my_groups.unblock"), &[]),
     };
     let prefix = kind.status();
     let id = &group.id;
     let status = i18n::display(&format!("dialog.group.values.membership.{prefix}"));
-    let facts = [status, detail(group)].into_iter().filter(|it| !it.is_empty()).collect::<Vec<_>>().join(" · ");
+    // Beside three answers a phone has room for the size alone: the answers say what it is.
+    let (status, about) = match group.member_count.filter(|_| crate::ui::phone()) {
+        Some(count) => (
+            String::new(),
+            i18n::display_with(
+                "host.tools_dialogs.group_moderation.member_count",
+                &[("count", &count.to_string())],
+            ),
+        ),
+        None => (status, detail(group)),
+    };
+    let facts = [status, about].into_iter().filter(|it| !it.is_empty()).collect::<Vec<_>>().join(" · ");
     let mut line = base(k, &format!("{prefix}-{id}"), group.title())
         .role("button")
         .on_press_tx(inspect(group))
-        .child(picture(s, k, &group.icon_url, 32.0, 8.0, &icons::USERS_ROUND))
-        .child(words(k, group.title(), &facts));
+        .child(picture(s, k, &group.icon_url, 32.0, 8.0, &icons::BOXES).key("picture"))
+        .child(words(k, group.title(), &facts).key("words"));
     if s.features.groups.mine.busy_row == *id {
         return line.child(rune_kit::Spinner::new().build(k));
     }
-    for &(answer, label, variant) in answers {
+    let target = group.clone();
+    line = line.child(crate::ui::row_button(k, format!("{:?}-{id}", main.0), i18n::display(main.1), move |s, tx| {
+        actions::answer(s, &target, main.0, tx);
+    }));
+    let icons = others.iter().map(|&(answer, label, picture)| {
         let target = group.clone();
-        line = line.child(button(
-            k,
-            &format!("{answer:?}-{id}"),
-            &i18n::display(label),
-            variant,
-            move |s, tx| actions::answer(s, &target, answer, tx),
-        ));
-    }
-    line
+        crate::ui::icon_button(k, format!("{answer:?}-{id}"), picture, &i18n::display(label), false, move |s, tx| {
+            actions::answer(s, &target, answer, tx);
+        })
+    });
+    line.child(row().key("refusals").items_center().children(icons))
 }

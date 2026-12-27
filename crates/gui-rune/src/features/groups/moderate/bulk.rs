@@ -115,7 +115,6 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .px(16.0)
         .py(8.0)
         .gap(8.0)
-        .fill(k.c.surface_raised)
         .child(head)
         .child(names(s, k));
     if moderate.tab == Tab::Members {
@@ -124,21 +123,28 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .rows(2)
             .label(i18n::display("dialog.group_member_moderation.notes"))
             .placeholder(i18n::display("dialog.group_member_moderation.note_placeholder"))
+            .width(None)
             .on_edit(|s: &mut State| &mut s.features.groups.moderate.note)
             .build(k)
             .key("bulk-note");
-        out = out.child(note);
         let save = Bulk::SaveNote(moderate.note.text.clone());
+        out = out.child(
+            row()
+                .w_full()
+                .gap(6.0)
+                .items_end()
+                .child(col().grow(1.0).w(0.0).max_w(560.0).child(note))
+                .child(act("bulk-note-save", save, manage)),
+        );
         buttons = buttons
             .child(role_menu(s, k, layer))
             .child(act("bulk-add-roles", Bulk::AddRoles, assign))
             .child(act("bulk-remove-roles", Bulk::RemoveRoles, assign))
-            .child(act("bulk-note-save", save, manage))
             .child(spacer())
             .child(act("bulk-kick", Bulk::Kick, can(&moderate.profile, "group-members-remove")))
             .child(act("bulk-ban", Bulk::Ban, bans));
     } else {
         buttons = buttons.child(act("bulk-unban", Bulk::Unban, bans));
     }
-    out.child(buttons)
+    col().key("bulk").w_full().child(crate::ui::divider(k)).child(out.child(buttons))
 }

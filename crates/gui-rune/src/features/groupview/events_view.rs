@@ -7,11 +7,12 @@ use serde_json::Value;
 
 use super::events::{can_manage, delete, follow, following, ics, is_following, reload, Ics};
 use super::model::{date, first, str_of};
-use super::widgets::{button, caption, note, problem, scroller};
+use super::widgets::{button, note, problem, scroller};
 use super::{Tab, event_form, events_model as model, head, load, menu};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
+use crate::ui::icons;
 
 fn actions(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Value) -> El {
     let event_id = model::id(event).to_owned();
@@ -40,13 +41,13 @@ fn actions(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Value) -> El {
         .on_close(|s: &mut State| s.ui.open = None)
         .item(menu::item(&i18n::display("dialog.tools.action.copy_event_link"), move |s, tx| {
             super::actions::copy(s, tx, &link);
-        }))
+        }).icon(&icons::LINK))
         .item(menu::item(&i18n::display("dialog.group_calendar.event_card.export_to_calendar"), move |s, _| {
             ics(s, &export, Ics::Open);
-        }))
+        }).icon(&icons::CALENDAR))
         .item(menu::item(&i18n::display("dialog.group_calendar.event_card.download_ics"), move |s, _| {
             ics(s, &download, Ics::Save);
-        }));
+        }).icon(&icons::DOWNLOAD));
     if can_manage(s) {
         let edit = event.clone();
         let title = str_of(event, "title").to_owned();
@@ -54,10 +55,11 @@ fn actions(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Value) -> El {
             .separator()
             .item(menu::item(&i18n::display("dialog.group_event_edit.edit_header"), move |s, _| {
                 event_form::open(s, Some(&edit));
-            }))
+            }).icon(&icons::PENCIL))
             .item(menu::item(&i18n::display("dialog.group_event_edit.delete"), move |s, _| {
                 delete(s, event_id.clone(), title.clone());
             })
+            .icon(&icons::TRASH2)
             .danger(true));
     }
     row().w_full().gap(4.0).items_center().child(follow_button).child(list.build(k, layer))
@@ -117,9 +119,13 @@ fn entry(s: &State, k: &Kit, layer: &mut Vec<El>, series: &[&Value]) -> El {
         .child(note(k, &when));
     let description = str_of(event, "description");
     if !description.is_empty() {
-        words = words.child(super::widgets::prose(k, description, Vec::new()));
+        words = words.child(super::widgets::prose(k, description));
     }
     words = words.child(note(k, &details(event)));
+    let languages = super::model::strings(&event["languages"]);
+    if !languages.is_empty() {
+        words = words.child(crate::ui::language_flags(k, &languages));
+    }
     let mut body = col().key(format!("event-{key}")).w_full().py(8.0).gap(4.0).child(
         row().w_full().gap(8.0).items_start()
             .child(head::zoomable(s, k, &format!("event-image-{key}"), image, &title, 88.0, 50.0))
@@ -158,7 +164,6 @@ fn details(event: &Value) -> String {
     }
     let platforms = super::model::strings(&event["platforms"]);
     parts.extend(platforms.iter().map(|it| i18n::display(&format!("dialog.group_event_edit.platform_values.{it}"))));
-    parts.extend(super::model::strings(&event["languages"]));
     let created = str_of(event, "createdAt");
     if !created.is_empty() {
         parts.push(format!("{} {}", i18n::display("dialog.group.posts.created_at"), date(created)));
@@ -207,7 +212,7 @@ pub fn summary(s: &State, k: &Kit) -> El {
 }
 
 fn section(s: &State, k: &Kit, layer: &mut Vec<El>, title: &str, series: Vec<Vec<&Value>>, empty: &str) -> El {
-    let body = col().w_full().gap(4.0).child(caption(k, title));
+    let body = col().w_full().gap(4.0).child(crate::ui::heading(k, title));
     if series.is_empty() {
         return body.child(note(k, empty));
     }
@@ -221,13 +226,15 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
         "dialog.group_calendar.events_count_short",
         &[("count", &events.rows.len().to_string())],
     );
+    // Without events the line under the bar says so already.
+    let count = if events.rows.is_empty() { String::new() } else { count };
     let mut bar = row().w_full().gap(6.0).items_center().child(note(k, &count).grow(1.0).w(0.0));
     if can_manage(s) {
         bar = bar.child(button(k, "event-create", &i18n::display("dialog.group.actions.create_event"), ButtonVariant::Neutral, |s, _| {
             event_form::open(s, None);
         }));
     }
-    bar = bar.child(button(k, "event-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
+    bar = bar.child(crate::ui::refresh_button(k, "event-refresh", false, |s, _| {
         reload(s);
         following(s);
     }));

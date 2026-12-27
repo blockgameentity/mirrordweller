@@ -66,15 +66,23 @@ pub fn set(s: &mut State, key: &str, value: impl Into<String>) {
         let same = sh.config.get(&key) == Some(&value);
         if !same {
             sh.config.insert(key.clone(), value.clone());
+            sh.config_writes.0 += 1;
         }
         same
     });
     if known {
         return;
     }
-    s.backend.send("app__config_set_values", move |host| async move {
-        host.config_set_values(vec![ConfigWriteEntry { key, value }])
-    });
+    // Settings keeps its own copy, and puts all of it on the window with every change.
+    s.features.settings.prefs.put(&key, value.clone());
+    s.backend.call_if(
+        "app__config_set_values",
+        move |host| async move { host.config_set_values(vec![ConfigWriteEntry { key, value }]) },
+        |s, result, _tx| {
+            slice::edit(s, |sh| sh.config_writes.1 += 1);
+            result.map_err(|error| s.ui.toasts.error(error)).is_err()
+        },
+    );
 }
 
 pub fn set_flag(s: &mut State, key: &str, on: bool) {
@@ -88,10 +96,16 @@ pub fn set_list(s: &mut State, key: &str, value: &[String]) {
 
 /// Reads every row once, then applies it to the window.
 pub fn load(s: &mut State) {
+    let before = slice::read(s, |sh| sh.config_writes);
     s.backend.blocking_if(
         "app__config_list_values",
         |host| host.local_data().config_list_values().map_err(|e| e.to_string()),
-        |s, result, _tx| match result {
+        move |s, result, _tx| match result {
+            // Something was being written meanwhile, so these rows may be older than it.
+            Ok(_) if before.0 != before.1 || slice::read(s, |sh| sh.config_writes) != before => {
+                load(s);
+                false
+            }
             Ok(rows) => {
                 let map: HashMap<String, String> =
                     rows.into_iter().map(|row| (row.key, row.value)).collect();
@@ -106,7 +120,12 @@ pub fn load(s: &mut State) {
                 });
                 // Read again twice a minute, and mostly nobody wrote there since.
                 if changed {
+                    let early = s.zoom_early.take();
                     apply(s);
+                    // Zoomed before the stored level was read: what was asked for last stays.
+                    if let Some(level) = early {
+                        s.set_zoom(level);
+                    }
                 }
                 changed
             }
@@ -124,8 +143,7 @@ pub fn apply(s: &mut State) {
     s.side_panel_open = flag(&sh, RIGHT_OPEN, true);
     s.nav_collapsed = flag(&sh, NAV_COLLAPSED, false);
     if let Some(zoom) = get(&sh, ZOOM).and_then(|raw| raw.parse().ok()) {
-        s.zoom_level = crate::themes::clamp_zoom(zoom);
-        s.zoom = s.zoom_level as f32 / 100.0;
+        s.set_zoom(crate::themes::clamp_zoom(zoom));
     }
     let layout = get(&sh, TAB_LAYOUT)
         .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
@@ -234,4 +252,9 @@ pub(super) fn reread(s: &mut State, key: &str) {
             Err(error) => s.ui.toasts.error(error),
         },
     );
+}
+
+/// Whether the stored rows have been read yet.
+pub fn config_loaded(s: &State) -> bool {
+    slice::read(s, |sh| sh.config_loaded)
 }

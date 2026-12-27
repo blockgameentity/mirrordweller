@@ -39,7 +39,6 @@ pub struct Prefs {
     pub max_rows: usize,
     pub search_limit: usize,
     pub absolute_time: bool,
-    pub hour12: bool,
     pub compact_rows: bool,
     pub week_starts_on: u32,
     pub welcome_seen: bool,
@@ -63,7 +62,6 @@ impl Default for Prefs {
             max_rows: 500,
             search_limit: 50_000,
             absolute_time: false,
-            hour12: false,
             compact_rows: false,
             week_starts_on: 1,
             welcome_seen: true,
@@ -86,6 +84,11 @@ fn strings(raw: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// The view on screen: a phone has no room for the table's columns, or for lists side by side.
+pub fn shown(s: &State) -> View {
+    if crate::shell::is_phone(s) { View::Sentences } else { s.features.feed.prefs.view }
 }
 
 /// Reads everything from disk. Runs off the UI thread.
@@ -119,7 +122,6 @@ pub fn read(host: &Host) -> Prefs {
         max_rows: number("maxTableSize_v2", 500),
         search_limit: number("searchLimit", 50_000),
         absolute_time: text("feedTimeDisplayMode", "relative") == "absolute",
-        hour12: flag("dtHour12", false),
         compact_rows: density == "compact"
             || (density.is_empty() && flag("compactTableMode", false)),
         week_starts_on: text("weekStartsOn", "1").trim().parse().unwrap_or(1) % 7,

@@ -94,7 +94,7 @@ pub fn use_picture(s: &mut State, tab: Tab, id: &str) {
                 }
                 Err(error) => {
                     let title = i18n::display("view.tools.toast.failed_to_update_profile_media");
-                    s.ui.toasts.error(format!("{title}: {error}"));
+                    s.ui.toasts.error(i18n::labelled(&title, &error));
                 }
             }
         },
@@ -125,22 +125,17 @@ fn forget(s: &mut State, key: &str, ids: &[String]) {
     }
 }
 
-/// Asks, then deletes one file or print. `value` names the kind.
+/// Asks, then deletes one file or print.
 pub fn confirm_delete(s: &mut State, place: Place, id: String) {
     let (title, tab) = match place {
         Place::Files(Tab::Prints) => (i18n::display("view.tools.modal.delete_print"), Tab::Prints),
-        Place::Files(tab) => (
-            i18n::display_with("view.tools.modal.delete_value_item", &[("value", tab.key())]),
-            tab,
-        ),
-        Place::Stock(category, _) => (
-            i18n::display_with("view.tools.modal.delete_value_item", &[("value", category)]),
-            Tab::Gallery,
-        ),
+        Place::Files(tab) => (i18n::t("ui.gallery.delete_item", "Delete this item?"), tab),
+        Place::Stock(..) => (i18n::t("ui.gallery.delete_item", "Delete this item?"), Tab::Gallery),
     };
+    let detail = i18n::display("view.favorites.modal.this_action_cannot_be_undone");
     let key = place.key();
     s.ui.confirm = Some(
-        Confirm::new(title, id.clone(), i18n::t("common.actions.delete", "Delete"), move |s, _tx| {
+        Confirm::new(title, detail, i18n::t("common.actions.delete", "Delete"), move |s, _tx| {
             let (id, key) = (id.clone(), key.clone());
             let target = id.clone();
             s.backend.call(
@@ -158,7 +153,7 @@ pub fn confirm_delete(s: &mut State, place: Place, id: String) {
                     }
                     Err(error) => {
                         let title = i18n::display("view.tools.toast.failed_to_delete_media_item");
-                        s.ui.toasts.error(format!("{title}: {error}"));
+                        s.ui.toasts.error(i18n::labelled(&title, &error));
                     }
                 },
             );

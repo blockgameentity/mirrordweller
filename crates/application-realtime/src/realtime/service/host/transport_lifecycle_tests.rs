@@ -316,12 +316,8 @@ fn local_mode_leave_publishes_while_the_transport_is_disconnected() -> Result<()
         .iter()
         .find(|event| event.name == "realtimeFriendProjection")
         .expect("a local leave must not wait for websocket reconnection");
-    assert!(
-        projection.payload["locationTimeSnapshot"][0]["sinceMs"]
-            .as_i64()
-            .unwrap()
-            > 1_000
-    );
+    // Back to what the baseline knows: where they are, not since when.
+    assert!(projection.payload["locationTimeSnapshot"][0]["sinceMs"].is_null());
     runtime.auth_scope().set("usr_other", &session.endpoint);
     runtime
         .runtime()
@@ -386,7 +382,7 @@ fn local_mode_stop_after_disconnect_clears_the_previous_session() -> Result<()> 
     )?;
     let times = runtime.runtime().deps.instance_dwell.snapshot();
     assert_eq!(times[0].source, crate::FriendLocationTimeSource::Realtime);
-    assert!(times[0].since_ms.unwrap() > 1_000);
+    assert_eq!(times[0].since_ms, None);
     Ok(())
 }
 
@@ -724,7 +720,7 @@ fn replacement_session_does_not_inherit_friend_location_times() -> Result<()> {
 
         let times = runtime.runtime().deps.instance_dwell.snapshot();
         assert_eq!(times.len(), 1);
-        assert!(times[0].since_ms.is_some_and(|since_ms| since_ms > 1_000));
+        assert_eq!(times[0].since_ms, None);
     }
     Ok(())
 }
@@ -806,7 +802,7 @@ fn pending_baseline_start_emits_initial_location_time_snapshot() -> Result<()> {
         projection.payload["locationTimeSnapshot"][0]["location"],
         "wrld_start:123"
     );
-    assert!(projection.payload["locationTimeSnapshot"][0]["sinceMs"].is_number());
+    assert!(projection.payload["locationTimeSnapshot"][0]["sinceMs"].is_null());
     Ok(())
 }
 
@@ -874,7 +870,7 @@ fn game_start_in_another_instance_republishes_remote_friend_timers() -> Result<(
     assert_eq!(timers.len(), 2);
     assert!(timers
         .iter()
-        .all(|timer| { timer["location"] == "wrld_friends:1" && timer["sinceMs"].is_number() }));
+        .all(|timer| { timer["location"] == "wrld_friends:1" && timer["sinceMs"].is_null() }));
     Ok(())
 }
 

@@ -28,7 +28,7 @@ fn place_from_record(
 ) -> vrcx_0_application_realtime::FriendPlace {
     vrcx_0_application_realtime::FriendPlace::Present {
         location: entry.presence.location.clone(),
-        since_ms: observed_ms,
+        since_ms: Some(observed_ms),
     }
 }
 

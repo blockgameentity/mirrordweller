@@ -15,6 +15,7 @@ pub(super) fn key(name: &str) -> String {
 pub(super) fn actions(s: &State, k: &Kit) -> Vec<El> {
     vec![
         IconButton::new(&icons::REFRESH_CW)
+            .variant(rune_kit::IconButtonVariant::GhostMuted)
             .label(i18n::t("ui.mutual.reload", "Reload graph"))
             .help(i18n::t("ui.mutual.reload", "Reload graph"))
             .disabled(s.features.mutual.loading)
@@ -22,6 +23,7 @@ pub(super) fn actions(s: &State, k: &Kit) -> Vec<El> {
             .build(k)
             .key("mutual-reload"),
         IconButton::new(&icons::SETTINGS)
+            .variant(rune_kit::IconButtonVariant::GhostMuted)
             .label(key("settings.title"))
             .help(key("settings.title"))
             .on_press(|s: &mut State| s.features.mutual.settings_open = true)
@@ -30,15 +32,30 @@ pub(super) fn actions(s: &State, k: &Kit) -> Vec<El> {
     ]
 }
 
+/// Below this the legend goes under the graph.
+const NARROW: f32 = 760.0;
+
+/// From this width its parts stand beside each other there.
+const WIDE: f32 = 640.0;
+
+/// How tall the legend grows there; the graph has the rest.
+const LEGEND: f32 = 300.0;
+
 pub(super) fn build(s: &State, k: &Kit) -> El {
-    let body = row()
+    // Under the graph where both do not fit beside each other, or where the page is so
+    // tall that the graph would only lose width to it.
+    let width = crate::shell::page_width(s);
+    let under = width < NARROW || crate::shell::is_portrait(s);
+    let body = if under { col() } else { row().items_stretch() };
+    let panel = panel(s, k, under && width >= WIDE).map(|it| if under { it.w_full().grow(2.0).h(0.0).max_h(LEGEND) } else { it.w(232.0) });
+    let stage = if under { stage(s, k).w_full().grow(3.0).h(0.0) } else { stage(s, k) };
+    let body = body
         .key("mutual-body")
-        .items_stretch()
         .gap(12.0)
-        .px(20.0)
+        .px(crate::ui::edge())
         .pb(16.0)
-        .child(stage(s, k))
-        .children(panel(s, k));
+        .child(stage)
+        .children(panel);
     crate::ui::page("mutual", Some(bar(s, k)), body)
 }
 
@@ -72,7 +89,7 @@ fn bar(s: &State, k: &Kit) -> El {
         .key("mutual-search");
     let mut bar = crate::ui::filter_bar([
         fetch_button(s, k),
-        row().w(240.0).min_w(120.0).shrink().child(search),
+        row().key("mutual-search-room").w(240.0).min_w(120.0).shrink().child(search),
     ]);
     if !slice.search.text.is_empty() {
         bar = bar.child(
@@ -86,11 +103,11 @@ fn bar(s: &State, k: &Kit) -> El {
                 .key("mutual-search-clear"),
         );
     }
-    bar = bar.child(rune::spacer());
+    bar = bar.child(rune::spacer().key("mutual-room"));
     if slice.progress.running() {
         bar = bar.child(progress(s, k));
     } else if slice.laying_out {
-        bar = bar.child(text(key("progress.laying_out")).font(k.ty.small).color(k.c.text_muted));
+        bar = bar.child(text(key("progress.laying_out")).font(k.ty.small).color(k.c.text_muted).key("mutual-laying-out"));
     }
     bar
 }
@@ -123,14 +140,14 @@ fn progress(s: &State, k: &Kit) -> El {
 fn search_changed(s: &mut State, tx: &mut Tx) {
     s.features.mutual.filters.search_query = s.features.mutual.search.text.clone();
     load::refilter(s);
-    s.features.mutual.zoom.0.fit(tx);
+    load::frame_shown(s, tx);
 }
 
 pub(super) fn clear_filters(s: &mut State, tx: &mut Tx) {
     s.features.mutual.search = Default::default();
     s.features.mutual.filters = Default::default();
     load::refilter(s);
-    s.features.mutual.zoom.0.fit(tx);
+    load::frame_shown(s, tx);
 }
 
 /// The graph, or what stands in for it.
@@ -200,18 +217,17 @@ fn stage(s: &State, k: &Kit) -> El {
 }
 
 /// The legend and, above it, whoever is selected.
-fn panel(s: &State, k: &Kit) -> Option<El> {
+fn panel(s: &State, k: &Kit, wide: bool) -> Option<El> {
     if s.features.mutual.scene.graph.nodes.is_empty() {
         return None;
     }
     Some(
         col()
             .key("mutual-panel")
-            .w(232.0)
             .min_h(0.0)
             .gap(12.0)
             .scroll(rune::ScrollSpec::default())
             .children(card::build(s, k))
-            .child(legend::build(s, k)),
+            .child(legend::build(s, k, wide)),
     )
 }

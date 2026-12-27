@@ -46,6 +46,11 @@ pub fn is_group_sender(sender_user_id: &str, kind: &str) -> bool {
 #[must_use]
 pub fn boop_body(message: &str, default_emoji_id: Option<&str>) -> String {
     let body = message.trim();
+    // The server's own "X Booped You! hearts", in English whatever the language: the sender's
+    // name, the kind of the notification and the emoji's picture already say it.
+    if body.to_lowercase().contains(" booped you") {
+        return String::new();
+    }
     let Some(emoji_id) = default_emoji_id else {
         return body.to_owned();
     };

@@ -20,11 +20,11 @@ fn avatar_color(k: &Kit, at: usize) -> Color {
 /// The times along the top: both ends and as many between as fit.
 fn axis(k: &Kit, start: i64, end: i64, track: f32) -> El {
     let count = ((track / 90.0) as i64).clamp(2, 6);
-    let format = if end - start <= 30 * 60_000 { "%H:%M:%S" } else { "%H:%M" };
+    let label = if end - start <= 30 * 60_000 { util::clock_seconds } else { util::clock };
     let mut marks = row().w(track);
     for i in 0..count {
         let at = start + (end - start) * i / (count - 1);
-        let label = text(util::stamp(at, format)).font(k.ty.small).color(k.c.text_faint);
+        let label = text(label(at)).font(k.ty.small).color(k.c.text_faint);
         marks = marks.child(if i + 1 < count { label.grow(1.0) } else { label });
     }
     row().w_full().gap(8.0).child(el().w(NAME)).child(marks)
@@ -48,7 +48,7 @@ pub(super) fn timeline(s: &State, k: &Kit, place: Place, details: &Details) -> E
         el().pin(Some(left), Some(3.0), None, None).size(width, 12.0).radius(3.0).fill(color)
     };
     let range = |from: i64, to: i64| {
-        format!("{} \u{2013} {}", util::stamp(from, "%H:%M:%S"), util::stamp(to, "%H:%M:%S"))
+        format!("{} \u{2013} {}", util::clock_seconds(from), util::clock_seconds(to))
     };
     let mut body = col().w_full();
     let mut worn_track = el().w(track).h(18.0);
@@ -63,7 +63,7 @@ pub(super) fn timeline(s: &State, k: &Kit, place: Place, details: &Details) -> E
         });
         let (from, to) = (worn.started_at_ms.max(start), worn.ended_at_ms.min(end));
         let (left, width) = span(from, to);
-        let name = if worn.name.is_empty() { worn.avatar_id.clone() } else { worn.name.clone() };
+        let name = super::load::avatar_name(worn);
         let (id, title) = (worn.avatar_id.clone(), name.clone());
         worn_track = worn_track.child(
             bar(left, width, avatar_color(k, at))

@@ -20,7 +20,7 @@ const FRAME_HEIGHT: f32 = 280.0;
 const FRAME_HEIGHT_SMALL: f32 = 200.0;
 
 fn tool(k: &Kit, id: &str, icon: &'static rune::Icon, label: String, act: impl Fn(&mut State) + 'static) -> El {
-    IconButton::new(icon).label(label.clone()).help(label).on_press(act).build(k).key(format!("crop-{id}"))
+    IconButton::new(icon).variant(rune_kit::IconButtonVariant::GhostMuted).label(label.clone()).help(label).on_press(act).build(k).key(format!("crop-{id}"))
 }
 
 fn controls(k: &Kit, editor: &Editor) -> El {
@@ -53,7 +53,7 @@ fn controls(k: &Kit, editor: &Editor) -> El {
                 .hide_label()
                 .width(200.0)
                 .on_change(|s: &mut State, value, _| change(s, |e| e.crop.zoom = value))
-                .build(k),
+                .build(&crate::ui::bright_knobs(k)),
         )
         .child(tool(k, "in", &icons::PLUS, i18n::t("ui.gallery.zoom_in", "Zoom in"), |s| {
             change(s, |e| e.crop.zoom *= ZOOM_STEP);
@@ -87,7 +87,7 @@ fn controls(k: &Kit, editor: &Editor) -> El {
                 .label(i18n::t("ui.gallery.angle", "Angle"))
                 .width(220.0)
                 .on_change(|s: &mut State, value, _| change(s, |e| e.crop.angle = value))
-                .build(k),
+                .build(&crate::ui::bright_knobs(k)),
         )
         .child(
             NumberField::new(&editor.angle_field)
@@ -163,7 +163,8 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(editor) = &s.features.gallery.editor else { return };
     let upload = matches!(editor.job, Job::Upload(_));
     let mut content = col()
-        .px(20.0)
+        .px(16.0)
+        .pt(2.0)
         .pb(12.0)
         .w_full()
         .gap(12.0)
@@ -189,7 +190,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         content = content.child(super::super::emoji_view::options(s, k, layer));
     }
     let buttons = row()
-        .px(20.0)
+        .px(16.0)
         .pb(20.0)
         .w_full()
         .gap(8.0)

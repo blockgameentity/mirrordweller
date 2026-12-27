@@ -5,7 +5,6 @@ use rune_kit::{Button, ButtonVariant, Checkbox, Kit, Select, TextArea, TextInput
 
 use crate::i18n;
 use crate::state::State;
-use crate::ui::text_actions;
 
 pub type Edit = fn(&mut State) -> &mut TextEdit;
 
@@ -16,11 +15,11 @@ pub fn scroller(key: &str, pad: f32, content: El) -> El {
 
 /// The body of a dialog, which scrolls when the window is short.
 pub fn form(key: &str) -> El {
-    col().key(key.to_owned()).w_full().shrink().min_h(0.0).gap(8.0)
+    col().key(key.to_owned()).w_full().shrink().min_h(0.0).gap(12.0)
 }
 
 pub fn scrolling(key: &str, body: El) -> El {
-    col().key(format!("{key}-scroll")).w_full().shrink().min_h(0.0).max_h(crate::ui::DIALOG_BODY).scroll(ScrollSpec::default()).child(body)
+    col().key(format!("{key}-scroll")).w_full().shrink().min_h(0.0).max_h(crate::ui::DIALOG_BODY).scroll(ScrollSpec::default()).child(body.py(2.0))
 }
 
 pub fn caption(k: &Kit, label: &str) -> El {
@@ -28,11 +27,21 @@ pub fn caption(k: &Kit, label: &str) -> El {
 }
 
 pub fn note(k: &Kit, content: &str) -> El {
-    text(content.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap()
+    text(content.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()
 }
 
 pub fn problem(k: &Kit, content: &str) -> El {
-    text(content.to_owned()).font(k.ty.small).color(k.c.danger.fg).wrap()
+    text(content.to_owned()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap()
+}
+
+/// A control, or a few, under what they are called.
+pub fn group(k: &Kit, label: &str, body: El) -> El {
+    col().w_full().gap(4.0).child(caption(k, label)).child(body)
+}
+
+/// A field with a line under it on what it takes, or what is wrong with it.
+pub fn hinted(field: El, hint: El) -> El {
+    col().w_full().gap(4.0).child(field).child(hint)
 }
 
 pub fn input(k: &Kit, key: &str, label: &str, edit: &TextEdit, on: Edit) -> El {
@@ -76,6 +85,28 @@ pub fn check(
         .key(key.to_owned())
 }
 
+/// A box to tick with a line under its name on what it does.
+pub fn explained(
+    k: &Kit,
+    key: &str,
+    (label, help): (&str, &str),
+    on: bool,
+    enabled: bool,
+    toggle: impl Fn(&mut State) + 'static,
+) -> El {
+    let tick = check(k, key, label, on, enabled, toggle);
+    if help.is_empty() {
+        return tick;
+    }
+    // It starts where the name does, beside the box.
+    col().w_full().gap(2.0).child(tick).child(note(k, help).pl(28.0))
+}
+
+/// Boxes to tick, one under the other.
+pub fn checks(boxes: impl IntoIterator<Item = El>) -> El {
+    col().w_full().gap(6.0).pt(2.0).children(boxes)
+}
+
 /// A drop-down of `(value, label)` pairs under a caption.
 #[allow(clippy::too_many_arguments)]
 pub fn select(
@@ -91,6 +122,10 @@ pub fn select(
     let labels: Vec<String> = options.iter().map(|(_, label)| label.clone()).collect();
     let chosen = options.iter().find(|(value, _)| value == current).map(|(_, label)| label.clone());
     let control = Select::new(key, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
+        .appearance(rune_kit::SelectAppearance::Field)
+        .fill()
         .label(label.to_owned())
         .current(chosen.as_deref())
         .placeholder(i18n::t("ui.groupview.choose", "Choose…"))
@@ -145,11 +180,9 @@ pub fn footer(
         )
 }
 
-/// Long text in full, with its `actions` under it.
-pub fn prose(k: &Kit, content: &str, actions: Vec<El>) -> El {
-    let body = text(crate::ui::tidy(content)).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
-    let block = col().w_full().gap(4.0).child(body);
-    if actions.is_empty() { block } else { block.child(text_actions(actions)) }
+/// Long text in full.
+pub fn prose(k: &Kit, content: &str) -> El {
+    text(crate::ui::tidy(content)).font(k.ty.ui).color(k.c.text_muted).wrap().w_full()
 }
 
 /// Adds `value`, or takes it out when it is there.
@@ -172,28 +205,9 @@ pub fn languages(
     label: &str,
     chosen: &[String],
     limit: usize,
-    list: fn(&mut State) -> &mut Vec<String>,
+    edit: fn(&mut State, &dyn Fn(&mut Vec<String>)),
 ) -> El {
-    let mut chips = row().w_full().gap(4.0).flex_wrap();
-    for code in chosen {
-        let value = code.clone();
-        let name = format!("{} ✕", crate::trust::language_display_name(code));
-        chips = chips.child(crate::ui::chip(k, &format!("{key}-{code}"), &name, true, move |s, _| {
-            flip(list(s), &value);
-        }));
-    }
-    // The label comes first: over the list of what can be added, or alone when full.
-    let mut block = col().w_full().gap(4.0);
-    if chosen.len() < limit {
-        let options: Vec<(String, String)> = crate::trust::fallback_language_options()
-            .into_iter()
-            .filter(|(code, _)| !chosen.contains(code))
-            .collect();
-        block = block.child(select(s, k, layer, key, label, "", options, move |s, code, _| {
-            flip(list(s), code);
-        }));
-    } else {
-        block = block.child(caption(k, label));
-    }
-    block.child(chips)
+    let offered = crate::trust::fallback_language_options();
+    let picker = crate::ui::language_picker(s, k, layer, key, (chosen, &offered, limit), edit);
+    col().w_full().gap(4.0).child(caption(k, label)).child(picker)
 }

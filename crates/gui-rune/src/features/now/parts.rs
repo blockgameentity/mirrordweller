@@ -1,7 +1,7 @@
 //! Small pieces both pages draw.
 
 use rune::{El, Icon, PointerPress, SurfaceFit, Tx, el, icon};
-use rune_kit::{IconButton, IconButtonVariant, Kit};
+use rune_kit::Kit;
 
 use crate::entitydialog::Kind;
 use crate::state::State;
@@ -34,13 +34,7 @@ pub fn icon_button(
     label: &str,
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
-    IconButton::new(glyph)
-        .variant(IconButtonVariant::GhostMuted)
-        .label(label.to_owned())
-        .help(label.to_owned())
-        .on_press_tx(press)
-        .build(k)
-        .key(key.to_owned())
+    crate::ui::icon_button(k, key, glyph, label, false, press)
 }
 
 /// Where a menu opens for the press being handled; the Menu key has no point.

@@ -144,7 +144,7 @@ pub fn upload(s: &mut State, path: &str) {
             let upload = host.vrchat_remote().upload_gallery_image(body);
             match tokio::time::timeout(Duration::from_secs(30), upload).await {
                 Ok(Ok(response)) if (200..300).contains(&response.status) => Ok(()),
-                Ok(Ok(response)) => Err(format!("{failed} (HTTP {})", response.status)),
+                Ok(Ok(response)) => Err(format!("{failed} {}", crate::answer::refused(response.status))),
                 Ok(Err(error)) => Err(error.to_string()),
                 Err(_) => Err(failed),
             }

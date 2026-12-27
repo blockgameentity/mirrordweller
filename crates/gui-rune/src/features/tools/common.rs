@@ -22,10 +22,7 @@ pub fn read_config(
         },
         move |s, result, tx| match result {
             Ok(rows) => land(s, rows, tx),
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                crate::i18n::t("ui.tools.settings_read_failed", "Settings could not be read")
-            )),
+            Err(error) => s.ui.toasts.error(crate::i18n::labelled(crate::i18n::t("ui.tools.settings_read_failed", "Settings could not be read"), &error)),
         },
     );
 }

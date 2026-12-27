@@ -78,7 +78,7 @@ fn cooldown(s: &State, k: &Kit, label: &str) -> El {
     });
     let minutes = on.then(|| {
         rows::controls([
-            rows::input(k, s, MINUTES, label, 80.0, save_minutes),
+            rows::input(k, s, MINUTES, label, "", 80.0, save_minutes),
             text("min").font(k.ty.small).color(k.c.text_muted),
             rows::button(k, "cooldown-save", &i18n::display("common.actions.save"), save_minutes),
         ])
@@ -116,7 +116,7 @@ fn hidden(s: &State, k: &Kit, entry: &Entry, label: &str, detail: Option<&str>) 
         }
     }
     let placeholder = i18n::display("view.settings.social.hidden_feed.search_placeholder");
-    let field = TextInput::new(search)
+    let field = TextInput::new(search).leading_icon(&icons::SEARCH)
         .label(placeholder.clone())
         .placeholder(placeholder)
         .width(Some(280.0))
@@ -140,6 +140,7 @@ fn hidden(s: &State, k: &Kit, entry: &Entry, label: &str, detail: Option<&str>) 
             .child(text(name).font(k.ty.ui).color(k.c.text_base).grow(1.0))
             .child(
                 IconButton::new(&icons::X)
+                    .variant(rune_kit::IconButtonVariant::GhostMuted)
                     .label(remove.clone())
                     .help(remove)
                     .on_press_tx(move |s: &mut State, _tx| unhide(s, &removed))
@@ -153,7 +154,7 @@ fn hidden(s: &State, k: &Kit, entry: &Entry, label: &str, detail: Option<&str>) 
     let body = col()
         .w_full()
         .gap(6.0)
-        .px(12.0)
+        .px(if ui::phone() { 8.0 } else { 12.0 })
         .pb(8.0)
         .child(field)
         .children(none)
@@ -201,6 +202,5 @@ fn favorite_groups(s: &State, k: &Kit, entry: &Entry, label: &str, detail: Optio
     if boxes.is_empty() {
         boxes.push(rows::note(k, &i18n::display("view.settings.general.favorites.group_placeholder")));
     }
-    let head = rows::line(k, s, entry.id, label, detail, rune::row());
-    col().w_full().child(head).child(col().w_full().gap(4.0).px(12.0).pb(8.0).children(boxes))
+    rows::stacked(k, s, entry.id, label, detail, ui::ticks(boxes))
 }

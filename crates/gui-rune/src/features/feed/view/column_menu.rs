@@ -3,7 +3,7 @@
 use rune::{El, col};
 use rune_kit::{IconButton, IconButtonVariant, Kit, Menu, MenuItem};
 
-use super::super::control;
+use super::super::views;
 use super::super::prefs;
 use super::manager::Draft;
 use super::reorder;
@@ -56,8 +56,7 @@ pub fn pane_menu(s: &State, k: &Kit, layer: &mut Vec<El>, column: &Column, index
     let label = i18n::display("accessibility.more");
     let trigger = IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
-        .label(label.clone())
-        .help(label)
+        .label(label)
         .on_press(move |s: &mut State| s.ui.toggle(&toggle))
         .build(k)
         .key(format!("feed-column-more-{id}"));
@@ -108,13 +107,13 @@ fn delete(s: &mut State, id: &str) {
     let mut columns = s.features.feed.prefs.columns.clone();
     if columns.len() > 1 {
         columns.retain(|column| column.id != id);
-        control::set_columns(s, columns);
+        views::set_columns(s, columns);
     } else {
         s.ui.confirm = Some(crate::ui::Confirm::new(
             i18n::display("view.feed.columns.restore_preset_title"),
             i18n::display("view.feed.columns.restore_preset_description"),
             i18n::display("view.feed.columns.restore_preset_confirm"),
-            |s, _| control::set_columns(s, crate::feedcolumns::default_config()),
+            |s, _| views::set_columns(s, crate::feedcolumns::default_config()),
         ));
     }
 }

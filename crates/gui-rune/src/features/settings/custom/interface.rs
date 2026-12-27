@@ -1,6 +1,6 @@
 //! Language, font, zoom, decorations and table rows.
 
-use rune::{El, Tx, text};
+use rune::{El, Tx};
 use rune_kit::{Checkbox, Kit};
 use serde_json::Value;
 
@@ -56,10 +56,10 @@ fn decorations(id: &str) -> Option<Toggles> {
 pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El> {
     let label = i18n::display(entry.label_key);
     let detail = entry.description_key.map(i18n::display);
-    let control = if let Some(toggles) = decorations(entry.id) {
+    if let Some(toggles) = decorations(entry.id) {
         let id = entry.id;
         // Ticks, not chips: which of these are on has to be readable at a glance.
-        rune::row().gap(14.0).flex_wrap().justify_end().max_w(400.0).children(toggles.iter().map(|(key, shown)| {
+        let ticks = crate::ui::ticks(toggles.iter().map(|(key, shown)| {
             let key = *key;
             let on = s.features.settings.prefs.bool(key);
             Checkbox::new(on)
@@ -69,35 +69,36 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
                 })
                 .build(k)
                 .key(format!("{id}:{key}"))
-        }))
-    } else {
-        match entry.id {
-            "interface.appearance.language" => language(s, k, layer, &label),
-            // macOS draws with its own fonts.
-            "interface.appearance.font-family" if cfg!(target_os = "macos") => return None,
-            "interface.appearance.font-family" => fonts::controls(s, k, layer),
-            "interface.appearance.zoom" => zoom(s, k),
-            "interface.tables.entry-limits" => {
-                rows::button(k, "entry-limits", &i18n::display("common.actions.configure"), |s, _tx| {
-                    tables::open_limits(s);
-                    s.features.settings.custom.open = Open::TableLimits;
-                })
-            }
-            _ => return None,
+        }));
+        return Some(rows::stacked(k, s, id, &label, detail.as_deref(), ticks));
+    }
+    let control = match entry.id {
+        "interface.appearance.language" => language(s, k, layer, &label),
+        // macOS draws with its own fonts.
+        "interface.appearance.font-family" if cfg!(target_os = "macos") => return None,
+        "interface.appearance.font-family" => fonts::controls(s, k, layer),
+        "interface.appearance.zoom" => zoom(s, k),
+        "interface.tables.entry-limits" => {
+            rows::button(k, "entry-limits", &i18n::display("common.actions.configure"), |s, _tx| {
+                tables::open_limits(s);
+                s.features.settings.custom.open = Open::TableLimits;
+            })
         }
+        _ => return None,
     };
     Some(rows::line(k, s, entry.id, &label, detail.as_deref(), control))
 }
 
 fn language(s: &State, k: &Kit, layer: &mut Vec<El>, label: &str) -> El {
-    let items = i18n::LANGUAGES
-        .iter()
-        .map(|(code, name)| ((*code).to_owned(), (*name).to_owned()))
-        .collect();
-    let current = s.features.settings.prefs.str("appLanguage");
-    rows::select(k, s, layer, "language", label, items, &current, |s, code, tx| {
-        change::set(s, "appLanguage", code, tx);
-    })
+    crate::ui::LanguageSelect {
+        key: "language",
+        label: label.to_owned(),
+        width: rows::select_width(s),
+        current: &s.features.settings.prefs.str("appLanguage"),
+        list: &s.ui.app_language,
+        reach: |s| &mut s.ui.app_language,
+    }
+    .build(k, layer, |s, code, tx| change::set(s, "appLanguage", code.to_owned(), tx))
 }
 
 fn set_zoom(s: &mut State, level: u32, tx: &mut Tx) {
@@ -176,27 +177,16 @@ pub fn themes(s: &State, k: &Kit) -> El {
         &i18n::display("view.themes.action.open_themes"),
         |s, tx| crate::shell::go(s, crate::state::Route::Themes, tx),
     );
-    let current = format!(
-        "{}: {}",
-        i18n::display("view.themes.settings.current_source"),
-        theme_source(s)
+    let current = i18n::labelled(i18n::display("view.themes.settings.current_source"), theme_source(s)
     );
+    let title = i18n::display("view.themes.settings.header");
+    let mut children = Vec::new();
     // A picture or a community theme decides between light and dark itself.
-    let mode = (!crate::features::themes::sets_appearance(s)).then(|| {
-        rune::row().w_full().px(12.0).py(4.0).child(crate::features::themes::mode(s, k))
-    });
-    let mut children = vec![rows::note(k, &i18n::display("view.themes.settings.description")).px(12.0)];
-    children.extend(mode);
-    children.push(
-        rune::row()
-            .w_full()
-            .px(12.0)
-            .py(6.0)
-            .gap(12.0)
-            .items_center()
-            .flex_wrap()
-            .child(open)
-            .child(text(current).font(k.ty.ui).color(k.c.text_muted)),
-    );
-    crate::ui::section(k, &i18n::display("view.themes.settings.header"), children)
+    if !crate::features::themes::sets_appearance(s) {
+        let label = i18n::t("ui.themes.mode", "Light or dark");
+        children.push(rows::line(k, s, "interface.themes.mode", &label, None, crate::features::themes::mode(s, k)));
+    }
+    let detail = i18n::display("view.themes.settings.description");
+    children.push(rows::line(k, s, "interface.themes.source", &current, Some(&detail), open));
+    rows::card(k, &title, children)
 }

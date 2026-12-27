@@ -196,11 +196,13 @@ fn retention_words(days: i64) -> String {
     }
 }
 
-fn refresh(s: &State, k: &Kit, key: &'static str, label: &str, run: fn(&mut State)) -> El {
+/// Asks for numbers that are only counted when somebody wants them.
+fn ask(s: &State, k: &Kit, key: &'static str, label: &str, known: bool, run: fn(&mut State)) -> El {
     if s.features.settings.custom.advanced.loading == Some(key) {
         return rune_kit::Spinner::new().build(k);
     }
-    rows::button(k, label, &i18n::display("common.actions.refresh"), move |s, _tx| {
+    let words = if known { "common.actions.refresh" } else { "common.actions.show_secret" };
+    rows::button(k, label, &i18n::display(words), move |s, _tx| {
         if data(s).loading.is_none() {
             run(s);
         }
@@ -249,16 +251,17 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
             })
         }
         "advanced.troubleshooting.deep-link-registration" => {
-            let registered = data.deep_link?;
-            detail = Some(words(if registered {
-                "behavior.deep_link_registered"
+            // Nothing is there to fix while they open here.
+            if data.deep_link? {
+                detail = Some(words("behavior.deep_link_registered"));
+                rune::el()
             } else {
-                "behavior.deep_link_not_registered"
-            }));
-            rows::button(k, "deep-link-repair", &words("behavior.deep_link_repair"), repair_links)
+                detail = Some(words("behavior.deep_link_not_registered"));
+                rows::button(k, "deep-link-repair", &words("behavior.deep_link_repair"), repair_links)
+            }
         }
         "advanced.troubleshooting.database-usage" => {
-            refresh(s, k, "tables", "refresh-tables", load_sizes)
+            ask(s, k, "tables", "refresh-tables", data.sizes.is_some(), load_sizes)
         }
         "advanced.troubleshooting.online-users" => {
             let count = |key: &str, value: u64| {
@@ -268,7 +271,7 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
             let online = data.online.map(|n| count("view.profile.game_info.user_online", n));
             let instances =
                 data.instances.map(|n| count("view.profile.game_info.instances_active", n));
-            let button = refresh(s, k, "online", "refresh-online", load_online);
+            let button = ask(s, k, "online", "refresh-online", data.online.is_some(), load_online);
             rows::controls(online.into_iter().chain(instances).chain([button]))
         }
         "advanced.troubleshooting.vrchat-config" => rows::button(
@@ -304,7 +307,7 @@ pub fn row(s: &State, k: &Kit, layer: &mut Vec<El>, entry: &Entry) -> Option<El>
 pub fn storage_extra(s: &State, k: &Kit) -> Vec<El> {
     let Some(dir) = &s.features.settings.custom.advanced.dir else { return Vec::new() };
     let mut extra = Vec::new();
-    let notice = |key: &str| rows::note(k, &i18n::display(key)).px(12.0);
+    let notice = |key: &str| rows::note(k, &i18n::display(key)).px(if crate::ui::phone() { 8.0 } else { 12.0 }).py(8.0);
     if dir["cliOverride"] == true {
         extra.push(notice("view.settings.advanced.advanced.data_directory.cli_override"));
     } else if dir["pendingMigration"] == true {
@@ -316,10 +319,10 @@ pub fn storage_extra(s: &State, k: &Kit) -> Vec<El> {
     let bytes = pending["bytes"].as_u64().unwrap_or_default();
     let words = i18n::display_with(
         "data_dir_migration.cleanup.settings_description",
-        &[("path", old), ("size", &maintenance::bytes_words(bytes))],
+        &[("path", old), ("size", &crate::bytes::format_bytes(bytes as f64))],
     );
     extra.push(notice("data_dir_migration.cleanup.settings_title"));
-    extra.push(rows::note(k, &words).px(12.0));
+    extra.push(rows::note(k, &words).px(12.0).py(8.0));
     let mut buttons = rune::row().w_full().px(12.0).py(6.0).gap(8.0);
     let (old, label) = (old.to_owned(), i18n::display("data_dir_migration.cleanup.action"));
     buttons = buttons.child(rows::button(k, "data-dir-cleanup", &label, move |s, _tx| {
@@ -349,17 +352,19 @@ pub fn troubleshooting_extra(s: &State, k: &Kit) -> Vec<El> {
             .child(text(label).font(k.ty.small).color(k.c.text_muted).grow(1.0))
             .child(text(sizes[*field].to_string()).font(k.ty.small).color(k.c.text_base))
     });
-    vec![col().key("table-sizes").w_full().px(12.0).gap(2.0).children(lines)]
+    vec![col().key("table-sizes").w_full().px(12.0).py(8.0).gap(2.0).children(lines)]
 }
 
 /// Profile backup and restore sit with the other ways of moving data.
 #[must_use]
-pub fn recovery_extra(k: &Kit) -> Vec<El> {
+pub fn recovery_extra(s: &State, k: &Kit) -> Vec<El> {
     let backup = rows::button(
         k,
         "profile-backup",
-        &i18n::display("profile_backup.header"),
+        &i18n::display("common.actions.open"),
         |s, _tx| s.ui.open = Some("maintenance:profile-backup".into()),
     );
-    vec![rune::row().w_full().px(12.0).py(6.0).child(backup)]
+    let label = i18n::display("profile_backup.header");
+    let detail = i18n::display("profile_backup.tools_description");
+    vec![rows::line(k, s, "advanced.import-recovery.backup", &label, Some(&detail), backup)]
 }

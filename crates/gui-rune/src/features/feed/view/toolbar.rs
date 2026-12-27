@@ -3,9 +3,10 @@
 use rune::{El, TextEdit, col, row, spacer, text};
 use rune_kit::{IconButtonVariant, Button, ButtonVariant, IconButton, Kit, Popover, SegmentedControl, TextInput};
 
+use super::super::views;
 use super::super::control;
 use super::super::kind::Kind;
-use super::super::prefs::View;
+use super::super::prefs::{self, View};
 use super::{dates, menus};
 use crate::state::State;
 use crate::ui::icons;
@@ -17,7 +18,7 @@ const PEOPLE_SHOWN: usize = 50;
 const ONE_LINE: f32 = 1240.0;
 
 pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
-    if s.features.feed.prefs.view == View::Columns {
+    if prefs::shown(s) == View::Columns {
         return Vec::new();
     }
     let feed = &s.features.feed;
@@ -45,7 +46,6 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         .build(k)
         .key("feed-search");
     let width = crate::shell::page_width(s);
-    let phone = crate::shell::is_phone(s);
     let one_line = width >= ONE_LINE;
     let narrow = width > 0.0 && width < 540.0;
     let search = if one_line {
@@ -58,7 +58,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let first = [search, people(s, k, layer), dates::button(s, k, layer)];
     let mut chips = Vec::new();
     if feed.scoped.is_empty() {
-        let label = i18n::display("view.feed.toolbar.grouped_friends_only");
+        let label = i18n::display("view.feed.label.favorites_only");
         chips.push(ui::chip(k, "feed-chip-favorites", &label, feed.prefs.favorites_only, |s, _| {
             control::toggle_favorites_only(s);
         }));
@@ -75,16 +75,11 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let mut out = if one_line {
         let chips = row().key("feed-chips").pl(8.0).gap(6.0).items_center().children(chips);
         vec![ui::filter_bar(first.into_iter().chain([chips])).key("feed-search-bar").pb(8.0)]
-    } else if narrow {
-        let px = if phone { 12.0 } else { 20.0 };
-        vec![
-            ui::filter_bar(first).key("feed-search-bar").px(px).flex_wrap().pb(8.0),
-            ui::filter_bar(chips).key("feed-chips").px(px).flex_wrap().pb(8.0),
-        ]
     } else {
+        let gap = (!narrow).then(spacer);
         vec![
-            ui::filter_bar(first.into_iter().chain([spacer()])).key("feed-search-bar").pb(8.0),
-            ui::filter_bar(chips).key("feed-chips").flex_wrap().pb(8.0),
+            ui::filter_bar(first.into_iter().chain(gap)).key("feed-search-bar").pb(8.0),
+            ui::chip_bar("feed-chips", chips),
         ]
     };
     if !feed.scoped.is_empty() {
@@ -178,7 +173,7 @@ fn people(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 .children(on.then(|| rune::icon(&icons::CHECK, 14.0).color(k.c.text_accent))),
         );
     }
-    let filter = TextInput::new(&feed.people_filter)
+    let filter = TextInput::new(&feed.people_filter).leading_icon(&icons::SEARCH)
         .label(i18n::display("view.feed.search_scope.aria_label"))
         .placeholder(i18n::display("view.feed.search_scope.aria_label"))
         .width(None)
@@ -198,17 +193,17 @@ fn people(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 /// Beside the page title: the view switch and the view's options.
 pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let prefs = &s.features.feed.prefs;
-    let views = [View::Sentences, View::Table, View::Columns];
+    let kinds = [View::Sentences, View::Table, View::Columns];
     let labels = [
         i18n::display("dialog.user.mutual_friends.view.list"),
         i18n::display("view.feed.modes.table"),
         i18n::display("view.feed.modes.columns"),
     ];
-    let selected = views.iter().position(|view| *view == prefs.view);
+    let selected = kinds.iter().position(|view| *view == prefs.view);
     let switch = SegmentedControl::new(&labels, selected)
         .label(i18n::display("view.feed.toolbar.view_label"))
         .fit()
-        .on_pick(move |s: &mut State, i, _tx| control::set_view(s, views[i]))
+        .on_pick(move |s: &mut State, i, _tx| views::set_view(s, kinds[i]))
         .build(k)
         .key("feed-view");
     let mut out = Vec::new();
@@ -223,7 +218,7 @@ pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
                 .key("feed-not-saved"),
         );
     }
-    out.push(switch);
+    out.extend((!ui::phone()).then_some(switch));
     out.extend(menus::view_options(s, k, layer));
     out
 }

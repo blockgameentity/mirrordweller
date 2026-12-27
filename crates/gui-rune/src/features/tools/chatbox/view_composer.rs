@@ -2,8 +2,7 @@
 
 use rune::{El, TextEdit, col, row, text};
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Popover, Select,
-    SelectAppearance, TextArea,
+    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Popover, TextArea,
 };
 use vrcx_0_application_game::chatbox::CHATBOX_LIMITS;
 
@@ -99,26 +98,15 @@ fn translation_controls(s: &State, chatbox: &Chatbox, k: &Kit, layer: &mut Vec<E
         ];
     }
     let on = composer.translate_on;
-    let names: Vec<&str> = i18n::LANGUAGES.iter().map(|(_, name)| *name).collect();
-    let current = i18n::LANGUAGES
-        .iter()
-        .find(|(code, _)| *code == composer.target())
-        .map(|(_, name)| *name);
-    let select = Select::new(TARGET, &names)
-        .label(word("translation"))
-        .appearance(SelectAppearance::Field)
-        .width(150.0)
-        .current(current)
-        .open(s.ui.is_open(TARGET))
-        .on_toggle(|s: &mut State| s.ui.toggle(TARGET))
-        .on_close(|s: &mut State| s.ui.open = None)
-        .on_choose(|s: &mut State, name: &str, _tx| {
-            s.ui.open = None;
-            if let Some((code, _)) = i18n::LANGUAGES.iter().find(|(_, it)| *it == name) {
-                composer::set_target(s, code);
-            }
-        })
-        .build(k, layer);
+    let select = crate::ui::LanguageSelect {
+        key: TARGET,
+        label: word("translation"),
+        width: 150.0,
+        current: composer.target(),
+        list: &s.ui.languages,
+        reach: |s| &mut s.ui.languages,
+    }
+    .build(k, layer, |s, code, _tx| composer::set_target(s, code));
     vec![
         text(word("translate_to")).font(k.ty.small).color(k.c.text_muted),
         common::switch(k, "chatbox-translate-on", &word("translate_to"), on, move |s, _tx| {
@@ -204,7 +192,7 @@ fn translation(chatbox: &Chatbox, k: &Kit) -> Option<El> {
             "view.tools.chatbox.composer.too_long",
             &[("max", &max.to_string())],
         );
-        block = block.child(text(words).font(k.ty.small).color(k.c.danger.fg).wrap().w_full());
+        block = block.child(text(words).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap().w_full());
     }
     let busy = composer.busy.is_some();
     let mut bar = row().w_full().gap(6.0).items_center().child(rune::spacer());

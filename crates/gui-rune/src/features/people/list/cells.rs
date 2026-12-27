@@ -14,7 +14,7 @@ const EMPTY: &str = "—";
 /// The kit colours the cells need, copied out so the table's closure can keep them.
 #[derive(Clone)]
 pub struct Cells {
-    k: Kit,
+    pub(super) k: Kit,
 }
 
 impl Cells {
@@ -38,7 +38,7 @@ impl Cells {
                 Cell::text(if friend.number > 0 { friend.number.to_string() } else { String::new() })
                     .muted()
             }
-            "avatar" => Cell::el(self.face(s, friend)),
+            "avatar" => Cell::el(self.face(s, friend, 24.0)),
             "displayName" => {
                 let cell = Cell::text(friend.name.clone());
                 if s.features.people.prefs.random_colours {
@@ -58,21 +58,24 @@ impl Cells {
                 }
             }
             "status" => Cell::el(self.status(friend)),
-            "language" => Cell::el(super::language::badges(&self.k, &friend.languages)),
+            "language" => Cell::el(crate::ui::language_flags(&self.k, friend.languages.iter().map(|(code, _)| code))),
             "bioLink" => Cell::el(self.links(friend)),
             "joinCount" => count(friend.stats.joins),
             "timeTogether" => or_dash(duration(friend.stats.time)),
             "lastSeen" => when(&friend.stats.last_seen),
+            "mutualFriends" if friend.stats.mutual <= 0 && !friend.stats.mutual_opted_out => {
+                Cell::text(EMPTY).muted()
+            },
             "mutualFriends" => Cell::el(self.mutual(friend)),
             "lastActivity" => when(&friend.last_activity),
             "lastLogin" => when(&friend.last_login),
-            "dateJoined" => or_dash(friend.date_joined.clone()),
+            "dateJoined" => or_dash(crate::i18n::moment::written_day(&friend.date_joined)),
             "unfriend" => Cell::el(self.unfriend(s, friend)),
             _ => Cell::text(""),
         }
     }
 
-    fn check(&self, s: &State, friend: &Row) -> El {
+    pub(super) fn check(&self, s: &State, friend: &Row) -> El {
         let list = &s.features.people.list;
         let id = friend.id.clone();
         Checkbox::new(list.selected.contains(&friend.id))
@@ -84,11 +87,10 @@ impl Cells {
             .key(format!("check-{}", friend.id))
     }
 
-    fn face(&self, s: &State, friend: &Row) -> El {
-        let size = 24.0;
+    pub(super) fn face(&self, s: &State, friend: &Row, size: f32) -> El {
         match s.ui.images.get(&s.backend, &friend.icon, size) {
-            Some(pixels) => el().size(size, size).radius(12.0).pixels_fit(&pixels, SurfaceFit::Fill),
-            None => el().size(size, size).radius(12.0).fill(self.k.c.surface_raised).center().child(
+            Some(pixels) => el().size(size, size).radius(size / 2.0).pixels_fit(&pixels, SurfaceFit::Fill),
+            None => el().size(size, size).radius(size / 2.0).fill(self.k.c.surface_raised).center().child(
                 text(friend.name.chars().next().unwrap_or('?').to_uppercase().to_string())
                     .font(self.k.ty.small)
                     .color(self.k.c.text_muted),
@@ -137,7 +139,7 @@ impl Cells {
         let count = friend.stats.mutual;
         let mut cell = row().gap(4.0).items_center();
         if count > 0 {
-            cell = cell.child(text(count.to_string()).font(self.k.ty.ui).color(self.k.c.text_base));
+            cell = cell.child(text(crate::i18n::number(count)).font(self.k.ty.ui).color(self.k.c.text_base));
         }
         if friend.stats.mutual_opted_out {
             let why = crate::i18n::display("table.friendList.mutualOptedOut");

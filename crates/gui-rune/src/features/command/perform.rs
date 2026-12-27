@@ -16,7 +16,7 @@ pub fn second(item: &Item) -> Option<String> {
     let Target::Entity(kind, _) = &item.target else { return None };
     Some(if *kind == Kind::User && item.join.is_some() {
         i18n::display("component.instance_action_bar.join")
-    } else if *kind == Kind::User && item.status.is_some() {
+    } else if *kind == Kind::User && item.reachable {
         i18n::display("dialog.user.actions.request_invite")
     } else {
         i18n::t("ui.command.full_page", "Open full page")
@@ -65,7 +65,7 @@ fn entity(s: &mut State, item: &Item, kind: Kind, id: &str, other: bool, tx: &mu
             invites::launch(s, location, tx);
             return;
         }
-        if item.status.is_some() {
+        if item.reachable {
             invites::request_invite(s, id, &item.name, false, tx);
             return;
         }
@@ -76,13 +76,31 @@ fn entity(s: &mut State, item: &Item, kind: Kind, id: &str, other: bool, tx: &mu
     }
 }
 
-fn remember(s: &mut State, item: &Item, kind: Kind, id: &str) {
-    let kind = match kind {
+/// Something was opened anywhere in the app. The panel offers it again.
+pub fn opened(s: &State, kind: Kind, id: &str, name: &str, image: &str) {
+    if id == s.store.me() {
+        return;
+    }
+    let entry = HistoryEntry {
+        id: id.to_owned(),
+        kind: entity_type(kind),
+        name: name.to_owned(),
+        image_url: image.to_owned(),
+    };
+    super::history::seen(s, entry);
+}
+
+fn entity_type(kind: Kind) -> EntityType {
+    match kind {
         Kind::User => EntityType::Friend,
         Kind::Avatar => EntityType::Avatar,
         Kind::World => EntityType::World,
         Kind::Group => EntityType::Group,
-    };
+    }
+}
+
+fn remember(s: &mut State, item: &Item, kind: Kind, id: &str) {
+    let kind = entity_type(kind);
     // Favourite groups are folders, not things that can be opened again.
     if id.starts_with("fvrt_") {
         return;

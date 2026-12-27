@@ -255,7 +255,7 @@ pub fn send(s: &mut State) {
                         editor.sending = false;
                     }
                     let title = i18n::display("message.upload.error");
-                    s.ui.toasts.error(format!("{title}: {error}"));
+                    s.ui.toasts.error(i18n::labelled(&title, &error));
                 }
             }
         },

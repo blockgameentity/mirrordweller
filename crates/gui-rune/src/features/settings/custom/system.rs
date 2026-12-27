@@ -54,14 +54,16 @@ fn proxy(s: &State, k: &Kit) -> El {
     } else {
         "prompt.proxy_settings.configure"
     };
-    rows::controls([
+    let both = rows::controls([
         rows::button(k, "proxy-configure", &i18n::display(action), |s, _tx| {
             crate::features::login::open_proxy_settings(s);
         }),
         rows::switch(k, "switch:proxy", &label, on, |s, value, tx| {
             change::set(s, "VRCX_ProxyEnabled", value.to_string(), tx);
         }),
-    ])
+    ]);
+    // On a phone they stand under the name, the switch in line with the others.
+    if crate::ui::phone() { both.w_full().justify_between() } else { both }
 }
 
 /// Hardware or software drawing. The window picks its painter when it starts.

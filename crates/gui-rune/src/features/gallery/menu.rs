@@ -9,6 +9,7 @@ use crate::gallery::Tab;
 use crate::i18n::{self, display};
 use crate::inventory::Source;
 use crate::state::State;
+use crate::ui::icons;
 
 /// `at` is the right click; without it the menu sits by the "more" button.
 pub fn open(s: &mut State, id: &str, at: Option<PointerPress>) {
@@ -35,12 +36,12 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let shown = target.clone();
     let mut menu = context_menu("gallery-menu", el().size(0.0, 0.0), Some(open.at))
         .on_close(|s: &mut State| s.features.gallery.menu = None)
-        .item(item(display("common.actions.open"), move |s| viewer::open(s, place, &shown)));
+        .item(item(display("common.actions.open"), move |s| viewer::open(s, place, &shown)).icon(&icons::MAXIMIZE2));
     let delete = {
         let id = id.clone();
         item(i18n::t("common.actions.delete", "Delete"), move |s| {
             actions::confirm_delete(s, place, id.clone());
-        })
+        }).icon(&icons::TRASH2)
     };
     match place {
         Place::Files(Tab::Prints) => {
@@ -53,7 +54,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
                     "view.tools.prints_favorites.favorite"
                 }),
                 move |s| actions::set_favorite(s, vec![target.clone()], !favorite),
-            ));
+            ).icon(if favorite { &icons::STAR_OFF } else { &icons::STAR }));
             let blocked = actions::delete_block(s, Tab::Prints, &id);
             menu = menu.separator().item(delete.disabled(blocked.is_some()));
         }
@@ -66,9 +67,11 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 i18n::t("ui.gallery.use_banner", "Use as profile banner")
             };
             let use_it = item(label, move |s| actions::use_picture(s, tab, &target))
+                .icon(if tab == Tab::Icons { &icons::CIRCLE_USER } else { &icons::IMAGE })
                 .disabled(used || actions::is_locked(s, tab, &id));
             let delete = if used {
                 MenuItem::new(display("view.tools.gallery_selection.delete_locked_in_use"))
+                    .icon(&icons::TRASH2)
                     .disabled(true)
             } else {
                 delete
@@ -87,7 +90,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
                         i18n::display("dialog.inventory.archive")
                     },
                     move |s| stock::set_archived(s, place, target.clone(), !archived),
-                ));
+                ).icon(&icons::ARCHIVE));
             }
             _ => {}
         },

@@ -41,6 +41,7 @@ pub fn storage(s: &mut State) {
 /// Moderations and the roster; profiles follow the roster.
 pub fn all(s: &mut State) {
     moderation(s);
+    links(s);
     s.features.now.players.asked.clear();
     roster(s);
 }
@@ -65,6 +66,29 @@ fn moderation(s: &mut State) {
                     .collect();
             }
             Err(error) => s.ui.toasts.error(error),
+        },
+    );
+}
+
+fn links(s: &mut State) {
+    let me = s.store.me().to_owned();
+    if me.is_empty() {
+        return;
+    }
+    s.backend.blocking(
+        "app__profile_bio_list",
+        move |host| {
+            host.local_data().profile_bio_list(OwnerId::new(me.as_str())).map_err(|error| error.to_string())
+        },
+        |s, result, _| {
+            // Without them only the links are missing.
+            if let Ok(list) = result {
+                s.features.now.players.links = list
+                    .into_iter()
+                    .filter(|row| !row.bio_links.is_empty())
+                    .map(|row| (row.user_id, row.bio_links))
+                    .collect();
+            }
         },
     );
 }
@@ -115,6 +139,7 @@ pub fn roster(s: &mut State) {
                         .map(|p| Source { user_id: p.user_id, name: p.display_name, joined_ms: p.joined_at_ms })
                         .collect();
                     players.load = Load::Ready;
+                    super::counting::start(s);
                     profiles(s);
                     header_data(s);
                     groups::members(s);

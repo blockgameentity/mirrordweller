@@ -40,10 +40,10 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         (p(), p(), p(), p(), p(), p(), p(), p(), p(), p());
     let menu = context_menu("media-menu", el().size(0.0, 0.0), Some(open.at))
         .on_close(|s: &mut State| s.features.media.menu = None)
-        .item(item(display("common.actions.open"), move |s, tx| viewer::open(s, &show, tx)))
+        .item(item(display("common.actions.open"), move |s, tx| viewer::open(s, &show, tx)).icon(&icons::MAXIMIZE2))
         .item(item(display("common.actions.select"), move |s, _| {
             super::grid::toggle(s, &select, false);
-        }))
+        }).icon(&icons::CHECK))
         .item(item(
             display(if favorite {
                 "dialog.screenshot_metadata.unfavorite"
@@ -51,30 +51,30 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 "dialog.screenshot_metadata.favorite"
             }),
             move |s, _| actions::set_favorite(s, &star, !favorite),
-        ))
+        ).icon(if favorite { &icons::STAR_OFF } else { &icons::STAR }))
         .separator()
         .item(item(display("dialog.screenshot_metadata.copy_image"), move |s, _| {
             actions::copy_image(s, &copy);
-        }))
+        }).icon(&icons::COPY))
         .item(item(i18n::t("ui.media.print", "Print\u{2026}"), move |s, _| {
             print_view::open(s, vec![printed.clone()]);
-        }))
+        }).icon(&icons::RECEIPT))
         .item(item(i18n::t("ui.media.copy_print", "Copy as print"), move |s, _| {
             print::copy(s, &copy_print);
-        }))
+        }).icon(&icons::COPY))
         .item(item(i18n::t("ui.media.send", "Send\u{2026}"), move |s, _| {
             share_view::open(s, vec![share.clone()], None);
-        }))
+        }).icon(&icons::SEND))
         .item(item(display("view.tools.gallery_selection.export_zip"), move |s, tx| {
             actions::export(s, vec![export.clone()], false, tx);
-        }))
+        }).icon(&icons::ARCHIVE))
         .item(item(display("dialog.screenshot_metadata.open_folder"), move |s, _| {
             actions::open_folder(s, &folder);
-        }))
+        }).icon(&icons::FOLDER_OPEN))
         .separator()
         .item(item(display("dialog.screenshot_metadata.delete_file"), move |s, _| {
             super::delete::confirm_delete(s, &delete);
-        }));
+        }).icon(&icons::TRASH2));
     menu.build(k, layer);
 }
 
@@ -83,8 +83,7 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, path: &str, missing: bool) 
     const ID: &str = "viewer-more";
     let label = display("common.actions.more_actions");
     let trigger = IconButton::new(&icons::ELLIPSIS)
-        .label(label.clone())
-        .help(label)
+        .label(label)
         .variant(IconButtonVariant::Ghost)
         .disabled(missing)
         .on_press(|s: &mut State| s.ui.toggle(ID))
@@ -100,7 +99,7 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, path: &str, missing: bool) 
         path.to_owned(),
     );
     let mut upload_item =
-        item(display("dialog.screenshot_metadata.upload"), move |s, _| actions::upload(s, &upload));
+        item(display("dialog.screenshot_metadata.upload"), move |s, _| actions::upload(s, &upload)).icon(&icons::UPLOAD);
     if !vrc_plus || uploading {
         upload_item = upload_item.disabled(true);
     }
@@ -111,33 +110,33 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>, path: &str, missing: bool) 
         .item(upload_item)
         .item(item(i18n::t("ui.media.copy_print", "Copy as print"), move |s, _| {
             print::copy(s, &copy_print);
-        }))
+        }).icon(&icons::COPY))
         .item(item(i18n::t("ui.media.send", "Send\u{2026}"), move |s, _| {
             share_view::open(s, vec![share.clone()], None);
-        }))
+        }).icon(&icons::SEND))
         .item(item(display("view.tools.gallery_selection.export_zip"), move |s, tx| {
             actions::export(s, vec![export.clone()], false, tx);
-        }))
+        }).icon(&icons::ARCHIVE))
         .separator()
         .item(item(display("dialog.screenshot_metadata.delete_metadata"), move |s, _| {
             super::delete::confirm_delete_metadata(s, &wipe);
-        }))
+        }).icon(&icons::TRASH2))
         .build(k, layer)
 }
 
 /// Join or self-invite, when the picture names an instance.
-pub fn instance(s: &State, k: &Kit, meta: &Meta) -> Option<El> {
-    if meta.instance.is_empty() {
-        return None;
-    }
+/// The instance the picture was taken in.
+pub fn location(meta: &Meta) -> Option<String> {
     let location = if meta.instance.starts_with("wrld_") {
         meta.instance.clone()
     } else {
         format!("{}:{}", meta.world_id, meta.instance)
     };
-    if !location.contains(':') || s.store.me().is_empty() {
-        return None;
-    }
+    (!meta.instance.is_empty() && location.contains(':')).then_some(location)
+}
+
+pub fn instance(s: &State, k: &Kit, meta: &Meta) -> Option<El> {
+    let location = location(meta).filter(|_| !s.store.me().is_empty())?;
     let (launch, invite) = (location.clone(), location);
     let small = |label: String, key: &str| {
         Button::new(label)

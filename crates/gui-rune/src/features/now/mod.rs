@@ -37,6 +37,12 @@ pub struct Slice {
 
 pub static FEATURE: Feature = Feature { page, opened, on_event, ..Feature::named("now") };
 
+/// Whether the game's log has them in the instance I am in.
+pub(crate) fn with_me(s: &State, user_id: &str) -> bool {
+    let live = &s.features.now.live;
+    live.game_running && !user_id.is_empty() && live.observed.iter().any(|seen| seen.user_id == user_id)
+}
+
 fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El> {
     match route {
         Route::FriendLocations => Some(places::view::page(s, k, layer)),
@@ -138,7 +144,8 @@ fn on_event(s: &mut State, event: &Event, tx: &mut Tx) {
             refresh(s, tx);
         }
         "realtimeFriendProjection" | "authenticatedRuntimePhase" => {
-            s.features.now.live.friend_event(&event.name, &event.payload);
+            s.features.now.live.friend_event(&event.payload);
+            arrivals::load(s);
             if crate::features::route_on_screen(s, Route::FriendLocations) {
                 places::wanted(s);
             }

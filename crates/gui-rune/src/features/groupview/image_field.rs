@@ -1,22 +1,23 @@
 //! Choosing a picture from the user's VRChat gallery, by id or by sight.
 
-use rune::{El, SurfaceFit, TextEdit, el, row};
-use rune_kit::{ButtonVariant, Kit, Spinner};
+use rune::{El, SurfaceFit, TextEdit, col, el, row, spacer};
+use rune_kit::{Kit, Spinner, TextInput};
 use serde_json::{Value, json};
 
 use super::model::{file_url, list, str_of};
-use super::widgets::{button, caption, form, input, note, problem};
+use super::widgets::{caption, note, problem};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
+use crate::ui::icons;
 
 #[derive(Debug, Clone, Default)]
 pub struct Picker {
     pub id: TextEdit,
     pub load: Load,
     pub files: Vec<Value>,
-    /// The banner a profile is being given, and its icon.
-    pub icons: Vec<Value>,
+    /// The user's icons, once they are here. Only a profile takes one.
+    pub icons: Option<Vec<Value>>,
 }
 
 /// Starts a field holding `image_id` and lists the gallery.
@@ -88,33 +89,46 @@ pub fn grid(
     grid
 }
 
+/// Where the pictures will be, as tall as one row of them.
+pub fn waiting(k: &Kit) -> El {
+    el().w_full().h(72.0).center().child(Spinner::new().build(k))
+}
+
+/// The gallery to choose from, and a box for the id of a picture that is not in it.
 pub fn view(s: &State, k: &Kit) -> El {
     let picker = &s.features.groupview.forms.images;
-    let label = i18n::display("dialog.group.label.gallery_image_id");
-    let bar = row()
+    let chosen = picker.id.text.trim();
+    let pictures = match &picker.load {
+        Load::Idle | Load::Loading => waiting(k),
+        Load::Failed(error) => problem(k, error),
+        Load::Ready if picker.files.is_empty() => note(k, &i18n::display("dialog.group.empty.no_gallery_images")),
+        // Pressing the chosen picture again takes it out.
+        Load::Ready => grid(s, k, "image", &picker.files, chosen, |s, id| {
+            let field = &mut s.features.groupview.forms.images.id;
+            *field = if field.text.trim() == id { TextEdit::default() } else { TextEdit::new(id.to_owned()) };
+        }),
+    };
+    let head = row()
         .w_full()
-        .gap(6.0)
-        .child(button(k, "image-clear", &i18n::display("common.actions.clear"), ButtonVariant::Neutral, |s, _| {
+        .items_center()
+        .child(caption(k, &i18n::t("ui.groupview.picture", "Picture")))
+        .child(spacer())
+        .child(crate::ui::refresh_button(k, "image-refresh", picker.load == Load::Loading, |s, _| refresh(s)));
+    let label = i18n::display("dialog.group.label.gallery_image_id");
+    let mut field = row().w_full().gap(4.0).items_center().child(
+        TextInput::new(&picker.id)
+            .label(label.clone())
+            .placeholder(label)
+            .on_edit(|s: &mut State| &mut s.features.groupview.forms.images.id)
+            .build(k)
+            .key("image-id")
+            .grow(1.0)
+            .w(0.0),
+    );
+    if !chosen.is_empty() {
+        field = field.child(crate::ui::icon_button(k, "image-clear", &icons::X, &i18n::display("common.actions.clear"), false, |s, _| {
             s.features.groupview.forms.images.id = TextEdit::default();
-        }))
-        .child(button(k, "image-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
-            refresh(s);
         }));
-    let mut body = form("image-field")
-        .child(input(k, "image-id", &label, &picker.id, |s| &mut s.features.groupview.forms.images.id))
-        .child(bar);
-    match &picker.load {
-        Load::Loading => body = body.child(Spinner::new().build(k)),
-        Load::Failed(error) => body = body.child(problem(k, error)),
-        _ if picker.files.is_empty() => {
-            body = body.child(caption(k, &i18n::display("dialog.group.empty.no_gallery_images")));
-            body = body.child(note(k, &i18n::display("dialog.group.action.refresh_to_load_gallery_images")));
-        }
-        _ => {
-            body = body.child(grid(s, k, "image", &picker.files, picker.id.text.trim(), |s, id| {
-                s.features.groupview.forms.images.id = TextEdit::new(id.to_owned());
-            }));
-        }
     }
-    body
+    col().key("image-field").w_full().gap(6.0).child(head).child(pictures).child(field)
 }

@@ -53,7 +53,7 @@ fn heading(k: &Kit) -> El {
         .key("log-heading")
         .w_full()
         .h(ROW_HEIGHT)
-        .px(20.0)
+        .px(crate::ui::edge())
         .gap(10.0)
         .items_center()
         .child(el().size(3.0, 16.0))

@@ -8,7 +8,7 @@ use rune::{El, col, row, spacer, text};
 use rune_kit::{ButtonVariant, Kit};
 
 use super::{GroupRow, Kind, Section, Sort, actions, load, rows};
-use crate::features::groups::widgets::{button, counted, header, icon_button, menu, note, search, select};
+use crate::features::groups::widgets::{button, header, icon_button, menu, note, search, select};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -92,6 +92,7 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
                 |s: &mut State| &mut s.features.groups.mine.search,
             )
             .grow(1.0)
+            .w(160.0)
             .min_w(160.0)
             .max_w(260.0),
         );
@@ -102,22 +103,19 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
             s.features.groups.mine.sort = choices.get(at).copied();
         }));
     }
-    let count = counted("view.my_groups.group_count", "ui.groups.group_count", mine.groups.len(), "{count} group", "{count} groups");
-    out.push(text(count).font(k.ty.small).color(k.c.text_muted));
+    // Outside the edit mode the headings of the list count them.
+    if mine.editing {
+        let count = i18n::counted("view.my_groups.group_count", "ui.groups.group_count", mine.groups.len(), "{count} group", "{count} groups");
+        out.push(text(count).font(k.ty.small).color(k.c.text_muted));
+    }
     out.push(spacer());
-    out.push(icon_button(
-        k,
-        "my-groups-refresh",
-        &icons::REFRESH_CW,
-        &i18n::display("common.actions.refresh"),
-        |s, _| load::reload(s),
-    ));
-    let label = if mine.editing {
-        i18n::display("view.my_groups.exit_edit_mode")
+    out.push(if mine.editing {
+        let done = i18n::display("view.my_groups.exit_edit_mode");
+        button(k, "my-groups-edit", &done, ButtonVariant::Neutral, |s, _| toggle_edit(s))
     } else {
-        i18n::display("view.my_groups.edit_mode")
-    };
-    out.push(button(k, "my-groups-edit", &label, ButtonVariant::Neutral, |s, _| toggle_edit(s)));
+        let edit = i18n::display("view.my_groups.edit_mode");
+        icon_button(k, "my-groups-edit", &icons::PENCIL, &edit, |s, _| toggle_edit(s))
+    });
     out
 }
 
@@ -169,7 +167,7 @@ fn selection(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut bar = row()
         .key("my-groups-selection")
         .w_full()
-        .px(20.0)
+        .px(crate::ui::edge())
         .py(8.0)
         .gap(8.0)
         .items_center()
@@ -223,10 +221,13 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             return state;
         }
     }
+    if let Some(state) = (mine.waiting > 0).then(|| ui::loading(k, &Load::Loading, |s, _| load::reload(s))).flatten() {
+        return state;
+    }
     let lines = Rc::new(lines(s));
     let mut body = col().w_full().h_full().min_h(0.0);
     if mine.editing {
-        body = body.child(note(k, &hint(s)).key("order-hint").px(20.0).pb(8.0));
+        body = body.child(note(k, &hint(s)).key("order-hint").px(crate::ui::edge()).pb(8.0));
     }
     if lines.is_empty() {
         let detail = if mine.search.text.trim().is_empty() {
@@ -234,7 +235,7 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         } else {
             i18n::display("view.my_groups.empty_search")
         };
-        return ui::empty(k, &icons::USERS_ROUND, &i18n::display("view.my_groups.empty_title"), &detail, None);
+        return ui::empty(k, &icons::BOXES, &i18n::display("view.my_groups.empty_title"), &detail, None);
     }
     let kit = k.clone();
     let keys = lines.clone();
@@ -267,8 +268,8 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         ),
     );
     let list = ui::flow_versioned(
-        s,
         "my-groups-list",
+        crate::shell::page_width(s),
         // Moving a group up or down only makes sense in one column.
         if mine.editing { f32::MAX } else { COLUMN },
         list_lines.len(),
@@ -296,7 +297,7 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             }
         },
     );
-    body = body.child(col().w_full().grow(1.0).h(0.0).child(list));
+    body = body.child(col().key("my-groups-rows").w_full().grow(1.0).h(0.0).child(list));
     rows::overlays(s, k, layer);
     if mine.editing {
         body = body.child(selection(s, k, layer));

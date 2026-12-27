@@ -21,47 +21,47 @@ fn say(key: &str) -> String {
 fn entries(mut menu: Menu, kind: Kind, group: &GroupView) -> Menu {
     let key = group.key.clone();
     let src = group.src;
-    let act = |menu: Menu, label: String, danger: bool, run: fn(&mut State, Kind, &str, &mut Tx)| {
+    let act = |menu: Menu, icon: &'static rune::Icon, label: String, danger: bool, run: fn(&mut State, Kind, &str, &mut Tx)| {
         let key = key.clone();
-        menu.item(MenuItem::new(label).danger(danger).on_select_tx(move |s: &mut State, tx| {
+        menu.item(MenuItem::new(label).icon(icon).danger(danger).on_select_tx(move |s: &mut State, tx| {
             s.ui.open = None;
             s.features.favorites.pages[kind as usize].group_menu = None;
             run(s, kind, &key, tx);
         }))
     };
     if src == Src::History {
-        menu = act(menu, say("common.actions.refresh"), false, |s, _, _, _| {
+        menu = act(menu, &icons::REFRESH_CW, say("common.actions.refresh"), false, |s, _, _, _| {
             super::history::load(s);
         });
-        return act(menu, say("common.actions.clear"), true, |s, _, _, _| {
+        return act(menu, &icons::TRASH2, say("common.actions.clear"), true, |s, _, _, _| {
             super::history::ask_clear(s);
         });
     }
     if kind == Kind::World {
         let label = say("view.favorite.share_collection.action.menu");
         menu = if src == Src::Local {
-            act(menu, label, false, |s, _, key, tx| super::share::open(s, Src::Local, key, tx))
+            act(menu, &icons::SHARE2, label, false, |s, _, key, tx| super::share::open(s, Src::Local, key, tx))
         } else {
-            act(menu, label, false, |s, _, key, tx| super::share::open(s, Src::Remote, key, tx))
+            act(menu, &icons::SHARE2, label, false, |s, _, key, tx| super::share::open(s, Src::Remote, key, tx))
         };
     }
     let rename = say("view.favorite.rename_tooltip");
     if src == Src::Local {
-        menu = act(menu, rename, false, |s, kind, key, _| {
+        menu = act(menu, &icons::PENCIL, rename, false, |s, kind, key, _| {
             groups::start_naming(s, kind, Src::Local, Some(key.to_owned()));
         });
-        menu = act(menu, i18n::display("side_panel.settings.custom_tabs.move_up"), false, |s, kind, key, _| {
+        menu = act(menu, &icons::ARROW_UP, i18n::display("side_panel.settings.custom_tabs.move_up"), false, |s, kind, key, _| {
             groups::shift_local(s, kind, key, false);
         });
         let down = i18n::display("side_panel.settings.custom_tabs.move_down");
-        menu = act(menu, down, false, |s, kind, key, _| {
+        menu = act(menu, &icons::ARROW_DOWN, down, false, |s, kind, key, _| {
             groups::shift_local(s, kind, key, true);
         });
-        return act(menu.separator(), say("common.actions.delete"), true, |s, kind, key, _| {
+        return act(menu.separator(), &icons::TRASH2, say("common.actions.delete"), true, |s, kind, key, _| {
             groups::ask_delete_local(s, kind, key);
         });
     }
-    menu = act(menu, rename, false, |s, kind, key, _| {
+    menu = act(menu, &icons::PENCIL, rename, false, |s, kind, key, _| {
         groups::start_naming(s, kind, Src::Remote, Some(key.to_owned()));
     });
     menu = menu.separator().group_label(say("view.favorite.label.visibility"));
@@ -77,7 +77,7 @@ fn entries(mut menu: Menu, kind: Kind, group: &GroupView) -> Menu {
                 }),
         );
     }
-    act(menu.separator(), say("common.actions.clear"), true, |s, kind, key, _| {
+    act(menu.separator(), &icons::TRASH2, say("common.actions.clear"), true, |s, kind, key, _| {
         groups::ask_clear_remote(s, kind, key);
     })
 }
@@ -88,7 +88,6 @@ pub fn group_more(k: &Kit, kind: Kind, group: &GroupView, key: &str) -> El {
     IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
         .label(say("accessibility.more"))
-        .help(say("accessibility.more"))
         .on_press_tx(move |s: &mut State, tx| {
             let at = tx
                 .press_point()
@@ -177,7 +176,7 @@ fn action(
 }
 
 fn note(k: &Kit, words: String) -> El {
-    text(words).font(k.ty.small).color(k.c.text_muted).wrap().px(8.0).pb(4.0)
+    text(words).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().px(8.0).pb(4.0)
 }
 
 pub fn rail(s: &State, k: &Kit, kind: Kind) -> El {

@@ -113,10 +113,10 @@ pub fn fill(s: &mut State) {
             }
         }
     }
-    s.store.roster.touch();
-    if let Some(id) = friend_id(s, "Tavi") {
-        s.features.now.live.presence.entry(id).or_default().pending_offline = true;
+    if let Some(friend) = friend_id(s, "Tavi").and_then(|id| s.store.roster.friends.get_mut(&id)) {
+        friend.leaving = true;
     }
+    s.store.roster.touch();
     if let Some(id) = friend_id(s, "Nim") {
         s.features.now.decorations.recent.insert(id, 0);
     }

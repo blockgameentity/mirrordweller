@@ -6,9 +6,10 @@ use std::collections::{HashMap, HashSet};
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
-use rune::{El, ScrollSpec, col};
+use rune::{El, col};
 use rune_kit::Kit;
 
+use crate::ui::ScrollList as _;
 use super::model::{Facts, Input, Row};
 use crate::shell::slice::{self, Shell};
 use crate::state::State;
@@ -154,7 +155,7 @@ pub fn list(s: &State, k: &Kit, only: Option<&[String]>) -> El {
         .key("friends-list")
         .w_full()
         .h_full()
-        .scroll(ScrollSpec::default())
+        .scroll_list("friends-list")
         .child(
             col()
                 .key("friends-rows")
@@ -184,7 +185,7 @@ pub fn list(s: &State, k: &Kit, only: Option<&[String]>) -> El {
                         super::rows::build(s, &kit, item, who)
                     },
                 )
-                .virtual_rows_version(version),
+                .virtual_rows_version((version, crate::i18n::moment::style())),
         )
 }
 

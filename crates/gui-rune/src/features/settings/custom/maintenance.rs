@@ -32,24 +32,10 @@ fn database(key: &str) -> String {
     i18n::display(&format!("{DATABASE}.{key}"))
 }
 
-#[must_use]
-pub fn bytes_words(bytes: u64) -> String {
-    let mut size = bytes as f64;
-    let mut unit = "B";
-    for next in ["KB", "MB", "GB", "TB"] {
-        if size < 1024.0 {
-            break;
-        }
-        size /= 1024.0;
-        unit = next;
-    }
-    if unit == "B" { format!("{bytes} B") } else { format!("{size:.1} {unit}") }
-}
-
 pub fn ask_cleanup(s: &mut State, old: &str, bytes: u64, reload: fn(&mut State)) {
     let detail = i18n::display_with(
         "data_dir_migration.cleanup.confirm_description",
-        &[("path", old), ("size", &bytes_words(bytes))],
+        &[("path", old), ("size", &crate::bytes::format_bytes(bytes as f64))],
     );
     s.ui.confirm = Some(
         Confirm::new(
@@ -294,12 +280,5 @@ mod tests {
         let now = chrono::Utc.with_ymd_and_hms(2026, 7, 1, 12, 0, 0).unwrap();
         assert_eq!(cutoff("180", now).as_deref(), Some("2026-01-02T12:00:00.000Z"));
         assert_eq!(cutoff("all", now), None);
-    }
-
-    #[test]
-    fn sizes_are_shown_in_the_largest_unit() {
-        assert_eq!(bytes_words(12), "12 B");
-        assert_eq!(bytes_words(1536), "1.5 KB");
-        assert_eq!(bytes_words(3 * 1024 * 1024 * 1024), "3.0 GB");
     }
 }

@@ -72,7 +72,7 @@ fn day_cell(s: &State, k: &Kit, day: NaiveDate) -> El {
     }
     let label = format!(
         "{}, {}",
-        day.format("%A %m-%d"),
+        i18n::dates::full_no_year(day),
         count_label(followed.len(), followed.iter().filter(|on| **on).count())
     );
     let mut cell = col()
@@ -105,7 +105,10 @@ fn weeks(s: &State, k: &Kit) -> El {
         let name = text(crate::ui::date_range::weekday_names()[day.weekday().num_days_from_sunday() as usize].clone()).font(k.ty.small).color(k.c.text_faint);
         head = head.child(row().grow(1.0).w(0.0).justify_center().child(name));
     }
-    let mut body = col().key("month-grid").w(280.0).gap(2.0).child(head);
+    // Alone on its line it takes all of it.
+    let alone = crate::shell::page_width(s) < 280.0 + 16.0 + 360.0 + 24.0;
+    let mut body = col().key("month-grid").gap(2.0).child(head);
+    body = if alone { body.w_full() } else { body.w(280.0) };
     for (at, week) in days.chunks(7).enumerate() {
         let cells = week.iter().map(|day| day_cell(s, k, *day));
         body = body.child(row().key(format!("week-{at}")).w_full().gap(2.0).children(cells));
@@ -123,7 +126,7 @@ fn day_events(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .px(8.0)
         .gap(10.0)
         .items_center()
-        .child(text(day.format("%A, %B %-d").to_string()).font(k.ty.ui_medium).color(k.c.text_base))
+        .child(text(i18n::dates::capital(&i18n::dates::full_no_year(day))).font(k.ty.ui_medium).color(k.c.text_base))
         .child(text(count_label(events.len(), followed)).font(k.ty.small).color(k.c.text_muted));
     let mut list = col().key("day-events").w_full();
     for event in &events {

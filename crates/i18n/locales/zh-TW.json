@@ -35,7 +35,8 @@
             "trust_level": "{name} 的信用等級變為 {trustLevel}",
             "display_name": "{name} 改名為 {displayName}",
             "bio": "{name} 更新了自我介紹",
-            "avatar_change": "{name} 換上了 {avatar}"
+            "avatar_change": "{name} 換上了 {avatar}",
+            "boop": "{name} 戳了戳你"
         },
         "invite": "邀請你加入 {location} {message}",
         "request_invite": "加入申請 {message}",
@@ -69,7 +70,8 @@
         "blocked_player_joined": "被封鎖的用戶已加入",
         "blocked_player_left": "被封鎖的用戶已離開",
         "muted_player_joined": "被靜音的用戶已加入",
-        "muted_player_left": "被靜音的用戶已離開"
+        "muted_player_left": "被靜音的用戶已離開",
+        "boop": "戳了戳你"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "佇列已準備好，可以加入 {location}"

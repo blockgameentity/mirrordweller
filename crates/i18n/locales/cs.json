@@ -40,7 +40,38 @@
         "blocked_player_joined": "Zablokovaný uživatel se připojil",
         "blocked_player_left": "Zablokovaný uživatel odešel",
         "muted_player_joined": "Ztlumený uživatel se připojil",
-        "muted_player_left": "Ztlumený uživatel odešel"
+        "muted_player_left": "Ztlumený uživatel odešel",
+        "sentence": {
+            "has_joined": "Uživatel {name} se připojil",
+            "has_left": "Uživatel {name} odešel",
+            "is_joining": "Uživatel {name} se připojuje",
+            "gps": "Uživatel {name} je nyní zde: {location}",
+            "online_location": "Uživatel {name} je online: {location}",
+            "online": "Uživatel {name} je online",
+            "offline": "Uživatel {name} je offline",
+            "status_update": "Uživatel {name} má nyní status {status} {description}",
+            "invite": "Uživatel {name} vás zve: {location} {message}",
+            "request_invite": "Uživatel {name} žádá o pozvání {message}",
+            "invite_response": "Uživatel {name} odpověděl na vaši pozvánku {message}",
+            "request_invite_response": "Uživatel {name} odpověděl na vaši žádost o pozvání {message}",
+            "friend_request": "Uživatel {name} vám poslal žádost o přátelství",
+            "friend": "Vy a {name} jste nyní přátelé",
+            "unfriend": "Uživatel {name} už není mezi vašimi přáteli",
+            "trust_level": "Úroveň důvěry uživatele {name} je nyní {trustLevel}",
+            "display_name": "Uživatel {name} si změnil jméno na {displayName}",
+            "bio": "Uživatel {name} aktualizoval bio",
+            "avatar_change": "Uživatel {name} změnil avatar na {avatar}",
+            "boop": "Uživatel {name} vám posílá boop"
+        },
+        "bio": "Aktualizováno bio",
+        "event_title": "Událost",
+        "external_title": "Externí aplikace",
+        "video_play_title": "Přehrávání videa",
+        "tracker_title": "Tracker",
+        "tracker_disconnected": "odpojen",
+        "tracker_disconnected_battery": "odpojen · poslední stav baterie {percent} %",
+        "trackers_disconnected": "Odpojeno: {count}",
+        "boop": "Boop pro vás"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "Instance {location} je připravena k připojení"
@@ -178,7 +209,7 @@
                 "undo": "Zpět",
                 "redo": "Znovu",
                 "cut": "Vyjmout",
-                "copy": "Kopírovat",
+                "copy": "Zkopírovat",
                 "paste": "Vložit",
                 "selectAll": "Vybrat vše"
             },

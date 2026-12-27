@@ -1,6 +1,6 @@
 //! The page: which dashboard, its toolbar, and the states without one.
 
-use rune::{El, TextEdit, Tx, col, el, row, spacer};
+use rune::{El, TextEdit, Tx, row, spacer};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit, TextInput};
 
 use super::storage;
@@ -15,7 +15,8 @@ pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>, route: Route) -> Vec<El
         return Vec::new();
     }
     let mut out = Vec::new();
-    if super::shown(s).is_some() {
+    // An empty one says "Start Editing" in its middle already.
+    if super::shown(s).is_some_and(|board| !board.rows.is_empty()) {
         out.push(
             Button::new(i18n::display("dashboard.actions.start_editing"))
                 .variant(ButtonVariant::Neutral)
@@ -127,7 +128,7 @@ fn edit_bar(s: &State, k: &Kit, draft: &storage::Draft) -> El {
     let name = TextInput::new(&draft.name)
         .label(i18n::display("view.dashboard.label.dashboard_name"))
         .placeholder(i18n::display("view.dashboard.label.dashboard_name"))
-        .width(Some(200.0))
+        .width(None)
         .on_edit(|s: &mut State| -> &mut TextEdit {
             // The field exists only while there is a draft.
             &mut s.features.dashboard.draft.get_or_insert_default().name
@@ -145,12 +146,8 @@ fn edit_bar(s: &State, k: &Kit, draft: &storage::Draft) -> El {
             .build(k)
             .key(key.to_owned())
     };
-    let delete = Button::new(i18n::display("common.actions.delete"))
-        .variant(ButtonVariant::Danger)
-        .icon(&icons::TRASH2)
-        .on_press(ask_delete)
-        .build(k)
-        .key("dashboard-delete");
+    let label = i18n::display("common.actions.delete");
+    let delete = ui::icon_button(k, "dashboard-delete", &icons::TRASH2, &label, false, |s, _| ask_delete(s));
     let cancel = Button::new(i18n::display("common.actions.cancel"))
         .variant(ButtonVariant::Neutral)
         .on_press_tx(storage::cancel)
@@ -164,16 +161,18 @@ fn edit_bar(s: &State, k: &Kit, draft: &storage::Draft) -> El {
         .key("dashboard-save");
     let left = i18n::t("ui.dashboard.move_left", "Move dashboard left");
     let right = i18n::t("ui.dashboard.move_right", "Move dashboard right");
-    ui::filter_bar([
-        name,
-        mover("dashboard-left", &icons::CHEVRON_LEFT, left, -1, at == 0),
-        mover("dashboard-right", &icons::CHEVRON_RIGHT, right, 1, at + 1 >= slice.boards.len()),
-        col().child(el()).child(spacer()).grow(1.0),
-        delete,
-        cancel,
-        save,
-    ])
-    .flex_wrap()
+    // An only dashboard has nowhere to go.
+    let movers = (slice.boards.len() > 1).then(|| {
+        [
+            mover("dashboard-left", &icons::CHEVRON_LEFT, left, -1, at == 0),
+            mover("dashboard-right", &icons::CHEVRON_RIGHT, right, 1, at + 1 >= slice.boards.len()),
+        ]
+    });
+    let wide = !ui::phone();
+    let name = if wide { name.w(200.0) } else { name.grow(1.0).w(0.0) };
+    let mut first = vec![name];
+    first.extend(movers.into_iter().flatten());
+    ui::filter_bars(wide, first, vec![spacer(), delete, cancel, save])
 }
 
 fn ask_delete(s: &mut State) {

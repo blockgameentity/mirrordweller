@@ -125,7 +125,7 @@ pub(super) fn lookup_in(language: usize, key: &str) -> Option<&'static str> {
             return Some(hit);
         }
     }
-    if key.as_bytes().starts_with(&[b'u', b'i', b'.']) {
+    if key.split_once('.').is_some_and(|(area, _)| area == "ui") {
         return added(0).or_else(|| super::translate(key));
     }
     super::translate(key).or_else(|| added(0))

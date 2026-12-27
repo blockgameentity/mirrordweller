@@ -1226,7 +1226,7 @@
                 "types": "类型",
                 "restore_preset": "恢复预设",
                 "restore_preset_title": "恢复动态分栏预设？",
-                "restore_preset_description": "这会恢复预设分栏：Favorites、Location、Profile、Presence。",
+                "restore_preset_description": "这会恢复预设分栏：收藏、位置、资料、在线状态。",
                 "restore_preset_confirm": "恢复预设",
                 "empty_title": "这一栏还没有内容",
                 "empty_description": "符合这一栏好友范围和类型的动态会显示在这里。"
@@ -1245,7 +1245,7 @@
                 "online_for": "本次在线 {duration}",
                 "rows": "条",
                 "favorites_are_still_hydrating": "收藏仍在加载",
-                "favorites_only": "仅显示收藏（分组）",
+                "favorites_only": "仅显示收藏",
                 "previous_location": "上一个位置",
                 "current_location": "当前位置",
                 "stayed": "停留 {duration}"
@@ -1568,8 +1568,8 @@
                 "failed_to_search_worlds": "搜索世界失败",
                 "failed_to_search_groups": "搜索群组失败",
                 "failed_to_search_avatars": "搜索模型失败",
-                "avatar_provider_blocked": "模型提供方的服务器端拦截了本次请求（HTTP {{status}}），请稍后再试或更换提供方",
-                "avatar_search_http_error": "搜索模型失败（HTTP {{status}}）",
+                "avatar_provider_blocked": "模型提供方的服务器端拦截了本次请求（HTTP {status}），请稍后再试或更换提供方",
+                "avatar_search_http_error": "搜索模型失败（HTTP {status}）",
                 "failed_to_save_avatar_provider": "保存模型提供方失败",
                 "failed_to_load_hot_worlds": "加载热门世界失败"
             }
@@ -2615,7 +2615,7 @@
             "sections": "分区",
             "chatbox": {
                 "title": "Chatbox",
-                "description": "在游戏内的 Chatbox 显示时间、正在播放和自定义文字，也可以直接打字或翻译后发送。",
+                "description": "在游戏内的 Chatbox 显示时间、正在播放和自定义文字，也可以直接打字或翻译后发送",
                 "save_failed": "Chatbox 设置保存失败。",
                 "load_failed": "Chatbox 设置加载失败。",
                 "enabled": "发送到 VRChat",
@@ -2888,7 +2888,9 @@
                     "vr_device_status": "VR 设备状态",
                     "battery_percentage": "显示电量百分比",
                     "show_seconds": "显示秒数",
-                    "wrist_feed_notifications": "手腕叠加界面通知筛选器"
+                    "wrist_feed_notifications": "手腕叠加界面通知筛选器",
+                    "backend": "叠加层后端",
+                    "backend_auto": "自动"
                 },
                 "test_mode": {
                     "header": "叠加界面测试",
@@ -2994,7 +2996,7 @@
                 },
                 "favorites": {
                     "header": "筛选好友分组",
-                    "header_tooltip": "选择在各种功能（动态、游戏日志、通知和叠加界面）中显示的分组",
+                    "header_tooltip": "选择在各种功能（动态、游戏日志、通知和叠加界面）中显示的分组。",
                     "group_placeholder": "选择分组"
                 },
                 "logging": {
@@ -3077,7 +3079,7 @@
                     "table_density_standard": "标准",
                     "table_density_compact": "紧凑",
                     "table_entries_settings": "条目读取设置",
-                    "table_entries_settings_description": "控制读取列表和进行搜索时加载的条目数量"
+                    "table_entries_settings_description": "控制读取列表和进行搜索时加载的条目数量。"
                 },
                 "display": {
                     "header": "显示设置"
@@ -3124,10 +3126,10 @@
                 },
                 "user_dialog": {
                     "header": "玩家信息",
-                    "vrchat_notes": "显示线上备注",
-                    "vrchat_notes_description": "显示 VRChat 服务器上保存的备注",
-                    "vrcx_memos": "显示本地备注",
-                    "vrcx_memos_description": "显示在 Mirrordweller 中本地保存的备注",
+                    "vrchat_notes": "VRChat 备注",
+                    "vrchat_notes_description": "显示 VRChat 服务器上保存的备注。",
+                    "vrcx_memos": "本地备注",
+                    "vrcx_memos_description": "显示在 Mirrordweller 中本地保存的备注。",
                     "recent_action_cooldown": "显示“最近操作”图标",
                     "recent_action_cooldown_description": "在最近的邀请和加入申请操作上显示一个时钟图标。"
                 },
@@ -3199,7 +3201,7 @@
                         "ovrtoolkit_wrist_notifications": "OVR Toolkit 手腕通知",
                         "notification_filters": "VR 叠加界面通知筛选器",
                         "user_images": "显示好友头像",
-                        "notification_opacity": "通知透明度",
+                        "notification_opacity": "通知不透明度",
                         "notification_timeout": "通知时长"
                     },
                     "conditions": {
@@ -3318,7 +3320,7 @@
                     "show_images": "显示世界缩略图",
                     "show_current_platform": "显示当前所在的平台",
                     "world_integration": "显示正在播放",
-                    "world_integration_tooltip": "在 Discord 状态中显示正在播放的视频和进度。支持 Popcorn Palace、PyPyDance、VRDancing、LS Media，以及播放器支持 ProTV 播放信息的世界",
+                    "world_integration_tooltip": "在 Discord 状态中显示正在播放的视频和进度。支持 Popcorn Palace、PyPyDance、VRDancing、LS Media，以及播放器支持 ProTV 播放信息的世界。",
                     "display_world_name_as_discord_status": "在 Discord 状态中显示世界名称"
                 },
                 "rpc": {
@@ -3389,7 +3391,7 @@
                             "status_account_mismatch_skipped": "其他账号的日志 · 已跳过",
                             "status_live_file": "VRChat 正在写入 · 请关闭游戏后重试",
                             "status_unreadable": "无法读取此文件",
-                            "inserted": "已补录 {{count}} 条记录",
+                            "inserted": "已补录 {count} 条记录",
                             "nothing_new": "记录均已存在，无需补录",
                             "unverified_warning": "部分日志未包含登录账号信息。若确认由本人账号产生，请勾选下方选项一并补录；若无法确认，请勿勾选，混入其他账号的记录将导致历史数据错乱。",
                             "confirm_unverified": "我确认这些日志由本人账号产生",
@@ -3411,7 +3413,7 @@
                     "vrc_registry_backup": "VRC 设置数据备份工具",
                     "relaunch_vrchat": {
                         "header": "崩溃后重启",
-                        "description": "重新加入崩溃前的房间"
+                        "description": "重新加入崩溃前的房间。"
                     },
                     "vrchat_quit_fix": {
                         "header": "修复 VRChat 关闭问题",
@@ -3993,8 +3995,8 @@
                 "override_disabled": "自定义 CSS 已禁用。",
                 "override_cleared": "自定义 CSS 已清空。",
                 "disable_failed": "更新社区主题设置失败。",
-                "update_available": "主题“{{name}}”有新版本",
-                "theme_updated": "社区主题已更新到 {{version}}。",
+                "update_available": "主题“{name}”有新版本",
+                "theme_updated": "社区主题已更新到 {version}。",
                 "update_failed": "更新社区主题失败。"
             },
             "confirm": {
@@ -4008,8 +4010,8 @@
             "header": "主题",
             "settings": {
                 "header": "主题",
-                "description": "管理主题来源、背景图片、社区主题、强调色和自定义 CSS。",
-                "current_source": "当前来源"
+                "description": "管理背景图片、社区主题、强调色和自定义 CSS。",
+                "current_source": "当前主题"
             },
             "summary": {
                 "header": "当前主题",
@@ -4026,7 +4028,7 @@
                 "custom": "自定义",
                 "hex_label": "十六进制色号",
                 "override_theme": "覆盖主题强调色",
-                "provided_by_theme": "由社区主题「{{name}}」提供",
+                "provided_by_theme": "由社区主题「{name}」提供",
                 "override_hint": "可能与主题配色不协调"
             },
             "custom_css": {
@@ -4913,7 +4915,7 @@
                 "user_id": "玩家 ID",
                 "strict": "严格",
                 "location": "位置变动",
-                "self_invite": "自我邀请",
+                "self_invite": "邀请自己",
                 "the_instance_was_created_but_vrchat_did_not_return_a_launch_location": "房间已创建，但 VRChat 未返回启动位置",
                 "youtube_preview_must_be_a_video_id_or_valid_url": "YouTube 预览必须是视频 ID 或有效 URL",
                 "recommended_capacity": "推荐人数",
@@ -5640,7 +5642,7 @@
             "open_ingame": "在 VRChat 中打开",
             "self_invite": "邀请自己",
             "label": {
-                "self_invite": "自我邀请"
+                "self_invite": "邀请自己"
             },
             "subtitle_fallback": "VRChat 房间",
             "avatar_switch": {
@@ -5677,9 +5679,9 @@
             "save": "保存"
         },
         "invite": {
-            "add_self": "添加自己",
-            "add_friends_in_instance": "在房间中添加好友",
-            "add_favorite_friends": "添加星标",
+            "add_self": "自己",
+            "add_friends_in_instance": "房间内的好友",
+            "add_favorite_friends": "星标好友",
             "invite": "邀请",
             "error": {
                 "cannot_invite_location_is_not_a_concrete_instance": "无法邀请：当前位置不是有效房间"
@@ -5739,8 +5741,8 @@
             "header": "消息模板",
             "invite_message_tab": "邀请",
             "invite_request_tab": "申请加入",
-            "invite_request_response_tab": "拒绝加入申请",
-            "invite_response_tab": "拒绝邀请",
+            "invite_request_response_tab": "加入申请回复",
+            "invite_response_tab": "邀请回复",
             "error": {
                 "failed_to_load_templates": "加载邀请消息模板失败。",
                 "failed_to_update_template": "更新消息模板失败。",
@@ -5774,11 +5776,11 @@
         },
         "note_export": {
             "header": "备注导出",
-            "description1": "这个过程将导出你所有的本地备注并将它们导入到 VRChat 的线上备注中。",
-            "description2": "请注意以下限制：",
-            "description3": "- API 接口有速率限制，每个请求之间会有很大的延迟。",
+            "description1": "将你在 Mirrordweller 中的所有本地备注复制到 VRChat 备注。",
+            "description2": "导出前请注意：",
+            "description3": "- VRChat 限制了备注的更新速度，因此导出可能需要一些时间。",
             "description4": "- 每个备注的字数限制为 256 个字符。",
-            "description5": "- 有脏话过滤器（对中文没什么用，但还是非常扫兴）。",
+            "description5": "- 会应用脏话过滤器。",
             "description6": "- 不能换行（换行符将会被替换成空格）。",
             "description7": "- 这将会覆盖这些玩家现有的任何 VRChat 线上备注。",
             "description8": "- 此处的修改不会影响 Mirrordweller 本地备注，但导出后会影响 VRChat 上的线上备注。",
@@ -6256,7 +6258,7 @@
             }
         },
         "group_member_moderation": {
-            "filter_type": "筛选",
+            "filter_type": "按类型筛选",
             "members": "成员",
             "bans": "封禁列表",
             "invites": "邀请列表",
@@ -6438,9 +6440,9 @@
             "today": "今天",
             "previous_month": "上个月",
             "next_month": "下个月",
-            "list_view": "列表视图",
-            "calendar_view": "日历视图",
-            "timeline_view": "时间线视图",
+            "list_view": "列表",
+            "calendar_view": "月",
+            "timeline_view": "时间线",
             "discover_view": "发现",
             "discover": {
                 "live": "进行中",

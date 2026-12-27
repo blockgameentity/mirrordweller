@@ -39,7 +39,7 @@ pub fn full_label(entry: &Entry) -> String {
     let same = |other: &&Entry| crate::i18n::display(other.label_key) == label;
     match card(entry.card_id) {
         Some(card) if entries().filter(same).count() > 1 => {
-            format!("{}: {label}", crate::i18n::display(card.title_key))
+            crate::i18n::labelled(crate::i18n::display(card.title_key), &label)
         }
         _ => label,
     }
@@ -243,8 +243,9 @@ mod tests {
     fn ancestors_follow_the_chain_without_looping() {
         let delayed = entry("system.window.background-mode-delay-minutes").expect("defined");
         let chain = ancestors(delayed);
-        assert_eq!(chain.len(), 1);
+        assert_eq!(chain.len(), 2);
         assert_eq!(chain[0].id, "system.window.background-mode-delay");
+        assert_eq!(chain[1].id, "system.window.background-mode");
         let root = entry("system.startup.start-at-login").expect("defined");
         assert!(ancestors(root).is_empty());
     }

@@ -5,8 +5,12 @@
 
 pub(crate) mod config;
 mod ahead;
+mod arrivals;
 mod backdrop;
 mod dock;
+mod frame;
+pub(crate) use dock::menus::invite_location;
+pub(crate) use frame::phone_bars;
 mod keys;
 mod nav;
 mod notices;
@@ -18,8 +22,7 @@ mod status;
 mod sync;
 mod topbar;
 
-use rune::{Cx, El, Tx, col, el, row};
-use rune_kit::Kit;
+use rune::{Cx, El, Tx, col, el};
 
 use crate::entitydialog::{Active, Kind};
 use crate::features::FEATURES;
@@ -44,26 +47,28 @@ const DETAIL_WIDE_MIN: f32 = 760.0;
 
 /// Events the shell shows itself; the features have their own.
 pub use sync::on_event;
+
+/// The signed-in user as the dock shows them.
+#[must_use]
+pub fn myself(s: &State) -> Option<crate::store::Friend> {
+    slice::read(s, |sh| dock::facts::myself(s, sh))
+}
+
 pub(crate) use sync::now_ms;
 /// Writes a config row, keeping the shell's copy of it current.
-pub use config::set as set_config;
+pub use config::{config_loaded, set as set_config};
 /// Pins: a world's rooms in the side panel, a tool in the sidebar.
 pub use pins::{is_tool_pinned, pin_tool, pin_world_rooms, unpin_tool, unpin_world_rooms, world_rooms_pinned};
 pub use keys::{modifiers_changed, shift_held, window_key};
 
+pub(crate) use arrivals::{arrived, dwell_since};
+pub(crate) use dock::menus::friend as friend_menu;
 pub(crate) use dock::{can_self_invite, self_invite};
 pub(crate) use dock::groups_data::{GroupRoom, group_rooms};
 
 /// Monotonic revision bumped whenever the shell slice changes.
 pub(crate) fn rev(s: &State) -> u64 {
     slice::read(s, |sh| sh.rev)
-}
-
-/// When `user` got to `location`, if anyone saw them arrive.
-pub(crate) fn dwell_since(s: &State, user: &str, location: &str) -> Option<i64> {
-    slice::read(s, |sh| {
-        sh.dwell.get(user).filter(|(at, ..)| at == location).and_then(|(_, since, _)| *since)
-    })
 }
 
 /// Gives a name or avatar the person's hover card. `key` must be unique on the
@@ -106,13 +111,14 @@ pub(crate) fn window_height(s: &State) -> f32 {
 /// Phone-sized viewport (e.g. 390x844).
 pub(crate) fn is_phone(s: &State) -> bool {
     let width = window_width(s);
-    width > 0.0 && width < PHONE_WINDOW
+    // Before the first drawing a phone would show a glimpse of the wide layout.
+    if width > 0.0 { width < PHONE_WINDOW } else { cfg!(any(target_os = "android", target_os = "ios")) }
 }
 
 /// Portrait desktop monitor (e.g. 1080x1920): tall aspect ratio with desktop width.
 pub(crate) fn is_portrait(s: &State) -> bool {
     let (width, height) = slice::read(s, |sh| (sh.width, sh.height));
-    width >= PHONE_WINDOW && width <= PORTRAIT_MAX_WIDTH && height > width * 1.15
+    (PHONE_WINDOW..=PORTRAIT_MAX_WIDTH).contains(&width) && height > width * 1.15
 }
 
 /// Ultrawide monitor (e.g. 2560x1080, 3440x1440).
@@ -125,6 +131,14 @@ pub(crate) fn detail_width(s: &State) -> f32 {
     if full_page(s) { page_width(s) } else { 0.0 }
 }
 
+/// The room between the sides of an opened detail, wherever it stands.
+pub(crate) fn detail_room(s: &State) -> f32 {
+    if full_page(s) {
+        return page_width(s) - if detail_is_wide(s) { 40.0 } else { 24.0 };
+    }
+    if is_phone(s) { window_width(s) - 24.0 } else { dock::detail_width(s) - 24.0 }
+}
+
 /// Whether the opened detail has enough horizontal room for wide side-by-side layout.
 pub(crate) fn detail_is_wide(s: &State) -> bool {
     full_page(s) && page_width(s) >= DETAIL_WIDE_MIN
@@ -132,6 +146,9 @@ pub(crate) fn detail_is_wide(s: &State) -> bool {
 
 /// The width the page itself has, beside the sections and the side columns.
 pub(crate) fn page_width(s: &State) -> f32 {
+    if let Some(room) = ui::measure::room() {
+        return room;
+    }
     let window = window_width(s);
     // Not drawn yet: the size a new window opens with.
     let window = if window > 0.0 { window } else { crate::SIZE.0 };
@@ -189,7 +206,12 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     // Every pressable control is a Tab stop, takes focus when clicked and is
     // pressed by Enter and Space, as in the web app.
     cx.web_focus();
+    // Focus that lands on the next field would bring up a phone's keyboard.
+    if is_phone(s) {
+        cx.no_focus_rescue();
+    }
     cx.zoom(s.zoom);
+    ui::measure::begin(is_phone(s));
     s.ui.images.begin_view(cx.env().scale * s.zoom);
     slice::read(s, |sh| sh.touched.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
     crate::features::desktop::app::observe_state(s);
@@ -200,7 +222,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let body = if covered {
         el().w_full().h_full()
     } else if s.signed_in {
-        signed_in(s, &k, &mut layer)
+        frame::signed_in(s, &k, &mut layer)
     } else {
         page::page_of(s, &k, &mut layer, Route::Login)
     };
@@ -256,69 +278,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         // Nothing behind the lock may stay in the tree, not even for a reader.
         (crate::features::lock::FEATURE.overlays)(s, &k, &mut layer);
     }
-    clear_of_bars(rune_kit::root(base, layer), &k, s.zoom, cx)
-}
-
-/// Keeps everything clear of a phone's status and navigation bars, camera cutout and on-screen
-/// keyboard, which the window reaches under. Desktop windows have none of them.
-fn clear_of_bars(page: El, k: &Kit, zoom: f32, cx: &Cx<State>) -> El {
-    // Reported in unzoomed points.
-    let [top, right, bottom, left] = cx.safe_area().map(|inset| inset / zoom);
-    let bottom = bottom.max(cx.keyboard_inset() / zoom);
-    if [top, right, bottom, left] == [0.0; 4] {
-        return page;
-    }
-    col()
-        .key("clear-of-bars")
-        .w_full()
-        .h_full()
-        .fill(k.c.page)
-        .pt(top)
-        .pr(right)
-        .pb(bottom)
-        .pl(left)
-        .child(el().w_full().grow(1.0).min_h(0.0).child(page))
-}
-
-fn signed_in(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let frame = col().w_full().h_full().child(topbar::build(s, k));
-    if s.window_sidebar_mode {
-        return frame
-            .child(dock::full(s, k, layer).w_full().grow(1.0).min_h(0.0))
-            .child(status::build(s, k, layer));
-    }
-    let full = full_page(s);
-    let wide = detail_is_wide(s);
-    if is_phone(s) {
-        let main = if full {
-            dock::detail(s, k, layer, false)
-        } else if panel::visible(s) {
-            dock::full(s, k, layer)
-        } else {
-            page::main_pane(s, k, layer, s.route)
-        };
-        return frame
-            .child(main.w_full().grow(1.0).min_h(0.0))
-            .child(nav::bottom_bar(s, k))
-            .child(status::build(s, k, layer));
-    }
-    let main = if full {
-        dock::detail(s, k, layer, wide)
-    } else {
-        page::main_pane(s, k, layer, s.route)
-    };
-    frame
-        .child(
-            row()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .items_stretch()
-                .child(nav::build(s, k))
-                .child(main.grow(1.0).w(0.0))
-                .children((panel::visible(s) && !full).then(|| dock::build(s, k, layer))),
-        )
-        .child(status::build(s, k, layer))
+    frame::clear_of_bars(rune_kit::root(base, layer), &k, s.zoom, cx)
 }
 
 /// Reads the dashboards' names and icons again, for the sidebar. Call it once a

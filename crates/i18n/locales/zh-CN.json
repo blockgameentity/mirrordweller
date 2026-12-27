@@ -35,7 +35,8 @@
             "trust_level": "{name} 的信誉级别变为 {trustLevel}",
             "display_name": "{name} 改名为 {displayName}",
             "bio": "{name} 更新了简介",
-            "avatar_change": "{name} 换上了 {avatar}"
+            "avatar_change": "{name} 换上了 {avatar}",
+            "boop": "{name} 戳了戳你"
         },
         "invite": "邀请你加入 {location} {message}",
         "request_invite": "加入请求 {message}",
@@ -69,7 +70,8 @@
         "blocked_player_joined": "被你屏蔽的用户加入了房间",
         "blocked_player_left": "被你屏蔽的用户离开了房间",
         "muted_player_joined": "被你静音的用户加入了房间",
-        "muted_player_left": "被你静音的用户离开了房间"
+        "muted_player_left": "被你静音的用户离开了房间",
+        "boop": "戳了戳你"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "房间已就绪，可以加入 {location}"

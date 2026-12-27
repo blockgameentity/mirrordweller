@@ -73,7 +73,7 @@ fn disabled_note(k: &Kit) -> El {
                 )
                 .child(
                     text(i18n::display("view.game_log.action.enable_game_log_ingestion_in_settings_before_this_page_can_load_local_vrchat_activity"))
-                        .font(k.ty.small)
+                        .font(crate::ui::small_print(k))
                         .color(k.c.text_muted)
                         .wrap(),
                 ),
@@ -99,15 +99,20 @@ pub fn header_actions(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> 
         .build(k)
         .key("sessions-view");
     let refresh = i18n::display("common.actions.refresh");
-    let mut out = vec![
-        switch,
+    let phone = crate::shell::is_phone(s);
+    let mut out = Vec::new();
+    if !phone || slice.prefs.view == View::Table {
+        out.push(switch);
+    }
+    out.push(
         IconButton::new(&icons::REFRESH_CW)
+            .variant(rune_kit::IconButtonVariant::GhostMuted)
             .label(refresh.clone())
             .help(refresh)
             .on_press(control::reload)
             .build(k)
             .key("sessions-refresh"),
-    ];
+    );
     match slice.prefs.view {
         View::Sessions if !slice.sessions.is_empty() => {
             let open = control::all_open(s);
@@ -116,13 +121,18 @@ pub fn header_actions(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> 
             } else {
                 "view.game_log.sessions.expand_all"
             });
-            out.push(
-                Button::new(label)
-                    .variant(ButtonVariant::Neutral)
-                    .on_press(move |s: &mut State| control::expand_all(s, !open))
+            let press = move |s: &mut State| control::expand_all(s, !open);
+            let button = if phone {
+                IconButton::new(if open { &icons::CHEVRONS_DOWN_UP } else { &icons::CHEVRONS_UP_DOWN })
+                    .variant(rune_kit::IconButtonVariant::GhostMuted)
+                    .label(label.clone())
+                    .help(label)
+                    .on_press(press)
                     .build(k)
-                    .key("sessions-expand-all"),
-            );
+            } else {
+                Button::new(label).variant(ButtonVariant::Neutral).on_press(press).build(k)
+            };
+            out.push(button.key("sessions-expand-all"));
         }
         View::Sessions => {}
         View::Table => out.push(table::view_options(s, k, layer)),

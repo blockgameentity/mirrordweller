@@ -22,6 +22,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     if !me.is_empty() {
         quick = quick.child(
             Button::new(i18n::display("dialog.invite.add_self"))
+                .icon(&icons::PLUS)
                 .variant(ButtonVariant::Neutral)
                 .disabled(busy)
                 .on_press(move |s: &mut State| invite::add(s, std::slice::from_ref(&me)))
@@ -33,6 +34,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         let here = dialog.here.clone();
         quick = quick.child(
             Button::new(i18n::display("dialog.invite.add_friends_in_instance"))
+                .icon(&icons::PLUS)
                 .variant(ButtonVariant::Neutral)
                 .disabled(busy)
                 .on_press(move |s: &mut State| invite::add(s, &here))
@@ -44,6 +46,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         let mut menu = Menu::new(MENU)
             .trigger(
                 Button::new(i18n::display("dialog.invite.add_favorite_friends"))
+                    .icon(&icons::PLUS)
                     .variant(ButtonVariant::Neutral)
                     .disabled(busy)
                     .on_press(|s: &mut State| s.ui.toggle(MENU))
@@ -53,7 +56,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .open(s.ui.is_open(MENU))
             .on_close(|s: &mut State| s.ui.open = None);
         for (label, ids) in groups {
-            menu = menu.item(MenuItem::new(label).on_select_tx(
+            menu = menu.item(MenuItem::new(label).icon(&icons::USERS).on_select_tx(
                 move |s: &mut State, _tx: &mut Tx| {
                     s.ui.open = None;
                     invite::add(s, &ids);
@@ -130,7 +133,14 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             col()
                 .w_full()
                 .gap(8.0)
-                .child(text(place).font(k.ty.ui_medium).color(k.c.text_base).truncate())
+                .child(
+                    row()
+                        .w_full()
+                        .gap(6.0)
+                        .items_center()
+                        .children(ui::location_flag(k, &dialog.location))
+                        .child(text(place).font(k.ty.ui_medium).color(k.c.text_base).truncate().shrink()),
+                )
                 .child(quick)
                 .child(
                     TextInput::new(&dialog.query)
@@ -162,11 +172,13 @@ fn person(people: Vec<(String, String)>, k: Kit) -> impl Fn(&State, usize) -> El
             .as_ref()
             .is_some_and(|dialog| dialog.selected.contains(&id));
         let friend = s.store.roster.friends.get(&id);
-        // Oneself has no face here; the name still lines up with the others.
-        let face = friend.map_or_else(
+        let myself = if friend.is_none() { crate::shell::myself(s).filter(|me| me.id == id) } else { None };
+        let face = friend.or(myself.as_ref()).map_or_else(
             || rune::el().size(24.0, 24.0),
             |friend| ui::avatar(s, &k, friend, 24.0),
         );
+        // An empty ring says that a row can be chosen, and more than one.
+        let (mark, ink) = if selected { (&icons::CIRCLE_CHECK, k.c.icon_base) } else { (&icons::CIRCLE, k.c.icon_faint) };
         let groups = invite::groups(s);
         let mut labels = groups.iter().filter(|(_, ids)| ids.contains(&id)).map(|(l, _)| l);
         let badge = labels.next().map(|first| match labels.count() {
@@ -190,6 +202,6 @@ fn person(people: Vec<(String, String)>, k: Kit) -> impl Fn(&State, usize) -> El
             .child(face)
             .child(text(name).font(k.ty.ui).color(k.c.text_base).grow(1.0).w(0.0).truncate())
             .children(badge.map(|badge| text(badge).font(k.ty.small).color(k.c.text_faint)))
-            .children(selected.then(|| rune::icon(&icons::CIRCLE_CHECK, 16.0).color(k.c.icon_base)))
+            .child(rune::icon(mark, 16.0).color(ink))
     }
 }

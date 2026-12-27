@@ -252,7 +252,7 @@ pub static TOOLS: [Tool; 28] = [
         key: "my-groups",
         category: "group",
         icon_key: "users-round",
-        nav_icon: "lucide:UsersRound",
+        nav_icon: "lucide:Boxes",
         title_key: "view.tools.group.my_groups",
         description_key: "view.tools.group.my_groups_description",
         nav_eligible: true,

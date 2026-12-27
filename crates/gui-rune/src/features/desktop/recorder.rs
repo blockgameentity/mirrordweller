@@ -114,7 +114,7 @@ pub fn tray_shortcut_dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .children(
             recording
                 .error
-                .map(|error| text(shortcut::problem(error)).font(k.ty.small).color(k.c.danger.fg).wrap()),
+                .map(|error| text(shortcut::problem(error)).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap()),
         )
         .child(buttons);
     Dialog::new(

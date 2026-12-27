@@ -1,6 +1,6 @@
 //! What every maintenance dialog is made from.
 
-use rune::{El, ScrollSpec, Tx, col, row, spacer, text};
+use rune::{El, ScrollSpec, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Checkbox, Dialog, Kit, Progress};
 use serde::Serialize;
 use serde_json::Value;
@@ -30,36 +30,51 @@ pub(super) fn str_at<'a>(value: &'a Value, key: &str) -> &'a str {
 
 /// `1.4 GB`, in the largest unit that reads well.
 pub(super) fn bytes(bytes: u64) -> String {
-    let mut size = bytes as f64;
-    let mut unit = "B";
-    for next in ["KB", "MB", "GB", "TB"] {
-        if size < 1024.0 {
-            break;
-        }
-        size /= 1024.0;
-        unit = next;
-    }
-    if unit == "B" { format!("{bytes} B") } else { format!("{size:.1} {unit}") }
+    crate::bytes::format_bytes(bytes as f64)
 }
 
 /// A stored timestamp in the user's own time, or as written when unreadable.
 pub(super) fn date(stamp: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(stamp).map_or_else(
-        |_| stamp.to_owned(),
-        |at| at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string(),
-    )
+    crate::i18n::moment::written(stamp, crate::i18n::moment::full)
 }
 
 pub(super) fn note(k: &Kit, words: impl Into<String>) -> El {
-    text(words.into()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
+    text(words.into()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full()
 }
 
 pub(super) fn warning(k: &Kit, words: impl Into<String>) -> El {
-    text(words.into()).font(k.ty.small).color(k.c.danger.fg).wrap().w_full()
+    text(words.into()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap().w_full()
 }
 
 pub(super) fn heading(k: &Kit, words: impl Into<String>) -> El {
-    text(words.into()).font(k.ty.small_medium).color(k.c.text_faint).pt(8.0)
+    crate::ui::heading(k, &words.into()).pt(8.0)
+}
+
+/// Shown until the content has been read.
+pub(super) fn loading(k: &Kit) -> El {
+    note(k, words("common.loading")).key("loading")
+}
+
+/// A field with its name above it. The kit's own label is only read aloud.
+pub(super) fn field(k: &Kit, label: &str, control: El) -> El {
+    col()
+        .w_full()
+        .gap(4.0)
+        .child(text(label.to_owned()).font(k.ty.small_medium).color(k.c.text_muted))
+        .child(control)
+}
+
+/// A path field with the button that picks the path beside it.
+pub(super) fn path_field(
+    k: &Kit,
+    label: &str,
+    input: El,
+    key: &str,
+    browse: impl Fn(&mut State, &mut Tx) + 'static,
+) -> El {
+    let browse =
+        button(k, key, &words("dialog.screenshot_metadata.browse"), ButtonVariant::Neutral, browse);
+    field(k, label, row().w_full().gap(8.0).items_center().child(input.grow(1.0).w(0.0)).child(browse))
 }
 
 /// A boxed block of related lines.
@@ -81,6 +96,10 @@ pub(super) fn line(k: &Kit, label: &str, detail: Option<&str>, control: El) -> E
     if let Some(detail) = detail {
         left = left.child(note(k, detail));
     }
+    if crate::ui::phone() {
+        // Where the words would get too narrow a column, the control goes under them.
+        return row().w_full().gap(10.0).items_center().flex_wrap().child(left.min_w(190.0)).child(control);
+    }
     row().w_full().gap(16.0).items_center().child(left).child(control)
 }
 
@@ -96,13 +115,13 @@ pub(super) fn button(
 
 /// Right-aligned buttons that wrap on a narrow window.
 pub(super) fn actions(items: impl IntoIterator<Item = El>) -> El {
-    row().w_full().gap(8.0).flex_wrap().items_center().child(spacer()).children(items)
+    row().w_full().gap(8.0).flex_wrap().items_center().justify_end().children(items)
 }
 
 /// A button that opens a web page.
 pub(super) fn link(k: &Kit, key: &str, label: &str, url: impl Into<String>) -> El {
     let url = url.into();
-    button(k, key, label, ButtonVariant::Neutral, move |s, tx| open_url(s, tx, &url))
+    crate::ui::text_link(k, key, label, move |s, tx| open_url(s, tx, &url))
 }
 
 pub(super) fn open_url(s: &mut State, tx: &mut Tx, url: &str) {
@@ -145,6 +164,7 @@ impl Frame<'_> {
             .max_h(crate::ui::DIALOG_BODY)
             .gap(10.0)
             .px(16.0)
+            .pt(2.0)
             .pb(16.0)
             .scroll(ScrollSpec::default())
             .children(self.body)
@@ -193,6 +213,8 @@ pub(super) fn select(
     let id = format!("maintenance-select:{key}");
     let toggle = id.clone();
     rune_kit::Select::new(id.clone(), &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
         .label(label.to_owned())
         .appearance(rune_kit::SelectAppearance::Field)
         .width(width)

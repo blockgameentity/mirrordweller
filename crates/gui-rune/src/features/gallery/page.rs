@@ -71,12 +71,32 @@ fn stock_tabs(s: &State, k: &Kit, place: Place) -> Vec<El> {
     out
 }
 
-/// The width from which the tabs and the buttons share a line.
-const ONE_LINE: f32 = 1200.0;
+/// The width the inventory's tabs and chips need by themselves.
+const STOCK_LINE: f32 = 660.0;
+
+/// The width from which the tabs and the buttons share a line: the gallery has more of both.
+fn one_line(place: Place) -> f32 {
+    if matches!(place, Place::Files(_)) { 1080.0 } else { 860.0 }
+}
 
 fn upload_buttons(s: &State, k: &Kit, target: UploadTarget) -> Vec<El> {
     let blocked = !crate::gallery::can_upload_target(target, super::state::is_vrc_plus(s))
         || s.features.gallery.uploading.is_some();
+    let label = display("dialog.gallery_icons.paste_upload");
+    let press = move |s: &mut State| intake::paste(s, target);
+    // Named only where there is room for the name.
+    let paste = if ui::phone() {
+        rune_kit::IconButton::new(&icons::CLIPBOARD_PASTE)
+            .variant(rune_kit::IconButtonVariant::GhostMuted)
+            .label(label.clone())
+            .help(label)
+            .disabled(blocked)
+            .on_press(press)
+            .build(k)
+    } else {
+        Button::new(label).variant(ButtonVariant::Neutral).disabled(blocked).on_press(press).build(k)
+    };
+    let paste = paste.key("gallery-paste");
     vec![
         Button::new(display("dialog.gallery_icons.upload"))
             .variant(ButtonVariant::Contrast)
@@ -85,12 +105,7 @@ fn upload_buttons(s: &State, k: &Kit, target: UploadTarget) -> Vec<El> {
             .on_press_tx(move |s: &mut State, tx| intake::choose(s, target, tx))
             .build(k)
             .key("gallery-upload"),
-        Button::new(display("dialog.gallery_icons.paste_upload"))
-            .variant(ButtonVariant::Neutral)
-            .disabled(blocked)
-            .on_press(move |s: &mut State| intake::paste(s, target))
-            .build(k)
-            .key("gallery-paste"),
+        paste,
     ]
 }
 
@@ -129,7 +144,9 @@ fn toolbar(s: &State, k: &Kit, place: Place) -> Vec<El> {
         );
     }
     if let Some(target) = intake::target(place) {
-        children.extend(upload_buttons(s, k, target));
+        // Together, so that neither goes to a line of its own.
+        let uploads = upload_buttons(s, k, target);
+        children.push(row().gap(6.0).items_center().children(uploads).key("gallery-uploads"));
     }
     children
 }
@@ -148,7 +165,7 @@ fn notice(s: &State, k: &Kit, place: Place) -> Option<El> {
         words
     };
     (!words.is_empty()).then(|| {
-        row().w_full().px(20.0).pb(8.0).child(text(words).font(k.ty.ui).color(k.c.text_muted).wrap())
+        row().w_full().px(crate::ui::edge()).pb(8.0).child(text(words).font(k.ty.ui).color(k.c.text_muted).wrap())
     })
 }
 
@@ -190,13 +207,22 @@ fn body(s: &State, k: &Kit, place: Place) -> El {
 }
 
 pub fn page(s: &State, k: &Kit, place: Place) -> El {
-    let top = match place {
+    let mut top = match place {
+        // Wider than a phone, where it slides sideways.
+        Place::Files(_) if ui::phone() => {
+            vec![ui::sliding(gallery_tabs(s, k)).w_full()]
+        }
         Place::Files(_) => vec![gallery_tabs(s, k)],
         Place::Stock(..) => stock_tabs(s, k, place),
     };
-    let tools = toolbar(s, k, place);
+    let mut tools = toolbar(s, k, place);
+    let wide = crate::shell::page_width(s) >= if tools.len() > 1 { one_line(place) } else { STOCK_LINE };
+    // The chips go down to the buttons together rather than one of them alone.
+    if !wide && matches!(place, Place::Stock(..)) {
+        tools.splice(0..0, top.drain(1..).skip(1));
+    }
     let tabs = if tools.len() > 1 {
-        ui::filter_bars(crate::shell::page_width(s) >= ONE_LINE, top, tools)
+        ui::filter_bars(wide, top, tools)
     } else {
         ui::filter_bar(top).flex_wrap()
     };

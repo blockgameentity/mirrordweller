@@ -164,7 +164,7 @@ pub fn bulk_done(s: &mut State, outcome: &Value, targets: &[(String, String)]) {
                 s.ui.toasts.error(if message.is_empty() {
                     i18n::display_with("view.friends.toast.failed_to_unfriend_value", &[("value", name)])
                 } else {
-                    format!("{name}: {message}")
+                    i18n::labelled(name, message)
                 });
             }
         }

@@ -35,7 +35,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .on_key_preview(keys)
         .child(field(s, k))
         .child(list(s, k))
-        .child(footer(s, k));
+        .children(footer(s, k));
     layer.push(
         col()
             .key(COVER)
@@ -49,7 +49,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .fill(k.c.scrim)
             // Opening by any road ends here, the first time it is laid out.
             .on_layout_tx(|s: &mut State, _rect, tx: &mut Tx| super::begin(s, tx))
-            .child(rune_kit::popover::raised(k, panel, 12.0)),
+            .child(crate::ui::floating(k, panel, 12.0)),
     );
 }
 
@@ -126,7 +126,7 @@ fn list(s: &State, k: &Kit) -> El {
 }
 
 /// What the keys do on the selected row, and why results may be missing.
-fn footer(s: &State, k: &Kit) -> El {
+fn footer(s: &State, k: &Kit) -> Option<El> {
     let slice = &s.features.command;
     let hint = |keys: &str, what: String| {
         row()
@@ -152,19 +152,25 @@ fn footer(s: &State, k: &Kit) -> El {
                     .truncate(),
             )
     });
-    row()
+    let foot = row()
         .key("command-footer")
         .w_full()
         .h(32.0)
         .px(14.0)
         .gap(14.0)
         .items_center()
-        .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
+        .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted);
+    if crate::ui::phone() {
+        // A finger has no keys to be told about.
+        return trouble.map(|trouble| foot.child(trouble));
+    }
+    let foot = foot
         .child(hint("\u{21b5}", i18n::display("common.actions.open")))
         .children(second.map(|label| hint("Ctrl \u{21b5}", label)))
         .children(trouble)
         .child(el().grow(1.0))
-        .child(hint("Esc", i18n::display("common.actions.close")))
+        .child(hint("Esc", i18n::display("common.actions.close")));
+    Some(foot)
 }
 
 fn keys(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {

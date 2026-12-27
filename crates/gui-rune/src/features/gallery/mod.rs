@@ -12,7 +12,7 @@ mod model;
 mod header;
 mod page;
 mod selection;
-mod sprite;
+pub mod sprite;
 mod state;
 mod stock;
 mod tiles;

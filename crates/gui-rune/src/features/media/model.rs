@@ -48,32 +48,25 @@ pub fn day_key(ms: i64) -> String {
 }
 
 pub fn day_label(ms: i64) -> String {
-    local(ms).map_or_else(|| "\u{2014}".into(), |date| date.format("%A, %-d %B %Y").to_string())
+    local(ms).map_or_else(|| "\u{2014}".into(), |date| {
+        let day = crate::i18n::dates::full(date.date_naive());
+        crate::i18n::dates::capital(&day)
+    })
 }
 
 pub fn date_time(ms: i64) -> String {
-    local(ms).map_or_else(|| "\u{2014}".into(), |date| date.format("%Y-%m-%d %H:%M").to_string())
+    local(ms).map_or_else(|| "\u{2014}".into(), |date| crate::i18n::moment::full(&date))
 }
 
-/// `2026-12` as "Dec 2026".
+/// `2026-12` as "December 2026".
 pub fn month_label(month_key: &str) -> String {
     chrono::NaiveDate::parse_from_str(&format!("{month_key}-01"), "%Y-%m-%d")
-        .map_or_else(|_| month_key.to_owned(), |date| date.format("%b %Y").to_string())
+        .map_or_else(|_| month_key.to_owned(), crate::i18n::dates::month)
 }
 
+/// Empty while the size is not known.
 pub fn bytes(size: i64) -> String {
-    if size <= 0 {
-        return String::new();
-    }
-    let units = ["B", "KB", "MB", "GB", "TB"];
-    let mut size = size as f64;
-    let mut unit = 0;
-    while size >= 1024.0 && unit < units.len() - 1 {
-        size /= 1024.0;
-        unit += 1;
-    }
-    let precision = if size >= 100.0 || unit == 0 { 0 } else { 1 };
-    format!("{size:.precision$} {}", units[unit])
+    if size > 0 { crate::bytes::format_bytes(size as f64) } else { String::new() }
 }
 
 pub fn file_name(path: &str) -> &str {

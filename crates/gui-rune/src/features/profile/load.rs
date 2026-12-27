@@ -206,6 +206,7 @@ pub(super) fn own_user_changed(s: &mut State, patch: &Value) {
     merge(&mut s.features.profile.user, patch);
     facts::instance(s, false);
     facts::home(s);
+    facts::worn(s);
 }
 
 /// What can only be asked once the name and the avatar are known.
@@ -215,6 +216,7 @@ fn after_profile(s: &mut State, _tx: &mut Tx) {
     facts::instance(s, false);
     facts::avatar_info(s);
     facts::home(s);
+    facts::worn(s);
 }
 
 /// Where they are, as a location tag: the friend list is newer than the profile.
@@ -254,7 +256,7 @@ pub(super) fn credits(s: &mut State) {
 }
 
 /// The friend list moved on: they may be somewhere else, with something new in
-/// the shared history.
+/// their feed.
 pub(super) fn roster_changed(s: &mut State) {
     let p = &s.features.profile;
     let Some(rev) = s.store.roster.friends.get(&p.id).map(|friend| friend.rev) else { return };

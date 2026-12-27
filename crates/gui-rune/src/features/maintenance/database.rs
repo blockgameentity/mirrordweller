@@ -335,10 +335,7 @@ pub(super) fn update(s: &mut State, _tx: &mut Tx) {
                     s.ui.toasts
                         .info(words("message.database.update_opened_download_page"));
                 }
-                Err(error) => s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    crate::i18n::t("ui.maintenance.update_failed", "The update failed")
-                )),
+                Err(error) => s.ui.toasts.error(crate::i18n::labelled(crate::i18n::t("ui.maintenance.update_failed", "The update failed"), &error)),
             }
         },
     );

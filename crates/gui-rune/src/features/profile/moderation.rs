@@ -8,6 +8,7 @@ use super::host::{change, input, json as to_json, say};
 use super::model::{Mods, flag};
 use crate::i18n;
 use crate::state::State;
+use crate::ui::icons;
 use crate::ui::Confirm;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -71,6 +72,20 @@ impl Kind {
             (Self::MuteChat, true) => "dialog.user.actions.moderation_disable_chatbox",
             (Self::MuteChat, false) => "dialog.user.actions.moderation_enable_chatbox",
         })
+    }
+
+    pub(super) fn icon(self, mods: &Mods) -> &'static rune::Icon {
+        match (self, self.enabling(mods)) {
+            (Self::Block, true) => &icons::BAN,
+            (Self::Block, false) => &icons::USER_CHECK,
+            (Self::Mute, true) => &icons::MIC_OFF,
+            (Self::Mute, false) => &icons::MIC,
+            (Self::HideAvatar, _) => &icons::EYE_OFF,
+            (Self::ShowAvatar, _) => &icons::EYE,
+            (Self::ResetAvatar, _) => &icons::ROTATE_CCW,
+            (Self::InteractOff, _) => &icons::HAND,
+            (Self::MuteChat, _) => &icons::MESSAGE_CIRCLE,
+        }
     }
 
     /// The name the moderation list knows it by.

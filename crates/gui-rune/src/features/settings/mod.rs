@@ -2,6 +2,7 @@
 //! it does. [`hydrate`] also loads the ones other parts of the window read.
 
 mod autostart;
+mod behind;
 mod change;
 mod control;
 mod demo;
@@ -12,6 +13,7 @@ mod page;
 mod prefs;
 pub(crate) mod rows;
 mod save;
+mod beyond;
 mod search;
 mod text;
 #[cfg(test)]
@@ -31,7 +33,10 @@ pub use demo::demo;
 pub use autostart::sync as sync_autostart;
 pub use hydrate::hydrate;
 pub use page::open_tab;
+pub use beyond::all as beyond;
 pub use search::jump;
+#[cfg(test)]
+pub(crate) use save::save;
 
 /// The host storage key for hardware or software drawing: `"software"` asks
 /// for the CPU painter at the next start.
@@ -43,7 +48,7 @@ const FIRST_TAB: &str = "system";
 #[derive(Debug, Clone, Default)]
 pub struct Slice {
     load: Load,
-    prefs: prefs::Prefs,
+    pub(crate) prefs: prefs::Prefs,
     facts: hydrate::Facts,
     tab: Option<&'static str>,
     search: TextEdit,

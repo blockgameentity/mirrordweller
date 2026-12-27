@@ -142,7 +142,7 @@ fn hand(s: &mut State) {
             Ok(png) => done(s, png, tx),
             Err(error) => {
                 let title = i18n::display("message.image.label.crop_image");
-                s.ui.toasts.error(format!("{title}: {error}"));
+                s.ui.toasts.error(i18n::labelled(&title, &error));
             }
         },
     );

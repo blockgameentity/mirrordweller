@@ -51,6 +51,8 @@ fn details_and_going_back_add_no_visit() {
     });
     assert_eq!(count(&window, VISIT), 2);
     assert_eq!(count(&window, DETAILS), 4);
+    // Search offers each of them again.
+    assert_eq!(count(&window, "quick_search_history_seen"), 4);
 }
 
 #[test]
@@ -58,6 +60,8 @@ fn my_own_profile_and_nameless_details_are_left_out() {
     let mut window = window();
     open(&mut window, Kind::User, ME);
     window.update(|s, _| details(s, Kind::World, "wrld_a", " ", &json!({})));
+    window.update(|s, _| details(s, Kind::User, ME, "Me", &json!({})));
+    assert_eq!(count(&window, "quick_search_history_seen"), 0);
     assert_eq!(count(&window, VISIT) + count(&window, DETAILS), 0);
 }
 

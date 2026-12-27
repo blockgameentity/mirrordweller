@@ -3,7 +3,7 @@
 use rune::{col, el, row, spacer, text, Color, El};
 use rune_kit::Kit;
 
-use super::model::{hour_label, hours_unit, weekday_name};
+use super::model::{hour_label, spent, weekday_name};
 use super::{parts, stats};
 use crate::i18n;
 use crate::state::State;
@@ -25,18 +25,17 @@ fn tint(k: &Kit, step: usize) -> Color {
     Color { a: 0.2 * step as f32, ..k.c.icon_accent }
 }
 
-fn strip(s: &State, k: &Kit, buckets: &[f64]) -> El {
+fn strip(k: &Kit, buckets: &[f64]) -> El {
     let totals = stats::hour_totals(buckets);
     let peak = totals.iter().copied().fold(0.0, f64::max);
     let all: f64 = totals.iter().sum();
-    let hour12 = s.features.activity.prefs.hour12;
     let bars = row().w_full().h(48.0).gap(2.0).items_end().children(totals.iter().enumerate().map(
         |(hour, value)| {
             let share = if all > 0.0 { (value / all * 100.0).round() } else { 0.0 };
             let words = format!(
                 "{} · {share:.0}% · {}",
-                hour_label(hour, hour12),
-                hours_unit(value.round() as i64)
+                hour_label(hour),
+                spent(value.round() as i64)
             );
             let tall = if peak > 0.0 { (value / peak) as f32 * 48.0 } else { 0.0 };
             col()
@@ -52,7 +51,7 @@ fn strip(s: &State, k: &Kit, buckets: &[f64]) -> El {
         },
     ));
     let mark = |hour: usize| {
-        text(hour_label(hour, hour12)).font(k.ty.small).color(k.c.text_faint)
+        text(hour_label(hour)).font(k.ty.small).color(k.c.text_faint)
     };
     col()
         .w_full()
@@ -88,7 +87,7 @@ fn heatmap(s: &State, k: &Kit, buckets: &[f64]) -> El {
             let side = if level == 0 { 3.0 } else { 4.0 + 2.0 * level as f32 };
             let words = format!(
                 "{name} {} · {} {unit}",
-                hour_label(hour, prefs.hour12),
+                hour_label(hour),
                 minutes.round()
             );
             el().key(format!("activity-heat-{slot}"))
@@ -108,7 +107,7 @@ fn heatmap(s: &State, k: &Kit, buckets: &[f64]) -> El {
             .children(cells)
     });
     let marks = row().w_full().pl(34.0).children((0..4).map(|quarter| {
-        text(hour_label(quarter * 6, prefs.hour12))
+        text(hour_label(quarter * 6))
             .font(k.ty.small)
             .color(k.c.text_faint)
             .grow(1.0)
@@ -116,18 +115,17 @@ fn heatmap(s: &State, k: &Kit, buckets: &[f64]) -> El {
     }));
     let grid = col().key("activity-heatmap-grid").w_full().gap(2.0).children(rows).child(marks);
     let Some(peak) = stats::peak_hour(buckets) else { return grid };
-    let peak = hour_label(peak, prefs.hour12);
+    let peak = hour_label(peak);
     grid.label(i18n::display_with("view.activity.chart.heatmap_summary", &[("peak", &peak)]))
 }
 
 pub fn card(s: &State, k: &Kit) -> Option<El> {
     let buckets = &s.features.activity.heatmap;
     let peak = stats::peak_hour(buckets)?;
-    let prefs = &s.features.activity.prefs;
     let late = stats::late_night_percent(buckets);
     let title = i18n::display("view.activity.section.when_you_play");
-    let mut card = parts::card(k, "activity-rhythm", &title, None).child(
-        text(hour_label(peak, prefs.hour12))
+    let mut card = parts::card(k, "activity-rhythm", &title).child(
+        text(hour_label(peak))
             .font(rune::TextStyle::new(28.0, 650.0))
             .color(k.c.text_base),
     );
@@ -141,7 +139,7 @@ pub fn card(s: &State, k: &Kit) -> Option<El> {
         ));
     }
     let open = s.features.activity.expanded.contains(HEATMAP);
-    card = card.child(strip(s, k, buckets)).child(parts::disclosure(
+    card = card.child(strip(k, buckets)).child(parts::disclosure(
         k,
         HEATMAP,
         &i18n::display("view.activity.rhythm.open_heatmap"),

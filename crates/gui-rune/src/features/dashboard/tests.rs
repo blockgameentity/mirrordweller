@@ -95,7 +95,7 @@ fn a_new_dashboard_is_built_saved_and_deleted() {
     press(&mut rt, "dashboard-new");
     assert_eq!(rt.state.features.dashboard.boards.len(), 3);
     assert!(rt.state.features.dashboard.draft.is_some(), "a new one opens in edit mode");
-    press(&mut rt, "dashboard-add-split-0");
+    press(&mut rt, "dashboard-add-first");
     assert_eq!(rt.state.features.dashboard.picker, Some((0, 0)));
     press(&mut rt, "dashboard-option-widget:game-log");
     press(&mut rt, "dashboard-save");
@@ -163,4 +163,39 @@ fn arrow_keys_move_a_focused_line() {
     let after = rt.state.features.dashboard.sizes[&id].row_shares(2);
     assert!(after[0] > before.row_shares(2)[0], "down moves the line down: {after:?}");
     assert!(wrote_config(&rt));
+}
+
+#[test]
+fn a_split_row_stands_one_over_the_other_where_it_is_narrow() {
+    let top = |rt: &Runtime<State>, key: &str| rt.find(key).unwrap_or_else(|| panic!("no {key}")).1;
+    let rt = shown(1600.0);
+    assert!((top(&rt, "dashboard-panel-0-0") - top(&rt, "dashboard-panel-0-1")).abs() < 1.0);
+    let half = panel_width(&rt.state, (0, 0));
+    assert!(half < crate::shell::page_width(&rt.state) / 2.0, "{half}");
+    let rt = shown(420.0);
+    assert!(top(&rt, "dashboard-panel-0-1") > top(&rt, "dashboard-panel-0-0") + 100.0);
+    assert!(panel_width(&rt.state, (0, 0)) > 380.0, "each has the whole width");
+}
+
+#[test]
+fn a_page_in_a_panel_is_told_the_panels_width() {
+    let rt = shown(1600.0);
+    let whole = crate::shell::page_width(&rt.state);
+    let told = crate::ui::measure::inside(Some(500.0), || {
+        (crate::shell::page_width(&rt.state), crate::ui::phone())
+    });
+    assert_eq!(told, (500.0, true));
+    assert_eq!((crate::shell::page_width(&rt.state), crate::ui::phone()), (whole, false));
+}
+
+#[test]
+fn every_panel_has_a_name_and_an_only_dashboard_no_arrows() {
+    for panel in crate::dashboard::WIDGETS.iter().chain(crate::dashboard::selectable_pages()) {
+        assert!(!names::name(panel).is_empty() && names::about(panel).is_some(), "{}", panel.key);
+        assert!(names::route(panel).is_some(), "{}", panel.key);
+    }
+    let mut rt = shown(1400.0);
+    rt.state.features.dashboard.boards.truncate(1);
+    press(&mut rt, "dashboard-edit");
+    assert!(rt.find("dashboard-left").is_none());
 }

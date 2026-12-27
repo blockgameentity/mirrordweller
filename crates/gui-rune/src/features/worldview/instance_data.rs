@@ -21,9 +21,8 @@ pub struct Rooms {
     /// Category and vibe names by ID.
     pub categories: Vec<(String, String)>,
     pub vibes: Vec<(String, String)>,
-    /// VRChat's own word and its translation, for the categories and vibes that have one.
-    pub translated: BTreeMap<String, (String, String)>,
-
+    /// VRChat's own word for the categories and vibes shown in another one, by ID.
+    pub originals: BTreeMap<String, String>,
     /// Where my game is.
     pub here: String,
     /// Who else is in my room, `(user ID, name)`.
@@ -31,8 +30,6 @@ pub struct Rooms {
     pub filters: Filters,
     /// Rooms whose details are unfolded.
     pub open: std::collections::BTreeSet<String>,
-    /// When each friend was first seen where they are: (location, since ms).
-    pub times: BTreeMap<String, (String, i64)>,
     /// Names of room creators who are not friends, empty while asked for.
     pub creators: BTreeMap<String, String>,
 }
@@ -115,43 +112,21 @@ pub fn here(s: &mut State) {
                     Some((id.to_owned(), player["displayName"].as_str().unwrap_or_default().to_owned()))
                 })
                 .collect();
-            let runtime = serde_json::to_value(host.backend_runtime_status_snapshot()).unwrap_or_default();
-            Ok::<_, String>((location, present, times(&runtime["friendLocationTimes"])))
-
+            Ok::<_, String>((location, present))
         },
         move |s, result, _| {
             if !s.features.worldview.is(generation) {
                 return;
             }
-            let Ok((location, present, times)) = result else {
-
+            let Ok((location, present)) = result else {
                 return;
             };
             let running = s.store.connection.game_running;
             let rooms = &mut s.features.worldview.rooms;
             rooms.here = if running { location } else { String::new() };
             rooms.present = present;
-            // An event that already arrived is newer than this snapshot.
-            if rooms.times.is_empty() {
-                rooms.times = times;
-            }
-
         },
     );
-}
-
-/// The runtime's list of `{userId, location, sinceMs}`.
-#[must_use]
-pub fn times(list: &Value) -> BTreeMap<String, (String, i64)> {
-    let text = |it: &Value, key: &str| it[key].as_str().unwrap_or_default().to_owned();
-    list.as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|it| {
-            let since = it["sinceMs"].as_i64().filter(|ms| *ms > 0)?;
-            Some((text(it, "userId"), (text(it, "location"), since)))
-        })
-        .collect()
 }
 
 fn options(s: &mut State) {
@@ -178,19 +153,18 @@ fn options(s: &mut State) {
             };
             let categories = pairs("categories", "category_options");
             let vibes = pairs("vibes", "vibe_options");
-            let translated = [("categories", "category_options"), ("vibes", "vibe_options")]
+            let originals = [("categories", "category_options"), ("vibes", "vibe_options")]
                 .iter()
                 .flat_map(|(key, words)| {
                     found[*key].as_array().into_iter().flatten().filter_map(|it| {
                         let name = it["name"].as_str()?;
-                        let word = translation(words, name)?;
-                        Some((it["id"].as_str()?.to_owned(), (name.to_owned(), word)))
+                        translation(words, name)?;
+                        Some((it["id"].as_str()?.to_owned(), name.to_owned()))
                     })
                 })
                 .collect();
             let rooms = &mut s.features.worldview.rooms;
-            rooms.translated = translated;
-
+            rooms.originals = originals;
             rooms.categories = categories;
             rooms.vibes = vibes;
         },
@@ -303,15 +277,14 @@ fn group_name(s
     );
 }
 
-/// VRChat's name for a category or vibe, with its translation when it differs.
+/// The name of a category or vibe in the language of the app, else VRChat's own.
 #[must_use]
 pub fn option_label(group: &str, name: &str) -> String {
-    translation(group, name).map_or_else(|| name.to_owned(), |word| format!("{name} ({word})"))
+    translation(group, name).unwrap_or_else(|| name.to_owned())
 }
 
 /// The translation of a category or vibe, when there is one that says something else.
 fn translation(group: &str, name: &str) -> Option<String> {
-
     let slug: Vec<String> = name
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|part| !part.is_empty())

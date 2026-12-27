@@ -81,24 +81,25 @@ fn line(s: &State, k: &Kit, badge: &Value) -> El {
                 s.features.selfprofile.editor.preview = Some((title.clone(), large.clone()));
             });
     }
-    let mut words = col().grow(1.0).shrink().min_w(0.0).child(
+    let mut words = col().grow(1.0).w(0.0).min_w(0.0).child(
         text(name(badge).to_owned()).font(k.ty.ui_medium).color(k.c.text_base).truncate(),
     );
     let about = model::text(badge, "badgeDescription");
     if !about.is_empty() {
-        words = words.child(text(about.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap());
+        words = words.child(text(about.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap());
     }
     let assigned = model::text(badge, "assignedAt");
-    if let Some(day) = assigned.get(..10) {
+    if !assigned.is_empty() {
+        let day = i18n::moment::written_day(assigned);
         let label = i18n::display("dialog.user.badges.assigned");
         words = words.child(
-            text(format!("{label} {day}")).font(k.ty.small).color(k.c.text_faint),
+            text(format!("{label} {day}")).font(crate::ui::small_print(k)).color(k.c.text_faint).wrap(),
         );
     }
     let labels =
         [i18n::display("dialog.user.badges.visible"), i18n::display("dialog.user.badges.hidden")];
     let choose = SegmentedControl::new(&labels, Some(usize::from(!shown)))
-        .label(format!("{}: {}", i18n::display("dialog.user.badges.visibility"), name(badge)))
+        .label(i18n::labelled(i18n::display("dialog.user.badges.visibility"), name(badge)))
         .fit()
         .on_pick(move |s: &mut State, index, _tx| {
             if (index == 0) != shown {
@@ -107,7 +108,13 @@ fn line(s: &State, k: &Kit, badge: &Value) -> El {
         })
         .build(k)
         .key(format!("badge-choice-{}", model::text(badge, "badgeId")));
-    row().w_full().gap(12.0).py(4.0).items_center().child(face).child(words).child(choose)
+    let line = row().w_full().gap(12.0).py(4.0).child(face);
+    if crate::ui::phone() {
+        // Beside the words the choice would leave them hardly any room.
+        line.items_start().child(words.gap(6.0).child(row().child(choose)))
+    } else {
+        line.items_center().child(words).child(choose)
+    }
 }
 
 pub(super) fn view(s: &State, k: &Kit) -> El {

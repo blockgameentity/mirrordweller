@@ -39,7 +39,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
     if let Some(waiting) = ui::loading(k, &s.features.feed.load, control::open) {
         return Some(ui::page("feed", None, waiting));
     }
-    let content = match s.features.feed.prefs.view {
+    let content = match super::prefs::shown(s) {
         View::Sentences => list::build(s, k),
         View::Table => table::build(s, k),
         View::Columns => columns::build(s, k, layer),
@@ -49,18 +49,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Option<El>
         .w_full()
         .children(s.features.feed.welcome.then(|| welcome::build(s, k)))
         .children(toolbar::build(s, k, layer));
-    let page = ui::page("feed", Some(top), content);
-    if s.features.feed.prefs.view != View::Columns && crate::shell::page_width(s) > 1920.0 {
-        return Some(
-            col()
-                .w_full()
-                .h_full()
-                .min_h(0.0)
-                .items_center()
-                .child(page.max_w(1800.0)),
-        );
-    }
-    Some(page)
+    Some(ui::page("feed", Some(top), content))
 }
 
 pub fn header_actions(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -> Vec<El> {

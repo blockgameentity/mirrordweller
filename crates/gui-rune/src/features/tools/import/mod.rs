@@ -304,10 +304,7 @@ fn read_file(s: &State, session: u64, path: PathBuf) {
             }
             match result {
                 Ok(text) => slice(s).input = TextEdit::new(text),
-                Err(error) => s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    i18n::t("ui.tools.import.file_failed", "The file could not be read")
-                )),
+                Err(error) => s.ui.toasts.error(i18n::labelled(i18n::t("ui.tools.import.file_failed", "The file could not be read"), &error)),
             }
         },
     );

@@ -23,6 +23,9 @@ pub(crate) enum Phase {
 pub(crate) struct OnlineState {
     pub(crate) place: Place,
     pub(crate) since_ms: i64,
+    /// False when they were already there as the app first looked, so `since_ms`
+    /// is when it looked and says nothing about how long they have stayed.
+    pub(crate) arrival_seen: bool,
     pub(crate) travel_from: Option<Stay>,
     pub(crate) platform: String,
     pub(crate) online_since_ms: Option<i64>,
@@ -33,6 +36,7 @@ pub(crate) struct OnlineState {
 pub(crate) struct Stay {
     pub(crate) place: Place,
     pub(crate) since_ms: i64,
+    pub(crate) arrival_seen: bool,
 }
 
 impl Phase {
@@ -89,6 +93,10 @@ impl Phase {
 }
 
 impl OnlineState {
+    pub(crate) fn arrived_ms(&self) -> Option<i64> {
+        self.arrival_seen.then_some(self.since_ms)
+    }
+
     pub(crate) fn arrive(
         place: Place,
         platform: String,
@@ -99,6 +107,7 @@ impl OnlineState {
         Self {
             place,
             since_ms: now_ms,
+            arrival_seen: online_since_ms.is_some(),
             travel_from: None,
             platform,
             online_since_ms,

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use super::direct;
 use super::friends;
-use super::matching::{Folded, score, score_with};
+use super::matching::{Folded, mid_word, score, score_with};
 use super::model::{Group, Item, Section, Target};
 use super::Slice;
 use crate::entitydialog::Kind;
@@ -19,9 +19,35 @@ const SUGGESTED_LIMIT: usize = 4;
 /// Settings and the local notes need two characters to say anything.
 const DETAIL_MIN: usize = 2;
 
+/// Up to this many letters are found in the middle of too many words to say anything.
+const SHORT: usize = 3;
+
 struct Ranked {
     group: Group,
     best: u32,
+    /// Of each item, where the group is a list of matches.
+    scores: Vec<u32>,
+}
+
+/// Leaves out what has a short word somewhere in the middle of another, when something was
+/// found that starts with it.
+fn thin(ranked: &mut Vec<Ranked>, needle: &Folded) {
+    if needle.len() > SHORT || !ranked.iter().any(|r| r.scores.iter().any(|score| !mid_word(*score))) {
+        return;
+    }
+    for each in ranked.iter_mut() {
+        let mut scores = each.scores.iter();
+        each.group.items.retain(|_| scores.next().is_none_or(|score| !mid_word(*score)));
+    }
+    ranked.retain(|each| !each.group.items.is_empty());
+}
+
+/// Favorite worlds come before those merely seen once, however well these match.
+fn kept_first(ranked: &mut [Ranked]) {
+    let kept = ranked.iter().find(|r| r.group.section == Section::FavoriteWorlds).map(|r| r.best);
+    if let Some(seen) = ranked.iter_mut().find(|r| r.group.section == Section::Worlds) {
+        seen.best = seen.best.min(kept.unwrap_or(seen.best));
+    }
 }
 
 /// The best `limit` of `scored`, ties by name.
@@ -31,8 +57,8 @@ fn top(section: Section, mut scored: Vec<(u32, Item)>, limit: usize) -> Option<R
     });
     scored.truncate(limit);
     let best = scored.first()?.0;
-    let items = scored.into_iter().map(|(_, item)| item).collect();
-    Some(Ranked { group: Group { section, items }, best })
+    let (scores, items) = scored.into_iter().unzip();
+    Some(Ranked { group: Group { section, items }, best, scores })
 }
 
 fn fixed(section: Section, items: Vec<Item>) -> Option<Group> {
@@ -60,13 +86,15 @@ pub fn build(s: &State) -> Vec<Group> {
         if !found.sure {
             item.name = guess_name(&found.target);
         }
-        ranked.push(Ranked { group: Group { section, items: vec![item] }, best: 0 });
+        ranked.push(Ranked { group: Group { section, items: vec![item] }, best: 0, scores: Vec::new() });
     }
 
     let detail = needle.len() >= DETAIL_MIN;
     ranked.extend(top(Section::Friends, friends::search(s, &needle, detail), ENTITY_LIMIT));
     ranked_catalog(slice, &needle, detail, &mut ranked);
     ranked_remote(slice, &needle, &mut ranked);
+    thin(&mut ranked, &needle);
+    kept_first(&mut ranked);
 
     // Whoever was asked for by address needs no guessing list under it.
     let search = Item::new(
@@ -79,6 +107,7 @@ pub fn build(s: &State) -> Vec<Group> {
         None => ranked.push(Ranked {
             group: Group { section: Section::Search, items: vec![search] },
             best: 0,
+            scores: Vec::new(),
         }),
     }
     ranked.sort_by(|a, b| {

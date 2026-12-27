@@ -121,7 +121,7 @@ impl Default for DiscordPresenceLabels {
             status_offline: "Offline".into(),
             platform_desktop: "Desktop".into(),
             platform_vr: "VR".into(),
-            private_world: "Private World".into(),
+            private_world: "Private world".into(),
         }
     }
 }

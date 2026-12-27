@@ -5,8 +5,8 @@ use rune::{El, TextEdit, col, row};
 use rune_kit::{Kit, SegmentedControl};
 
 use super::event_model::{self as model, Fault, Form};
-use super::model::{roles, str_of};
-use super::widgets::{area, button, caption, check, flip, footer, form, input, languages, locked, note, problem, scrolling, select};
+use super::model::{role_name, roles, str_of};
+use super::widgets::{area, button, check, checks, flip, footer, form, group, hinted, input, languages, locked, note, problem, scrolling, select};
 use super::{editor, event_form, events, image_field};
 use crate::i18n;
 use crate::state::State;
@@ -30,21 +30,18 @@ fn counted(k: &Kit, label: &str, edit: &TextEdit, max: usize) -> String {
 
 fn timing(k: &Kit, event: &Form, faults: &[Fault]) -> El {
     let format = i18n::t("ui.groupview.date_format", "YYYY-MM-DD HH:MM");
-    let mut body = col()
-        .w_full()
-        .gap(8.0)
-        .child(input(k, "event-starts", &format!("{} ({format})", key("starts_at")), &event.starts, |s| &mut edited(s).starts));
+    let mut starts = input(k, "event-starts", &format!("{} ({format})", key("starts_at")), &event.starts, |s| &mut edited(s).starts);
     if faults.contains(&Fault::StartInPast) {
-        body = body.child(problem(k, &key("start_in_past")));
+        starts = hinted(starts, problem(k, &key("start_in_past")));
     }
-    body = body.child(input(k, "event-ends", &format!("{} ({format})", key("ends_at")), &event.ends, |s| &mut edited(s).ends));
+    let mut ends = input(k, "event-ends", &format!("{} ({format})", key("ends_at")), &event.ends, |s| &mut edited(s).ends);
     if faults.contains(&Fault::DateRange) {
-        body = body.child(problem(k, &key("invalid_date_range")));
+        ends = hinted(ends, problem(k, &key("invalid_date_range")));
     }
     if faults.contains(&Fault::Dates) {
-        body = body.child(problem(k, &i18n::t("ui.groupview.bad_date", "Enter both dates as shown")));
+        ends = hinted(ends, problem(k, &i18n::t("ui.groupview.bad_date", "Enter both dates as shown")));
     }
-    body
+    col().w_full().gap(12.0).child(starts).child(ends)
 }
 
 fn repeat(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Form) -> El {
@@ -53,7 +50,7 @@ fn repeat(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Form) -> El {
         // VRChat cannot turn a series back into a single event.
         .filter(|value| *value != "none" || !event.had_recurrence)
         .collect();
-    let mut body = col().w_full().gap(8.0).child(select(
+    let mut body = col().w_full().gap(12.0).child(select(
         s, k, layer, "event-repeat", &key("repeat"), &event.repeat,
         options(&repeats, "repeat_values"),
         |s, value, _| edited(s).repeat = value.to_owned(),
@@ -93,35 +90,37 @@ fn repeat(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Form) -> El {
 }
 
 fn audience(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Form) -> El {
-    let group = &s.features.groupview.profile;
+    let profile = &s.features.groupview.profile;
     let labels = [key("access_group"), key("access_public")];
-    let mut body = col().w_full().gap(8.0).child(caption(k, &key("access_type")));
     // A private group's events stay inside it.
-    if str_of(group, "privacy") != "private" {
-        body = body.child(
-            SegmentedControl::new(&labels, Some(usize::from(event.public)))
-                .label(key("access_type"))
-                .on_pick(|s: &mut State, at, _| edited(s).public = at == 1)
-                .fit()
-                .build(k)
-                .key("event-access"),
-        );
+    let access = if str_of(profile, "privacy") == "private" {
+        note(k, &key("access_group"))
     } else {
-        body = body.child(note(k, &key("access_group")));
-    }
-    body = body
+        SegmentedControl::new(&labels, Some(usize::from(event.public)))
+            .label(key("access_type"))
+            .on_pick(|s: &mut State, at, _| edited(s).public = at == 1)
+            .fit()
+            .build(k)
+            .key("event-access")
+    };
+    let mut body = col()
+        .w_full()
+        .gap(12.0)
+        .child(group(k, &key("access_type"), access))
         .child(select(
             s, k, layer, "event-category", &key("category"), &event.category,
             options(&model::CATEGORIES, "categories"),
             |s, value, _| edited(s).category = value.to_owned(),
         ))
-        .child(input(k, "event-tags", &key("tags"), &event.tags, |s| &mut edited(s).tags))
-        .child(note(k, &key("tags_help")))
+        .child(hinted(
+            input(k, "event-tags", &key("tags"), &event.tags, |s| &mut edited(s).tags),
+            note(k, &key("tags_help")),
+        ))
         .child(languages(
             s, k, layer, "event-language", &i18n::display("dialog.user.label.languages"),
-            &event.languages, model::LANGUAGE_LIMIT, |s| &mut edited(s).languages,
+            &event.languages, model::LANGUAGE_LIMIT, |s, act| act(&mut edited(s).languages),
         ));
-    let mut platforms = row().w_full().gap(12.0).flex_wrap();
+    let mut platforms = row().w_full().pt(2.0).gap(16.0).flex_wrap();
     for platform in model::PLATFORMS {
         let on = event.platforms.iter().any(|picked| picked == platform);
         let label = key(&format!("platform_values.{platform}"));
@@ -129,20 +128,21 @@ fn audience(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Form) -> El {
             flip(&mut edited(s).platforms, platform);
         }));
     }
-    body = body.child(caption(k, &i18n::display("dialog.group_event_edit.platforms"))).child(platforms);
-    if !roles(group).is_empty() {
-        let mut list = col().w_full().gap(4.0).child(note(k, &key("roles_help")));
-        for role in roles(group) {
+    body = body.child(group(k, &key("platforms"), platforms));
+    if !roles(profile).is_empty() {
+        let mut list = Vec::new();
+        for role in roles(profile) {
             let id = str_of(role, "id").to_owned();
             if id.is_empty() {
                 continue;
             }
             let on = event.role_ids.contains(&id);
-            list = list.child(check(k, &format!("event-role-{id}"), str_of(role, "name"), on, true, move |s| {
+            list.push(check(k, &format!("event-role-{id}"), &role_name(str_of(role, "name")), on, true, move |s| {
                 flip(&mut edited(s).role_ids, &id);
             }));
         }
-        body = body.child(caption(k, &i18n::display("dialog.group.info.roles"))).child(list);
+        let list = hinted(note(k, &key("roles_help")), checks(list));
+        body = body.child(group(k, &i18n::display("dialog.group.info.roles"), list));
     }
     body
 }
@@ -162,7 +162,7 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     if !event.series_occurrence {
         body = body.child(repeat(s, k, layer, event));
     }
-    body = body.child(audience(s, k, layer, event)).child(image_field::view(s, k));
+    body = body.child(audience(s, k, layer, event));
     for (name, label, edit, on) in [
         ("event-host-minutes", "host_early_join", &event.host_minutes, (|s| &mut edited(s).host_minutes) as super::widgets::Edit),
         ("event-guest-minutes", "guest_early_join", &event.guest_minutes, |s| &mut edited(s).guest_minutes),
@@ -176,11 +176,13 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         body = body.child(problem(k, &i18n::t("ui.groupview.bad_minutes", "Minutes must be a whole number from 0 to 60")));
     }
     if !editing {
-        body = body.child(check(k, "event-notify", &i18n::display("dialog.shared_feed_filters.notification"), event.notify, true, |s| {
+        body = body.child(check(k, "event-notify", &i18n::t("ui.groupview.notify_members", "Notify the group's members"), event.notify, true, |s| {
             let form = edited(s);
             form.notify = !form.notify;
         }));
     }
+    // The pictures can be a hundred, so they come last.
+    body = body.child(image_field::view(s, k));
     let delete = editing.then(|| {
         button(k, "event-delete", &key("delete"), rune_kit::ButtonVariant::Danger, |s, _| {
             let form = &s.features.groupview.forms.event;

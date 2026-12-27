@@ -61,7 +61,7 @@ fn share(s: &mut State, location: &str, tx: &mut Tx) {
         })
     };
     tx.copy(url);
-    s.ui.toasts.success(i18n::display("dialog.world.success.instance_url_copied"));
+    s.ui.toasts.success(i18n::t("ui.favorites.link_copied", "Link copied"));
 }
 
 fn entries(s: &State, k: &Kit, place: &Place) -> Vec<MenuItem> {
@@ -70,13 +70,13 @@ fn entries(s: &State, k: &Kit, place: &Place) -> Vec<MenuItem> {
     let (id, title) = (world.clone(), name.clone());
     let location = place.location.clone();
     let mut out = vec![
-        item("common.actions.view_details", &icons::GLOBE, move |s, tx| {
+        item("ui.dock.view_world", &icons::GLOBE, move |s, tx| {
             crate::shell::inspect(s, Kind::World, &id, &title, tx);
         }),
-        item("dialog.world.actions.share", &icons::SHARE2, move |s, tx| share(s, &location, tx)),
+        item("message.external_link.copy_link", &icons::LINK, move |s, tx| share(s, &location, tx)),
     ];
     let (id, title) = (world.clone(), name.clone());
-    out.push(item("dialog.world.actions.new_instance", &icons::FLAG, move |s, tx| {
+    out.push(item("dialog.world.actions.new_instance", &icons::PLUS, move |s, tx| {
         worldview::new_instance(s, &id, &title, false, tx);
     }));
     let follow_up = if s.store.connection.game_running {
@@ -85,7 +85,7 @@ fn entries(s: &State, k: &Kit, place: &Place) -> Vec<MenuItem> {
         "dialog.world.actions.new_instance_and_self_invite"
     };
     let (id, title) = (world.clone(), name.clone());
-    out.push(item(follow_up, &icons::MAIL, move |s, tx| {
+    out.push(item(follow_up, &icons::LOG_IN, move |s, tx| {
         worldview::new_instance(s, &id, &title, true, tx);
     }));
     out.push(item("dialog.world.actions.show_previous_instances", &icons::HISTORY, move |s, tx| {
@@ -96,7 +96,7 @@ fn entries(s: &State, k: &Kit, place: &Place) -> Vec<MenuItem> {
     if is_real_instance(&place.location) && !parsed.instance_id.is_empty() {
         out.extend(invites::launch_menu(s, k, &place.location));
         let location = place.location.clone();
-        out.push(item("dialog.launch.self_invite", &icons::MESSAGE_SQUARE_TEXT, move |s, tx| {
+        out.push(item("dialog.launch.self_invite", &icons::LOG_IN, move |s, tx| {
             let me = s.store.me().to_owned();
             invites::invite_to_instance(s, &location, vec![me], tx);
         }));

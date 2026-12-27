@@ -98,6 +98,8 @@ pub struct Form {
     pub seed: String,
     /// My groups, `(ID, name)`.
     pub groups: Vec<(String, String)>,
+    /// What the room list tells about the room is shown.
+    pub details: bool,
     /// What was remembered has arrived.
     pub ready: bool,
     pub submitting: bool,
@@ -114,8 +116,12 @@ impl Form {
         let list = |key: &str| -> Vec<String> {
             get(key).and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default()
         };
+        let details = ["instanceDialogDescription", "instanceDialogVibeIds", "instanceDialogLanguages"]
+            .iter()
+            .any(|key| get(key).is_some_and(|value| !matches!(value.trim(), "" | "[]")));
         Self {
             self_invite,
+            details,
             access: or("instanceDialogAccessType", "public"),
             region: or("instanceRegion", "US West"),
             group_id: TextEdit::new(or("instanceDialogGroupId", "")),

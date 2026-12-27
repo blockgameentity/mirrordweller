@@ -160,18 +160,13 @@ fn home(s: &State, k: &Kit, user: &Value) -> El {
     } else {
         world_name(s, &home)
     };
-    let mut line = row()
-        .w_full()
-        .gap(8.0)
-        .items_center()
-        .child(
-            text(shown).font(k.ty.ui).color(k.c.text_base).truncate().grow(1.0).shrink().min_w(0.0),
-        );
+    let shown = text(shown).font(k.ty.ui).color(k.c.text_base).truncate();
+    let mut actions = Vec::new();
     let here = me.editor.here.clone();
     if !here.is_empty() && here != home {
         let spoken = i18n::t("ui.selfprofile.make_home", "Make {value} your home world")
             .replace("{value}", &world_name(s, &here));
-        line = line.child(
+        actions.push(
             Button::new(i18n::t("ui.selfprofile.use_current", "Use current world"))
                 .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
@@ -183,7 +178,7 @@ fn home(s: &State, k: &Kit, user: &Value) -> El {
         );
     }
     if !home.is_empty() {
-        line = line.child(
+        actions.push(
             Button::new(i18n::display("dialog.world.actions.reset_home"))
                 .variant(ButtonVariant::Neutral)
                 .control_size(ControlSize::Small)
@@ -193,16 +188,34 @@ fn home(s: &State, k: &Kit, user: &Value) -> El {
                 .key("home-reset"),
         );
     }
+    let line = if crate::ui::phone() {
+        let mut lines = col().w_full().gap(8.0).child(shown.w_full());
+        if !actions.is_empty() {
+            lines = lines.child(row().w_full().flex_wrap().gap(8.0).children(actions));
+        }
+        lines
+    } else {
+        let shown = shown.grow(1.0).shrink().min_w(0.0);
+        row().w_full().gap(8.0).items_center().child(shown).children(actions)
+    };
     widgets::block(k, &i18n::display("dialog.user.info.home_location"), None, line)
 }
 
-fn group_row(s: &State, k: &Kit, group: &Value, button: El) -> El {
+fn group_row(s: &State, k: &Kit, group: &Value) -> El {
     let pixels = s.ui.images.get(&s.backend, model::text(group, "iconUrl"), 28.0);
-    let face = widgets::face(k, 28.0, pixels, SurfaceFit::Fill, &icons::USERS);
+    let face = widgets::face(k, 28.0, pixels.clone(), SurfaceFit::Fill, &icons::BOXES);
+    let face = match &pixels {
+        Some(pixels) => crate::ui::sign(k, face, pixels),
+        None => face,
+    };
     row()
+        .key(format!("represent-{}", group_id(group)))
         .w_full()
+        .h(38.0)
+        .px(8.0)
         .gap(8.0)
         .items_center()
+        .radius(k.radius.sm)
         .child(face)
         .child(
             text(model::text(group, "name").to_owned())
@@ -213,7 +226,6 @@ fn group_row(s: &State, k: &Kit, group: &Value, button: El) -> El {
                 .shrink()
                 .min_w(0.0),
         )
-        .child(button)
 }
 
 fn group_id(group: &Value) -> &str {
@@ -226,7 +238,7 @@ fn group_id(group: &Value) -> &str {
 fn group(s: &State, k: &Kit) -> El {
     let me = &s.features.selfprofile;
     let worn = group_id(&me.editor.represented).to_owned();
-    let mut body = col().w_full().gap(6.0);
+    let mut body = col().w_full().gap(2.0);
     if worn.is_empty() {
         body = body.child(widgets::note(
             k,
@@ -244,19 +256,26 @@ fn group(s: &State, k: &Kit) -> El {
         if id.is_empty() {
             continue;
         }
-        let on = id == worn;
-        let button = Button::new(i18n::display(if on {
-            "dialog.group.actions.unrepresent_tooltip"
+        let line = group_row(s, k, entry);
+        // One is chosen by pressing it; only that one needs a button, to stop.
+        body = body.child(if id == worn {
+            let stop = Button::new(i18n::display("dialog.group.actions.unrepresent_tooltip"))
+                .variant(ButtonVariant::Neutral)
+                .control_size(ControlSize::Small)
+                .disabled(me.busy)
+                .on_press(move |s: &mut State| represent(s, id.clone(), false))
+                .build(k)
+                .key("represent-stop");
+            line.fill(k.c.hover).child(stop)
+        } else if me.busy {
+            line
         } else {
-            "dialog.group.actions.represent_tooltip"
-        }))
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
-        .disabled(me.busy)
-        .on_press(move |s: &mut State| represent(s, id.clone(), !on))
-        .build(k)
-        .key(format!("represent-{}", group_id(entry)));
-        body = body.child(group_row(s, k, entry, button));
+            line.role("button")
+                .label(model::text(entry, "name").to_owned())
+                .help(i18n::display("dialog.group.actions.represent_tooltip"))
+                .hover_fill(k.c.hover)
+                .on_press(move |s: &mut State| represent(s, id.clone(), true))
+        });
     }
     widgets::block(k, &i18n::display("dialog.user.info.represented_group"), None, body)
 }

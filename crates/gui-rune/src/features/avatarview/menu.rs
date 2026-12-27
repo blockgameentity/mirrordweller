@@ -1,13 +1,14 @@
 //! Wear, favourite, and everything else under More.
 
-use rune::{El, row};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem, Spinner};
+use rune::{El, row, spacer};
+use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuItem, Spinner};
 
 use super::model::Avatar;
 use super::{actions, load};
 use crate::features::avatars::{self, Impostor};
 use crate::i18n;
 use crate::state::State;
+use crate::ui::{icons, more_button};
 
 const MENU: &str = "avatarview-more";
 
@@ -34,7 +35,6 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, avatar: &Avatar) -> El {
     let mut bar = row()
         .key("avatar-actions")
         .w_full()
-        .flex_wrap()
         .gap(6.0)
         .items_center();
     if avatars::is_busy(s, &id) {
@@ -53,7 +53,6 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, avatar: &Avatar) -> El {
     bar = bar.child(
         Button::new(label)
             .variant(ButtonVariant::Contrast)
-            .control_size(ControlSize::Small)
             .disabled(avatars::is_busy(s, &id) || !(may.wear || fallback))
             .on_press(move |s: &mut State| {
                 if fallback {
@@ -65,17 +64,12 @@ pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, avatar: &Avatar) -> El {
             .build(k)
             .key("avatar-wear"),
     );
-    bar = bar.child(
-        Button::new(i18n::display("dialog.screenshot_metadata.favorite"))
-            .variant(ButtonVariant::Neutral)
-            .control_size(ControlSize::Small)
-            .on_press_tx(move |s: &mut State, tx| {
-                crate::features::favorites::edit(s, crate::favorites::Kind::Avatar, &id, &name, tx);
-            })
-            .build(k)
-            .key("avatar-favorite"),
-    );
-    bar.child(more(s, k, layer, avatar, &may))
+    let kept = load::is_favorite(s, &id);
+    bar.child(spacer())
+        .child(crate::ui::favorite_button(k, "avatar-favorite", kept, move |s, tx| {
+            crate::features::favorites::edit(s, crate::favorites::Kind::Avatar, &id, &name, tx);
+        }))
+        .child(more(s, k, layer, avatar, &may))
 }
 
 fn item(key: &str, label: &str) -> MenuItem {
@@ -83,29 +77,26 @@ fn item(key: &str, label: &str) -> MenuItem {
 }
 
 fn more(s: &State, k: &Kit, layer: &mut Vec<El>, avatar: &Avatar, may: &May) -> El {
-    let trigger = Button::new(i18n::display("accessibility.more"))
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
-        .on_press(|s: &mut State| s.ui.toggle(MENU))
-        .build(k)
-        .key("avatar-more");
+    let trigger = more_button(k, "avatar-more", MENU);
     let mut menu = Menu::new(MENU.to_owned())
         .trigger(trigger)
         .open(s.ui.is_open(MENU))
         .on_close(|s: &mut State| s.ui.open = None)
-        .item(item("refresh", "common.actions.refresh").on_select_tx(load::refresh));
+        .item(item("refresh", "common.actions.refresh").icon(&icons::REFRESH_CW).on_select_tx(load::refresh));
+    menu = links(menu.separator(), avatar).separator();
     let (id, name) = (avatar.row.id.clone(), avatar.row.name.clone());
     if avatar.has_mobile() {
         let (id, name) = (id.clone(), name.clone());
         menu = menu.item(
-            item("fallback", "dialog.avatar.actions.select_fallback")
+            item("fallback", "dialog.avatar.actions.select_fallback").icon(&icons::SHIELD_CHECK)
                 .on_select(move |s: &mut State| avatars::wear_fallback(s, &id, &name)),
         );
     }
     if may.manage {
         menu = owner(menu.separator(), avatar);
     }
-    if !may.worn {
+    // Nobody blocks what they made, but what was blocked can always be undone.
+    if (!may.worn && !may.manage) || s.features.avatarview.local.blocked {
         let (id, name) = (id.clone(), name.clone());
         let label = if s.features.avatarview.local.blocked {
             "dialog.avatar.actions.unblock"
@@ -114,27 +105,28 @@ fn more(s: &State, k: &Kit, layer: &mut Vec<El>, avatar: &Avatar, may: &May) -> 
         };
         menu = menu.separator().item(
             item("block", label)
+                .icon(&icons::BAN)
                 .danger(!s.features.avatarview.local.blocked)
                 .on_select(move |s: &mut State| actions::ask_block(s, &id, &name)),
         );
     }
     if let Some((size, _)) = &s.features.avatarview.local.cache {
         let open = format!(
-            "{} ({:.2} MB)",
+            "{} ({})",
             i18n::display("dialog.avatar.actions.open_cache"),
-            *size as f64 / 1_048_576.0
+            crate::bytes::megabytes(*size as f64)
         );
         menu = menu
             .separator()
-            .item(MenuItem::new(open).key("cache-open").on_select(actions::open_cache))
+            .item(MenuItem::new(open).icon(&icons::FOLDER_OPEN).key("cache-open").on_select(actions::open_cache))
             .item(
-                item("cache-delete", "dialog.avatar.actions.delete_cache_tooltip")
+                item("cache-delete", "dialog.avatar.actions.delete_cache_tooltip").icon(&icons::TRASH2)
                     .on_select(actions::delete_cache),
             );
     }
     if may.manage {
         menu = menu.separator().item(
-            item("delete", "common.actions.delete")
+            item("delete", "common.actions.delete").icon(&icons::TRASH2)
                 .danger(true)
                 .on_select(move |s: &mut State| avatars::delete(s, &id, &name)),
         );
@@ -147,22 +139,22 @@ fn owner(mut menu: Menu, avatar: &Avatar) -> Menu {
     let name = avatar.row.name.clone();
     let edit = id.clone();
     menu = menu.item(
-        item("details", "dialog.avatar.actions.edit_details")
+        item("details", "dialog.avatar.actions.edit_details").icon(&icons::PENCIL)
             .on_select(move |s: &mut State| avatars::edit_details(s, &edit)),
     );
     let picture = id.clone();
     menu = menu.item(
-        item("picture", "dialog.avatar.actions.change_image")
+        item("picture", "dialog.avatar.actions.change_image").icon(&icons::IMAGE)
             .on_select_tx(move |s: &mut State, tx| avatars::change_picture(s, &picture, tx)),
     );
     let content = id.clone();
     menu = menu.item(
-        item("content", "dialog.avatar.actions.change_content_tags")
+        item("content", "dialog.avatar.actions.change_content_tags").icon(&icons::TAGS)
             .on_select(move |s: &mut State| avatars::edit_content_tags(s, &content)),
     );
     let tags = id.clone();
     menu = menu.item(
-        item("tags", "dialog.avatar.actions.manage_tags")
+        item("tags", "dialog.avatar.actions.manage_tags").icon(&icons::TAG)
             .on_select(move |s: &mut State| avatars::manage_tags(s, &tags)),
     );
     let public = avatar.row.release_status == "public";
@@ -172,12 +164,12 @@ fn owner(mut menu: Menu, avatar: &Avatar) -> Menu {
     } else {
         "dialog.avatar.actions.make_public"
     };
-    menu = menu.item(item("release", label).on_select(move |s: &mut State| {
+    menu = menu.item(item("release", label).icon(if public { &icons::LOCK } else { &icons::GLOBE }).on_select(move |s: &mut State| {
         avatars::set_release(s, &release, &release_name, !public);
     }));
     if let Some(url) = avatar.download_url() {
         menu = menu.item(
-            item("download", "dialog.avatar.actions.download_package")
+            item("download", "dialog.avatar.actions.download_package").icon(&icons::DOWNLOAD)
                 .on_select_tx(move |s: &mut State, tx| actions::open_url(s, tx, &url)),
         );
     }
@@ -185,6 +177,7 @@ fn owner(mut menu: Menu, avatar: &Avatar) -> Menu {
         let (id, name) = (id.clone(), name.clone());
         menu.item(
             item(key, label)
+                .icon(if what == Impostor::Delete { &icons::TRASH2 } else { &icons::SPARKLES })
                 .on_select(move |s: &mut State| avatars::impostor(s, &id, &name, what)),
         )
     };
@@ -199,4 +192,31 @@ fn owner(mut menu: Menu, avatar: &Avatar) -> Menu {
     } else {
         impostor(menu, "impostor", "dialog.avatar.actions.create_impostor", Impostor::Create)
     }
+}
+
+/// Its ID and its addresses.
+fn links(menu: Menu, avatar: &Avatar) -> Menu {
+    let id = avatar.row.id.clone();
+    let url = crate::vrchatweburls::avatar_url(&id);
+    let copy = |key: &str, label: &str, words: String| {
+        item(key, label).on_select_tx(move |s: &mut State, tx| {
+            s.ui.open = None;
+            actions::copy(s, tx, &words, "common.actions.copied");
+        })
+    };
+    let mut menu = menu;
+    if avatar.row.release_status == "public" {
+        let address = crate::vrcxdeeplinks::avatar_deep_link(&id);
+        menu = menu.item(copy("copy-vrcx", "dialog.avatar.info.copy_vrcx_url", address).icon(&icons::SHARE2));
+    }
+    if !url.is_empty() {
+        let open = url.clone();
+        menu = menu.item(copy("copy-url", "message.external_link.copy_link", url).icon(&icons::LINK)).item(
+            item("website", "common.actions.view_on_website").icon(&icons::EXTERNAL_LINK).on_select_tx(move |s: &mut State, tx| {
+                s.ui.open = None;
+                actions::open_url(s, tx, &open);
+            }),
+        );
+    }
+    menu.item(copy("copy-id", "dialog.avatar.info.copy_id", id).icon(&icons::COPY))
 }

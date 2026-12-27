@@ -163,6 +163,14 @@ fn scattered(needle: &str, hay: &Folded) -> bool {
     })
 }
 
+/// Whether `score` stands for letters found in the middle of a word, of a name or of what
+/// describes it: "tom" in "Automatically".
+#[must_use]
+pub fn mid_word(score: u32) -> bool {
+    let inside = INSIDE..=INSIDE + 60;
+    inside.contains(&score) || (inside.start() / 3..=inside.end() / 3).contains(&score)
+}
+
 /// The best of a name and of words that describe the thing; a description counts
 /// for less, and only as a plain substring.
 #[must_use]
@@ -190,6 +198,16 @@ mod tests {
         assert!(hit("strasse", "Straße").is_some());
         assert!(hit("喫茶", "深夜の喫茶店").is_some());
         assert!(hit("greatpug", "The Great Pug").is_some());
+    }
+
+    #[test]
+    fn letters_in_the_middle_of_a_word_are_told_apart() {
+        assert!(mid_word(hit("tom", "Automatically remove").unwrap()));
+        assert!(!mid_word(hit("tom", "My Tomodachi Room").unwrap()));
+        assert!(!mid_word(hit("tom", "Tom & Jerry").unwrap()));
+        let described = |more: &str| score_with(&Folded::new("tts"), &Folded::new("Voice"), &Folded::new(more));
+        assert!(!mid_word(described("speech tts").unwrap()));
+        assert!(mid_word(described("wattts").unwrap()));
     }
 
     #[test]

@@ -176,7 +176,7 @@ fn picker(k: &Kit, open: &Open) -> Vec<El> {
     out.push(list);
     out.push(
         text(display("view.tools.screenshot_print.people_hint"))
-            .font(k.ty.small)
+            .font(crate::ui::small_print(k))
             .color(k.c.text_muted)
             .wrap(),
     );
@@ -200,6 +200,9 @@ fn choice<T: Copy + PartialEq + 'static>(
     let at = values.iter().position(|(value, _)| *value == current).unwrap_or(0);
     let picked = labels.clone();
     Select::new(id, &refs)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&refs))
+        .appearance(rune_kit::SelectAppearance::Field)
         .label(title)
         .width(220.0)
         .current(Some(refs[at]))
@@ -345,7 +348,8 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .child(
             col()
                 .key("dialog-body")
-                .px(20.0)
+                .px(16.0)
+                .pt(2.0)
                 .pb(20.0)
                 .w_full()
                 .gap(8.0)

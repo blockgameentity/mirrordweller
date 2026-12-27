@@ -19,7 +19,6 @@ fn entity_types_round_trip_and_refuse_others() {
     }
     assert_eq!(EntityType::parse("fvrt"), None);
     assert_eq!(EntityType::default(), EntityType::Friend);
-    assert_eq!(EntityType::Group.label(), "Group");
 }
 
 #[test]

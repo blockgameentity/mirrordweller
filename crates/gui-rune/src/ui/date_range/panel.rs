@@ -77,7 +77,7 @@ pub fn panel(
             Fault::TooLong => i18n::t("ui.dates.too_long", "Maximum range in days: {count}")
                 .replace("{count}", &options.max_days.unwrap_or_default().to_string()),
         };
-        body = body.child(text(words).font(k.ty.small).color(k.c.danger.icon).w_full().wrap());
+        body = body.child(text(words).font(crate::ui::small_print(k)).color(k.c.danger.icon).w_full().wrap());
     }
     let foot = row()
         .w_full()

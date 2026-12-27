@@ -1,6 +1,6 @@
 //! Mode, range, paging and density.
 
-use rune::{row, El, Tx};
+use rune::{col, row, El, Tx};
 use rune_kit::{Button, ButtonVariant, IconButton, Kit, SegmentedControl};
 
 use super::model::{Density, Mode};
@@ -18,6 +18,7 @@ fn icon_button(
     press: impl Fn(&mut State) + 'static,
 ) -> El {
     IconButton::new(icon)
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(label.clone())
         .help(label)
         .disabled(!enabled)
@@ -64,13 +65,14 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut bar = row()
         .key("activity-bar")
         .w_full()
-        .px(20.0)
+        .px(crate::ui::edge())
         .pb(12.0)
         .gap(8.0)
         .items_center()
         .flex_wrap()
         .child(modes);
     if mode == Mode::Overview {
+        let mut ranges = Vec::new();
         for range in crate::activity::RANGES {
             let range: &'static str = range;
             let label = if range == "all" {
@@ -79,7 +81,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 i18n::display_with("view.activity.range.days", &[("days", range)])
             };
             let on = slice.window.is_none() && slice.prefs.range == range;
-            bar = bar.child(crate::ui::chip(
+            ranges.push(crate::ui::chip(
                 k,
                 &format!("activity-range-{range}"),
                 &label,
@@ -117,7 +119,11 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 |s| control::page_window(s, true),
             ));
         }
-        return bar.child(custom);
+        if crate::ui::phone() {
+            let bar = bar.pb(8.0).child(rune::spacer()).child(custom);
+            return col().w_full().child(bar).child(crate::ui::chip_bar("activity-ranges", ranges));
+        }
+        return bar.children(ranges).child(custom);
     }
     bar = bar.child(range::button(
         s,

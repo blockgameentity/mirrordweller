@@ -4,7 +4,7 @@ use rune::{col, el, row, text, El, Tx};
 use rune_kit::Kit;
 use vrcx_0_contracts::activity_page::{ActivityPageView, ActivityPageWorldRow};
 
-use super::model::hours_unit;
+use super::model::{spent, spent_width};
 use super::{control, parts, stats};
 use crate::entitydialog::Kind;
 use crate::features::worldview::hover_card;
@@ -12,9 +12,15 @@ use crate::i18n;
 use crate::state::State;
 use crate::ui::icons;
 
-const GRID: usize = 8;
+/// As many as fit side by side in the narrowest card.
+const GRID: usize = 7;
 const RANKING: &str = "activity-world-ranking";
 const AVATARS: &str = "activity-avatar-ranking";
+
+fn visits(n: i64) -> String {
+    let n = usize::try_from(n).unwrap_or(0);
+    i18n::counted("view.activity.worlds.visit_count", "ui.activity.visits", n, "{count} visit", "{count} visits")
+}
 
 fn count(base: &str, n: i64) -> String {
     i18n::display_with(base, &[("count", &n.to_string())])
@@ -106,16 +112,15 @@ pub fn worlds(s: &State, k: &Kit, view: &ActivityPageView) -> Option<El> {
                         .w(0.0)
                         .truncate(),
                 )
-                .child(text(hours_unit(lead.minutes)).font(k.ty.body_medium).color(k.c.text_base)),
+                .child(text(spent(lead.minutes)).font(k.ty.body_medium).color(k.c.text_base)),
         )
-        .child(parts::caption(k, count("view.activity.worlds.visit_count", lead.visit_count)));
+        .child(parts::caption(k, visits(lead.visit_count)));
     let mut card = parts::card(
         k,
         "activity-worlds",
         &i18n::display("view.activity.section.top_worlds"),
-        toggle,
     )
-    .child(parts::caption(k, total))
+    .child(parts::counted(k, total, toggle))
     .child(hover_card(
         open(lead_row, Kind::World, &lead.world_id, &name),
         "activity-world-lead",
@@ -124,12 +129,13 @@ pub fn worlds(s: &State, k: &Kit, view: &ActivityPageView) -> Option<El> {
     let thumbs = ranked.iter().skip(1).take(GRID).map(|row| {
         let name = world_name(s, row);
         let thumb = el()
+            .shrink()
             .child(parts::picture(s, k, image(&row.world_id), 34.0, 34.0, 6.0, &icons::IMAGE));
         let key = format!("activity-world-thumb-{}", row.world_id);
         hover_card(open(thumb, Kind::World, &row.world_id, &name), &key, &row.world_id)
     });
     if ranked.len() > 1 {
-        card = card.child(row().w_full().gap(6.0).flex_wrap().children(thumbs));
+        card = card.child(row().w_full().gap(6.0).children(thumbs));
         let expanded = s.features.activity.expanded.contains(RANKING);
         card = card.child(parts::disclosure(
             k,
@@ -148,8 +154,8 @@ pub fn worlds(s: &State, k: &Kit, view: &ActivityPageView) -> Option<El> {
                     i + 1,
                     picture,
                     &name,
-                    count("view.activity.worlds.visit_count", row.visit_count),
-                    hours_unit(row.minutes),
+                    visits(row.visit_count),
+                    spent(row.minutes),
                 );
                 let key = format!("activity-world-{}", row.world_id);
                 hover_card(open(line, Kind::World, &row.world_id, &name), &key, &row.world_id)
@@ -178,11 +184,11 @@ pub fn access(k: &Kit, view: &ActivityPageView) -> Option<El> {
             .items_center()
             .child(text(label(&slice.access)).font(k.ty.small).color(k.c.text_base).w(84.0).truncate())
             .child(parts::long_bar(k, share as f64 / 100.0))
-            .child(text(format!("{share}%")).font(k.ty.small).color(k.c.text_base))
-            .child(text(hours_unit(slice.minutes)).font(k.ty.small).color(k.c.text_muted).w(52.0))
+            .child(parts::at_end(text(format!("{share}%")).font(k.ty.small).color(k.c.text_base), 32.0))
+            .child(parts::at_end(text(spent(slice.minutes)).font(k.ty.small).color(k.c.text_muted), spent_width()))
     });
     Some(
-        parts::card(k, "activity-access", &title, None)
+        parts::card(k, "activity-access", &title)
             .child(
                 text(label(&lead.access))
                     .font(rune::TextStyle::new(22.0, 650.0))
@@ -207,7 +213,7 @@ pub fn avatars(s: &State, k: &Kit) -> Option<El> {
         }
     };
     // Time on an avatar is kept in milliseconds.
-    let time = |ms: i64| hours_unit(ms / 60_000);
+    let time = |ms: i64| spent(ms / 60_000);
     let picture = if lead.thumbnail_image_url.is_empty() {
         &lead.image_url
     } else {
@@ -230,7 +236,7 @@ pub fn avatars(s: &State, k: &Kit) -> Option<El> {
         )
         .child(text(time(lead.time_spent)).font(k.ty.body_medium).color(k.c.text_base));
     let title = i18n::display("view.activity.section.avatars");
-    let mut card = parts::card(k, "activity-avatars", &title, None)
+    let mut card = parts::card(k, "activity-avatars", &title)
         .child(parts::caption(k, i18n::display("view.activity.avatars.all_time")))
         .child(open(lead_row, Kind::Avatar, &lead.avatar_id, &lead_name));
     if slice.avatars.len() > 1 {

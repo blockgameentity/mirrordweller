@@ -124,7 +124,7 @@ pub(super) fn load_messages(s: &mut State) {
                 .await
                 .map_err(|error| error.to_string())?;
             if !(200..300).contains(&response.status) {
-                return Err(format!("VRChat answered with status {}", response.status));
+                return Err(crate::answer::refused(response.status));
             }
             serde_json::from_str::<Value>(&response.data).map_err(|error| error.to_string())
         },
@@ -173,7 +173,7 @@ pub(super) fn change(s: &mut State, apply: impl FnOnce(&mut Settings)) {
             crate::features::tools::refresh_status(s);
             if let Err(error) = result {
                 let title = words("view.tools.social_automation.failed_to_save_invite_settings");
-                s.ui.toasts.error(format!("{title}: {error}"));
+                s.ui.toasts.error(crate::i18n::labelled(&title, &error));
                 if s.features.tooldialogs.reply.generation == generation {
                     s.features.tooldialogs.reply.values = before;
                 }

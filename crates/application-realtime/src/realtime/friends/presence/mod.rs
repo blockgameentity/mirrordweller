@@ -5,6 +5,8 @@ mod reduce;
 mod view;
 
 #[cfg(test)]
+mod arrival_tests;
+#[cfg(test)]
 mod tests;
 
 pub(crate) use evidence::{Claim, Evidence, FriendEventKind, Source};

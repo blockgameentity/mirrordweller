@@ -116,7 +116,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .key("world-edit-cancel"),
     );
     footer = footer.children(action.map(|button| button.build(k).key("world-edit-save")));
-    let scroll = col().key("world-edit-scroll").w_full().shrink().min_h(0.0).max_h(crate::ui::DIALOG_BODY).scroll(ScrollSpec::default()).child(body);
+    let scroll = col().key("world-edit-scroll").w_full().shrink().min_h(0.0).max_h(crate::ui::DIALOG_BODY).scroll(ScrollSpec::default()).child(body.py(2.0));
     Dialog::new("world-edit", title)
         .open(true)
         .width(440.0)

@@ -1,12 +1,12 @@
 //! The month as a list by group, and what is on in other groups.
 
-use rune::{El, ScrollSpec, col, row, spacer};
+use rune::{El, ScrollSpec, col, row};
 use rune_kit::{Kit, Switch};
 use serde_json::Value;
 
 use super::card::{self, Place};
 use super::{load, model};
-use crate::features::groups::widgets::{choices, header, icon_button, picture, search, select};
+use crate::features::groups::widgets::{choices, picture, pictured_header, search, select};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -41,13 +41,16 @@ fn scroll(key: &str) -> El {
     col().key(key.to_owned()).w_full().h(0.0).grow(1.0).px(12.0).scroll(ScrollSpec::default())
 }
 
-pub fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let calendar = &s.features.groups.calendar;
+/// Finds events in the list; it stands beside the month.
+pub fn search_field(s: &State, k: &Kit) -> El {
     let hint = i18n::display("dialog.group_calendar.search_placeholder");
-    let box_ = search(k, "calendar-search", &calendar.search, &hint, |s: &mut State| {
+    search(k, "calendar-search", &s.features.groups.calendar.search, &hint, |s: &mut State| {
         &mut s.features.groups.calendar.search
     })
-    .max_w(320.0);
+}
+
+pub fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+    let calendar = &s.features.groups.calendar;
     let mut body = scroll("calendar-list");
     let groups = groups(s);
     for (id, events) in &groups {
@@ -55,20 +58,14 @@ pub fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         let open = !calendar.collapsed.contains(id);
         let flip = id.clone();
         let icon_url = calendar.profiles.get(id).and_then(|it| it["iconUrl"].as_str()).unwrap_or_default();
-        let head = header(k, &format!("calendar-group-{id}"), &name, events.len(), open, move |s, _| {
+        let icon = picture(s, k, icon_url, 20.0, 5.0, &icons::BOXES);
+        let head = pictured_header(k, &format!("calendar-group-{id}"), Some(icon), &name, events.len(), open, move |s, _| {
             let collapsed = &mut s.features.groups.calendar.collapsed;
             if !collapsed.remove(&flip) {
                 collapsed.insert(flip.clone());
             }
         });
-        body = body.child(
-            row()
-                .w_full()
-                .gap(6.0)
-                .items_center()
-                .child(picture(s, k, icon_url, 20.0, 5.0, &icons::USERS_ROUND))
-                .child(head.grow(1.0).w(0.0)),
-        );
+        body = body.child(head.px(8.0));
         if open {
             for (key, rows) in model::series(events) {
                 body = body.child(card::series(s, k, layer, &key, &rows, Place::Group));
@@ -83,12 +80,7 @@ pub fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         };
         body = body.child(ui::empty(k, &icons::CALENDAR, &i18n::display(key), "", None));
     }
-    col()
-        .w_full()
-        .h_full()
-        .gap(8.0)
-        .child(row().w_full().px(20.0).child(box_))
-        .child(body)
+    col().w_full().h_full().child(body)
 }
 
 fn discover_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -97,7 +89,7 @@ fn discover_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         i18n::display("dialog.group_calendar.discover.live"),
         i18n::display("dialog.group_calendar.discover.upcoming"),
     ];
-    let mut bar = row().key("discover-bar").w_full().px(20.0).gap(10.0).items_center().flex_wrap().child(
+    let mut bar = row().key("discover-bar").w_full().px(crate::ui::edge()).gap(10.0).items_center().flex_wrap().child(
         choices(k, "discover-scope", scopes.into(), Some(usize::from(!discover.live)), |s, at, _| {
                 s.features.groups.calendar.discover.live = at == 0;
                 load::discover(s, false);
@@ -125,14 +117,6 @@ fn discover_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             })
             .build(k),
     )
-    .child(spacer())
-    .child(icon_button(
-        k,
-        "discover-refresh",
-        &icons::REFRESH_CW,
-        &i18n::display("common.actions.refresh"),
-        |s, _| load::discover(s, false),
-    ))
 }
 
 pub fn discover(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {

@@ -75,7 +75,7 @@ pub struct Slice {
     asked: HashSet<String>,
     /// The expanded details.
     expanded: HashSet<&'static str>,
-    picker: Option<range::Picker>,
+    picker: crate::ui::date_range::Picker,
     journey: journey_load::Journey,
 }
 
@@ -91,8 +91,6 @@ impl Default for Slice {
                 show_home: false,
                 density: Density::Standard,
                 week_start: 1,
-                iso_dates: false,
-                hour12: false,
                 frames: true,
                 nameplates: true,
             },
@@ -108,7 +106,7 @@ impl Default for Slice {
             mutuals: HashMap::new(),
             asked: HashSet::new(),
             expanded: HashSet::new(),
-            picker: None,
+            picker: crate::ui::date_range::Picker::default(),
             journey: journey_load::Journey::default(),
         }
     }

@@ -5,6 +5,7 @@ use rune::Tx;
 use crate::i18n;
 use crate::notifications as rules;
 use crate::state::State;
+use crate::ui::icons;
 
 use super::model::{Note, Response};
 use super::{ops, ops_answers};
@@ -56,6 +57,20 @@ impl Act {
         i18n::display(key)
     }
 
+    pub fn icon(&self) -> &'static rune::Icon {
+        match self {
+            Self::Accept => &icons::CHECK,
+            Self::Join => &icons::ROCKET,
+            Self::SendInvite => &icons::SEND,
+            Self::DeclineWithMessage { .. } => &icons::MESSAGE_SQUARE_TEXT,
+            Self::ReplyBoop => &icons::HAND,
+            Self::Respond(_) => &icons::MESSAGE_CIRCLE,
+            Self::Hide => &icons::X,
+            Self::MarkSeen => &icons::CHECK_CHECK,
+            Self::Delete => &icons::TRASH2,
+        }
+    }
+
     pub fn run(&self, s: &mut State, id: &str, tx: &mut Tx) {
         match self {
             Self::Accept => ops_answers::accept_friend(s, id),
@@ -103,7 +118,9 @@ pub(super) fn offered(note: Note, me: &str, can_invite: bool, now: i64) -> Vec<A
     if boop {
         list.push(Act::ReplyBoop);
     }
-    list.extend(note.responses().into_iter().map(Act::Respond));
+    // The boop's own reply does what the first answer does.
+    let answered = |it: &Response| boop && it.replies_to_boop();
+    list.extend(note.responses().into_iter().filter(|it| !answered(it)).map(Act::Respond));
     if declinable && !invitation {
         list.push(Act::Hide);
     }

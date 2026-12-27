@@ -18,6 +18,7 @@ mod row;
 mod stream;
 pub(crate) mod time;
 mod view;
+mod views;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

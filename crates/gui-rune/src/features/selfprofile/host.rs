@@ -114,7 +114,7 @@ pub(super) fn change<T, Fut>(
                 after(s, value, tx);
             }
             Err(error) => {
-                s.ui.toasts.error(format!("{}: {error}", i18n::display(failed)));
+                s.ui.toasts.error(i18n::labelled(i18n::display(failed), &error));
             }
         }
     });

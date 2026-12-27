@@ -85,8 +85,6 @@ pub struct Slice {
     /// Authors and editors looked up by id; empty while asked, or unknown.
     pub names: std::collections::HashMap<String, String>,
     pub visits: Vec<visits::Visit>,
-    /// How wide the tab line was drawn.
-    pub strip_width: f32,
     /// The dialog this feature has open, and what is typed into it.
     pub dialog: Option<editor::Open>,
     pub forms: editor::Forms,
@@ -149,7 +147,7 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         .min_h(0.0)
         .scroll(rune::ScrollSpec::default())
         .child(head::view(s, k, layer, wide, pad))
-        .child(strip::build(s, k, layer, wide, pad))
+        .child(strip::build(s, k, layer, pad))
         .child(crate::ui::motion::rise(col().key(format!("group-tab-body-{:?}", gv.tab)).w_full().child(content.w_full())));
     Some(body.child(page))
 }

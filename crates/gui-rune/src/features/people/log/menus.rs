@@ -7,7 +7,7 @@ use rune_kit::{
 };
 
 use super::model::{GROUPS, is_type};
-use super::{data, name_of};
+use super::{data, name_of, page};
 use crate::features::people::dates::{self, Bind};
 use crate::features::people::grid_menu::{anchor, menu};
 use crate::features::people::host;
@@ -144,19 +144,23 @@ pub fn entry(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if let Some(row) = row.filter(|_| press.is_some()) {
         let name = name_of(s, row);
         let (id, title) = (row.user_id.clone(), name.clone());
-        menu = menu.group_label(i18n::display("table.filter_action.label")).item(item(
+        let (open, delete) = (row.key(), row.key());
+        let profile = item(i18n::display("common.actions.view_profile"), move |s, tx| {
+            page::open_person(s, &open, tx);
+        });
+        menu = menu.item(profile.icon(&icons::USER)).separator().item(item(
             named("table.filter_action.only_user", &name),
             move |s, _| {
                 s.features.people.log.target = Some((id.clone(), title.clone()));
                 data::load(s, false);
             },
-        ));
+        ).icon(&icons::FILTER));
         if is_type(&row.r#type) {
             let kind = row.r#type.clone();
             let label = type_label(&kind);
             menu = menu.item(item(named("table.filter_action.only_type", &label), move |s, _| {
                 set_types(s, vec![kind.clone()]);
-            }));
+            }).icon(&icons::FILTER));
             let current = if log.types.is_empty() { all_types() } else { log.types.clone() };
             let rest: Vec<String> = current.into_iter().filter(|t| *t != row.r#type).collect();
             // Hiding the only chosen type would mean "all types" again.
@@ -164,9 +168,13 @@ pub fn entry(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 menu = menu.item(item(
                     named("table.filter_action.exclude_type", &label),
                     move |s, _| set_types(s, rest.clone()),
-                ));
+                ).icon(&icons::EYE_OFF));
             }
         }
+        let remove = item(i18n::display("common.actions.delete"), move |s, tx| {
+            page::ask_delete(s, &delete, tx);
+        });
+        menu = menu.separator().item(remove.icon(&icons::TRASH2).danger(true));
     }
     menu.build(k, layer)
 }

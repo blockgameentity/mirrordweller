@@ -102,7 +102,19 @@ pub fn set_custom(s: &mut State, range: Option<(NaiveDate, NaiveDate)>) {
 
 /// The chosen custom window as local dates.
 pub fn window_dates(s: &State) -> Option<(NaiveDate, NaiveDate)> {
-    let window: WindowOverride = s.features.activity.window?;
+    dates_of(s, s.features.activity.window?)
+}
+
+/// The days a named range covers, once it is loaded; none for all of them.
+pub fn range_dates(s: &State) -> Option<(NaiveDate, NaiveDate)> {
+    let slice = &s.features.activity;
+    let view = slice.view.as_ref().filter(|_| !slice.loading && slice.prefs.range != "all")?;
+    let window =
+        WindowOverride { range_days: view.range_days, window_to_ms: view.window_to_ms, custom: false };
+    dates_of(s, window)
+}
+
+fn dates_of(s: &State, window: WindowOverride) -> Option<(NaiveDate, NaiveDate)> {
     let offset = s
         .features
         .activity

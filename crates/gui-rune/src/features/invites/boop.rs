@@ -11,6 +11,7 @@ use vrcx_0_core::OwnerId;
 use vrcx_0_contracts::vrchat_requests::{MediaFileListParams, MediaFileTag};
 
 use crate::backend::Host;
+use crate::features::gallery::sprite::Sheet;
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -38,6 +39,9 @@ pub(super) struct Choice {
     pub image_url: String,
     #[serde(default)]
     pub name: String,
+    /// How it moves, when it does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sheet: Option<Sheet>,
 }
 
 impl Choice {
@@ -109,6 +113,7 @@ pub(super) fn defaults() -> Vec<Choice> {
             id: default_id(name),
             image_url: format!("https://wiki-files.vrchat.com/{file}"),
             name: name.to_owned(),
+            sheet: None,
         })
         .collect()
 }
@@ -217,7 +222,7 @@ pub(super) fn parse_files(value: &Value) -> Vec<Choice> {
                         .find(|url| !url.is_empty())
                 })?;
             let id = common::field(file, "id");
-            (!id.is_empty()).then(|| Choice { kind: Kind::File, id, image_url, name: String::new() })
+            (!id.is_empty()).then(|| Choice { kind: Kind::File, id, image_url, name: String::new(), sheet: Sheet::of(file) })
         })
         .collect()
 }
@@ -255,6 +260,7 @@ pub(super) fn parse_inventory(items: &[Value]) -> Vec<Choice> {
                 id,
                 image_url,
                 name: first(item, &NAMES),
+                sheet: item.get("metadata").and_then(Sheet::of),
             })
         })
         .collect()

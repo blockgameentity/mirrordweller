@@ -1,12 +1,16 @@
 //! Boops with an emoji from the sender's inventory only name the item.
 
+use crate::features::gallery::sprite::Sheet;
 use crate::features::invites;
 use crate::state::State;
 
 use super::model::{Note, thumbnail};
 
 pub(super) fn item_id(note: Note) -> String {
-    if note.kind() != "boop" || !note.emoji_id().is_empty() {
+    // The file alone does not say how an emoji moves.
+    if note.kind() != "boop"
+        || !(note.emoji_id().is_empty() || note.emoji_id().starts_with("file_"))
+    {
         return String::new();
     }
     note.first(&["details.inventoryItemId"])
@@ -26,7 +30,12 @@ pub(super) fn emojis(s: &mut State) {
         .take(20)
         .collect();
     for (user, item) in wanted {
-        if s.features.inbox.pictures.insert(item.clone(), String::new()).is_some() {
+        if s.features
+            .inbox
+            .pictures
+            .insert(item.clone(), String::new())
+            .is_some()
+        {
             continue;
         }
         let asked = item.clone();
@@ -35,7 +44,7 @@ pub(super) fn emojis(s: &mut State) {
             move |host| async move {
                 let response = host.vrchat_remote().user_inventory_item(user, asked).await;
                 invites::vrchat_json(response).map(|json| {
-                    [
+                    let url = [
                         "/imageUrl",
                         "/thumbnailUrl",
                         "/item/imageUrl",
@@ -48,12 +57,16 @@ pub(super) fn emojis(s: &mut State) {
                     .filter_map(|path| json.pointer(path)?.as_str())
                     .find(|url| !url.is_empty())
                     .unwrap_or_default()
-                    .to_owned()
+                    .to_owned();
+                    (url, json.get("metadata").and_then(Sheet::of))
                 })
             },
             move |s, result, _tx| {
                 // Without a picture the message stands alone.
-                if let Ok(url) = result {
+                if let Ok((url, sheet)) = result {
+                    if let Some(sheet) = sheet {
+                        s.features.inbox.sheets.insert(item.clone(), sheet);
+                    }
                     s.features.inbox.pictures.insert(item, thumbnail(&url));
                 }
             },

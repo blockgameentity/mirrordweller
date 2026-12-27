@@ -1,8 +1,9 @@
 //! Columns: several filtered lists side by side.
 
-use rune::{El, ScrollSpec, col, el, row, text};
+use rune::{El, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, Kit, Spinner};
 
+use crate::ui::ScrollList as _;
 use super::super::control;
 use super::super::kind::{self, Kind};
 use super::super::names;
@@ -77,7 +78,7 @@ fn pane(s: &State, k: &Kit, layer: &mut Vec<El>, column: &Column, index: usize) 
         about = format!("{about} · {without}");
     }
     about = format!("{about} · {types}");
-    let title = column.title.clone();
+    let title = column.shown_title();
     let head = row()
         .w_full()
         .px(10.0)
@@ -191,7 +192,7 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
                     .map_or_else(|| "foot".to_owned(), Row::id)
                     .into()
             },
-            move |s: &State, index| {
+            crate::ui::roomed(move |s: &State, index| {
                 let Some(stream) = control::stream(s, Some(&built)) else { return el() };
                 match stream.rows.get(index) {
                     Some(item) => line(s, &kit, item, &built, many),
@@ -200,9 +201,9 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
                     }
                     None => el().h(8.0),
                 }
-            },
+            }),
         )
-        .virtual_rows_version((stream.revision, s.features.feed.tick, s.store.closed.revision))
+        .virtual_rows_version((crate::i18n::moment::style(), stream.revision, s.features.feed.tick, s.store.closed.revision))
         .on_visible_rows(move |s: &mut State, range| {
             control::seen(s, Some(&watched), &range, count)
         })
@@ -212,7 +213,7 @@ fn body(s: &State, k: &Kit, column: &Column) -> El {
             .key(format!("feed-column-scroll-{id}"))
             .w_full()
             .h_full()
-            .scroll(ScrollSpec::default())
+            .scroll_list(&format!("feed-column-scroll-{id}"))
             .child(rows),
     )
 }
@@ -222,7 +223,37 @@ fn line(s: &State, k: &Kit, item: &Row, column: &str, many: bool) -> El {
     let density = if prefs.dense { Density::Dense } else { Density::Compact }.config();
     let id = item.id();
     let name = names::of(s, item);
-    let (when, exact) = time::beside(item.at_ms, now_ms(), prefs);
+    let when = time::beside(item.at_ms, now_ms(), prefs);
+    let (menu_column, menu_row) = (column.to_owned(), id.clone());
+    let mut out = row()
+        .key(format!("feed-{column}-row-{id}"))
+        .label(name.clone())
+        .w_full()
+        .h(density.row_height)
+        .px(6.0)
+        .gap(8.0)
+        .items_center()
+        .radius(8.0)
+        .hover_fill(k.c.hover)
+        .on_secondary_press(move |s: &mut State, at, _| {
+            menus::open_at(s, Some(&menu_column), &menu_row, at);
+        })
+        .children(
+            density
+                .show_avatar
+                .then(|| list::face(s, k, &item.user_id, &name, density.avatar_size)),
+        )
+        .child(two_lines(s, k, item, column, many, when));
+    if s.features.feed.fresh.contains(&id) {
+        out = out.fill(k.c.surface_raised);
+    }
+    out
+}
+
+/// Who and when, and under it what happened: an entry where a sentence has no room. `when` is
+/// the time to show and the one to say on hover.
+pub(super) fn two_lines(s: &State, k: &Kit, item: &Row, column: &str, many: bool, when: (String, String)) -> El {
+    let (id, name, (when, exact)) = (item.id(), names::of(s, item), when);
     let (user, title) = (item.user_id.clone(), name.clone());
     let who = text(name.clone())
                 .key(format!("feed-{column}-who-{id}"))
@@ -256,29 +287,6 @@ fn line(s: &State, k: &Kit, item: &Row, column: &str, many: bool) -> El {
         .child(rune::icon(summary::kind_icon(item.kind), 12.0).color(k.c.icon_faint))
         .children(many.then(|| text(kind_label).font(k.ty.small).color(k.c.text_faint)))
         .child(summary::build(s, k, item, column).grow(1.0).w(0.0));
-    let (menu_column, menu_row) = (column.to_owned(), id.clone());
-    let mut out = row()
-        .key(format!("feed-{column}-row-{id}"))
-        .label(name.clone())
-        .w_full()
-        .h(density.row_height)
-        .px(6.0)
-        .gap(8.0)
-        .items_center()
-        .radius(8.0)
-        .hover_fill(k.c.hover)
-        .on_secondary_press(move |s: &mut State, at, _| {
-            menus::open_at(s, Some(&menu_column), &menu_row, at);
-        })
-        .children(
-            density
-                .show_avatar
-                .then(|| list::face(s, k, &item.user_id, &name, density.avatar_size)),
-        )
-        .child(col().grow(1.0).w(0.0).gap(2.0).child(top).child(bottom));
-    if s.features.feed.fresh.contains(&id) {
-        out = out.fill(k.c.surface_raised);
-    }
-    out
+    col().grow(1.0).w(0.0).gap(2.0).child(top).child(bottom)
 }
 

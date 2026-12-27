@@ -52,6 +52,13 @@ impl Persisted for Friends {
         crate::i18n::display(&format!("table.friendList.{key}"))
     }
 
+    fn sort_label(self, id: &str) -> String {
+        match id {
+            "friendNumber" => crate::i18n::display("dialog.user.mutual_friends.sorting.friend_order"),
+            _ => self.label(id),
+        }
+    }
+
     fn kept(self, s: &State) -> &Kept<Self> {
         &s.features.people.list.grid
     }

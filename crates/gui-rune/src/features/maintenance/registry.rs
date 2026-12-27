@@ -176,13 +176,10 @@ pub(super) fn picked(registry: &Registry) -> Option<(String, String)> {
 
 pub(super) fn ask_delete(s: &mut State, _tx: &mut Tx) {
     let Some((key, name)) = picked(data(s)) else { return };
-    let detail = format!(
-        "{}: {name}",
-        crate::i18n::t(
+    let detail = crate::i18n::labelled(crate::i18n::t(
             "ui.maintenance.registry_delete_detail",
             "This backup will be deleted and cannot be recovered"
-        )
-    );
+        ), &name);
     let title = words("dialog.registry_backup.delete");
     let action = words("common.actions.delete");
     s.ui.confirm = Some(
@@ -211,7 +208,7 @@ pub(super) fn ask_restore(s: &mut State, _tx: &mut Tx) {
         "ui.maintenance.registry_restore_warning",
         "VRChat's current game settings will be overwritten by this backup",
     );
-    let detail = format!("{warning}: {name}");
+    let detail = crate::i18n::labelled(&warning, &name);
     let title = words("dialog.registry_backup.restore");
     let action = words("dialog.registry_backup.restore");
     s.ui.confirm = Some(

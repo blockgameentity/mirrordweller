@@ -41,14 +41,7 @@ impl History {
 }
 
 fn body(status: i32, data: &str) -> Result<Value, String> {
-    let json: Value = serde_json::from_str(data).unwrap_or(Value::Null);
-    if (200..300).contains(&status) {
-        return Ok(json);
-    }
-    Err(json
-        .pointer("/error/message")
-        .and_then(Value::as_str)
-        .map_or_else(|| format!("VRChat answered with status {status}"), str::to_owned))
+    crate::answer::parse(status, data)
 }
 
 pub(super) fn load(s: &mut State) {

@@ -72,7 +72,7 @@ pub(crate) fn join(s: &mut State, tag: &str, tx: &mut Tx) {
     }
 }
 
-/// The entries "Open in game", "VR" and "Desktop" for a context menu of `location`.
+/// The entries "Open in game", "Start in VR" and "Start on desktop" for a context menu of `location`.
 /// Picking one closes `s.ui.open`; a menu kept elsewhere uses [`launch_menu_closing`].
 pub fn launch_menu(s: &State, k: &Kit, location: &str) -> Vec<MenuItem> {
     launch_menu_closing(s, k, location, |s| s.ui.open = None)
@@ -87,22 +87,22 @@ pub fn launch_menu_closing(
 ) -> Vec<MenuItem> {
     let usable = is_real_instance(location);
     let open = usable && !closed::is_closed(s, location);
-    let entry = |label: &str, glyph: &'static rune::Icon, enabled: bool| {
-        MenuItem::new(i18n::display(label)).icon(glyph).disabled(!enabled)
+    let entry = |label: String, glyph: &'static rune::Icon, enabled: bool| {
+        MenuItem::new(label).icon(glyph).disabled(!enabled)
     };
     let (game, vr, desktop) = (location.to_owned(), location.to_owned(), location.to_owned());
     vec![
-        entry("dialog.instance.action.open_in_game", &icons::GAMEPAD2, open).on_select(
+        entry(i18n::display("dialog.instance.action.open_in_game"), &icons::GAMEPAD2, open).on_select(
             move |s: &mut State| {
                 close(s);
                 open_in_game(s, game.clone(), InstanceLaunchMode::OpenOnly);
             },
         ),
-        entry("dialog.launch.tile.vr", &icons::BOX, usable).on_select(move |s: &mut State| {
+        entry(i18n::t("ui.invites.start_vr", "Start in VR"), &icons::BOX, usable).on_select(move |s: &mut State| {
             close(s);
             start_game(s, vr.clone(), false);
         }),
-        entry("dialog.launch.tile.desktop", &icons::MONITOR, usable).on_select(
+        entry(i18n::t("ui.invites.start_desktop", "Start on desktop"), &icons::MONITOR, usable).on_select(
             move |s: &mut State| {
                 close(s);
                 start_game(s, desktop.clone(), true);

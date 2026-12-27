@@ -1,7 +1,7 @@
 //! What the two dialogs remember while they are open.
 
 use rune::TextEdit;
-use rune_kit::{ComboboxState, Hsv};
+use rune_kit::Hsv;
 use serde_json::Value;
 
 use super::model::{Preset, clean_links, clip, pronouns, text};
@@ -53,7 +53,6 @@ pub struct Editor {
     /// `(key, name)` of every language VRChat offers.
     pub languages: Vec<(String, String)>,
     pub languages_offline: bool,
-    pub combo: ComboboxState,
     pub icons: Listing,
     pub banners: Listing,
     pub items: Listing,

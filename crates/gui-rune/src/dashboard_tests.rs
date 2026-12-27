@@ -168,9 +168,8 @@ fn blocked_pages_are_not_selectable() {
         assert!(!selectable.iter().any(|panel| panel.key == key), "{key}");
         assert!(definition(Some(key)).is_some(), "still a definition");
     }
-    // The favourite groups page is the one the picker shows but the
-    // dashboard does not embed.
-    assert!(selectable.iter().any(|panel| panel.key == "favorite-groups"));
+    // Whatever the picker offers can be shown.
+    assert!(selectable.iter().all(|panel| page_panel(Some(panel.key)).is_some()));
 }
 
 #[test]
@@ -221,9 +220,9 @@ fn page_panels_map_their_aliases() {
     assert_eq!(page_panel(Some("moderation")), Some(Route::Moderation));
     assert_eq!(page_panel(Some("friend-list")), Some(Route::FriendList));
     // Unknown, blank and absent keys embed nothing.
-    assert_eq!(page_panel(Some("favorite-groups")), None);
+    assert_eq!(page_panel(Some("favorites")), None);
     assert_eq!(page_panel(Some("")), None);
     assert_eq!(page_panel(Some("   ")), None);
     assert_eq!(page_panel(None), None);
-    assert_eq!(PAGE_PANELS.len(), 18);
+    assert_eq!(PAGE_PANELS.len(), 19);
 }

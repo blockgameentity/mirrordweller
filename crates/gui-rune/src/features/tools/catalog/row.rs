@@ -24,8 +24,13 @@ fn menu_key(tool: &str) -> String {
     format!("tool-menu:{tool}")
 }
 
-fn entry(menu: Menu, label: String, act: impl Fn(&mut State, &mut Tx) + 'static) -> Menu {
-    menu.item(MenuItem::new(label).on_select_tx(move |s: &mut State, tx| {
+fn entry(
+    menu: Menu,
+    icon: &'static rune::Icon,
+    label: String,
+    act: impl Fn(&mut State, &mut Tx) + 'static,
+) -> Menu {
+    menu.item(MenuItem::new(label).icon(icon).on_select_tx(move |s: &mut State, tx| {
         s.ui.open = None;
         act(s, tx);
     }))
@@ -36,8 +41,7 @@ pub(super) fn more(s: &State, k: &Kit, layer: &mut Vec<El>, tool: &'static Tool,
     let label = i18n::display("view.tools.quick_access.actions");
     let button = IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
-        .label(format!("{label}: {}", groups::title(tool)))
-        .help(label)
+        .label(i18n::labelled(&label, groups::title(tool)))
         .on_press(move |s: &mut State| {
             s.features.tools.catalog.menu_at = None;
             s.ui.toggle(&menu_key(key));
@@ -53,7 +57,7 @@ pub(super) fn more(s: &State, k: &Kit, layer: &mut Vec<El>, tool: &'static Tool,
         None => Menu::new(menu_key(key)).trigger(button).open(true),
     }
     .on_close(|s: &mut State| s.ui.open = None);
-    menu = entry(menu, i18n::display("common.actions.open"), move |s, tx| trigger(s, key, tx));
+    menu = entry(menu, &icons::MAXIMIZE2, i18n::display("common.actions.open"), move |s, tx| trigger(s, key, tx));
     let listed = catalog.quick.iter().any(|it| it == key);
     if listed {
         if let Place::Quick(shown) = place {
@@ -69,19 +73,19 @@ pub(super) fn more(s: &State, k: &Kit, layer: &mut Vec<El>, tool: &'static Tool,
             ] {
                 if on {
                     let keys = keys.clone();
-                    menu = entry(menu, label, move |s, _| {
+                    menu = entry(menu, if up { &icons::ARROW_UP } else { &icons::ARROW_DOWN }, label, move |s, _| {
                         groups::shift(&mut s.features.tools.catalog.quick, &keys, key, up);
                         super::save_quick(s);
                     });
                 }
             }
         }
-        menu = entry(menu, i18n::display("view.tools.quick_access.remove"), move |s, _| {
+        menu = entry(menu, &icons::STAR_OFF, i18n::display("view.tools.quick_access.remove"), move |s, _| {
             groups::remove(&mut s.features.tools.catalog.quick, key);
             super::save_quick(s);
         });
     } else {
-        menu = entry(menu, i18n::display("view.tools.quick_access.add"), move |s, _| {
+        menu = entry(menu, &icons::STAR, i18n::display("view.tools.quick_access.add"), move |s, _| {
             if groups::add(&mut s.features.tools.catalog.quick, key) {
                 super::save_quick(s);
             } else {
@@ -98,7 +102,7 @@ pub(super) fn more(s: &State, k: &Kit, layer: &mut Vec<El>, tool: &'static Tool,
 fn sidebar_entry(s: &State, menu: Menu, key: &'static str) -> Menu {
     let pinned = is_tool_pinned(s, key);
     let label = i18n::display("view.tools.quick_access.sidebar_shortcut");
-    let item = MenuItem::new(label).checked(pinned).on_select_tx(move |s: &mut State, _tx| {
+    let item = MenuItem::new(label).icon(&icons::PANEL_LEFT).checked(pinned).on_select_tx(move |s: &mut State, _tx| {
         s.ui.open = None;
         if pinned {
             unpin_tool(s, key);
@@ -201,14 +205,14 @@ pub(super) fn tool_row(
         .gap(2.0)
         .on_press_tx(move |s: &mut State, tx| trigger(s, key, tx))
         .child(text(title.clone()).font(k.ty.ui_medium).color(k.c.text_base).wrap())
-        .child(text(groups::description(tool)).font(k.ty.small).color(k.c.text_muted).wrap())
+        .child(text(groups::description(tool)).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap())
         .children(line.as_ref().and_then(|line| status_text(k, key, line)));
 
     let fold = (!items.is_empty()).then(|| {
         let label = i18n::display("view.tools.status.show_details");
         IconButton::new(if open { &icons::CHEVRON_UP } else { &icons::CHEVRON_DOWN })
             .variant(IconButtonVariant::GhostMuted)
-            .label(format!("{label}: {title}"))
+            .label(i18n::labelled(&label, &title))
             .help(label)
             .on_press(move |s: &mut State| {
                 let collapsed = &mut s.features.tools.catalog.collapsed;
@@ -230,7 +234,7 @@ pub(super) fn tool_row(
         });
         IconButton::new(if listed { &icons::MINUS } else { &icons::PLUS })
             .variant(IconButtonVariant::GhostMuted)
-            .label(format!("{label}: {title}"))
+            .label(i18n::labelled(&label, &title))
             .help(label)
             .on_press(move |s: &mut State| {
                 let quick = &mut s.features.tools.catalog.quick;

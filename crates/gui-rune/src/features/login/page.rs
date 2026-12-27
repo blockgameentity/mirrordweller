@@ -1,21 +1,17 @@
 //! The sign-in page (`LoginPage.tsx` and its header, alerts and footer).
 
-use rune::{col, row, spacer, text, El, ScrollSpec, Tx};
+use rune::{col, row, text, El, ScrollSpec, Tx};
 use rune_kit::{
-    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Select,
+    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Menu, MenuItem,
     Spinner,
 };
 
-use super::{accounts, auto, cards, qr_card, settings, transfer, QrView, Step};
+use super::{accounts, auto, cards, foot, qr_card, settings, transfer, QrView, Step};
 use crate::i18n;
 use crate::state::State;
 use crate::ui::icons;
 
-const GITHUB: &str = "https://github.com/blockgameentity/mirrordweller";
-const DISCORD: &str = "https://discord.gg/fehKP3SVPN";
 const STATUS_PAGE: &str = "https://status.vrchat.com/";
-
-const MIGRATION_KEY: &str = "view.settings.advanced.advanced.database_cleanup.legacy_migration";
 
 /// Opens a web page, saying so when the system cannot.
 pub(super) fn open_link(s: &mut State, url: &str, tx: &mut Tx) {
@@ -30,7 +26,7 @@ pub(super) fn open_link(s: &mut State, url: &str, tx: &mut Tx) {
     }
 }
 
-/// A text-only button for the quiet links.
+/// A small button.
 pub(super) fn link(
     k: &Kit,
     key: &str,
@@ -73,7 +69,7 @@ fn notice(
                 .child(text(title).font(k.ty.ui_medium).color(k.c.text_base).wrap())
                 .children(
                     (!detail.is_empty())
-                        .then(|| text(detail).font(k.ty.small).color(k.c.text_muted).wrap()),
+                        .then(|| text(detail).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()),
                 ),
         )
         .children(action)
@@ -157,6 +153,7 @@ pub(super) fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     } else if login.loading && login.snapshot.is_none() {
         row()
             .w_full()
+            .key("login-loading")
             .h(120.0)
             .center()
             .child(Spinner::new().build(k))
@@ -166,22 +163,9 @@ pub(super) fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         cards::form(s, k, has_accounts)
     });
     if !show_qr && !show_saved {
-        body = body.child(explainer(s, k));
+        body = body.child(foot::explainer(s, k));
     }
-    body = body
-        .child(
-            row().w_full().justify_center().child(
-                Button::new(i18n::display(MIGRATION_KEY))
-                    .variant(ButtonVariant::Neutral)
-                    .control_size(ControlSize::Small)
-                    .icon(&icons::DATABASE)
-                    .disabled(login.busy())
-                    .on_press(transfer::check_migration)
-                    .build(k)
-                    .key("login-migrate"),
-            ),
-        )
-        .child(footer(k));
+    body = body.child(foot::footer(s, k));
 
     col()
         .key("login")
@@ -189,32 +173,26 @@ pub(super) fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .h_full()
         .min_h(0.0)
         .scroll(ScrollSpec::default())
-        .child(col().w_full().padding(24.0).items_center().child(body))
+        // In the middle of a tall window, from the top of a low one.
+        .child(
+            col().w_full().grow(1.0).padding(24.0).items_center().justify_center().child(body),
+        )
 }
 
 fn header(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let names: Vec<&str> = i18n::LANGUAGES.iter().map(|(_, name)| *name).collect();
-    let current = i18n::LANGUAGES
-        .iter()
-        .find(|(code, _)| *code == i18n::language())
-        .map(|(_, name)| *name);
-    let language = Select::new("login-language", &names)
-        .current(current)
-        .label(i18n::display("view.settings.appearance.appearance.language"))
-        .width(160.0)
-        .open(s.ui.is_open("login-language"))
-        .on_toggle(|s: &mut State| {
+    let language = crate::ui::LanguageSelect {
+        key: "login-language",
+        label: i18n::display("view.settings.appearance.appearance.language"),
+        width: 160.0,
+        current: i18n::language(),
+        list: &s.ui.app_language,
+        // Whatever is done on the page stops the automatic sign-in.
+        reach: |s| {
             auto::cancel_countdown(s);
-            s.ui.toggle("login-language");
-        })
-        .on_close(|s: &mut State| s.ui.open = None)
-        .on_choose(|s: &mut State, name: &str, _tx| {
-            s.ui.open = None;
-            if let Some((code, _)) = i18n::LANGUAGES.iter().find(|(_, known)| *known == name) {
-                settings::set_language(s, code);
-            }
-        })
-        .build(k, layer);
+            &mut s.ui.app_language
+        },
+    }
+    .build(k, layer, |s, code, _tx| settings::set_language(s, code));
 
     let busy = s.features.login.busy();
     let validating = matches!(
@@ -255,30 +233,23 @@ fn header(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .on_close(|s: &mut State| s.ui.open = None)
         .build(k, layer);
 
-    row()
+    let title = text(crate::TITLE)
+        .font(rune::TextStyle::new(20.0, 650.0))
+        .color(k.c.text_base)
+        .truncate()
+        .grow(1.0)
+        .w(0.0);
+    let bar = row()
         .w_full()
         .gap(8.0)
         .items_center()
-        .child(
-            col()
-                .grow(1.0)
-                .w(0.0)
-                .gap(2.0)
-                .child(
-                    text(crate::TITLE)
-                        .font(rune::TextStyle::new(20.0, 650.0))
-                        .color(k.c.text_base),
-                )
-                .child(
-                    text(i18n::display("view.login.tagline"))
-                        .font(k.ty.small)
-                        .color(k.c.text_muted)
-                        .wrap(),
-                ),
-        )
+        .child(title)
         .children(validating.then(|| Spinner::new().build(k)))
         .child(language)
-        .child(menu)
+        .child(menu);
+    let tagline =
+        text(i18n::display("view.login.tagline")).font(k.ty.ui).color(k.c.text_muted).wrap().w_full();
+    col().key("login-header").w_full().gap(4.0).child(bar).child(tagline)
 }
 
 fn countdown(k: &Kit, left: u64) -> El {
@@ -313,82 +284,4 @@ fn countdown(k: &Kit, left: u64) -> El {
                 auto::cancel_countdown(s);
             },
         ))
-}
-
-fn explainer(s: &State, k: &Kit) -> El {
-    let open = s.features.login.explainer;
-    let toggle = Button::new(i18n::display("view.login.account_explainer.title"))
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
-        .icon(if open {
-            &icons::CHEVRON_DOWN
-        } else {
-            &icons::CHEVRON_RIGHT
-        })
-        .expanded(open)
-        .on_press(|s: &mut State| s.features.login.explainer = !s.features.login.explainer)
-        .build(k)
-        .key("login-explainer");
-    let lines = [
-        "account_data",
-        "password_destination",
-        "local_storage",
-        "open_source",
-    ]
-    .iter()
-    .map(|key| {
-        let line = i18n::display(&format!("view.login.account_explainer.{key}"));
-        row()
-            .w_full()
-            .gap(6.0)
-            .child(text("•").font(k.ty.small).color(k.c.text_muted))
-            .child(
-                text(line)
-                    .font(k.ty.small)
-                    .color(k.c.text_muted)
-                    .wrap()
-                    .grow(1.0)
-                    .w(0.0),
-            )
-    });
-    col()
-        .w_full()
-        .items_center()
-        .gap(4.0)
-        .child(toggle)
-        .children(open.then(|| {
-            col()
-                .w_full()
-                .gap(4.0)
-                .padding(12.0)
-                .radius(8.0)
-                .border(1.0, k.c.border_muted)
-                .children(lines)
-        }))
-}
-
-fn footer(k: &Kit) -> El {
-    col()
-        .w_full()
-        .items_center()
-        .gap(2.0)
-        .pt(8.0)
-        .child(
-            row()
-                .gap(4.0)
-                .child(spacer())
-                .child(link(k, "login-github", "GitHub".to_owned(), |s, tx| {
-                    open_link(s, GITHUB, tx)
-                }))
-                .child(link(k, "login-discord", "Discord".to_owned(), |s, tx| {
-                    open_link(s, DISCORD, tx)
-                }))
-                .child(spacer()),
-        )
-        .child(
-            text(i18n::display("view.login.unofficial"))
-                .font(k.ty.small)
-                .color(k.c.text_faint)
-                .wrap(),
-        )
 }

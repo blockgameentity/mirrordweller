@@ -27,6 +27,7 @@ pub fn visit(s: &mut State, kind: Kind, id: &str, title: &str) {
 pub fn details(s: &mut State, kind: Kind, id: &str, name: &str, entity: &Value) {
     let name = name.trim();
     if !name.is_empty() {
+        crate::features::command::opened(s, kind, entity_id(kind, id), name, picture(kind, entity));
         record(s, kind, id, name.to_owned(), picture(kind, entity).to_owned(), false);
     }
 }

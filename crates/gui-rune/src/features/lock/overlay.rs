@@ -170,7 +170,7 @@ fn recover(s: &State, k: &Kit) -> El {
         Method::Qr => code::qr(s, k),
         Method::Password if !saved => {
             text(i18n::display("privacy_lock.recover.password_unavailable"))
-                .font(k.ty.small)
+                .font(crate::ui::small_print(k))
                 .color(k.c.text_muted)
                 .wrap()
                 .w_full()
@@ -180,7 +180,7 @@ fn recover(s: &State, k: &Kit) -> El {
             .gap(8.0)
             .child(
                 text(i18n::display("privacy_lock.recover.description"))
-                    .font(k.ty.small)
+                    .font(crate::ui::small_print(k))
                     .color(k.c.text_muted)
                     .wrap()
                     .w_full(),

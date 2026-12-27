@@ -18,7 +18,7 @@ fn kind_icon(kind: Kind) -> &'static Icon {
     match kind {
         Kind::User => &icons::USER,
         Kind::World => &icons::GLOBE,
-        Kind::Group => &icons::USERS_ROUND,
+        Kind::Group => &icons::BOXES,
         Kind::Avatar => &icons::PERSON_STANDING,
     }
 }
@@ -62,6 +62,9 @@ fn picture(s: &State, k: &Kit, item: &Item) -> El {
     let radius = if user { PICTURE / 2.0 } else { 6.0 };
     let frame = el().size(PICTURE, PICTURE).radius(radius);
     let face = match s.ui.images.get(&s.backend, &item.image, PICTURE) {
+        Some(pixels) if matches!(item.target, Target::Entity(Kind::Group, _)) => {
+            ui::sign(k, frame, &pixels)
+        }
         Some(pixels) => frame.pixels_fit(&pixels, SurfaceFit::Fill),
         None => frame
             .center()
@@ -94,10 +97,15 @@ pub fn result_row(s: &State, k: &Kit, item: &Item, index: usize, selected: bool)
                 .gap(6.0)
                 .items_center()
                 .child(text(item.name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate().shrink())
-                .children(item.favorite.then(|| icon(&icons::STAR_FILLED, 11.0).color(k.c.icon_faint))),
+                .children(ui::favorite_mark(k, item.favorite)),
         )
         .children(tall.then(|| {
-            text(item.detail.clone()).font(k.ty.small).color(k.c.text_muted).truncate()
+            let detail = text(item.detail.clone()).font(k.ty.small).color(k.c.text_muted).truncate();
+            row()
+                .gap(5.0)
+                .items_center()
+                .children(item.join.as_deref().and_then(|tag| crate::ui::location_flag(k, tag)))
+                .child(detail.shrink())
         }));
     let join = item.join.clone().map(|_| {
         let joined = item.clone();

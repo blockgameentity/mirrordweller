@@ -6,7 +6,27 @@ use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Spinner};
 use super::{failed_source, translate, translating, translation_note};
 use crate::i18n;
 use crate::state::State;
-use crate::ui::icons;
+use crate::ui::{icon_button, icons};
+
+/// `words`, which show the text of `key`, with the button that swaps them for their
+/// translation and back at their right.
+pub fn translatable(s: &State, k: &Kit, button: &str, key: &str, source: &str, words: El) -> El {
+    let translated = super::translation(s, key).is_some();
+    let label = if translated {
+        i18n::t("ui.inbox.show_original", "Show original")
+    } else {
+        i18n::display("translation.translate")
+    };
+    let (key, source) = (key.to_owned(), source.to_owned());
+    row().w_full().gap(4.0).items_start().child(words.grow(1.0).w(0.0)).child(icon_button(
+        k,
+        button,
+        &icons::LANGUAGES,
+        &label,
+        translated,
+        move |s, tx| translate(s, key.clone(), source.clone(), tx),
+    ))
+}
 
 /// The line under a translatable text: a spinner while the answer for `key` is
 /// on its way, why it failed with a button to try again, or from which language
@@ -26,7 +46,7 @@ pub fn translation_status(s: &State, k: &Kit, key: &str) -> Option<El> {
     }
     let note = translation_note(s, key)?.to_owned();
     let Some(source) = failed_source(s, key).map(str::to_owned) else {
-        return Some(line.child(text(note).font(k.ty.small).color(k.c.text_faint).wrap()));
+        return Some(line.child(text(note).font(crate::ui::small_print(k)).color(k.c.text_faint).wrap()));
     };
     let key = key.to_owned();
     let retry = Button::new(i18n::display("device_login.retry"))
@@ -42,7 +62,7 @@ pub fn translation_status(s: &State, k: &Kit, key: &str) -> Option<El> {
             .key("translation-failed")
             .w_full()
             .gap(4.0)
-            .child(text(note).font(k.ty.small).color(k.c.danger.fg).wrap())
+            .child(text(note).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap())
             .child(retry),
     )
 }

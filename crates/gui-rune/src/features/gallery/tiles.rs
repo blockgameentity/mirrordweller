@@ -14,8 +14,6 @@ use crate::inventory::{Density, Source, density_config};
 use crate::state::State;
 use crate::ui::{self, icons};
 
-const PAD: f32 = 20.0;
-
 /// The items the grid shows, by index into the shelf.
 pub fn visible(s: &State, place: Place) -> Vec<usize> {
     let gallery = &s.features.gallery;
@@ -59,8 +57,17 @@ fn shape(s: &State, place: Place) -> Shape {
             (config.file_tile_min_width.min(200.0), 1.0, if file { 40.0 } else { 74.0 })
         }
     };
+    // Two beside each other on a phone.
+    let min = if ui::phone() { min.min(150.0) } else { min };
+    // Emojis have no names: no room is kept for words none of them has.
+    let bare = words == 40.0
+        && s.features.gallery.shelf(place).is_some_and(|shelf| {
+            shelf.items.iter().all(|it| it.title.is_empty() && it.note.is_empty())
+        });
+    // Their style goes on the picture then, see `marks`.
+    let words = if bare { 0.0 } else { words };
     let width = s.features.gallery.width;
-    let width = if width > 0.0 { width - PAD * 2.0 } else { 960.0 };
+    let width = if width > 0.0 { width - ui::edge() * 2.0 } else { 960.0 };
     let gap = config.tile_grid_gap;
     let columns = ((width + gap) / (min + gap)).floor().max(1.0) as usize;
     let tile = ((width - gap * (columns as f32 - 1.0)) / columns as f32).floor();
@@ -153,6 +160,9 @@ fn marks(s: &State, k: &Kit, place: Place, item: &Item) -> Vec<El> {
             if stock::is_equipped(&item.raw) {
                 out.push(badge(k, i18n::display("dialog.inventory.equipped")));
             }
+            if item.title.is_empty() && !item.badges.is_empty() {
+                out.push(badge(k, item.badges.join(" \u{b7} ")));
+            }
         }
     }
     out
@@ -237,8 +247,7 @@ fn tile(s: &State, k: &Kit, place: Place, item: &Item, shape: Shape) -> El {
         let label = i18n::t("common.actions.more_actions", "More actions");
         top = top.child(
             el().pin(None, Some(6.0), Some(6.0), None).radius(6.0).fill(k.c.page).child(
-                IconButton::new(&icons::ELLIPSIS).label(label.clone())
-                    .help(label)
+                IconButton::new(&icons::ELLIPSIS).label(label)
                     .variant(IconButtonVariant::Ghost)
                     .on_press(move |s: &mut State| {
                         super::menu::open(s, &id, None);
@@ -261,6 +270,7 @@ fn tile(s: &State, k: &Kit, place: Place, item: &Item, shape: Shape) -> El {
     if shape.words > 0.0 {
         let second = match place {
             Place::Files(_) => item.note.clone(),
+            Place::Stock(..) if item.title.is_empty() => String::new(),
             Place::Stock(..) => item.badges.join(" \u{b7} "),
         };
         let mut words = col()
@@ -312,7 +322,7 @@ pub fn view(s: &State, place: Place) -> El {
             col()
                 .key("gallery-grid-rows")
                 .w_full()
-                .px(PAD)
+                .px(ui::edge())
                 .growth(GrowthSpec::default())
                 .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
                     count,
@@ -334,7 +344,7 @@ pub fn view(s: &State, place: Place) -> El {
                         )
                     },
                 )
-                .virtual_rows_version(version),
+                .virtual_rows_version((version, crate::i18n::moment::style())),
         )
 }
 

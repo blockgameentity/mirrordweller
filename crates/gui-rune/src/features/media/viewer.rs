@@ -12,6 +12,8 @@ use crate::ui::{self, icons};
 
 const STRIP: usize = 12;
 const NARROW_STAGE: f32 = 240.0;
+/// Under this width a window that is taller than it is wide has the details below too.
+const TALL: f32 = 1000.0;
 
 pub fn open(s: &mut State, path: &str, tx: &mut Tx) {
     let media = &mut s.features.media;
@@ -239,7 +241,9 @@ fn read_ahead(s: &State) {
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let media = &s.features.media;
     read_ahead(s);
-    let narrow = media.width > 0.0 && media.width < 700.0;
+    let tall = crate::shell::is_portrait(s) && media.width < TALL;
+    let narrow = media.width > 0.0 && (media.width < 700.0 || tall);
+    let height = NARROW_STAGE.max(media.width * 0.6);
     let bar = super::toolbar::toolbar(s, k, layer);
     let mut picture = col()
         .h_full()
@@ -255,7 +259,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         let below = panel.map(|panel| panel.w_full());
         picture = picture
             .scroll(rune::ScrollSpec::default())
-            .child(stage(s, k).grow(0.0).h(NARROW_STAGE).min_h(NARROW_STAGE))
+            .child(stage(s, k).grow(0.0).h(height).min_h(height))
             .children(strip(s, k))
             .children(below);
         row().w_full().grow(1.0).shrink().min_h(0.0).child(picture)

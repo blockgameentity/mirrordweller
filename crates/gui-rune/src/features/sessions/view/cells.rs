@@ -32,7 +32,6 @@ fn kind_label(kind: &str) -> String {
 }
 
 fn cell(s: &State, k: &Kit, item: &GameLogRowOutput, column: Col, key: &str) -> El {
-    let prefs = &s.features.sessions.prefs;
     let words = |value: String| text(value).font(k.ty.ui).color(k.c.text_base).truncate();
     let link = |value: String, id: &str| {
         words(value.clone())
@@ -51,18 +50,18 @@ fn cell(s: &State, k: &Kit, item: &GameLogRowOutput, column: Col, key: &str) -> 
             let at = model::millis(&item.created_at);
             let narrow = s.features.sessions.narrow();
             let shown = if !narrow {
-                time::short(at, prefs.hour12)
+                time::short(at)
             } else if time::day(at) == time::day(chrono::Utc::now().timestamp_millis()) {
-                time::clock(at, prefs.hour12)
+                time::clock(at)
             } else {
-                time::day(at).map_or_else(String::new, |day| day.format("%m-%d").to_string())
+                time::day(at).map_or_else(String::new, crate::i18n::moment::day)
             };
             text(shown)
                 .key(format!("sessions-date-{key}"))
                 .font(k.ty.small)
                 .color(k.c.text_muted)
                 .truncate()
-                .help(time::full(at, prefs.hour12))
+                .help(time::full(at))
         }
         Col::Type => {
             let line = row()
@@ -131,6 +130,7 @@ fn cell(s: &State, k: &Kit, item: &GameLogRowOutput, column: Col, key: &str) -> 
                             .child(rune::icon(&icons::X, 14.0).color(k.c.danger.icon))
                     } else {
                         IconButton::new(&icons::TRASH2)
+                            .variant(rune_kit::IconButtonVariant::GhostMuted)
                             .label(label.clone())
                             .help(label)
                             .on_press(move |s: &mut State| actions::ask_delete(s, &row))
@@ -145,6 +145,7 @@ fn cell(s: &State, k: &Kit, item: &GameLogRowOutput, column: Col, key: &str) -> 
                 let label = i18n::display("view.game_log.action.show_instance_history");
                 line = line.child(
                     IconButton::new(&icons::HISTORY)
+                        .variant(rune_kit::IconButtonVariant::GhostMuted)
                         .label(label.clone())
                         .help(label)
                         .on_press_tx(move |s: &mut State, tx| {
@@ -194,11 +195,9 @@ fn detail(s: &State, k: &Kit, item: &GameLogRowOutput, key: &str) -> El {
         let number = place::number_help(s, &location);
         let extra = if !s.features.sessions.narrow() {
             place::details(s, k, &location, &group, key)
-        } else if s.store.closed.contains(&location) {
-            // Only the warning is worth the width; the rest is one hover away.
-            place::details(s, k, &location, "", key).into_iter().skip(1).collect()
         } else {
-            Vec::new()
+            // Only the warnings are worth the width; the rest is one hover away.
+            place::marks(s, k, &location, key)
         };
         let help = number.map_or_else(|| name.clone(), |number| format!("{name} · {number}"));
         let target = location.clone();
@@ -228,6 +227,7 @@ fn detail(s: &State, k: &Kit, item: &GameLogRowOutput, key: &str) -> El {
         let label = i18n::display("view.game_log.action.open_link");
         line = line.child(
             IconButton::new(&icons::EXTERNAL_LINK)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
                 .label(label.clone())
                 .help(label)
                 .on_press_tx(move |s: &mut State, tx| actions::open_link(s, &external, tx))
@@ -239,6 +239,7 @@ fn detail(s: &State, k: &Kit, item: &GameLogRowOutput, key: &str) -> El {
         let label = i18n::display("view.game_log.action.copy_detail");
         line = line.child(
             IconButton::new(&icons::COPY)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
                 .label(label.clone())
                 .help(label)
                 .on_press_tx(move |s: &mut State, tx| actions::copy(s, copied.clone(), tx))

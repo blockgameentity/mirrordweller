@@ -123,7 +123,7 @@ pub(super) fn apply_status(s: &mut State, status: &Value) {
         }
         let file = str_at(outcome, "fileName");
         let saved = words("profile_backup.backup_saved");
-        s.ui.toasts.success(if file.is_empty() { saved } else { format!("{saved}: {file}") });
+        s.ui.toasts.success(if file.is_empty() { saved } else { crate::i18n::labelled(&saved, file) });
     } else {
         s.ui.toasts.error(words(error_key(str_at(outcome, "errorCode"))));
     }

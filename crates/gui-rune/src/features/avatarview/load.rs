@@ -326,7 +326,7 @@ pub fn cache(s: &mut State) {
     );
 }
 
-fn is_favorite(s: &State, id: &str) -> bool {
+pub fn is_favorite(s: &State, id: &str) -> bool {
     let favorites = &s.store.favorites;
     favorites.avatar_ids.iter().any(|it| it == id)
         || favorites

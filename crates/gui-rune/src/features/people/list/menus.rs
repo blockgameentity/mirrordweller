@@ -34,7 +34,6 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let trigger = IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
         .label(i18n::display("accessibility.more"))
-        .help(i18n::display("accessibility.more"))
         .on_press(|s: &mut State| s.ui.toggle("people-more"))
         .build(k)
         .key("people-more-button");
@@ -45,12 +44,20 @@ pub fn more(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .disabled(blocked.is_some())
         .description(blocked.unwrap_or_else(|| i18n::t(
             "ui.people.load_mutual_help",
-            "Counts the friends you share with each friend. Takes a long while.",
+            "Counts the friends you share with each. Takes a long while.",
         )));
-    let mut menu = menu(s, "people-more".to_owned(), trigger).item(mutual);
+    let mut menu = menu(s, "people-more".to_owned(), trigger);
+    if crate::ui::phone() {
+        let details = item(page::details_label(s), |s, _| super::loads::start_profiles(s))
+            .icon(&icons::USER_ROUND)
+            .disabled(signed_out)
+            .description(page::details_help());
+        menu = menu.item(details);
+    }
+    menu = menu.item(mutual);
     if !signed_out {
         let bulk = i18n::display("view.friend_list.bulk_unfriend");
-        menu = menu.item(item(bulk, |s, _| set_bulk(s, true)).checked(s.features.people.list.bulk));
+        menu = menu.item(item(bulk, |s, _| set_bulk(s, true)).icon(&icons::USER_MINUS));
     }
     menu.build(k, layer)
 }
@@ -62,12 +69,20 @@ pub fn scopes(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         0 => label,
         n => format!("{label} ({n})"),
     };
-    let trigger = Button::new(label)
-        .icon(&icons::LIST_FILTER)
-        .variant(ButtonVariant::Neutral)
-        .on_press(|s: &mut State| s.ui.toggle("people-scopes"))
-        .build(k)
-        .key("people-scopes-button");
+    let toggle = |s: &mut State| s.ui.toggle("people-scopes");
+    // A phone keeps the line for the words searched for.
+    let trigger = if crate::ui::phone() && chosen.is_empty() {
+        IconButton::new(&icons::LIST_FILTER)
+            .variant(IconButtonVariant::GhostMuted)
+            .label(label.clone())
+            .help(label)
+            .on_press(toggle)
+            .build(k)
+    } else {
+        let label = if crate::ui::phone() { chosen.len().to_string() } else { label };
+        Button::new(label).icon(&icons::LIST_FILTER).variant(ButtonVariant::Neutral).on_press(toggle).build(k)
+    }
+    .key("people-scopes-button");
     let mut menu = menu(s, "people-scopes".to_owned(), trigger);
     for (id, key) in SCOPES {
         let on = chosen.contains(&id);
@@ -94,16 +109,14 @@ pub fn friend(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut menu = context_menu("people-row", el().key("people-row-anchor"), press)
         .on_close(|s: &mut State| s.features.people.list.menu = None);
     if press.is_some() {
-        let (open, gone) = (id.clone(), id);
-        menu = menu
-            .item(item(i18n::display("view.charts.mutual_friend.actions.open_profile"), move |s, tx| {
-                page::open_friend(s, &open, tx);
-            }))
+        let gone = id.clone();
+        menu = crate::shell::friend_menu(s, k, menu, &id)
             .separator()
             .item(
                 item(i18n::display("view.friends.modal.unfriend"), move |s, _| {
                     actions::ask_unfriend(s, &gone);
                 })
+                .icon(&icons::USER_MINUS)
                 .danger(true),
             );
     }

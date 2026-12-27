@@ -77,7 +77,7 @@ pub fn game_client(s: &mut State, event: &Value) {
     let payload = &event["payload"];
     match text(event, "kind") {
         "notification" => {
-            let line = format!("{}: {}", text(payload, "title"), text(payload, "message"));
+            let line = i18n::labelled(text(payload, "title"), text(payload, "message"));
             match text(payload, "level") {
                 "error" => s.ui.toasts.error(line),
                 _ => s.ui.toasts.warning(line),

@@ -76,7 +76,7 @@ pub fn set(s: &mut State, setting: Setting) {
                 Ok(Ok(status)) => slice(s).heart = Some(status),
                 Ok(Err(error)) => tracing::warn!(%error, "could not read the heart rate status"),
                 Err(error) => {
-                    s.ui.toasts.error(format!("{}: {error}", say("save_failed")));
+                    s.ui.toasts.error(i18n::labelled(say("save_failed"), &error));
                 }
             }
         },
@@ -132,7 +132,7 @@ fn save(s: &mut State) {
                 if let Some(dialog) = slice(s).parameters.as_mut() {
                     dialog.saving = false;
                 }
-                s.ui.toasts.error(format!("{}: {error}", say("parameters.save_failed")));
+                s.ui.toasts.error(i18n::labelled(say("parameters.save_failed"), &error));
             }
         },
     );
@@ -164,14 +164,14 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .child(input)
                 .child(
                     text(say(&format!("parameters.{slot}_hint")))
-                        .font(k.ty.small)
+                        .font(crate::ui::small_print(k))
                         .color(k.c.text_muted)
                         .wrap(),
                 ),
         );
     }
     fields = fields.child(
-        text(say("parameters.vrcosc")).font(k.ty.small).color(k.c.text_muted).wrap(),
+        text(say("parameters.vrcosc")).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap(),
     );
     let button = |key: &str, label: &str, variant, enabled: bool, press: fn(&mut State)| {
         Button::new(i18n::display(label))
@@ -202,6 +202,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .shrink()
                 .min_h(0.0)
                 .px(16.0)
+                .pt(2.0)
                 .scroll(ScrollSpec::default())
                 .child(fields),
         )

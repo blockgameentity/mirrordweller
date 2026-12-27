@@ -103,7 +103,7 @@ fn failed(s: &mut State, detail: &str) {
     if detail.is_empty() {
         s.ui.toasts.error(title);
     } else {
-        s.ui.toasts.error(format!("{title}: {detail}"));
+        s.ui.toasts.error(i18n::labelled(&title, detail));
     }
 }
 
@@ -200,7 +200,7 @@ pub(super) fn refresh_one(s: &mut State, id: String) {
                 }
                 Err(error) => {
                     let title = i18n::display("view.charts.toast.failed_to_refresh_selected_mutuals");
-                    s.ui.toasts.error(format!("{title}: {error}"));
+                    s.ui.toasts.error(i18n::labelled(&title, &error));
                 }
             }
         },

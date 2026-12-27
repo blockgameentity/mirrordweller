@@ -79,7 +79,8 @@ fn every_dialog_draws() {
             legacy,
             ..Default::default()
         });
-        assert!(drawn(s, "create-cancel"), "legacy {legacy}");
+        let key = if legacy { "create-more-button" } else { "create-cancel" };
+        assert!(drawn(s, key), "legacy {legacy}");
     }
 }
 
@@ -100,7 +101,7 @@ fn a_world_that_will_not_load_offers_its_id() {
 }
 
 #[test]
-fn categories_are_shown_with_their_translation() {
+fn a_category_without_a_translation_keeps_its_name() {
     assert_eq!(instance_data::option_label("category_options", "Unheard Of"), "Unheard Of");
 }
 

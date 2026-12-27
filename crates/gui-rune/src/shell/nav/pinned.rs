@@ -19,7 +19,7 @@ pub(super) fn pinned(s: &State, k: &Kit, slim: bool, hints: bool) -> Vec<El> {
     let pin = |leaf: &Leaf, indent: bool, position: &mut usize| {
         *position += 1;
         let key = leaf.key.clone();
-        let label = title(&key, &boards);
+        let label = title(&key, boards);
         let on = match key.strip_prefix(DASHBOARD_PREFIX) {
             Some(id) => s.route == Route::Dashboard && slice::read(s, |sh| sh.dashboard == id),
             None => crate::nav::definition(&key).and_then(|d| d.route) == Some(s.route),
@@ -29,7 +29,7 @@ pub(super) fn pinned(s: &State, k: &Kit, slim: bool, hints: bool) -> Vec<El> {
             k,
             Entry {
                 key: format!("pin-{key}"),
-                glyph: glyph(leaf, &boards),
+                glyph: glyph(leaf, boards),
                 label: &label,
                 on,
                 slim,
@@ -59,7 +59,7 @@ pub(super) fn pinned(s: &State, k: &Kit, slim: bool, hints: bool) -> Vec<El> {
                 let picture = if folder.icon.is_empty() {
                     &icons::FOLDER
                 } else {
-                    glyph(&folder, &boards)
+                    glyph(&folder, boards)
                 };
                 out.push(
                     entry(

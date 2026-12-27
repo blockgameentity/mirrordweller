@@ -147,3 +147,9 @@ fn every_text_the_interface_asks_for_exists() {
     }
     assert!(missing.is_empty(), "no such text:\n{}", missing.join("\n"));
 }
+
+#[test]
+fn a_colon_stands_as_the_language_sets_it() {
+    assert_eq!(labelled("Size", 3), "Size: 3");
+    assert_eq!((colon("fr"), colon("ja")), ("\u{a0}: ", "\u{ff1a}"));
+}

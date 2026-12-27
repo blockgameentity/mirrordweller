@@ -23,6 +23,10 @@ pub trait Persisted: Copy + Send + 'static {
     fn storage(self) -> String;
     fn format(self) -> &'static Format;
     fn label(self, id: &str) -> String;
+    /// What sorting by a column is called away from its header.
+    fn sort_label(self, id: &str) -> String {
+        self.label(id)
+    }
     fn kept(self, s: &State) -> &Kept<Self>;
     fn kept_mut(self, s: &mut State) -> &mut Kept<Self>;
     /// The sort changed: put the rows in the new order.
@@ -296,6 +300,17 @@ pub fn edit<T: Persisted>(of: T, s: &mut State, change: impl FnOnce(&mut Layout)
 /// A column's starting width: `english`, or what the longest of its possible
 /// values needs when another language writes them longer.
 pub fn width_for<'a>(english: f32, keys: impl IntoIterator<Item = &'a str>, per_char: f32, pad: f32) -> f32 {
-    let longest = keys.into_iter().map(|key| crate::i18n::display(key).chars().count()).max().unwrap_or(0);
+    let longest = keys.into_iter().map(|key| units(&crate::i18n::display(key))).max().unwrap_or(0);
     (longest as f32 * per_char + pad).max(english)
+}
+
+/// At least `least`, and what a date with its time takes in the user's language and clock.
+#[must_use]
+pub fn date_width(least: f32, pad: f32) -> f32 {
+    (units(&crate::i18n::moment::sample()) as f32 * 6.0 + pad).max(least)
+}
+
+/// Chinese, Japanese and Korean letters are square: twice as wide as the others.
+pub fn units(words: &str) -> usize {
+    words.chars().map(|letter| if letter >= '\u{2e80}' { 2 } else { 1 }).sum()
 }

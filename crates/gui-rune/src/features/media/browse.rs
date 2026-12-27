@@ -6,23 +6,20 @@ use rune_kit::{Button, ButtonVariant, Kit};
 use super::model::{self, FAVORITES, PEOPLE, TIMELINE, WORLDS};
 use super::state::{Mode, Row};
 use super::{albums, grid, load, results, search, viewer};
-use crate::i18n::display;
+use crate::i18n::{self, display};
 use crate::state::State;
 use crate::store::Load;
+use crate::ui::table_layout::kit::units;
 use crate::ui::{self, icons};
 
 const NARROW: f32 = 640.0;
+/// Below this the months go above the pictures: beside them they would cost a column.
+const MONTHS_BESIDE: f32 = 900.0;
 
 pub fn actions(s: &State, k: &Kit, _layer: &mut Vec<El>) -> Vec<El> {
     let scanning = s.features.media.library.scanning;
     vec![
-        Button::new(display("common.actions.refresh"))
-            .icon(&icons::REFRESH_CW)
-            .variant(ButtonVariant::Neutral)
-            .disabled(scanning)
-            .on_press(|s: &mut State| load::scan(s, true))
-            .build(k)
-            .key("media-refresh"),
+        ui::refresh_button(k, "media-refresh", scanning, |s: &mut State, _| load::scan(s, true)),
     ]
 }
 
@@ -92,6 +89,8 @@ fn folder_view(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> El {
         albums::view(s, k)
     } else if let Some(state) = blocked(s, k) {
         state
+    } else if let (true, Some(error)) = (media.grid.shown.is_empty(), &media.library.scan_error) {
+        unreadable(s, k, error)
     } else if media.grid.shown.is_empty() {
         empty(k, folder == FAVORITES)
     } else {
@@ -104,14 +103,39 @@ fn folder_view(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> El {
         .min_w(0.0)
         .min_h(0.0)
         .child(header);
-    if let Some(error) = &media.library.scan_error {
+    if let (false, Some(error)) = (media.grid.shown.is_empty() && !album, &media.library.scan_error) {
         main = main.child(
-            text(error.clone()).font(k.ty.small).color(k.c.danger.fg).px(20.0).pb(6.0).wrap(),
+            text(error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).px(crate::ui::edge()).pb(6.0).wrap(),
         );
     }
     main.child(content.w_full().grow(1.0).shrink().min_h(0.0))
         .children(super::bars::progress(s, k))
         .children(super::bars::selection_bar(s, k, layer))
+}
+
+/// Why there are no pictures, and the setting that says where they are.
+fn unreadable(s: &State, k: &Kit, error: &str) -> El {
+    let choose = Button::new(i18n::t("ui.media.choose_folder", "Choose folder"))
+        .icon(&icons::FOLDER)
+        .variant(ButtonVariant::Neutral)
+        .on_press_tx(|s: &mut State, tx| {
+            crate::shell::go(s, crate::state::Route::Settings, tx);
+            crate::features::settings::jump(s, "media.user-content.folder", tx);
+        })
+        .build(k)
+        .key("media-choose-folder");
+    let missing = error == "Screenshot folder does not exist.";
+    if missing && s.features.settings.prefs.str("userGeneratedContentPath").is_empty() {
+        let title = i18n::t("ui.media.none_yet", "No screenshots yet");
+        let why = i18n::t(
+            "ui.media.none_yet_hint",
+            "VRChat makes the folder for them when you take your first photo.",
+        );
+        return ui::empty(k, &icons::IMAGES, &title, &why, Some(choose));
+    }
+    let title = i18n::t("ui.media.unreadable", "Your screenshots could not be read");
+    let why = if missing { i18n::t("ui.media.no_folder", "The folder for them does not exist.") } else { error.to_owned() };
+    ui::empty(k, &icons::CIRCLE_ALERT, &title, &why, Some(choose))
 }
 
 fn empty(k: &Kit, favorites: bool) -> El {
@@ -148,12 +172,26 @@ pub fn pictures(s: &State, k: &Kit, timeline: bool) -> El {
         }
     }
     let current = grid.month().map(|(key, _)| key.get(..7).unwrap_or(key).to_owned());
+    let width = s.features.media.width;
+    if ui::phone() || (width > 0.0 && width < MONTHS_BESIDE) {
+        if marks.len() < 2 {
+            return list;
+        }
+        let chips = marks.into_iter().map(|(month, at)| {
+            let on = current.as_deref() == Some(month.as_str());
+            ui::chip(k, &format!("month-{month}"), &model::month_label(&month), on, move |s, tx| jump(s, at, tx))
+        });
+        let list = list.w_full().h(0.0).grow(1.0);
+        return col().w_full().min_h(0.0).child(ui::chip_bar("media-months", chips)).child(list);
+    }
     let mut out = row().w_full().min_h(0.0);
     out = out.child(list.h_full());
     if marks.len() >= 2 {
+        let longest = marks.iter().map(|(month, _)| units(&model::month_label(month))).max();
         let mut side = col()
             .key("media-months")
-            .w(76.0)
+            .w(longest.unwrap_or(0) as f32 * 6.4 + 22.0)
+            .shrink_by(0.0)
             .h_full()
             .gap(2.0)
             .pr(8.0)

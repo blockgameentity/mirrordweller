@@ -41,7 +41,7 @@ pub(super) fn clear(s: &mut State) {
 }
 
 /// The width from which everything shares a line.
-const ONE_LINE: f32 = 1200.0;
+const ONE_LINE: f32 = 960.0;
 
 pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
     let inbox = &s.features.inbox;
@@ -61,28 +61,35 @@ pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
     if !inbox.types.is_empty() {
         types = format!("{types} {}", inbox.types.len());
     }
-    let mut top = vec![
-        SegmentedControl::new(&labels, quick)
-            .label(i18n::t("ui.inbox.show", "Show"))
-            .fit()
-            .on_pick(|s: &mut State, i, _tx| set_quick(s, Quick::ALL[i.min(2)]))
-            .build(k)
-            .key("quick"),
-        ui::chip(k, "types", &types, inbox.types_open || !inbox.types.is_empty(), |s, _tx| {
-            s.features.inbox.types_open = !s.features.inbox.types_open;
-        }),
-    ];
-    let mut under = vec![
-        TextInput::new(&inbox.query)
-            .label(i18n::display("common.actions.search"))
-            .placeholder(i18n::display("common.actions.search"))
-            .leading_icon(&icons::SEARCH)
-            .on_edit(|s: &mut State| &mut s.features.inbox.query)
-            .build(k)
-            .key("search")
-            .grow(1.0)
-            .max_w(if wide { 360.0 } else { f32::INFINITY }),
-    ];
+    let mut top = if ui::phone() {
+        // In a long language the three together are wider than a phone.
+        Vec::new()
+    } else {
+        vec![
+            SegmentedControl::new(&labels, quick)
+                .label(i18n::t("ui.inbox.show", "Show"))
+                .fit()
+                .on_pick(|s: &mut State, i, _tx| set_quick(s, Quick::ALL[i.min(2)]))
+                .build(k)
+                .key("quick"),
+        ]
+    };
+    let types = ui::chip(k, "types", &types, inbox.types_open || !inbox.types.is_empty(), |s, _tx| {
+        s.features.inbox.types_open = !s.features.inbox.types_open;
+    });
+    let search = TextInput::new(&inbox.query)
+        .width(None)
+        .label(i18n::display("common.actions.search"))
+        .placeholder(i18n::display("common.actions.search"))
+        .leading_icon(&icons::SEARCH)
+        .on_edit(|s: &mut State| &mut s.features.inbox.query)
+        .build(k)
+        .key("search");
+    let mut under = vec![if ui::phone() {
+        ui::search_box(search, 0.0)
+    } else {
+        search.grow(1.0).max_w(if wide { 300.0 } else { f32::INFINITY })
+    }];
     if filtered(s) {
         under.push(
             Button::new(i18n::display("common.actions.clear"))
@@ -135,22 +142,34 @@ pub(super) fn bar(s: &State, k: &Kit, all: &[Note], now: i64) -> El {
         }
     }
     if wide {
+        top.push(types);
         top.append(&mut under);
         top.extend([rune::spacer(), view]);
         top.append(&mut tools);
+    } else if ui::phone() {
+        // There is no room for the table here, so nothing to choose.
+        under.push(types);
+        under.append(&mut tools);
     } else {
-        top.push(rune::spacer());
+        top.extend([types, rune::spacer()]);
         top.append(&mut tools);
         under.push(view);
     }
-    let mut bar = col().w_full().child(ui::filter_bars(wide, top, under));
+    let mut bar = col().w_full().child(if ui::phone() {
+        let chips = Quick::ALL.iter().zip(&labels).enumerate().map(|(i, (pick, label))| {
+            ui::chip(k, &format!("quick-{i}"), label, quick == Some(i), |s, _tx| set_quick(s, *pick))
+        });
+        col().w_full().child(ui::filter_bar(under)).child(ui::chip_bar("quick", chips))
+    } else {
+        ui::filter_bars(wide, top, under)
+    });
     if let Some((done, total)) = inbox.progress {
         let part = |share: usize| el().h(2.0).w(0.0).grow(share as f32);
         bar = bar.child(
             row()
                 .key("progress")
                 .w_full()
-                .px(20.0)
+                .px(crate::ui::edge())
                 .role("progressbar")
                 .label(format!("{done} / {total}"))
                 .child(part(done.min(total)).fill(k.c.text_base))
@@ -185,7 +204,7 @@ fn show_held(s: &mut State, tx: &mut Tx) {
 /// The type chips, one line per section.
 pub(super) fn type_panel(s: &State, k: &Kit) -> El {
     let active = &s.features.inbox.types;
-    let mut panel = col().key("type-panel").w_full().px(20.0).pb(12.0).gap(6.0);
+    let mut panel = col().key("type-panel").w_full().px(crate::ui::edge()).pb(12.0).gap(6.0);
     for (section, types) in SECTIONS {
         let chips: Vec<El> = types
             .iter()

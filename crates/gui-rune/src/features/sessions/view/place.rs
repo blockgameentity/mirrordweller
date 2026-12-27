@@ -1,4 +1,4 @@
-//! A location written out: access, region, group, and whether it is closed.
+//! A location written out: region, access, group, and whether it is closed.
 
 use rune::{El, col, text};
 use rune_kit::Kit;
@@ -22,12 +22,9 @@ fn access(location: &str, show_number: bool) -> String {
     }
     let kind = AccessType::parse(&parsed.access_type_name)
         .map_or_else(|| parsed.access_type_name.clone(), |kind| kind.label().to_owned());
-    let mut parts = vec![kind, parsed.region.to_uppercase()];
+    let mut parts = vec![kind];
     if show_number {
         parts.push(format!("#{}", parsed.instance_name));
-    }
-    if parsed.age_gate {
-        parts.push("18+".to_owned());
     }
     parts.retain(|part| !part.is_empty());
     parts.join(" · ")
@@ -55,6 +52,18 @@ fn mark(k: &Kit, icon: &'static rune::Icon, help: &str, key: String) -> El {
 
 /// The words and marks that follow a world's name.
 pub fn details(s: &State, k: &Kit, location: &str, group_name: &str, key: &str) -> Vec<El> {
+    let mut out: Vec<El> = flag(k, location, key).into_iter().collect();
+    out.extend(words(s, k, location, group_name, key));
+    out.extend(marks(s, k, location, key));
+    out
+}
+
+pub fn flag(k: &Kit, location: &str, key: &str) -> Option<El> {
+    crate::ui::location_flag(k, location).map(|flag| flag.key(format!("sessions-region-{key}")))
+}
+
+/// Who could come in, and whose group it was.
+pub fn words(s: &State, k: &Kit, location: &str, group_name: &str, key: &str) -> Vec<El> {
     let slice = &s.features.sessions;
     let small = |value: String| text(value).font(k.ty.small).color(k.c.text_muted).truncate();
     let mut out = Vec::new();
@@ -64,7 +73,11 @@ pub fn details(s: &State, k: &Kit, location: &str, group_name: &str, key: &str) 
     }
     if !group_name.is_empty() {
         let (target, name) = (location.to_owned(), group_name.to_owned());
-        let mut link = small(format!("({group_name})"))
+        let shown = if out.is_empty() { group_name.to_owned() } else { format!("· {group_name}") };
+        let lead = if out.is_empty() { 0.0 } else { -4.0 };
+        let mut link = small(shown)
+            // The dot stands between the words, not beside the second.
+            .ml(lead)
             .key(format!("sessions-group-link-{key}"))
             .shrink()
             .min_w(0.0);
@@ -77,6 +90,15 @@ pub fn details(s: &State, k: &Kit, location: &str, group_name: &str, key: &str) 
                 .on_press_tx(move |s: &mut State, tx| actions::open_group(s, &target, &name, tx));
         }
         out.push(link);
+    }
+    out
+}
+
+/// Whether it is for adults, closed or locked.
+pub fn marks(s: &State, k: &Kit, location: &str, key: &str) -> Vec<El> {
+    let mut out = Vec::new();
+    if parse_location(location).age_gate {
+        out.push(crate::ui::age_mark(k, format!("sessions-age-{key}")));
     }
     if s.store.closed.contains(location) {
         out.push(mark(

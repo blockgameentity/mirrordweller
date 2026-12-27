@@ -112,7 +112,7 @@ fn finished(s: &mut State, generation: u64, result: Result<Value, String>, faile
         Err(error) => s
             .ui
             .toasts
-            .error(format!("{}: {error}", i18n::display(failed))),
+            .error(i18n::labelled(i18n::display(failed), &error)),
     }
     if s.features.avatarview.is(generation) {
         s.features.avatarview.gallery.busy = false;

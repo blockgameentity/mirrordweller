@@ -2,7 +2,7 @@
 //! `dialogs_social`.
 
 use rune::{El, TextEdit, Tx, col, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, Dialog, Kit, TextField};
+use rune_kit::{Button, ButtonVariant, Dialog, Kit};
 use serde_json::{Value, json};
 
 use super::host::{body, load, say};
@@ -10,6 +10,7 @@ use super::model::text as field;
 use super::{dialogs_moderation, dialogs_report, dialogs_social, head};
 use crate::i18n;
 use crate::state::State;
+use crate::ui;
 use crate::store::Load;
 
 pub(super) const NOTE_LIMIT: usize = 256;
@@ -171,22 +172,18 @@ pub(super) fn footer(
 }
 
 fn memo_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, memo: &Memo) {
-    let note = TextField::new(i18n::display("dialog.user.info.note"), &memo.note)
-        .multiline()
-        .on_edit(|s: &mut State| match s.features.profile.modal.as_mut() {
+    let note = ui::text_area(k, "memo-note", &i18n::display("dialog.user.info.note"), &memo.note, 3, |s| {
+        match s.features.profile.modal.as_mut() {
             Some(Modal::Memo(memo)) => &mut memo.note,
             _ => &mut s.features.profile.json_search,
-        })
-        .build(k)
-        .key("memo-note");
-    let local = TextField::new(i18n::display("dialog.user.info.memo"), &memo.memo)
-        .multiline()
-        .on_edit(|s: &mut State| match s.features.profile.modal.as_mut() {
+        }
+    });
+    let local = ui::text_area(k, "memo-memo", &i18n::display("dialog.user.info.memo"), &memo.memo, 3, |s| {
+        match s.features.profile.modal.as_mut() {
             Some(Modal::Memo(memo)) => &mut memo.memo,
             _ => &mut s.features.profile.json_search,
-        })
-        .build(k)
-        .key("memo-memo");
+        }
+    });
     let count = memo.note.text.chars().count();
     Dialog::new("profile-memo", i18n::display("dialog.user.note_memo.header"))
         .open(true)

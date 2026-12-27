@@ -54,7 +54,7 @@ pub static DEFINITIONS: &[Definition] = &[
     nav("search", "lucide:Search", "nav_tooltip.search", Route::Search),
     nav("browse-history", "lucide:Footprints", "browse_history.title", Route::BrowseHistory),
     nav("favorite-friends", "lucide:UserStar", "nav_tooltip.favorite_friends", Route::FavoriteFriends),
-    nav("favorite-groups", "lucide:UsersRound", "saved_group_favorites.title", Route::FavoriteGroups),
+    nav("favorite-groups", "lucide:Boxes", "saved_group_favorites.title", Route::FavoriteGroups),
     nav("favorite-worlds", "lucide:MapPinned", "nav_tooltip.favorite_worlds", Route::FavoriteWorlds),
     nav("favorite-avatars", "lucide:PersonStanding", "nav_tooltip.favorite_avatars", Route::FavoriteAvatars),
     nav("friend-log", "lucide:Logs", "nav_tooltip.friend_log", Route::FriendLog),
@@ -70,7 +70,7 @@ pub static DEFINITIONS: &[Definition] = &[
     nav("tool-inventory", "lucide:Package", "view.tools.pictures.inventory", Route::Inventory),
     nav("tool-vrchat-log", "lucide:FileText", "view.tools.vrchat_log.title", Route::VrchatLog),
     nav("tool-chatbox", "lucide:MessageSquareText", "view.tools.chatbox.title", Route::Chatbox),
-    nav("tool-my-groups", "lucide:Users", "view.tools.group.my_groups", Route::MyGroups),
+    nav("tool-my-groups", "lucide:Boxes", "view.tools.group.my_groups", Route::MyGroups),
     nav("tool-group-moderation", "lucide:ShieldAlert", "view.tools.group.moderation", Route::GroupModeration),
 ];
 

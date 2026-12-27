@@ -849,7 +849,7 @@
             "checking": "Comprobando el atajo",
             "background_hint": "Al ocultar la ventana, se aplican los ajustes del modo en segundo plano y del retraso.",
             "global": "Global",
-            "title": "Mostrar / Ocultar Mirrordweller",
+            "title": "Mostrar / ocultar Mirrordweller",
             "description": "Muestra u oculta Mirrordweller desde cualquier aplicación. Mirrordweller sigue ejecutándose en segundo plano al ocultarlo.",
             "configure": "Configurar atajo global",
             "unset": "Sin configurar",
@@ -1569,8 +1569,8 @@
                 "failed_to_search_worlds": "No se pudo buscar mundos",
                 "failed_to_search_groups": "No se pudo buscar grupos",
                 "failed_to_search_avatars": "No se pudo buscar avatares",
-                "avatar_provider_blocked": "El servidor del proveedor de avatares bloqueó la solicitud (HTTP {{status}}). Inténtalo más tarde o cambia de proveedor.",
-                "avatar_search_http_error": "No se pudo buscar avatares (HTTP {{status}})",
+                "avatar_provider_blocked": "El servidor del proveedor de avatares bloqueó la solicitud (HTTP {status}). Inténtalo más tarde o cambia de proveedor.",
+                "avatar_search_http_error": "No se pudo buscar avatares (HTTP {status})",
                 "failed_to_save_avatar_provider": "No se pudo guardar el proveedor de avatares",
                 "failed_to_load_hot_worlds": "No se pudieron cargar los mundos populares"
             }
@@ -2169,14 +2169,14 @@
                 "my_groups_description": "Ordenar, ocultar y abandonar tus grupos"
             },
             "user": {
-                "discord_names_description": "Encuentra los nombres de usuario de Discord de tus amigos de VRChat",
-                "export_friend_list_description": "Exporta tu lista de amigos de VRChat",
-                "export_own_avatars_description": "Exporta tus avatares personales de VRChat"
+                "discord_names_description": "Encontrar los nombres de usuario de Discord de tus amigos de VRChat",
+                "export_friend_list_description": "Exportar tu lista de amigos de VRChat",
+                "export_own_avatars_description": "Exportar tus avatares personales de VRChat"
             },
             "export": {
                 "header": "Exportar",
                 "export_notes": "Exportar notas locales a VRChat",
-                "export_notes_description": "Exporta tus notas de Mirrordweller a las notas de VRChat",
+                "export_notes_description": "Exportar tus notas de Mirrordweller a las notas de VRChat",
                 "discord_names": "Nombres de Discord",
                 "export_friend_list": "Exportar lista de amigos",
                 "export_own_avatars": "Exportar mis avatares"
@@ -2185,37 +2185,37 @@
                 "pictures": {
                     "vrc_photos": "Fotos de VRChat",
                     "steam_screenshots": "Capturas de Steam",
-                    "vrc_photos_description": "Abre tu carpeta de fotos de VRChat",
-                    "steam_screenshots_description": "Abre tu carpeta de capturas de Steam"
+                    "vrc_photos_description": "Abrir tu carpeta de fotos de VRChat",
+                    "steam_screenshots_description": "Abrir tu carpeta de capturas de Steam"
                 },
                 "header": "Multimedia",
                 "screenshot": "Captura",
-                "screenshot_description": "Explora tus fotos de VRChat y los detalles de cada toma",
+                "screenshot_description": "Explorar tus fotos de VRChat y los detalles de cada toma",
                 "gallery": "Galería",
                 "gallery_description": "Fotos, iconos de perfil y prints",
                 "inventory": "Inventario",
-                "inventory_description": "Gestiona emojis, stickers, objetos y cosméticos"
+                "inventory_description": "Gestionar emojis, stickers, objetos y cosméticos"
             },
             "shortcuts": {
                 "header": "Carpetas",
                 "vrcx_data": "Datos de Mirrordweller",
-                "vrcx_data_description": "Abre la carpeta de datos de Mirrordweller",
+                "vrcx_data_description": "Abrir la carpeta de datos de Mirrordweller",
                 "vrchat_data": "Datos de VRChat",
-                "vrchat_data_description": "Abre la carpeta de datos de VRChat",
+                "vrchat_data_description": "Abrir la carpeta de datos de VRChat",
                 "crash_dumps": "Volcados de fallos",
-                "crash_dumps_description": "Abre la carpeta de volcados de fallos de VRChat"
+                "crash_dumps_description": "Abrir la carpeta de volcados de fallos de VRChat"
             },
             "system_tools": {
                 "header": "VRChat y sistema",
                 "vrchat_config": "Configuración de VRChat",
-                "vrchat_config_description": "Abre los ajustes de configuración de VRChat",
+                "vrchat_config_description": "Abrir los ajustes de configuración de VRChat",
                 "vrchat_log": "Visor de registros de VRChat",
-                "vrchat_log_description": "Lee los registros de salida locales de VRChat",
-                "launch_options_description": "Edita las opciones de inicio de VRChat",
+                "vrchat_log_description": "Leer los registros de salida locales de VRChat",
+                "launch_options_description": "Editar las opciones de inicio de VRChat",
                 "app_launcher": "Lanzador de aplicaciones",
                 "app_launcher_description": "Iniciar apps cuando se inicie VRChat",
                 "registry_backup": "Copia de seguridad del registro de VRChat",
-                "registry_backup_description": "Crea o restaura una copia de seguridad del registro de VRChat",
+                "registry_backup_description": "Crear o restaurar una copia de seguridad del registro de VRChat",
                 "llm_endpoints": "Conexiones de IA",
                 "llm_endpoints_description": "Conexiones de IA para la traducción"
             },
@@ -2262,7 +2262,7 @@
                 "room_status_rules": "Reglas de instancia",
                 "room_status_rules_description": "Cambiar el estado según instancia, mundo o amigos",
                 "invite_request_auto_reply": "Respuesta automática a solicitudes para unirse",
-                "invite_request_auto_reply_description": "Invita automáticamente a los amigos de la lista de permitidos que soliciten una invitación",
+                "invite_request_auto_reply_description": "Invitar automáticamente a los amigos aprobados que pidan una invitación",
                 "schedule_rules": "Reglas de programación",
                 "schedule_rules_description": "Los intervalos horarios pueden cambiar el estado, el mensaje de estado o ambos.",
                 "add_rule": "Añadir regla",
@@ -2337,9 +2337,9 @@
                 "edit_invite_message": "Plantillas de mensajes",
                 "edit_invite_message_description": "Editar plantillas de mensajes de invitación y solicitud",
                 "moderation_reports": "Mis denuncias",
-                "moderation_reports_description": "Consulta las denuncias que has enviado",
+                "moderation_reports_description": "Consultar las denuncias que has enviado",
                 "purchase_history": "Historial de compras",
-                "purchase_history_description": "Consulta tus compras y movimientos de Credits"
+                "purchase_history_description": "Consultar tus compras y movimientos de Credits"
             },
             "success": {
                 "media_item_deleted": "Elemento multimedia eliminado",
@@ -2617,7 +2617,7 @@
             "sections": "Secciones",
             "chatbox": {
                 "title": "Chatbox",
-                "description": "Muestra la hora, lo que estás escuchando y tus propios textos en el Chatbox del juego, o envía mensajes escritos o traducidos.",
+                "description": "Mostrar la hora, lo que estás escuchando y tus propios textos en el Chatbox del juego, o enviar mensajes escritos o traducidos",
                 "save_failed": "No se pudo guardar la configuración del Chatbox.",
                 "load_failed": "No se pudo cargar la configuración del Chatbox.",
                 "enabled": "Enviar a VRChat",
@@ -2890,7 +2890,9 @@
                     "vr_device_status": "Estado de los dispositivos VR",
                     "battery_percentage": "Porcentaje de batería",
                     "show_seconds": "Mostrar segundos",
-                    "wrist_feed_notifications": "Filtros de notificaciones del overlay de muñeca"
+                    "wrist_feed_notifications": "Filtros de notificaciones del overlay de muñeca",
+                    "backend": "Tecnología de superposición",
+                    "backend_auto": "Automático"
                 },
                 "test_mode": {
                     "header": "Prueba de overlay",
@@ -2996,7 +2998,7 @@
                 },
                 "favorites": {
                     "header": "Filtro de grupos favoritos",
-                    "header_tooltip": "Cuando el filtro de favoritos está activado en el feed, el registro del juego, la página de notificaciones o el overlay de VR, solo se mostrarán las entradas de los grupos seleccionados",
+                    "header_tooltip": "Cuando el filtro de favoritos está activado en el feed, el registro del juego, la página de notificaciones o el overlay de VR, solo se mostrarán las entradas de los grupos seleccionados.",
                     "group_placeholder": "Elegir grupos"
                 },
                 "logging": {
@@ -3127,9 +3129,9 @@
                 "user_dialog": {
                     "header": "Ventana de usuario",
                     "vrchat_notes": "Notas de VRChat",
-                    "vrchat_notes_description": "Muestra las notas guardadas en VRChat",
-                    "vrcx_memos": "Notas locales de Mirrordweller",
-                    "vrcx_memos_description": "Muestra las notas locales guardadas en Mirrordweller",
+                    "vrchat_notes_description": "Muestra las notas guardadas en VRChat.",
+                    "vrcx_memos": "Notas locales",
+                    "vrcx_memos_description": "Muestra las notas locales guardadas en Mirrordweller.",
                     "recent_action_cooldown": "Icono de acción reciente",
                     "recent_action_cooldown_description": "Muestra un icono de reloj en las invitaciones y solicitudes recientes."
                 },
@@ -3182,7 +3184,7 @@
                     },
                     "do_not_disturb": {
                         "header": "No molestar",
-                        "description": "Pausa temporalmente las notificaciones del escritorio, TTS, XSOverlay, OVR Toolkit y los avisos del visor de Mirrordweller. El feed del overlay de muñeca y el historial de notificaciones siguen funcionando. Los webhooks se siguen enviando salvo que actives «Pausar con «No molestar»» en Notificaciones por webhook.",
+                        "description": "Pausa temporalmente las notificaciones del escritorio, TTS, XSOverlay, OVR Toolkit y los avisos del visor de Mirrordweller. El feed del overlay de muñeca y el historial de notificaciones siguen funcionando. Los webhooks se siguen enviando salvo que actives «Pausar con “No molestar”» en Notificaciones por webhook.",
                         "end_on_game_start": "Desactivar al iniciar VRChat",
                         "end_on_game_start_description": "Solo se aplica cuando VRChat pasa de estar cerrado a ejecutarse. Puedes volver a activar No molestar mientras juegas.",
                         "busy_status": "Activar con el estado «No molestar»",
@@ -3320,7 +3322,7 @@
                     "show_images": "Mostrar imágenes del mundo",
                     "show_current_platform": "Mostrar la plataforma actual",
                     "world_integration": "Mostrar lo que se reproduce",
-                    "world_integration_tooltip": "Muestra en tu estado de Discord el video que se está reproduciendo y su progreso. Funciona en Popcorn Palace, PyPyDance, VRDancing y LS Media, y en mundos cuyo reproductor admite la información de reproducción de ProTV",
+                    "world_integration_tooltip": "Muestra en tu estado de Discord el video que se está reproduciendo y su progreso. Funciona en Popcorn Palace, PyPyDance, VRDancing y LS Media, y en mundos cuyo reproductor admite la información de reproducción de ProTV.",
                     "display_world_name_as_discord_status": "Usar el nombre del mundo como actividad"
                 },
                 "rpc": {
@@ -3391,7 +3393,7 @@
                             "status_account_mismatch_skipped": "Pertenece a otra cuenta · omitido",
                             "status_live_file": "VRChat lo está escribiendo · cierra el juego y vuelve a intentarlo",
                             "status_unreadable": "No se puede leer el archivo",
-                            "inserted": "Registros importados: {{count}}",
+                            "inserted": "Registros importados: {count}",
                             "nothing_new": "Todos los registros ya existen",
                             "unverified_warning": "Algunos logs no incluyen información de la cuenta con la sesión iniciada. Si los generó tu cuenta, activa la opción de abajo para incluirlos. Si no se puede confirmar, déjala desactivada; los registros de otra cuenta alterarían tu historial.",
                             "confirm_unverified": "Confirmo que estos logs los generó mi cuenta",
@@ -3625,7 +3627,7 @@
                 "online": "En línea",
                 "favorites": "Favoritos",
                 "notifications": "Notificaciones",
-                "panel_not_configured": "Panel sin configurar",
+                "panel_not_configured": "Sin contenido",
                 "sign_in_before_the_dashboard_can_query_feed_rows": "Inicia sesión para ver la actividad del feed en este panel",
                 "recent_rows": "filas recientes",
                 "type_column_enabled": "Columna de tipo activada",
@@ -3668,7 +3670,7 @@
             "action": {
                 "show_type_column": "Mostrar columna de tipo",
                 "show_detail": "Mostrar detalle",
-                "select_panel": "Seleccionar panel",
+                "select_panel": "Elegir contenido",
                 "open_first_dashboard": "Abrir el primer panel",
                 "back_to_feed": "Volver al feed",
                 "add_a_row_to_start_building_this_dashboard": "Añade una fila para empezar a construir este panel",
@@ -3995,8 +3997,8 @@
                 "override_disabled": "CSS personalizado desactivado.",
                 "override_cleared": "CSS personalizado borrado.",
                 "disable_failed": "No se pudieron actualizar los ajustes de tema de la comunidad.",
-                "update_available": "Hay una nueva versión de {{name}}",
-                "theme_updated": "Tema de la comunidad actualizado a {{version}}.",
+                "update_available": "Hay una nueva versión de {name}",
+                "theme_updated": "Tema de la comunidad actualizado a {version}.",
                 "update_failed": "No se pudo actualizar el tema de la comunidad."
             },
             "confirm": {
@@ -4010,8 +4012,8 @@
             "header": "Temas",
             "settings": {
                 "header": "Temas",
-                "description": "Gestiona la fuente del tema, la imagen de fondo, los temas de la comunidad, el color de acento y el CSS personalizado.",
-                "current_source": "Fuente actual"
+                "description": "Gestiona la imagen de fondo, los temas de la comunidad, el color de acento y el CSS personalizado.",
+                "current_source": "Tema actual"
             },
             "summary": {
                 "header": "Tema actual",
@@ -4028,7 +4030,7 @@
                 "custom": "Personalizado",
                 "hex_label": "Color hexadecimal",
                 "override_theme": "Reemplazar acento del tema",
-                "provided_by_theme": "Definido por el tema de la comunidad «{{name}}»",
+                "provided_by_theme": "Definido por el tema de la comunidad «{name}»",
                 "override_hint": "Tu acento puede no combinar con los colores del tema"
             },
             "custom_css": {
@@ -4915,7 +4917,7 @@
                 "user_id": "ID de usuario",
                 "strict": "Estricto",
                 "location": "Ubicación",
-                "self_invite": "Autoinvitación",
+                "self_invite": "Invitarme",
                 "the_instance_was_created_but_vrchat_did_not_return_a_launch_location": "La instancia se creó, pero VRChat no devolvió una ubicación de inicio",
                 "youtube_preview_must_be_a_video_id_or_valid_url": "La vista previa de YouTube debe ser un id de vídeo o una URL válida",
                 "recommended_capacity": "Capacidad recomendada",
@@ -5567,7 +5569,7 @@
             "instance_id": "ID de la instancia",
             "group_placeholder": "Elegir grupo",
             "group_id": "Grupo",
-            "url": "URL",
+            "url": "Enlace",
             "create_instance": "Crear instancia",
             "create_and_invite": "Crear e invitar",
             "queueEnabled": "Cola",
@@ -5640,9 +5642,9 @@
             "more_copy_options": "Más opciones de copia",
             "invite": "Invitar",
             "open_ingame": "Abrir en el juego",
-            "self_invite": "Autoinvitación",
+            "self_invite": "Invitarme",
             "label": {
-                "self_invite": "Autoinvitación"
+                "self_invite": "Invitarme"
             },
             "subtitle_fallback": "Instancia de VRChat",
             "avatar_switch": {
@@ -5679,9 +5681,9 @@
             "save": "Guardar"
         },
         "invite": {
-            "add_self": "Añadirme",
-            "add_friends_in_instance": "Añadir amigos en la instancia",
-            "add_favorite_friends": "Añadir amigos favoritos",
+            "add_self": "Tú",
+            "add_friends_in_instance": "Amigos en la instancia",
+            "add_favorite_friends": "Amigos favoritos",
             "invite": "Invitar",
             "error": {
                 "cannot_invite_location_is_not_a_concrete_instance": "No se puede invitar: no estás en una instancia a la que se pueda unir"
@@ -5702,7 +5704,7 @@
             "invite": "Invitar"
         },
         "invite_message": {
-            "header": "Enviar con mensaje",
+            "header": "Invitar con mensaje",
             "clear_selected_image": "Quitar imagen seleccionada",
             "error": {
                 "message_required": "El mensaje no puede estar vacío.",
@@ -5739,8 +5741,8 @@
         },
         "edit_invite_messages": {
             "header": "Plantillas de mensaje",
-            "invite_message_tab": "Invitar",
-            "invite_request_tab": "Solicitar invitación",
+            "invite_message_tab": "Invitación",
+            "invite_request_tab": "Solicitud de invitación",
             "invite_request_response_tab": "Respuesta a solicitud de invitación",
             "invite_response_tab": "Respuesta de invitación",
             "error": {
@@ -5776,8 +5778,8 @@
         },
         "note_export": {
             "header": "Exportar notas",
-            "description1": "Este proceso exportará todas tus notas locales de Mirrordweller y las importará en las notas de VRChat.",
-            "description2": "Ten en cuenta las siguientes limitaciones:",
+            "description1": "Copia todas tus notas locales de Mirrordweller a tus notas de VRChat.",
+            "description2": "Antes de exportar:",
             "description3": "- VRChat limita la rapidez con la que se pueden actualizar las notas, así que la exportación puede tardar un rato.",
             "description4": "- Límite de 256 caracteres por nota.",
             "description5": "- Se aplica el filtro de palabras malsonantes.",
@@ -6245,7 +6247,7 @@
                 "search_limited_to_recent": "Buscando en las {count} visitas más recientes — buscar en el historial completo",
                 "players_count": "{count} jugadores",
                 "recorded_instance_visits": "visitas de instancia registradas",
-                "recorded_instance_visits_count": "{count} visitas de instancia registradas.",
+                "recorded_instance_visits_count": "{count} visitas de instancia registradas",
                 "rows": "Filas",
                 "location": "Ubicación",
                 "page": "Página",
@@ -6258,7 +6260,7 @@
             }
         },
         "group_member_moderation": {
-            "filter_type": "Tipo de filtro",
+            "filter_type": "Filtrar por tipo",
             "members": "Miembros",
             "bans": "Baneos",
             "invites": "Invitaciones",
@@ -6440,9 +6442,9 @@
             "today": "Hoy",
             "previous_month": "Mes anterior",
             "next_month": "Mes siguiente",
-            "list_view": "Vista de lista",
-            "calendar_view": "Vista de calendario",
-            "timeline_view": "Vista de cronología",
+            "list_view": "Lista",
+            "calendar_view": "Mes",
+            "timeline_view": "Cronología",
             "discover_view": "Descubrir",
             "discover": {
                 "live": "En curso",
@@ -6640,7 +6642,7 @@
                 "instance_queuing_enabled": "Cola de instancia habilitada",
                 "disabled_content": "Contenido deshabilitado",
                 "instance_closed": "Instancia cerrada",
-                "self_invite": "Autoinvitación"
+                "self_invite": "Invitarme"
             },
             "action": {
                 "close_instance": "Cerrar instancia",
@@ -7167,7 +7169,7 @@
             "instance_name": "Nombre de instancia",
             "instance_creator": "Creador de la instancia",
             "avatars": "Avatares",
-            "time": "Hora",
+            "time": "Duración",
             "action": "Acción",
             "joined": "Entró",
             "left": "Salió"

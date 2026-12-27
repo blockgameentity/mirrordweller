@@ -149,6 +149,7 @@ pub fn menu(s: &State, mut menu: Menu, id: &str) -> Menu {
                 ))
                 .icon(&crate::ui::icons::EYE_OFF)
                 .on_select(move |s: &mut State| {
+                    super::self_menu::close(s);
                     let mut layout = s.side_panel_layout.clone();
                     for item in layout.iter_mut().filter(|it| it.id() == hide) {
                         item.set_visible(false);
@@ -161,6 +162,9 @@ pub fn menu(s: &State, mut menu: Menu, id: &str) -> Menu {
     menu.item(
         MenuItem::new(i18n::display("side_panel.settings.custom_tabs.configure"))
             .icon(&crate::ui::icons::SLIDERS_HORIZONTAL)
-            .on_select(super::tab_dialog::open),
+            .on_select(|s: &mut State| {
+                super::self_menu::close(s);
+                super::tab_dialog::open(s);
+            }),
     )
 }

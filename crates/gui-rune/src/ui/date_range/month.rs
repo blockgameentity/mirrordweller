@@ -57,7 +57,7 @@ pub fn month_grid(
         .items_center()
         .child(arrow(&icons::CHEVRON_LEFT, "month-back", previous, false))
         .child(spacer())
-        .child(text(month.format("%Y-%m").to_string()).font(k.ty.ui_medium).color(k.c.text_base))
+        .child(text(i18n::dates::month(month)).font(k.ty.ui_medium).color(k.c.text_base))
         .child(spacer())
         .child(arrow(&icons::CHEVRON_RIGHT, "month-next", next, true));
     let first = month.weekday().num_days_from_sunday();
@@ -113,7 +113,7 @@ pub fn month_grid(
                 let pick = pick.clone();
                 cell = cell
                     .role("button")
-                    .label(date.to_string())
+                    .label(i18n::dates::full(date))
                     .hover_fill(if look.chosen { fill } else { k.c.hover })
                     .on_press_tx(move |s: &mut State, tx| pick(s, date, tx));
             }

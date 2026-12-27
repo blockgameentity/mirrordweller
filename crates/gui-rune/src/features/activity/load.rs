@@ -31,8 +31,6 @@ fn read_prefs(host: &Host) -> Prefs {
         show_home: host.config_bool("activityPageShowHomeWorld", false),
         density: Density::parse(host.storage_get(DENSITY_KEY).as_deref().unwrap_or("")),
         week_start: text("weekStartsOn", "1").trim().parse().unwrap_or(1) % 7,
-        iso_dates: host.config_bool("dtIsoFormat", false),
-        hour12: host.config_bool("dtHour12", false),
         frames: host.config_bool("showActivityJourneyAvatarFrame", true),
         nameplates: host.config_bool("showActivityJourneyNameplate", true),
     }

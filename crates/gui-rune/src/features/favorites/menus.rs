@@ -10,6 +10,7 @@ use crate::favorites::Kind;
 use crate::i18n;
 use crate::location::parse_location;
 use crate::state::State;
+use crate::ui::icons;
 use crate::ui::Confirm;
 use crate::{vrchatweburls, vrcxdeeplinks};
 
@@ -28,11 +29,12 @@ pub fn open(s: &mut State, kind: Kind, id: &str, title: &str, tx: &mut Tx) {
 
 pub(super) fn item(
     menu: Menu,
+    icon: &'static rune::Icon,
     label: String,
     danger: bool,
     act: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> Menu {
-    menu.item(MenuItem::new(label).danger(danger).on_select_tx(move |s: &mut State, tx| {
+    menu.item(MenuItem::new(label).icon(icon).danger(danger).on_select_tx(move |s: &mut State, tx| {
         s.ui.open = None;
         for page in &mut s.features.favorites.pages {
             page.menu = None;
@@ -53,7 +55,7 @@ pub fn joinable(location: &str) -> bool {
 }
 
 pub(super) fn web(menu: Menu, url: String) -> Menu {
-    item(menu, say("common.actions.view_on_website"), false, move |s, tx| {
+    item(menu, &icons::EXTERNAL_LINK, say("common.actions.view_on_website"), false, move |s, tx| {
         if tx.open_url(&url).is_err() {
             s.ui.toasts.error(url.clone());
         }
@@ -61,7 +63,7 @@ pub(super) fn web(menu: Menu, url: String) -> Menu {
 }
 
 fn copy(menu: Menu, label: String, text: String, said: &'static str) -> Menu {
-    item(menu, label, false, move |s, tx| {
+    item(menu, &icons::COPY, label, false, move |s, tx| {
         tx.copy(text.clone());
         s.ui.toasts.success(say(said));
     })
@@ -73,9 +75,12 @@ fn new_instance_entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
     } else {
         "dialog.world.actions.new_instance_and_self_invite"
     };
-    for (key, self_invite) in [("dialog.world.actions.new_instance", false), (follow_up, true)] {
+    for (icon, key, self_invite) in [
+        (&icons::PLUS, "dialog.world.actions.new_instance", false),
+        (&icons::LOG_IN, follow_up, true),
+    ] {
         let (id, name) = (it.id.clone(), it.title.clone());
-        menu = item(menu, say(key), false, move |s, tx| {
+        menu = item(menu, icon, say(key), false, move |s, tx| {
             crate::features::worldview::new_instance(s, &id, &name, self_invite, tx);
         });
     }
@@ -94,7 +99,7 @@ fn world_entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
             &[("name", &it.title), ("url", &link)],
         );
         let id = it.id.clone();
-        menu = item(menu, say("dialog.world.info.copy_vrcx_url"), false, move |s, tx| {
+        menu = item(menu, &icons::SHARE2, say("dialog.world.info.copy_vrcx_url"), false, move |s, tx| {
             tx.copy(text.clone());
             s.ui.toasts.success(say("ui.favorites.link_copied"));
             let id = id.clone();
@@ -120,7 +125,7 @@ fn avatar_entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
         say("dialog.avatar.actions.select")
     };
     if !current && !it.unavailable {
-        menu = item(menu, label, false, move |s, _| select_avatar(s, id.clone()));
+        menu = item(menu, &icons::SHIRT, label, false, move |s, _| select_avatar(s, id.clone()));
     }
     menu = web(menu, vrchatweburls::avatar_url(&it.id));
     let link = vrcxdeeplinks::avatar_deep_link(&it.id);
@@ -199,7 +204,12 @@ fn remove(s: &mut State, kind: Kind, it: &Item) {
 #[must_use]
 pub fn fill(mut menu: Menu, s: &State, kind: Kind, it: &Item) -> Menu {
     let (id, title) = (it.id.clone(), it.title.clone());
-    menu = item(menu, say("common.actions.view_details"), false, move |s, tx| {
+    let (icon, label) = match kind {
+        Kind::Friend => (&icons::USER, say("common.actions.view_profile")),
+        Kind::World => (&icons::GLOBE, i18n::t("ui.dock.view_world", "View world")),
+        Kind::Avatar => (&icons::PERSON_STANDING, i18n::t("ui.avatars.view_avatar", "View avatar")),
+    };
+    menu = item(menu, icon, label, false, move |s, tx| {
         open(s, kind, &id, &title, tx);
     });
     menu = match kind {
@@ -212,7 +222,7 @@ pub fn fill(mut menu: Menu, s: &State, kind: Kind, it: &Item) -> Menu {
         menu = move_entries(menu, s, kind, it);
     }
     let label = i18n::t("ui.favorites.edit_groups", "Favorite groups\u{2026}");
-    menu = item(menu, label, false, move |s, tx| super::edit(s, kind, &id, &title, tx));
+    menu = item(menu, &icons::STAR, label, false, move |s, tx| super::edit(s, kind, &id, &title, tx));
     if it.src == Src::History {
         return menu;
     }
@@ -222,7 +232,7 @@ pub fn fill(mut menu: Menu, s: &State, kind: Kind, it: &Item) -> Menu {
         say("view.favorite.action.remove_favorite")
     };
     let gone = it.clone();
-    item(menu.separator(), label, true, move |s, _| ask_remove(s, kind, &gone))
+    item(menu.separator(), &icons::TRASH2, label, true, move |s, _| ask_remove(s, kind, &gone))
 }
 
 /// The right-click menu of the item under the pointer.
@@ -251,15 +261,15 @@ fn move_entries(mut menu: Menu, s: &State, kind: Kind, it: &Item) -> Menu {
     let Some(at) = items.iter().position(|item| item.key == it.key) else { return menu };
     let last = items.len().saturating_sub(1);
     let places = [
-        (say("view.favorite.order.move_to_top"), 0),
-        (i18n::display("side_panel.settings.custom_tabs.move_up"), at.saturating_sub(1)),
-        (i18n::display("side_panel.settings.custom_tabs.move_down"), (at + 1).min(last)),
-        (say("view.favorite.order.move_to_bottom"), last),
+        (&icons::CHEVRON_UP, say("view.favorite.order.move_to_top"), 0),
+        (&icons::ARROW_UP, i18n::display("side_panel.settings.custom_tabs.move_up"), at.saturating_sub(1)),
+        (&icons::ARROW_DOWN, i18n::display("side_panel.settings.custom_tabs.move_down"), (at + 1).min(last)),
+        (&icons::CHEVRON_DOWN, say("view.favorite.order.move_to_bottom"), last),
     ];
     menu = menu.separator();
-    for (label, to) in places {
+    for (icon, label, to) in places {
         let id = it.id.clone();
-        menu = item(menu, label, false, move |s, _| super::order::place(s, kind, &id, to));
+        menu = item(menu, icon, label, false, move |s, _| super::order::place(s, kind, &id, to));
     }
     menu.separator()
 }

@@ -44,7 +44,7 @@ async fn change(
         Ok(()) => "component.favorite_action_menu.toast.move_failed_restored",
         Err(_) => "component.favorite_action_menu.toast.move_failed_not_restored",
     };
-    Err(format!("{}: {error}", i18n::display(key)))
+    Err(i18n::labelled(i18n::display(key), &error))
 }
 
 /// Adds, moves (`from` and `to`) or removes (`from` alone) a VRChat favorite.

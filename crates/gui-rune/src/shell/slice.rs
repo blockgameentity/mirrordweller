@@ -120,6 +120,8 @@ pub struct Shell {
     /// The account the per-account data below was loaded for.
     pub account: String,
     pub config_loaded: bool,
+    /// How many rows were ever sent to the database, and how many of them it has answered for.
+    pub config_writes: (u64, u64),
     /// The decoded background picture, when it is a local file.
     pub backdrop: super::backdrop::Decoded,
     /// Config rows by resolved key.
@@ -131,6 +133,9 @@ pub struct Shell {
 
     /// `(location, since)` per friend, from the dwell registry.
     pub dwell: HashMap<String, (String, Option<i64>, bool)>,
+    /// `(location, since)` of friends who were there before the app started, as the
+    /// recorded history has it.
+    pub arrived: HashMap<String, (String, i64)>,
     /// Latest game-log sighting per friend, for the "Last seen" order.
     pub last_seen: HashMap<String, String>,
     pub population: HashMap<String, Population>,

@@ -41,6 +41,7 @@ fn dialog(k: &Kit, layer: &mut Vec<El>, kind: Kind, naming: &Naming) {
         "view.favorites.modal.enter_the_new_local_group_name"
     };
     let field = TextInput::new(&naming.text)
+        .width(None)
         .placeholder(i18n::display(hint))
         .on_edit(move |s: &mut State| -> &mut TextEdit {
             let page = &mut s.features.favorites.pages[kind as usize];
@@ -76,7 +77,7 @@ fn dialog(k: &Kit, layer: &mut Vec<El>, kind: Kind, naming: &Naming) {
         .open(true)
         .width(400.0)
         .fit()
-        .child(col().px(20.0).py(16.0).gap(12.0).child(field).child(buttons))
+        .child(col().px(16.0).py(16.0).gap(12.0).child(field).child(buttons))
         .on_close(close)
         .build(k, layer);
 }

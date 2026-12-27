@@ -17,14 +17,15 @@ use crate::ui::{self, icon_by_name, icons};
 const COLUMN: f32 = 400.0;
 
 fn search(s: &State, k: &Kit) -> El {
-    TextInput::new(&s.features.tools.catalog.query)
+    let input = TextInput::new(&s.features.tools.catalog.query)
         .label(i18n::display("view.tools.filter_placeholder"))
         .placeholder(i18n::display("view.tools.filter_placeholder"))
-        .width(Some(260.0))
+        .width(None)
         .leading_icon(&icons::SEARCH)
         .clear_when_filled(&s.features.tools.catalog.query.text)
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.tools.catalog.query })
-        .build(k)
+        .build(k);
+    ui::search_box(input, 260.0)
 }
 
 fn available(s: &State, key: &str) -> Option<&'static Tool> {
@@ -142,7 +143,7 @@ fn quick_section(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             }
         })
         .collect();
-    if rows.is_empty() {
+    if rows.is_empty() && editing {
         let hint = i18n::display("view.tools.quick_access.empty");
         rows.push(
             row()
@@ -156,7 +157,7 @@ fn quick_section(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 .radius(8.0)
                 .hover_fill(k.c.hover)
                 .on_press(|s: &mut State| set_editing(s, true))
-                .child(text(hint).font(k.ty.small).color(k.c.text_muted).wrap()),
+                .child(text(hint).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()),
         );
     }
     rows.push(quick_foot(k, &recent, editing));
@@ -172,12 +173,7 @@ fn jumps(s: &State, k: &Kit) -> Vec<El> {
         .into_iter()
         .map(|(target, label)| {
             let key = format!("tools-jump-{target}");
-            Button::new(label)
-                .variant(ButtonVariant::Neutral)
-                .control_size(ControlSize::Small)
-                .on_press_tx(move |_: &mut State, tx| tx.scroll_key_to(target.clone(), 8.0))
-                .build(k)
-                .key(key)
+            ui::chip(k, &key, &label, false, move |_: &mut State, tx| tx.scroll_key_to(target.clone(), 8.0))
         })
         .collect()
 }
@@ -197,7 +193,8 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let query = catalog.query.text.trim();
     let filtering = !query.is_empty();
     let mut blocks = Vec::new();
-    if !filtering {
+    let quick = !catalog.quick.is_empty() || !catalog.recent.is_empty() || catalog.editing;
+    if !filtering && quick {
         blocks.push((catalog.quick.len() as f32 + 3.0, quick_section(s, k, layer)));
     }
     let mut shown = 0;
@@ -240,15 +237,24 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .h_full()
             .min_h(0.0)
             .px(8.0)
+            .pt(if ui::phone() { 4.0 } else { 0.0 })
             .scroll(ScrollSpec::default())
             .child(ui::flow::columns(crate::shell::page_width(s) - 16.0, COLUMN, blocks).key("tools-column"))
     };
     if s.ui.open.is_none() {
         layer.push(returned());
     }
-    let mut bar = vec![search(s, k)];
-    if !filtering {
-        bar.extend(jumps(s, k));
+    let mut jumps = if filtering { Vec::new() } else { jumps(s, k) };
+    if !quick && !filtering {
+        // Nothing is there yet, so its heading would stand over nothing.
+        jumps.remove(0);
+        let label = i18n::display("view.tools.quick_access.edit");
+        jumps.push(ui::icon_button(k, "tools-quick-edit", &icons::PENCIL, &label, false, |s, _| set_editing(s, true)));
     }
-    ui::page("tools", Some(ui::filter_bar(bar).flex_wrap()), content)
+    let bar = if ui::phone() {
+        col().w_full().child(ui::filter_bar([search(s, k)])).child(ui::chip_bar("tools-jumps", jumps))
+    } else {
+        ui::filter_bar(std::iter::once(search(s, k)).chain(jumps)).flex_wrap()
+    };
+    ui::page("tools", Some(bar), content)
 }

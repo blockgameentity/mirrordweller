@@ -3,13 +3,14 @@
 
 use std::collections::HashMap;
 
-use rune::{El, TextEdit, Tx};
+use rune::{El, TextEdit, Tx, row};
 use rune_kit::{ButtonVariant, Kit, SegmentedControl, Spinner, TextArea};
 use vrcx_0_application::avatars::MyAvatarsInput;
 use vrcx_0_core::OwnerId;
 
 use super::export_model::{self as model, Person};
-use super::frame::{Frame, actions, button_if, retry, warning, words};
+use super::frame::{Frame, button, retry, warning, words};
+use crate::features::desktop;
 use crate::state::State;
 use crate::store::Load;
 
@@ -157,6 +158,25 @@ fn copy(s: &mut State, tx: &mut Tx) {
     s.ui.toasts.success(crate::i18n::t("ui.tooldialogs.copied", "Copied to the clipboard"));
 }
 
+/// Writes what is shown to a file named after the dialog.
+fn save(s: &mut State, tx: &mut Tx, name: &str) {
+    let content = shown(s).text.clone();
+    let (label, extension) = if s.features.tooldialogs.export.show_json { ("JSON", "json") } else { ("CSV", "csv") };
+    let file = format!("{name}.{extension}");
+    let options = desktop::dialog_options("", Some(&file), &[(label, &[extension])]);
+    desktop::save_file(tx, options, move |s: &mut State, path, _tx| {
+        let Some(path) = path else { return };
+        s.backend.blocking(
+            "app__save_text_file",
+            move |_| std::fs::write(&path, content).map_err(|error| error.to_string()),
+            |s, result: Result<(), String>, _tx| match result {
+                Ok(()) => s.ui.toasts.success(crate::i18n::t("ui.maintenance.file_saved", "File saved")),
+                Err(error) => s.ui.toasts.error(error),
+            },
+        );
+    });
+}
+
 fn output(s: &State, k: &Kit, again: fn(&mut State)) -> Vec<El> {
     let data = &s.features.tooldialogs.export;
     match &data.load {
@@ -168,25 +188,19 @@ fn output(s: &State, k: &Kit, again: fn(&mut State)) -> Vec<El> {
                 TextArea::new(edit)
                     .label(words("common.actions.copy"))
                     .rows(14)
+                    .max_height((crate::shell::window_height(s) - 280.0).clamp(160.0, 720.0))
                     .width(None)
                     .read_only(true)
                     .on_edit(shown)
                     .build(k)
                     .key("export-text"),
-                actions([button_if(
-                    k,
-                    "export-copy",
-                    &words("common.actions.copy"),
-                    ButtonVariant::Contrast,
-                    true,
-                    copy,
-                )]),
             ]
         }
     }
 }
 
 fn dialog(
+    s: &State,
     k: &Kit,
     layer: &mut Vec<El>,
     key: &'static str,
@@ -194,19 +208,31 @@ fn dialog(
     detail: &str,
     body: Vec<El>,
 ) {
+    // Always in view, however long the list is.
+    let footer = if s.features.tooldialogs.export.load == Load::Ready {
+        vec![
+            button(k, "export-copy", &words("common.actions.copy"), ButtonVariant::Neutral, copy),
+            button(k, "export-save", &words("dialog.registry_backup.save_to_file"), ButtonVariant::Contrast, move |s, tx| {
+                save(s, tx, key);
+            }),
+        ]
+    } else {
+        Vec::new()
+    };
     Frame {
         key,
         title: words(header),
         detail: Some(words(detail)),
         width: 720.0,
         body,
-        footer: Vec::new(),
+        footer,
     }
     .build(k, layer);
 }
 
 pub(super) fn discord_dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     dialog(
+        s,
         k,
         layer,
         "discord-names",
@@ -222,16 +248,18 @@ pub(super) fn friends_dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         words("dialog.export_friends_list.csv"),
         words("dialog.export_friends_list.json"),
     ];
-    let mut body = vec![
-        SegmentedControl::new(&formats, Some(usize::from(data.show_json)))
-            .on_pick(|s: &mut State, index, _tx| {
-                s.features.tooldialogs.export.show_json = index == 1;
-            })
-            .build(k)
-            .key("export-format"),
-    ];
+    let format = SegmentedControl::new(&formats, Some(usize::from(data.show_json)))
+        .fit()
+        .on_pick(|s: &mut State, index, _tx| {
+            s.features.tooldialogs.export.show_json = index == 1;
+        })
+        .build(k)
+        .key("export-format");
+    // In a line of its own, or the dialog would stretch it.
+    let mut body = vec![row().child(format)];
     body.extend(output(s, k, load_friends));
     dialog(
+        s,
         k,
         layer,
         "export-friend-list",
@@ -243,6 +271,7 @@ pub(super) fn friends_dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
 
 pub(super) fn avatars_dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     dialog(
+        s,
         k,
         layer,
         "export-own-avatars",

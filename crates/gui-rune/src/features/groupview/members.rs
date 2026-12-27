@@ -269,7 +269,7 @@ fn every(s: &mut State, mut rows: Vec<Value>, offset: usize) {
             }
             Err(error) => {
                 s.features.groupview.members.exporting = false;
-                s.ui.toasts.error(format!("{}: {error}", i18n::display("dialog.group.members.failed_to_load")));
+                s.ui.toasts.error(i18n::labelled(i18n::display("dialog.group.members.failed_to_load"), &error));
             }
         }
     });

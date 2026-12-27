@@ -44,7 +44,7 @@ pub(super) fn actions(buttons: impl IntoIterator<Item = El>) -> El {
 
 pub(super) fn muted(k: &Kit, value: String) -> El {
     text(value)
-        .font(k.ty.small)
+        .font(crate::ui::small_print(k))
         .color(k.c.text_muted)
         .wrap()
         .w_full()
@@ -87,7 +87,7 @@ fn two_factor(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .children(error.clone().map(|error| {
             text(error)
                 .key("login-code-error")
-                .font(k.ty.small)
+                .font(crate::ui::small_print(k))
                 .color(k.c.danger.fg)
                 .wrap()
                 .w_full()
@@ -124,7 +124,7 @@ fn two_factor(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .width(440.0)
         .fit()
         .click_outside(false)
-        .child(body)
+        .child(crate::ui::dialog_body("login-code-body", body))
         .on_close(session::cancel)
         .build(k, layer);
 }
@@ -140,6 +140,7 @@ fn proxy(s: &State, k: &Kit, layer: &mut Vec<El>) {
     }
     let busy = proxy.saving || proxy.testing;
     let address = i18n::display("prompt.proxy_settings.address");
+    let enabled = i18n::display("prompt.proxy_settings.enabled");
     let mut input = TextInput::new(&proxy.server)
         .label(address.clone())
         .placeholder("127.0.0.1:7890")
@@ -152,16 +153,30 @@ fn proxy(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .w_full()
         .gap(8.0)
         .child(
-            Switch::new(proxy.enabled)
-                .label(i18n::display("prompt.proxy_settings.enabled"))
-                .description(i18n::display("prompt.proxy_settings.enabled_description"))
-                .disabled(busy)
-                .on_toggle(|s: &mut State| {
-                    let proxy = &mut s.features.login.settings.proxy;
-                    proxy.enabled = !proxy.enabled;
-                })
-                .build(k)
-                .key("login-proxy-enabled"),
+            row()
+                .w_full()
+                .gap(12.0)
+                .items_center()
+                .child(
+                    col()
+                        .grow(1.0)
+                        .w(0.0)
+                        .gap(2.0)
+                        .child(text(enabled.clone()).font(k.ty.ui).color(k.c.text_base).wrap())
+                        .child(muted(k, i18n::display("prompt.proxy_settings.enabled_description"))),
+                )
+                .child(
+                    Switch::new(proxy.enabled)
+                        .label(enabled)
+                        .hide_label()
+                        .disabled(busy)
+                        .on_toggle(|s: &mut State| {
+                            let proxy = &mut s.features.login.settings.proxy;
+                            proxy.enabled = !proxy.enabled;
+                        })
+                        .build(k)
+                        .key("login-proxy-enabled"),
+                ),
         )
         .child(text(address).font(k.ty.small_medium).color(k.c.text_base))
         .child(input.build(k).key("login-proxy-server").w_full())
@@ -201,7 +216,7 @@ fn proxy(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .description(i18n::display("prompt.proxy_settings.description"))
         .width(520.0)
         .fit()
-        .child(body)
+        .child(crate::ui::dialog_body("login-proxy-body", body))
         .on_close(close_proxy)
         .build(k, layer);
 }
@@ -256,7 +271,7 @@ fn delete_account(s: &State, k: &Kit, layer: &mut Vec<El>) {
     .width(440.0)
     .fit()
     .close_disabled(login.deleting)
-    .child(body)
+    .child(crate::ui::dialog_body("login-delete-body", body))
     .on_close(close_delete)
     .build(k, layer);
 }

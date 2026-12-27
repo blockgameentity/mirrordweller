@@ -49,10 +49,10 @@ pub(super) fn editor(
     }
 
     let chosen = model::days(rule);
-    let mut days = row().w_full().gap(20.0).flex_wrap();
+    let mut days = Vec::new();
     for (index, label) in model::DAYS.iter().enumerate() {
         let day = index as i64 + 1;
-        days = days.child(parts::check(
+        days.push(parts::check(
             k,
             format!("presence-day:{day}"),
             &words(label),
@@ -60,7 +60,7 @@ pub(super) fn editor(
             move |s| presence::change(s, |rule| model::toggle_day(rule, day)),
         ));
     }
-    let mut when = col().w_full().gap(4.0).child(days);
+    let mut when = col().w_full().gap(4.0).child(parts::check_grid(days));
     if chosen.is_empty() {
         when = when.child(note(k, key("run_every_day_hint")));
     }

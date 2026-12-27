@@ -1,6 +1,6 @@
 //! The VRChat configuration dialog.
 
-use rune::{El, col, row, text};
+use rune::{El, row, text};
 use rune_kit::{ButtonVariant, Checkbox, Kit, TextInput};
 
 use super::common::{self, Frame, button, words, with};
@@ -12,34 +12,26 @@ fn label(key: &str) -> String {
     words(&format!("dialog.config_json.{key}"))
 }
 
-fn input(s: &State, k: &Kit, index: usize, title: &str, placeholder: &str) -> El {
-    let field = TextInput::new(&s.features.maintenance.config.edits[index])
+fn bare(s: &State, k: &Kit, index: usize, title: &str, placeholder: &str) -> El {
+    TextInput::new(&s.features.maintenance.config.edits[index])
         .label(label(title))
         .placeholder(placeholder)
         .width(None)
         .on_edit(move |s: &mut State| &mut s.features.maintenance.config.edits[index])
         .build(k)
-        .key(FIELDS[index]);
-    // The input's own label is only read aloud.
-    let name = text(label(title)).font(k.ty.small).color(k.c.text_base);
-    col().w_full().gap(4.0).child(name).child(field)
+        .key(FIELDS[index])
+}
+
+fn input(s: &State, k: &Kit, index: usize, title: &str, placeholder: &str) -> El {
+    common::field(k, &label(title), bare(s, k, index, title, placeholder))
 }
 
 /// A folder field with its browse button.
 fn folder(s: &State, k: &Kit, index: usize, title: &str) -> El {
     let key = FIELDS[index];
-    row()
-        .w_full()
-        .gap(8.0)
-        .items_end()
-        .child(col().grow(1.0).child(input(s, k, index, title, "")))
-        .child(button(
-            k,
-            &format!("config-browse-{index}"),
-            &words("dialog.screenshot_metadata.browse"),
-            ButtonVariant::Outline,
-            move |s, tx| config::browse(s, tx, key),
-        ))
+    let field = bare(s, k, index, title, "");
+    let name = format!("config-browse-{index}");
+    common::path_field(k, &label(title), field, &name, move |s, tx| config::browse(s, tx, key))
 }
 
 fn resolution(
@@ -53,7 +45,13 @@ fn resolution(
 ) -> El {
     let mut items: Vec<(String, String)> = SCREENSHOT
         .iter()
-        .map(|(name, _)| ((*name).to_owned(), (*name).to_owned()))
+        .map(|(name, size)| {
+            let shown = match size {
+                Some(_) => (*name).to_owned(),
+                None => crate::i18n::t("ui.maintenance.size_default", "{size}, default").replace("{size}", name),
+            };
+            ((*name).to_owned(), shown)
+        })
         .collect();
     if camera {
         items.push((CAMERA_EXTRA.0.to_owned(), CAMERA_EXTRA.0.to_owned()));
@@ -71,7 +69,7 @@ fn resolution(
             config_model::set_resolution(&mut form.config, prefix, &name);
         },
     );
-    common::line(k, &label(title), None, select)
+    common::field(k, &label(title), row().child(select))
 }
 
 fn check(s: &State, k: &Kit, key: &'static str, title: &str) -> El {
@@ -87,30 +85,24 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let data = &s.features.maintenance.config;
     let mut body = Vec::new();
     if data.loading {
-        body.push(common::note(k, words("common.loading")));
+        body.push(common::loading(k));
     } else if data.loaded {
         body.push(common::note(k, label("description2")));
         body.push(common::heading(k, label("section_cache")));
         body.push(input(s, k, 0, "max_cache_size", "30"));
         body.push(input(s, k, 1, "cache_expiry_delay", "30"));
         body.push(folder(s, k, 2, "cache_directory"));
-        body.push(common::note(
-            k,
-            format!("{}: {}", label("cache_size"), config::size_words(data.cache_bytes)),
-        ));
-        body.push(common::actions([
-            button(
-                k,
-                "config-refresh",
-                &label("refresh"),
-                ButtonVariant::Neutral,
-                |s, _tx| config::refresh_size(s),
-            ),
+        let size = crate::i18n::labelled(label("cache_size"), config::size_words(data.cache_bytes));
+        let refresh =
+            crate::ui::refresh_button(k, "config-refresh", false, |s, _tx| config::refresh_size(s));
+        let size = text(size).font(k.ty.ui).color(k.c.text_base);
+        let tools = row().w_full().gap(8.0).flex_wrap().items_center();
+        body.push(tools.child(row().gap(4.0).items_center().child(size).child(refresh)).child(row().gap(8.0).grow(1.0).justify_end().children([
             button(
                 k,
                 "config-sweep",
                 &label("sweep_cache"),
-                ButtonVariant::Outline,
+                ButtonVariant::Neutral,
                 config::sweep,
             ),
             button(
@@ -120,7 +112,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 ButtonVariant::Danger,
                 config::ask_delete_cache,
             ),
-        ]));
+        ])));
         body.push(common::heading(k, label("section_pictures")));
         body.push(folder(s, k, 3, "picture_directory"));
         body.push(resolution(
@@ -155,13 +147,8 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         ));
         body.push(check(s, k, "disableRichPresence", "disable_discord_presence"));
     }
-    let mut footer = vec![
-        common::link(
-            k,
-            "config-docs",
-            &label("vrchat_docs"),
-            "https://docs.vrchat.com/docs/configuration-file",
-        ),
+    // The two stay side by side where the link beside them does not fit.
+    let mut buttons = vec![
         button(
             k,
             "config-cancel",
@@ -171,7 +158,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         ),
     ];
     if data.loaded && !data.saving {
-        footer.push(button(
+        buttons.push(button(
             k,
             "config-save",
             &label("save"),
@@ -179,6 +166,13 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             config::save,
         ));
     }
+    let docs = common::link(
+        k,
+        "config-docs",
+        &label("vrchat_docs"),
+        "https://docs.vrchat.com/docs/configuration-file",
+    );
+    let footer = vec![docs, row().gap(8.0).items_center().children(buttons)];
     Frame {
         name: "vrchat-config",
         title: label("header"),
@@ -213,7 +207,7 @@ fn moved(s: &State, k: &Kit, layer: &mut Vec<El>) {
             button(k, "move-cancel", &label("cancel"), ButtonVariant::Neutral, |s, _tx| {
                 s.features.maintenance.config.moving = None;
             }),
-            button(k, "move-keep", &label("keep_old_cache"), ButtonVariant::Outline, |s, _tx| {
+            button(k, "move-keep", &label("keep_old_cache"), ButtonVariant::Neutral, |s, _tx| {
                 config::move_cache(s, false);
             }),
             button(k, "move-clean", &label("clean_old_cache"), ButtonVariant::Danger, |s, _tx| {

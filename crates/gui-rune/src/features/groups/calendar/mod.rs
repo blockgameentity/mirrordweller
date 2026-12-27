@@ -62,7 +62,6 @@ pub struct Calendar {
     pub featured: bool,
     /// 0 is Sunday.
     pub week_start: u32,
-    pub hour12: bool,
     pub generation: u64,
     pub load: Load,
     /// The events of `month`.
@@ -93,7 +92,6 @@ impl Default for Calendar {
             selected: today(),
             featured: false,
             week_start: 1,
-            hour12: false,
             generation: 0,
             load: Load::Idle,
             events: Vec::new(),

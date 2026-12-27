@@ -62,7 +62,7 @@ pub fn load(s: &mut State) {
                     user_id: me,
                     mode: FeedQueryMode::Lookup,
                     search: String::new(),
-                    filters: vec![FeedFilter::Gps],
+                    filters: vec![FeedFilter::Gps, FeedFilter::Online, FeedFilter::Offline],
                     vip_list: Vec::new(),
                     scoped_user_ids: ids,
                     excluded_user_ids: Vec::new(),
@@ -78,6 +78,7 @@ pub fn load(s: &mut State) {
             Ok(rows) => {
                 let entries = found(rows, wanted);
                 if !entries.is_empty() {
+                    crate::shell::arrived(s, &entries);
                     s.features.now.arrivals.known.extend(entries);
                     s.features.now.arrivals.touch();
                 }
@@ -89,7 +90,7 @@ pub fn load(s: &mut State) {
 
 /// Who the feed says got where they are now, and when. `rows` are newest first,
 /// and only a friend's latest move says anything: an older one into the same
-/// place was followed by leaving it.
+/// place was followed by leaving it, for another or for good.
 fn found(
     rows: Vec<FeedRowOutput>,
     wanted: Vec<(String, String)>,
@@ -97,7 +98,9 @@ fn found(
     let mut latest = HashMap::new();
     for row in rows {
         let Some(user) = row.user_id else { continue };
-        latest.entry(user).or_insert((row.location, row.created_at));
+        // Going offline names the place they left.
+        let to = row.location.filter(|_| row.r#type.as_deref() != Some("Offline"));
+        latest.entry(user).or_insert((to, row.created_at));
     }
     wanted
         .into_iter()
@@ -129,8 +132,13 @@ mod tests {
             // Newer move elsewhere: the older one into wrld_a no longer counts.
             moved("usr_moved", "wrld_b:2", "2026-12-22T09:00:00.000Z"),
             moved("usr_moved", "wrld_a:1", "2026-12-22T08:00:00.000Z"),
+            FeedRowOutput {
+                r#type: Some("Offline".to_owned()),
+                ..moved("usr_left", "wrld_a:1", "2026-12-22T07:00:00.000Z")
+            },
+            moved("usr_left", "wrld_a:1", "2026-12-22T06:00:00.000Z"),
         ];
-        let wanted = ["usr_here", "usr_moved", "usr_unseen"]
+        let wanted = ["usr_here", "usr_moved", "usr_left", "usr_unseen"]
             .map(|id| (id.to_owned(), "wrld_a:1".to_owned()))
             .to_vec();
         let since = crate::feedtime::parse_timestamp("2026-12-22T10:00:00.000Z").unwrap();

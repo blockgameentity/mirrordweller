@@ -31,8 +31,21 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
     }
     if phone {
         return bar
-            .child(text(crate::TITLE).font(k.ty.ui_medium).color(k.c.text_base))
-            .child(search(k, None))
+            .child(
+                text(super::page::heading(s))
+                    .key("page-title")
+                    .font(rune::TextStyle::new(18.0, 650.0))
+                    .color(k.c.text_base)
+                    .truncate()
+                    .grow(1.0)
+                    .w(0.0),
+            )
+            .child(
+                glyph_button(&icons::SEARCH, &i18n::display("common.actions.search"))
+                    .on_press(open_search)
+                    .build(k)
+                    .key("open-search"),
+            )
             .children(update_slot(s, k, true))
             .child(actions(s, k, true));
     }
@@ -49,29 +62,22 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
             text(label.to_owned()).font(k.ty.small).color(k.c.text_faint)
         }))
         .child(spacer())
-        .child(search(k, Some(search_w)))
+        .child(search(k, search_w))
         .child(spacer())
         .children(update_slot(s, k, false))
         .child(actions(s, k, false))
 }
 
-fn search(k: &Kit, width: Option<f32>) -> El {
-    let compact = width.is_none();
-    let placeholder = if compact {
-        i18n::display("common.actions.search")
-    } else {
-        i18n::t("ui.shell.search_hint", "Find a person, world, group, setting or action")
-    };
-    let bar = row()
+fn search(k: &Kit, width: f32) -> El {
+    let placeholder = i18n::t("ui.shell.search_hint", "Find a person, world, group, setting or action");
+    row()
         .key("open-search")
         .role("button")
         .label(i18n::display("common.actions.search"))
-        .focusable(true);
-    let bar = match width {
-        Some(w) => bar.w(w).shrink(),
-        None => bar.grow(1.0).w(0.0).min_w(0.0),
-    };
-    bar.h(30.0)
+        .focusable(true)
+        .w(width)
+        .shrink()
+        .h(30.0)
         .px(10.0)
         .gap(8.0)
         .items_center()
@@ -89,7 +95,7 @@ fn search(k: &Kit, width: Option<f32>) -> El {
                 .grow(1.0)
                 .w(0.0),
         )
-        .children((!compact).then(|| text("Ctrl K").font(k.ty.small).color(k.c.text_faint)))
+        .child(text("Ctrl K").font(k.ty.small).color(k.c.text_faint))
 }
 
 fn open_search(s: &mut State) {
@@ -213,7 +219,7 @@ fn always_on_top(s: &State, k: &Kit) -> Option<El> {
     }
     let on = s.window_always_on_top;
     let state = i18n::display(if on { "status_bar.card.on" } else { "status_bar.card.off" });
-    let label = format!("{}: {state}", i18n::display("app_menu.always_on_top"));
+    let label = i18n::labelled(i18n::display("app_menu.always_on_top"), &state);
     let button = glyph_button(if on { &icons::PIN } else { &icons::PIN_OFF }, &label)
         .on_press(|s: &mut State| {
             s.window_always_on_top = !s.window_always_on_top;
@@ -231,7 +237,10 @@ pub(super) fn inbox_menu(k: &Kit, layer: &mut Vec<El>, at: PointerPress) {
         menu.item(
             MenuItem::new(i18n::display("nav_menu.mark_all_read"))
                 .icon(&icons::CHECK_CHECK)
-                .on_select_tx(mark_all_read),
+                .on_select_tx(|s: &mut State, tx| {
+                    super::dock::self_menu::close(s);
+                    mark_all_read(s, tx);
+                }),
         )
     });
 }

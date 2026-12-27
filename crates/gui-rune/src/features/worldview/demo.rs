@@ -78,9 +78,9 @@ fn rooms() -> Rooms {
         )]
         .into(),
         creators: [("usr_demo_creator".to_owned(), "Wandering Fox".to_owned())].into(),
-        categories: pairs(&[("social", "Hangout"), ("games", "Games"), ("music", "Music")]),
+        categories: pairs(&[("social", "Meet and talk"), ("games", "Games"), ("music", "Music")]),
         vibes: pairs(&[("chill", "Chill"), ("lively", "Lively")]),
-        translated: [("social".to_owned(), ("Hangout".to_owned(), "Meet and talk".to_owned()))].into(),
+        originals: [("social".to_owned(), "Hangout".to_owned())].into(),
         ..Rooms::default()
     }
 }

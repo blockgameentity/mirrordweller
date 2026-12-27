@@ -1,12 +1,12 @@
 //! The instances tab, fed by the runtime's group instance projection.
 
 use rune::{El, Tx, col, row, spacer};
-use rune_kit::{ButtonVariant, Kit};
+use rune_kit::Kit;
 use serde_json::Value;
 
 use super::instances_model::Room;
 use super::model::{list, str_of};
-use super::widgets::{button, check, note, problem, scroller};
+use super::widgets::{check, note, problem, scroller};
 use super::rooms_view;
 use crate::backend::events::Event;
 use crate::i18n;
@@ -101,14 +101,14 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, pad: f32) -> El {
     if data.hide_full {
         bar = bar.child(note(k, &format!("{}/{total}", rooms.len())));
     }
-    bar = bar.child(button(k, "rooms-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, refresh));
+    let label = i18n::display("common.actions.refresh");
+    bar = bar.child(crate::ui::icon_button(k, "rooms-refresh", &crate::ui::icons::REFRESH_CW, &label, false, refresh));
     let mut body = col().gap(4.0).child(bar);
     if !data.error.is_empty() {
         body = body.child(problem(k, &data.error));
     }
     if total == 0 {
         body = body
-            .child(note(k, &i18n::display("dialog.group.overview.no_active_instances")))
             .child(note(k, &i18n::display("dialog.group.overview.no_active_instances_description")));
     }
     body = body.child(rooms_view::list(s, k, layer, &rooms, true));

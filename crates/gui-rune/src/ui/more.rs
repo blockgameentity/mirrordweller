@@ -26,7 +26,7 @@ pub fn more(
             .key(format!("{key}-retry"));
         return foot
             .key(format!("{key}-failed"))
-            .child(text(error.to_owned()).font(k.ty.small).color(k.c.danger.fg).wrap())
+            .child(text(error.to_owned()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap())
             .child(retry);
     }
     foot.key(format!("{key}-{have}"))

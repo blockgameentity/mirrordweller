@@ -4,22 +4,19 @@
 use rune::{El, ScrollSpec, TextEdit, Tx, col, row, text};
 use rune_kit::{Kit, TextInput};
 
+use super::behind::behind;
 use super::control::control;
 use super::{custom, rows};
 use crate::i18n;
 use crate::settingsmanifest::{self, Context, Entry, TABS};
 use crate::state::State;
-use crate::ui;
+use crate::ui::{self, ClearWhen as _, icons};
 
 const CATEGORIES: f32 = 182.0;
 /// Below this width categories move from a left rail to a wrapping top strip.
 const NARROW: f32 = 680.0;
 /// The narrowest a column of settings gets.
 const CARD: f32 = 520.0;
-/// Cap ultrawide settings columns to 3 balanced columns.
-const MAX_COLUMNS_WIDTH: f32 = 1660.0;
-/// Centered workspace cap on ultrawide monitors.
-const MAX_WORKSPACE_WIDTH: f32 = 1920.0;
 
 /// What this machine and build can show.
 #[must_use]
@@ -34,15 +31,23 @@ pub fn context(s: &State) -> Context {
 /// Whether a row shows: the host has it and what it depends on is on.
 #[must_use]
 pub fn shown(s: &State, entry: &Entry) -> bool {
+    possible(s, entry) && behind(s, entry).is_none()
+}
+
+/// Whether this computer has what the row is about.
+#[must_use]
+pub fn possible(s: &State, entry: &Entry) -> bool {
     if entry.card_id == "notifications.desktop_widget" && !s.features.settings.facts.desktop_widget {
         return false;
     }
-    settingsmanifest::ancestors(entry).iter().all(|parent| match control(parent.id) {
-        super::control::Control::Switch { key, inverted } => {
-            s.features.settings.prefs.bool(key) != inverted
-        }
-        _ => true,
-    })
+    // Without a voice only the row that says so is of use.
+    if entry.card_id == "notifications.tts"
+        && s.features.settings.custom.notify.mute
+        && !matches!(entry.id, "notifications.tts.when-to-play" | "notifications.tts.voice")
+    {
+        return false;
+    }
+    true
 }
 
 #[must_use]
@@ -62,15 +67,14 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let search = TextInput::new(&s.features.settings.search)
         .label(i18n::display("view.settings.search.placeholder"))
         .placeholder(i18n::display("view.settings.search.placeholder"))
+        .leading_icon(&icons::SEARCH)
+        .clear_when_filled(&s.features.settings.search.text)
         .width(None)
         .on_edit(|s: &mut State| &mut s.features.settings.search)
         .build(k)
         .key("settings-search");
-    let search_wrap = col().grow(1.0).w(0.0).max_w(360.0).child(search);
-    let mut bar = ui::filter_bar([search_wrap]);
-    if phone {
-        bar = bar.px(12.0).pb(8.0);
-    }
+    let search_wrap = col().grow(1.0).w(0.0).max_w(if phone { f32::INFINITY } else { 360.0 }).child(search);
+    let bar = ui::filter_bar([search_wrap]);
     let scroll = col()
         .key(format!("settings-scroll:{}", s.features.settings.tab()))
         .w_full()
@@ -79,13 +83,13 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .min_h(0.0)
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(col().w_full().px(if phone { 4.0 } else { 8.0 }).pb(24.0).child(content));
+        .child(col().w_full().pl(if phone { ui::edge() } else { 8.0 }).pr(ui::edge()).pt(if phone { 8.0 } else { 0.0 }).pb(24.0).child(content));
     let body = if narrow {
         col()
             .w_full()
             .h_full()
             .min_h(0.0)
-            .child(categories_strip(s, k, phone))
+            .child(categories_strip(s, k))
             .child(scroll)
     } else {
         row()
@@ -96,35 +100,28 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .child(categories(s, k))
             .child(scroll)
     };
-    let page = ui::page("settings", Some(bar), body);
-    if page_w > MAX_WORKSPACE_WIDTH {
-        return col()
-            .w_full()
-            .h_full()
-            .min_h(0.0)
-            .items_center()
-            .child(page.max_w(MAX_WORKSPACE_WIDTH));
-    }
-    page
+    ui::page("settings", Some(bar), body)
 }
 
-fn categories_strip(s: &State, k: &Kit, phone: bool) -> El {
+fn categories_strip(s: &State, k: &Kit) -> El {
     let active = s.features.settings.tab();
     let searching = !s.features.settings.search.text.trim().is_empty();
-    row()
-        .key("settings-categories")
-        .w_full()
-        .px(if phone { 12.0 } else { 20.0 })
-        .pb(8.0)
-        .gap(4.0)
-        .flex_wrap()
-        .items_center()
-        .children(TABS.iter().map(|(tab, key)| {
+    ui::chip_bar(
+        "settings-categories",
+        TABS.iter().enumerate().map(|(at, (tab, key))| {
             let tab = *tab;
             let label = i18n::display(key);
             let on = tab == active && !searching;
-            ui::chip(k, &format!("tab:{tab}"), &label, on, move |s, tx| open_tab(s, tab, tx))
-        }))
+            // Brings along the one after it, which may be past the edge.
+            let next = TABS.get(at + 1).map_or("settings-categories-end".to_owned(), |(next, _)| format!("tab:{next}"));
+            ui::chip(k, &format!("tab:{tab}"), &label, on, move |s, tx| {
+                open_tab(s, tab, tx);
+                tx.scroll_into_view(next.clone());
+            })
+        }),
+    )
+    // Another page may have led here, to a category further along.
+    .on_mount(|s: &mut State, tx| tx.scroll_into_view(format!("tab:{}", s.features.settings.tab())))
 }
 
 fn categories(s: &State, k: &Kit) -> El {
@@ -134,7 +131,7 @@ fn categories(s: &State, k: &Kit) -> El {
         .w(CATEGORIES)
         .h_full()
         // The list starts on the same edge as the title and the search box.
-        .pl(20.0)
+        .pl(crate::ui::edge())
         .pr(8.0)
         .gap(2.0)
         .scroll(ScrollSpec::default())
@@ -188,7 +185,7 @@ fn tab_body(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> El {
         cards.push((2.0, custom::interface::themes(s, k)));
     }
     if tab == "system" {
-        cards.push((3.0, custom::app::card(k)));
+        cards.push((3.0, custom::app::card(s, k, layer)));
     }
     for card in settingsmanifest::cards_of(tab) {
         let mut children = Vec::new();
@@ -205,14 +202,14 @@ fn tab_body(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> El {
         children.extend(custom::card_extra(s, k, layer, card.id));
         if !children.is_empty() {
             let tall = children.len() as f32 + 1.0;
-            cards.push((tall, ui::section(k, &i18n::display(card.title_key), children)));
+            cards.push((tall, rows::card(k, &i18n::display(card.title_key), children)));
         }
     }
     if let Some(extra) = custom::tab_extra(s, k, layer, tab) {
         cards.push((4.0, extra));
     }
-    let page_w = crate::shell::page_width(s).min(MAX_WORKSPACE_WIDTH);
+    let page_w = crate::shell::page_width(s);
     let rail = if narrow { 0.0 } else { CATEGORIES };
-    let width = (page_w - rail - 24.0).clamp(0.0, MAX_COLUMNS_WIDTH);
+    let width = (page_w - rail - 36.0).max(0.0);
     body.child(ui::flow::columns(width, CARD, cards))
 }

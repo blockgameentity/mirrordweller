@@ -1,7 +1,7 @@
 //! Times, durations and pictures, as these three pages show them.
 
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
-use rune::{El, SurfaceFit, el, icon};
+use rune::{El, el, icon};
 use rune_kit::Kit;
 
 use crate::state::State;
@@ -23,20 +23,18 @@ pub fn day_start(day: NaiveDate) -> i64 {
     Local.from_local_datetime(&midnight).earliest().map_or(0, |time| time.timestamp_millis())
 }
 
-pub fn stamp(at_ms: i64, format: &str) -> String {
-    match DateTime::from_timestamp_millis(at_ms) {
-        Some(time) if at_ms > 0 => time.with_timezone(&Local).format(format).to_string(),
-        _ => "\u{2014}".to_owned(),
-    }
+/// A moment as `write` puts it, or a dash for none.
+pub fn written(at_ms: i64, write: fn(&DateTime<Local>) -> String) -> String {
+    crate::i18n::moment::local(at_ms).map_or_else(|| "\u{2014}".to_owned(), |at| write(&at))
 }
 
 /// The clock time, in the hour style the user chose.
-pub fn clock(at_ms: i64, hour12: bool) -> String {
-    stamp(at_ms, if hour12 { "%-I:%M %p" } else { "%H:%M" })
+pub fn clock(at_ms: i64) -> String {
+    written(at_ms, crate::i18n::moment::clock)
 }
 
-pub fn clock_seconds(at_ms: i64, hour12: bool) -> String {
-    stamp(at_ms, if hour12 { "%-I:%M:%S %p" } else { "%H:%M:%S" })
+pub fn clock_seconds(at_ms: i64) -> String {
+    written(at_ms, crate::i18n::moment::clock_seconds)
 }
 
 /// A length of time, or a dash for none.
@@ -44,7 +42,7 @@ pub fn length(time_ms: i64) -> String {
     if time_ms <= 0 {
         return "\u{2014}".to_owned();
     }
-    crate::i18n::duration::precise(time_ms)
+    crate::i18n::duration::text(time_ms)
 }
 
 /// A remote picture cropped to a rounded box, with `fallback` until it is here.
@@ -58,7 +56,7 @@ pub fn picture(
 ) -> El {
     let frame = el().size(size.0, size.1).radius(radius);
     match s.ui.images.get(&s.backend, url, size.0.max(size.1)) {
-        Some(pixels) => frame.pixels_fit(&pixels, SurfaceFit::Fill),
+        Some(pixels) => crate::ui::sign(k, frame, &pixels),
         None => frame
             .fill(k.c.surface_raised)
             .center()
@@ -69,7 +67,6 @@ pub fn picture(
 /// The display choices these pages follow.
 #[derive(Debug, Clone)]
 pub struct Prefs {
-    pub hour12: bool,
     /// Sunday is 0, as the stored preference counts it.
     pub week_starts_on: u32,
     /// Names in a colour of each person's own instead of their rank's.
@@ -81,7 +78,6 @@ pub struct Prefs {
 impl Default for Prefs {
     fn default() -> Self {
         Self {
-            hour12: false,
             week_starts_on: 1,
             random_colours: false,
             colour_style: "classic".to_owned(),
@@ -95,7 +91,6 @@ pub fn load_prefs(s: &mut State) {
         "worlds_prefs",
         |host| {
             Ok::<_, String>(Prefs {
-                hour12: host.config_bool("dtHour12", false),
                 week_starts_on: host.config_string("weekStartsOn", "1").trim().parse().unwrap_or(1)
                     % 7,
                 random_colours: host.config_bool("randomUserColours", false),

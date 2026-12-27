@@ -25,7 +25,7 @@ fn switch_row(
         text(title.to_owned()).font(k.ty.ui).color(k.c.text_base),
     );
     if let Some(hint) = hint {
-        words = words.child(text(hint.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap());
+        words = words.child(text(hint.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap());
     }
     row().key(key).w_full().gap(12.0).items_center().child(words).child(
         Switch::new(on)
@@ -52,10 +52,10 @@ pub fn options(
         ("people", value.people, |f, on| f.people = on),
         ("stay", value.stay, |f, on| f.stay = on),
     ];
-    let mut checks = row().w_full().gap(12.0).flex_wrap();
+    let mut checks = Vec::new();
     for (name, on, set) in info {
         let change = Arc::clone(&change);
-        checks = checks.child(
+        checks.push(
             Checkbox::new(on)
                 .label(display(&format!("view.tools.screenshot_share.fields.{name}")))
                 .on_toggle_tx(move |s: &mut State, _| change(s, &|fields| set(fields, !on)))
@@ -81,6 +81,9 @@ pub fn options(
     let choose = Arc::clone(&change);
     let chosen = labels.clone();
     let select = Select::new(id, &refs)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&refs))
+        .appearance(rune_kit::SelectAppearance::Field)
         .label(title.clone())
         .width(200.0)
         .current(Some(refs[at]))
@@ -100,10 +103,10 @@ pub fn options(
         text(display("view.tools.screenshot_share.fields.title"))
             .font(k.ty.small_medium)
             .color(k.c.text_faint),
-        checks,
+        crate::ui::ticks(checks),
         text(title).font(k.ty.small_medium).color(k.c.text_faint),
         select,
-        text(hint).font(k.ty.small).color(k.c.text_muted).wrap(),
+        text(hint).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap(),
         switch_row(
             k,
             "share-print",

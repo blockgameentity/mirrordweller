@@ -104,7 +104,7 @@ pub fn coverage<'a>(
 }
 
 /// A graph ready to draw.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Scene {
     pub graph: Graph,
     pub index: HashMap<String, usize>,
@@ -119,6 +119,16 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// Gives the person `id`, drawn with a bare id until now, their name.
+    pub fn name(&mut self, id: &str, name: &str) {
+        if let Some(&at) = self.index.get(id) {
+            name.clone_into(&mut self.graph.nodes[at].label);
+        }
+        for circle in self.communities.iter_mut().filter(|circle| circle.label == id) {
+            name.clone_into(&mut circle.label);
+        }
+    }
+
     /// Circles and places. Slow for big graphs: call it off the UI thread.
     pub fn new(graph: Graph, settings: &Layout) -> Self {
         let index: HashMap<String, usize> =

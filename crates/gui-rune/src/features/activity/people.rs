@@ -6,7 +6,7 @@ use vrcx_0_contracts::activity_page::{
     ActivityCompanionOrder, ActivityPageCompanionRow, ActivityPageFadingRow, ActivityPageView,
 };
 
-use super::model::{date_text, duration, hours_unit, local_day, parse_date};
+use super::model::{date_text, duration, spent, spent_width, local_day, parse_date};
 use super::{control, parts};
 use crate::activity::CompanionOrder;
 use crate::entitydialog::Kind;
@@ -61,11 +61,11 @@ fn line(
 ) -> El {
     let name = name_of(&person.display_name, &person.user_id);
     let days = order == CompanionOrder::Days;
-    let number = |words: String, on: bool| {
-        text(words)
+    let number = |words: String, on: bool, width: f32| {
+        let words = text(words)
             .font(if on { k.ty.ui_medium } else { k.ty.small })
-            .color(if on { k.c.text_base } else { k.c.text_muted })
-            .w(52.0)
+            .color(if on { k.c.text_base } else { k.c.text_muted });
+        parts::at_end(words, width)
     };
     let who = col()
         .grow(1.0)
@@ -81,9 +81,9 @@ fn line(
         .items_center()
         .child(parts::face(s, k, &person.user_id, 28.0))
         .child(who)
-        .child(parts::bar(k, 36.0, share))
-        .child(number(co_days(person.co_days), days))
-        .child(number(hours_unit(person.minutes), !days));
+        .child(parts::bar(k, 22.0, share))
+        .child(number(co_days(person.co_days), days, 50.0))
+        .child(number(spent(person.minutes), !days, spent_width()));
     let key = format!("activity-person-{}-{name}", person.user_id);
     hover(open(row, &person.user_id, name), key, &person.user_id)
 }
@@ -101,13 +101,12 @@ fn fading(s: &State, k: &Kit, rows: &[ActivityPageFadingRow]) -> Vec<El> {
         return out;
     }
     out.push(parts::caption(k, i18n::display("view.activity.people.fading_caveat")));
-    let iso = s.features.activity.prefs.iso_dates;
     for person in visible {
         let name = name_of(&person.display_name, &person.user_id);
         let seen = crate::iso::parse_millis(&person.last_seen_together)
             .map(local_day)
             .and_then(|day| parse_date(&day))
-            .map_or_else(|| "—".to_owned(), |day| date_text(day, iso));
+            .map_or_else(|| "—".to_owned(), date_text);
         let row = row()
             .w_full()
             .px(6.0)
@@ -151,8 +150,8 @@ pub fn companions(s: &State, k: &Kit, view: &ActivityPageView) -> Option<El> {
         "view.activity.people.encountered_total",
         &[("count", &people.encountered_count.to_string())],
     );
-    let mut card = parts::card(k, "activity-companions", &title, Some(toggle))
-        .child(parts::caption(k, total));
+    let mut card = parts::card(k, "activity-companions", &title)
+        .child(parts::counted(k, total, Some(toggle)));
     let ranked_by = match people.order {
         ActivityCompanionOrder::Minutes => CompanionOrder::Minutes,
         ActivityCompanionOrder::Days => CompanionOrder::Days,
@@ -240,7 +239,7 @@ pub fn strangers(s: &State, k: &Kit, view: &ActivityPageView) -> Option<El> {
     let rows = &view.people.strangers;
     let most = rows.first()?.co_days.max(1) as f64;
     let title = i18n::display("view.activity.section.strangers");
-    let card = parts::card(k, "activity-strangers", &title, None)
+    let card = parts::card(k, "activity-strangers", &title)
         .child(parts::caption(k, i18n::display("view.activity.people.strangers_caption")));
     Some(card.children(rows.iter().map(|person| {
         let share = person.co_days as f64 / most;

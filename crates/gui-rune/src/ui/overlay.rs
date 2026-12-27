@@ -110,11 +110,13 @@ impl Toasts {
     }
 
     fn push(&mut self, tone: Tone, title: String) {
+        let title = super::prose::news_words(&title);
         self.items.retain(|item| item.action.is_some() || item.title != title);
         self.insert(tone, title, TOAST_LIFE, None);
     }
 
     fn insert(&mut self, tone: Tone, title: String, life: Duration, action: Option<Action>) {
+        let title = super::prose::news_words(&title);
         let now = Instant::now();
         self.items.retain(|item| item.until > now);
         if self.items.len() >= 4 {
@@ -135,7 +137,7 @@ pub(super) type Act = Arc<dyn Fn(&mut State, &mut Tx) + Send + Sync>;
 #[derive(Clone)]
 pub struct Confirm {
     title: String,
-    detail: String,
+    pub(crate) detail: String,
     action: String,
     danger: bool,
     /// Something to read, with nothing to cancel.
@@ -158,7 +160,7 @@ impl Confirm {
         act: impl Fn(&mut State, &mut Tx) + Send + Sync + 'static,
     ) -> Self {
         Self {
-            title: title.into(),
+            title: super::prose::heading_words(&title.into()),
             detail: detail.into(),
             action: action.into(),
             danger: false,
@@ -186,6 +188,11 @@ impl Confirm {
 /// A modal panel draws it inside itself, so its buttons can still be pressed.
 pub(crate) fn toasts(s: &State, k: &Kit) -> Option<El> {
     let mut region = ToastRegion::new();
+    if crate::shell::is_phone(s) {
+        // In the middle, and clear of the bars a thumb is after.
+        let side = ((crate::shell::window_width(s) - super::toast::WIDTH) / 2.0).max(0.0);
+        region = region.pin(None, None, Some(side), Some(crate::shell::phone_bars(s) + 12.0));
+    }
     let cards = crate::features::maintenance::notice_cards(s, k);
     let mut any = !cards.is_empty();
     for card in cards {

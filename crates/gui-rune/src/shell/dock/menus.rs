@@ -14,7 +14,8 @@ use crate::store::Presence;
 use crate::ui::icons;
 
 /// Where the user would invite someone from, when VRChat allows it.
-fn invite_location(s: &State) -> Option<String> {
+/// The instance you are in, when others can be invited to it.
+pub(crate) fn invite_location(s: &State) -> Option<String> {
     let me = s.store.me();
     let location = slice::read(s, |sh| {
         let game = super::facts::game_location(s, sh);
@@ -126,7 +127,8 @@ fn launch_entries(s: &State, k: &Kit, mut menu: Menu, location: &str) -> Menu {
     menu
 }
 
-fn friend(s: &State, k: &Kit, mut menu: Menu, id: &str) -> Menu {
+/// What can be done with a friend, wherever they are listed.
+pub fn friend(s: &State, k: &Kit, mut menu: Menu, id: &str) -> Menu {
     let Some(found) = s.store.roster.friends.get(id) else { return menu };
     let location = found.instance().unwrap_or_default().to_owned();
     let online = matches!(found.presence, Presence::InGame(_));
@@ -154,16 +156,19 @@ fn friend(s: &State, k: &Kit, mut menu: Menu, id: &str) -> Menu {
             self_invite(s, &target);
         }))
         .separator();
-    let clock = |it: MenuItem, action: &str| {
-        if recent(s, &user, action) { it.badge("⏱") } else { it }
+    let marked = |name: &str, action: &str| {
+        let label = i18n::display(name);
+        if recent(s, &user, action) {
+            format!("{label} · {}", i18n::t("ui.profile.sent_recently", "sent recently"))
+        } else {
+            label
+        }
     };
     let (u, at) = (user.clone(), invite.clone().unwrap_or_default());
-    menu = menu.item(clock(
-        item("dialog.user.actions.invite", &icons::SEND, invite.is_some(), move |s, _tx| {
-            confirm_invite(s, &at, &u);
-        }),
-        "Invite",
-    ));
+    let label = marked("dialog.user.actions.invite", "Invite");
+    menu = menu.item(titled(label, &icons::SEND, invite.is_some(), move |s, _tx| {
+        confirm_invite(s, &at, &u);
+    }));
     let (u, n) = args();
     menu = menu.item(item(
         "dialog.invite_message.header",
@@ -172,12 +177,10 @@ fn friend(s: &State, k: &Kit, mut menu: Menu, id: &str) -> Menu {
         move |s, tx| crate::features::invites::invite_with_message(s, &u, &n, tx),
     ));
     let (u, n) = args();
-    menu = menu.item(clock(
-        item("dialog.user.actions.request_invite", &icons::MAIL, online, move |s, tx| {
-            crate::features::invites::request_invite(s, &u, &n, false, tx);
-        }),
-        "Request Invite",
-    ));
+    let label = marked("dialog.user.actions.request_invite", "Request Invite");
+    menu = menu.item(titled(label, &icons::MAIL, online, move |s, tx| {
+        crate::features::invites::request_invite(s, &u, &n, false, tx);
+    }));
     let (u, n) = args();
     menu = menu.item(item(
         "dialog.invite_request_message.header",
@@ -211,7 +214,7 @@ fn instance(s: &State, k: &Kit, mut menu: Menu, location: &str) -> Menu {
     let title = super::text::world_name(s, location);
     let world = parsed.world_id.clone();
     menu = menu
-        .item(item("common.actions.view_details", &icons::EXTERNAL_LINK, true, move |s, tx| {
+        .item(titled(i18n::t("ui.dock.view_world", "View world"), &icons::GLOBE, true, move |s, tx| {
             crate::shell::inspect(s, Entity::World, &world, &title, tx);
         }))
         .separator();

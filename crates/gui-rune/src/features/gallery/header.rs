@@ -40,7 +40,7 @@ pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place) -> Vec<El> 
         ));
     }
     let label = display("dialog.gallery_icons.grid_density");
-    let trigger = IconButton::new(&icons::SLIDERS_HORIZONTAL).label(label.clone())
+    let trigger = IconButton::new(&icons::SLIDERS_HORIZONTAL).variant(rune_kit::IconButtonVariant::GhostMuted).label(label.clone())
         .help(label)
         .on_press(|s: &mut State| s.ui.toggle(ID))
         .build(k)
@@ -61,7 +61,7 @@ pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place) -> Vec<El> 
     out.push(menu.build(k, layer));
     let refresh = display("dialog.gallery_icons.refresh");
     out.push(
-        IconButton::new(&icons::REFRESH_CW).label(refresh.clone())
+        IconButton::new(&icons::REFRESH_CW).variant(rune_kit::IconButtonVariant::GhostMuted).label(refresh.clone())
             .help(refresh)
             .on_press(move |s: &mut State| {
                 match place {
@@ -79,13 +79,19 @@ pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place) -> Vec<El> 
             .key("gallery-refresh"),
     );
     if stock {
-        out.push(
-            Button::new(display("dialog.gallery_icons.redeem"))
-                .icon(&icons::GIFT)
-                .on_press(|s: &mut State| s.features.gallery.redeem = Some(rune::TextEdit::new(String::new())))
+        let label = display("dialog.gallery_icons.redeem");
+        let open = |s: &mut State| s.features.gallery.redeem = Some(rune::TextEdit::new(String::new()));
+        let redeem = if crate::ui::phone() {
+            IconButton::new(&icons::GIFT)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
+                .label(label.clone())
+                .help(label)
+                .on_press(open)
                 .build(k)
-                .key("gallery-redeem-open"),
-        );
+        } else {
+            Button::new(label).icon(&icons::GIFT).on_press(open).build(k)
+        };
+        out.push(redeem.key("gallery-redeem-open"));
     }
     out
 }

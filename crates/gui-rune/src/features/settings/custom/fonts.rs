@@ -234,6 +234,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let mut body = vec![
         heading(primary.clone()),
         TextInput::new(&font.primary)
+            .width(None)
             .label(primary)
             .on_edit(|s: &mut State| &mut s.features.settings.custom.font.primary)
             .build(k)
@@ -241,6 +242,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         matches(k, &font.installed, &font.primary.text, false),
         heading(secondary.clone()),
         TextInput::new(&font.secondary)
+            .width(None)
             .label(secondary)
             .on_edit(|s: &mut State| &mut s.features.settings.custom.font.secondary)
             .build(k)
@@ -248,6 +250,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         matches(k, &font.installed, &font.secondary.text, true),
         heading(css.clone()),
         TextInput::new(&font.css)
+            .width(None)
             .label(css)
             .on_edit(|s: &mut State| &mut s.features.settings.custom.font.css)
             .on_submit(save_custom)
@@ -257,7 +260,8 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     if let Load::Failed(error) = &font.load {
         body.push(rows::note(k, error));
     }
-    body.push(rows::button(k, "font-save", &i18n::display("common.actions.save"), save_custom));
+    let save = rows::primary(k, "font-save", &i18n::display("common.actions.save"), save_custom);
+    body.push(rune::row().w_full().justify_end().child(save));
     let title = i18n::display("view.settings.appearance.appearance.font_family");
     dialog(k, layer, "settings-font", title, 460.0, body);
 }

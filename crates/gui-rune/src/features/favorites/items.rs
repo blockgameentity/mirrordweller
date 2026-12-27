@@ -217,7 +217,7 @@ fn friend(s: &State, id: &str) -> Item {
     };
     let Some(friend) = friend else {
         if let Some(user) = known {
-            item.subtitle = text(user, "statusDescription");
+            item.subtitle = crate::searchpage::replace_bio_symbols(&text(user, "statusDescription"));
             item.status = text(user, "status");
             item.image = text(user, "currentAvatarThumbnailImageUrl");
         }
@@ -306,6 +306,11 @@ fn entity(s: &State, kind: Kind, src: Src, id: &str) -> Item {
             _ => hidden,
         };
         item.private &= !deleted;
+        // VRChat keeps the entry of an avatar its author hid, with nothing in it.
+        if hidden && item.title == "???" {
+            item.title = i18n::t("ui.favorites.hidden_avatar", "Hidden avatar");
+            item.subtitle.clear();
+        }
         if item.unavailable && item.subtitle.is_empty() {
             item.subtitle = i18n::display(match (kind, deleted) {
                 (Kind::World, true) => "view.favorites.error.world_deleted",

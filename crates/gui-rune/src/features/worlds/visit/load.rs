@@ -3,6 +3,7 @@
 use serde_json::{Value, json};
 use vrcx_0_contracts::AvatarWearSegment;
 use vrcx_0_contracts::game_log_query::{GameLogQuery, GameLogQueryOutput};
+use vrcx_0_runtime_host_desktop::local_data::AvatarGetInput;
 
 use super::super::util;
 use super::model::{self, Event, Player, Stay, Visit};
@@ -140,8 +141,18 @@ pub(crate) fn load(s: &mut State, place: Place) {
                         .map(|p| p.user_id.clone())
                         .take(50)
                         .collect();
+                    let mut unseen: Vec<String> = Vec::new();
+                    for worn in &details.avatars {
+                        let known = !worn.name.is_empty() && !picture_of(worn).is_empty();
+                        if !known && !unseen.contains(&worn.avatar_id) && unseen.len() < 12 {
+                            unseen.push(worn.avatar_id.clone());
+                        }
+                    }
                     for id in unnamed {
                         name(s, place, seq, false, id);
+                    }
+                    for id in unseen {
+                        avatar(s, place, seq, id);
                     }
                 }
                 Err(error) => details.load = Load::Failed(error),
@@ -182,6 +193,43 @@ fn world(s: &mut State, place: Place, seq: u64, visit: &Visit) {
             }
         },
     );
+}
+
+pub(super) fn picture_of(worn: &AvatarWearSegment) -> &str {
+    if worn.thumbnail_image_url.is_empty() { &worn.image_url } else { &worn.thumbnail_image_url }
+}
+
+/// Looks up a worn avatar that was never opened here, so nothing is stored of it.
+fn avatar(s: &mut State, place: Place, seq: u64, id: String) {
+    let input = AvatarGetInput { avatar_id: id.clone(), full: false, fresh: false };
+    s.backend.call(
+        "avatar_get",
+        move |host| async move {
+            let found = host.local_data().avatar_get(input).await.map_err(|error| error.to_string())?;
+            serde_json::to_value(found).map_err(|error| error.to_string())
+        },
+        move |s, result: Result<Value, String>, _tx| {
+            // One that was deleted or is somebody's own stays without a name.
+            let (Some(details), Ok(found)) = (current(s, place, seq), result) else { return };
+            for worn in details.avatars.iter_mut().filter(|worn| worn.avatar_id == id) {
+                for (kept, key) in [
+                    (&mut worn.name, "name"),
+                    (&mut worn.thumbnail_image_url, "thumbnailImageUrl"),
+                    (&mut worn.image_url, "imageUrl"),
+                ] {
+                    let told = field(&found, key);
+                    if !told.is_empty() {
+                        *kept = told;
+                    }
+                }
+            }
+        },
+    );
+}
+
+/// What a worn avatar is called.
+pub(super) fn avatar_name(worn: &AvatarWearSegment) -> String {
+    if worn.name.is_empty() { crate::i18n::display("dialog.user.info.unknown_avatar") } else { worn.name.clone() }
 }
 
 /// Asks VRChat for a name not already known.

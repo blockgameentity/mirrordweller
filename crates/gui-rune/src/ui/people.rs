@@ -110,10 +110,10 @@ pub fn platform_name(platform: &str) -> String {
 pub fn group_icon(s: &State, k: &Kit, url: &str, size: f32) -> El {
     let base = el().size(size, size).radius((size * 0.25).round());
     match s.ui.images.get(&s.backend, url, size) {
-        Some(pixels) => base.pixels_fit(&pixels, SurfaceFit::Fill),
+        Some(pixels) => super::sign(k, base, &pixels),
         None => base
             .fill(k.c.surface_raised)
             .center()
-            .child(rune::icon(&super::icons::USERS_ROUND, (size * 0.55).round()).color(k.c.icon_muted)),
+            .child(rune::icon(&super::icons::BOXES, (size * 0.55).round()).color(k.c.icon_muted)),
     }
 }

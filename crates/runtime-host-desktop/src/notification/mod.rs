@@ -2,6 +2,7 @@ mod delivery;
 mod desktop;
 mod dispatcher;
 mod do_not_disturb;
+mod first_send;
 mod indicator;
 mod overlay_transport;
 #[cfg(windows)]
@@ -21,9 +22,8 @@ pub use delivery::{
 pub use desktop::{
     DesktopNotificationAction, DesktopNotificationTarget, DesktopNotifier, DesktopNotifierSlot,
 };
-pub(crate) use dispatcher::{
-    local_image_request, NotificationDispatcher, NotificationDispatcherDeps,
-};
+pub(crate) use dispatcher::{NotificationDispatcher, NotificationDispatcherDeps};
+pub(crate) use first_send::local_image_request;
 pub use do_not_disturb::{
     NotificationDoNotDisturbMode, NotificationDoNotDisturbRuntime, NotificationDoNotDisturbSnapshot,
 };

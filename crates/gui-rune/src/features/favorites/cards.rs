@@ -8,7 +8,7 @@ use super::menus;
 use super::model::Src;
 use crate::favorites::{Density, Kind};
 use crate::i18n;
-use crate::location::{parse_location, resolve_region};
+use crate::location::parse_location;
 use crate::state::State;
 use crate::store::Friend;
 use crate::ui::icons;
@@ -66,7 +66,6 @@ pub fn more(k: &Kit, kind: Kind, key: &str) -> El {
     IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
         .label(i18n::display("accessibility.more"))
-        .help(i18n::display("accessibility.more"))
         .on_press_tx(move |s: &mut State, tx| {
             // A key press has no point: the menu then opens near the list's top.
             let at = tx
@@ -110,6 +109,13 @@ pub fn notes(s: &State, kind: Kind, it: &Item, searching: bool) -> Vec<String> {
     notes
 }
 
+/// Whether a card has more under its title than its author.
+#[must_use]
+pub fn has_third_line(s: &State, kind: Kind, it: &Item, searching: bool) -> bool {
+    let second = !it.location.is_empty() || !it.subtitle.is_empty();
+    it.unavailable || (second && !notes(s, kind, it, searching).is_empty())
+}
+
 fn picture(s: &State, k: &Kit, it: &Item, width: f32, height: f32, round: f32) -> El {
     let frame = el().size(width, height).radius(round).shrink();
     let missing = it.unavailable || it.deleted;
@@ -133,8 +139,11 @@ fn picture(s: &State, k: &Kit, it: &Item, width: f32, height: f32, round: f32) -
 
 /// How many are in a world: a dot and the number, as React's badge.
 fn players(k: &Kit, count: i64) -> El {
-    let said = i18n::t("ui.favorites.players_online", "{count} players online")
-        .replace("{count}", &count.to_string());
+    let said = i18n::t_count(
+        "ui.favorites.players_online",
+        "{count} players online",
+        usize::try_from(count).unwrap_or(0),
+    );
     let dot = el().size(6.0, 6.0).radius(3.0).fill(crate::ui::status_color("active")).shrink();
     row()
         .gap(4.0)
@@ -143,7 +152,7 @@ fn players(k: &Kit, count: i64) -> El {
         .label(said.clone())
         .help(said)
         .child(dot)
-        .child(text(count.to_string()).font(k.ty.small).color(k.c.text_muted))
+        .child(text(crate::i18n::number(count)).font(k.ty.small).color(k.c.text_muted))
 }
 
 /// A part of a location line that opens what it names.
@@ -169,7 +178,7 @@ fn link(
         .child(text(words).font(k.ty.small).color(color).truncate())
 }
 
-/// Where a friend is: world, access and region, then the group.
+/// Where a friend is: world, region and access, then the group.
 fn location(s: &State, k: &Kit, it: &Item) -> El {
     let parsed = parse_location(&it.location);
     let names = &s.features.favorites.details;
@@ -180,9 +189,6 @@ fn location(s: &State, k: &Kit, it: &Item) -> El {
         .cloned()
         .unwrap_or_else(|| "\u{2026}".to_owned());
     let access = super::items::access_label(&it.location);
-    let region = resolve_region(&parsed).to_uppercase();
-    let facts: Vec<String> =
-        [access, region].into_iter().filter(|part| !part.is_empty()).collect();
     let mut line = row().w_full().gap(4.0).min_w(0.0).items_center().child(link(
         k,
         format!("favorite-world-{}", it.key),
@@ -191,11 +197,12 @@ fn location(s: &State, k: &Kit, it: &Item) -> El {
         crate::entitydialog::Kind::World,
         parsed.world_id.clone(),
     ));
-    if !facts.is_empty() {
-        let facts = format!("\u{b7} {}", facts.join(" \u{b7} "));
-        line = line.child(text(facts).font(k.ty.small).color(k.c.text_muted));
+    line = line.children(crate::ui::location_flag(k, &it.location));
+    if !access.is_empty() {
+        line = line.child(text(access).font(k.ty.small).color(k.c.text_muted));
     }
-    if let Some(group_id) = parsed.group_id {
+    // A phone has room for a letter of it at most.
+    if let Some(group_id) = parsed.group_id.filter(|_| !crate::ui::phone()) {
         if let Some(name) = names.group_names.get(&group_id).filter(|name| !name.is_empty()) {
             // Growing from nothing, it gets what the world and access leave over.
             let group = link(
@@ -218,7 +225,7 @@ fn words(s: &State, k: &Kit, kind: Kind, it: &Item, searching: bool, counted: bo
     );
     if !it.location.is_empty() {
         lines = lines.child(location(s, k, it));
-    } else {
+    } else if !it.subtitle.is_empty() || (counted && it.players > 0) {
         let color = if it.unavailable { k.c.danger.fg } else { k.c.text_muted };
         let mut second = row().w_full().min_w(0.0).gap(6.0).items_center();
         if counted && it.players > 0 {
@@ -275,7 +282,7 @@ pub fn line(s: &State, kind: Kind, it: &Item, searching: bool) -> El {
     pressable(row, s, k, kind, it)
 }
 
-/// `noted`: some card in the list has a third line, so all leave room for one.
+/// `noted`: some card beside it has a third line, so all of them leave room for one.
 pub fn card(
     s: &State,
     kind: Kind,
@@ -301,6 +308,8 @@ pub fn card(
         .shrink()
         .radius(10.0)
         .border(1.0, k.c.border_muted)
+        // The picture lies inside the border, not on it.
+        .padding(1.0)
         .child(cover(s, k, it, width - 2.0))
         .child(foot);
     pressable(card, s, k, kind, it)

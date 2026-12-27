@@ -31,6 +31,11 @@ fn quiet(k: &Kit, value: String) -> El {
     text(value).font(k.ty.small).color(k.c.text_muted)
 }
 
+/// Between two facts of the first line, as far from one as from the other.
+fn dot(k: &Kit) -> El {
+    quiet(k, "\u{b7}".into())
+}
+
 fn home_world(s: &State) -> String {
     let home = s
         .store
@@ -81,7 +86,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
     if let Some(world) = world {
         if !world.author_name.is_empty() {
             let author = link(k, "players-author", world.author_name.clone(), Kind::User, world.author_id.clone());
-            title = title.child(quiet(k, "\u{b7}".into())).child(author);
+            title = title.child(dot(k)).child(author);
         }
         let status = if world.labs {
             Some("dialog.world.tags.labs")
@@ -93,16 +98,16 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
             }
         };
         if let Some(key) = status {
-            title = title.child(quiet(k, format!("\u{b7} {}", display(key))));
+            title = title.child(dot(k)).child(quiet(k, display(key)));
         }
         if world.avatar_scaling_disabled {
-            title = title.child(quiet(k, format!("\u{b7} {}", display("dialog.world.tags.avatar_scaling_disabled"))));
+            title = title.child(dot(k)).child(quiet(k, display("dialog.world.tags.avatar_scaling_disabled")));
         }
     }
 
     let mut instance = row().gap(8.0).items_center().w_full();
+    instance = instance.children(crate::ui::location_flag(k, location));
     instance = instance.child(quiet(k, labels::access(location)));
-    instance = instance.children(crate::ui::region_badge(k, labels::region(location)));
     if let Some(group) = labels::group(s, location) {
         let id = parsed.group_id.clone().unwrap_or_default();
         instance = instance.child(link(k, "players-group-name", group, Kind::Group, id));
@@ -110,12 +115,13 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
         instance = instance.child(quiet(k, players.context.group_name.clone()));
     }
     if labels::age_gated(location) {
-        instance = instance.child(text("18+").font(k.ty.small_medium).color(k.c.warning.fg));
+        instance = instance.child(crate::ui::age_mark(k, "players-age".to_owned()));
     }
 
     let mut middle = col().grow(1.0).w(0.0).gap(4.0).child(title).child(instance);
-    if let Some(description) = world.map(|w| w.description.as_str()).filter(|d| !d.is_empty() && *d != name) {
-        let body = quiet(k, description.to_owned()).key("players-description").w_full();
+    let description = world.map(|w| crate::ui::plain_line(&w.description));
+    if let Some(description) = description.filter(|d| !d.is_empty() && *d != crate::ui::plain_line(&name)) {
+        let body = quiet(k, description).key("players-description").w_full();
         middle = middle.child(body.wrap());
     }
 
@@ -153,16 +159,18 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, player_count: usize, now_ms
         preview::full_screen(s, k, layer, url);
     }
 
+    // Beside the name the facts would leave it half a phone's width.
+    let (middle, facts) = if crate::ui::phone() { (middle.child(facts), None) } else { (middle, Some(facts)) };
     Some(
         row()
             .key("players-header")
             .w_full()
-            .px(20.0)
+            .px(crate::ui::edge())
             .pb(12.0)
             .gap(12.0)
             .items_start()
             .child(picture)
             .child(middle)
-            .child(facts),
+            .children(facts),
     )
 }

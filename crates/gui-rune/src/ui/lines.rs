@@ -17,6 +17,15 @@ fn line(color: Color, page: Color, least: f32) -> Color {
     readable(super::kit::over(color, page), page, least)
 }
 
+/// Pushes the lines until they show over the worst a picture puts behind them.
+pub fn over_picture(kit: &mut Kit, worst: Color) {
+    let c = &mut kit.c;
+    c.border_muted = readable(c.border_muted, worst, DIVIDER);
+    c.border_base = readable(c.border_base, worst, DIVIDER);
+    c.border_strong = readable(c.border_strong, worst, CONTROL);
+    (c.border_weak, c.std_border, c.border_hover) = (c.border_base, c.border_base, c.border_strong);
+}
+
 /// Pushes the lines and fills of controls until they are plain to see.
 /// A card whose colour the theme names keeps it.
 pub fn draw(kit: &mut Kit, card_named: bool) {

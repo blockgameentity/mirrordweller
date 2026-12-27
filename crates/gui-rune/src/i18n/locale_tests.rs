@@ -131,3 +131,14 @@ fn every_section_and_tab_is_translated() {
         assert!(label.starts_with('⟦') && label.ends_with('⟧'), "not translated: {label}");
     }
 }
+
+#[test]
+fn placeholders_have_single_braces() {
+    // `display_with` fills in `{name}` and would leave the outer pair of `{{name}}` standing.
+    for (key, english) in entries() {
+        assert!(!english.contains("{{"), "{key}");
+        for (index, (code, _)) in LANGUAGES.iter().enumerate() {
+            assert!(lookup_in(index, key).is_none_or(|text| !text.contains("{{")), "{code} {key}");
+        }
+    }
+}

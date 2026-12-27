@@ -19,8 +19,10 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, id: &str, wide: boo
         .gap(12.0)
         .padding(padding)
         .scroll(ScrollSpec::default());
+    // Where the profile's own name will be, not against the edge.
+    let waiting = || rune::row().w_full().justify_center().pt(48.0).child(Spinner::new().build(k));
     if p.id != id {
-        return page.child(Spinner::new().build(k));
+        return page.child(waiting());
     }
     let unknown = p.user.get("id").is_none() && p.user.get("displayName").is_none();
     if unknown {
@@ -38,7 +40,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, id: &str, wide: boo
                             .key("profile-retry"),
                     );
             }
-            Load::Idle | Load::Loading => return page.child(Spinner::new().build(k)),
+            Load::Idle | Load::Loading => return page.child(waiting()),
             Load::Ready => {}
         }
     } else if let Load::Failed(error) = &p.load {

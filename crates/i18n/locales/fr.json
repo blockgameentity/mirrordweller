@@ -47,7 +47,31 @@
         "blocked_player_joined": "Un utilisateur bloqué a rejoint l'instance",
         "blocked_player_left": "Un utilisateur bloqué a quitté l'instance",
         "muted_player_joined": "Un utilisateur masqué a rejoint l'instance",
-        "muted_player_left": "Un utilisateur masqué a quitté l'instance"
+        "muted_player_left": "Un utilisateur masqué a quitté l'instance",
+        "sentence": {
+            "has_joined": "{name} a rejoint l'instance",
+            "has_left": "{name} a quitté l'instance",
+            "is_joining": "{name} est en train de rejoindre l'instance",
+            "gps": "{name} est maintenant dans {location}",
+            "online_location": "{name} s'est connecté dans {location}",
+            "online": "{name} s'est connecté",
+            "offline": "{name} s'est déconnecté",
+            "status_update": "{name} a maintenant le statut {status} {description}",
+            "invite": "{name} vous invite à rejoindre {location} {message}",
+            "request_invite": "{name} demande une invitation {message}",
+            "invite_response": "{name} a répondu à votre invitation {message}",
+            "request_invite_response": "{name} a répondu à votre demande d'invitation {message}",
+            "friend_request": "{name} vous a envoyé une demande d'ami",
+            "friend": "{name} et vous êtes maintenant amis",
+            "unfriend": "{name} ne fait plus partie de vos amis",
+            "trust_level": "Le rang de confiance de {name} est désormais {trustLevel}",
+            "display_name": "{name} a changé son nom en {displayName}",
+            "bio": "{name} a mis à jour sa bio",
+            "avatar_change": "{name} a changé d'avatar pour {avatar}",
+            "boop": "{name} vous a envoyé un boop"
+        },
+        "instance_closed_location": "Instance fermée : {location}",
+        "boop": "Vous a envoyé un boop"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "Instance prête, vous pouvez rejoindre {location}"

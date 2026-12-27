@@ -58,7 +58,7 @@ pub fn build(s: &State, k: &Kit, item: &Row, slot: &str) -> El {
                     super::super::actions::open_world(s, &location, &world, tx);
                 });
             let quiet = (!quiet.is_empty())
-                .then(|| text(quiet).font(k.ty.small).color(k.c.text_faint).truncate().grow(1.0).w(0.0));
+                .then(|| text(quiet).font(k.ty.small).color(k.c.text_faint).truncate().grow(1.0).w(0.0).min_w(64.0));
             let key = format!("{slot}-{}", item.id());
             let world_id = if marks::restricted(s, &at) {
                 String::new()

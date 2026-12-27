@@ -12,7 +12,7 @@ use crate::state::State;
 use crate::store::{Friend, Load};
 use crate::ui::{self, icons};
 
-const ROW: f32 = 168.0;
+const ROW: f32 = 150.0;
 const WARN: usize = 230;
 
 fn edit_of<'a>(s: &'a mut State, id: &str) -> &'a mut TextEdit {
@@ -48,6 +48,7 @@ fn row_view(s: &State, k: &Kit, item: &Row) -> El {
     });
     let toggle = item.id.clone();
     let mut skip = IconButton::new(if skipped { &icons::ROTATE_CCW } else { &icons::X })
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(skip_label.clone())
         .help(skip_label)
         .disabled(data.running)
@@ -77,7 +78,7 @@ fn row_view(s: &State, k: &Kit, item: &Row) -> El {
     let before = if current.is_empty() {
         String::new()
     } else {
-        format!("{}: {}", words("dialog.note_export.current_note"), current.replace('\n', " "))
+        crate::i18n::labelled(words("dialog.note_export.current_note"), current.replace('\n', " "))
     };
     let id = item.id.clone();
     let field = TextArea::new(&item.memo)
@@ -122,16 +123,13 @@ fn row_view(s: &State, k: &Kit, item: &Row) -> El {
                 .w(0.0)
                 .gap(3.0)
                 .child(row().w_full().gap(6.0).items_center().child(name).child(spacer()).child(skip))
-                .child(
-                    el().w_full().h(16.0).child(
-                        text(before).font(k.ty.small).color(k.c.text_muted).truncate(),
-                    ),
-                )
                 .child(field)
                 .child(
-                    row().w_full().child(spacer()).child(
-                        text(format!("{length}/{LIMIT}")).font(k.ty.small).color(color),
-                    ),
+                    row()
+                        .w_full()
+                        .gap(12.0)
+                        .child(text(before.clone()).font(k.ty.small).color(k.c.text_muted).truncate().help(before).grow(1.0).w(0.0))
+                        .child(text(format!("{length}/{LIMIT}")).font(k.ty.small).color(color)),
                 ),
         )
 }
@@ -170,7 +168,10 @@ fn list(s: &State, k: &Kit) -> El {
         ),
         _ => return super::frame::waiting(k, 340.0),
     };
-    el().key("note-list").w_full().h(340.0).shrink().min_h(60.0).child(body)
+    // As many as the window has room for beside the words above and the buttons below.
+    let room = (crate::shell::window_height(s) - 480.0).clamp(300.0, 750.0);
+    let room = if count > 0 { room.min(ROW * count as f32) } else { 340.0 };
+    el().key("note-list").w_full().h(room).shrink().min_h(60.0).child(body)
 }
 
 pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
@@ -178,38 +179,45 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let included = data.rows.iter().filter(|row| !data.skipped.contains(&row.id)).count();
     let busy = data.running || data.load == Load::Loading;
 
-    let limits: Vec<String> = (3..=8)
-        .map(|n| {
-            let line = words(&format!("dialog.note_export.description{n}"));
-            format!("\u{2022} {}", line.trim_start_matches(['-', '\u{2022}', ' ']))
-        })
-        .collect();
+    let limits = (3..=8).map(|n| {
+        let line = words(&format!("dialog.note_export.description{n}"));
+        note(k, format!("\u{2022} {}", line.trim_start_matches(['-', '\u{2022}', ' '])))
+    });
     let limits = col()
         .w_full()
         .gap(4.0)
         .padding(10.0)
         .radius(8.0)
-        .fill(k.c.surface_raised)
+        .border(1.0, k.c.border_muted)
         .child(note(k, words("dialog.note_export.description2")))
-        .child(note(k, limits.join("\n")));
+        .children(limits);
 
     let mut export = words("dialog.note_export.export");
     if included > 0 {
         export = format!("{export} ({included})");
     }
-    let mut bar = row()
-        .w_full()
-        .gap(8.0)
-        .items_center()
-        .child(button_if(
+    let mut body = vec![limits];
+    let mut footer = Vec::new();
+    if data.running {
+        let fraction = data.done as f32 / data.total.max(1) as f32;
+        body.push(
+            row()
+                .key("note-progress")
+                .w_full()
+                .gap(8.0)
+                .items_center()
+                .child(el().grow(1.0).child(Progress::new(Some(fraction)).build(k).w_full()))
+                .child(note_count(k, format!("{}/{}", data.done, data.total))),
+        );
+        footer.push(super::frame::button(
             k,
-            "note-export",
-            &export,
-            ButtonVariant::Contrast,
-            !busy && included > 0,
-            notes::start,
-        ))
-        .child(button_if(
+            "note-cancel",
+            &words("dialog.note_export.cancel"),
+            ButtonVariant::Neutral,
+            notes::cancel,
+        ));
+    } else {
+        footer.push(button_if(
             k,
             "note-refresh",
             &words("dialog.note_export.refresh"),
@@ -217,24 +225,21 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             !busy,
             |s, _tx| notes::refresh(s),
         ));
-    if data.running {
-        let fraction = data.done as f32 / data.total.max(1) as f32;
-        bar = bar
-            .child(super::frame::button(
+        if !data.rows.is_empty() {
+            footer.push(button_if(
                 k,
-                "note-cancel",
-                &words("dialog.note_export.cancel"),
-                ButtonVariant::Neutral,
-                notes::cancel,
-            ))
-            .child(el().grow(1.0).child(Progress::new(Some(fraction)).build(k).w_full()))
-            .child(note_count(k, format!("{}/{}", data.done, data.total)));
+                "note-export",
+                &export,
+                ButtonVariant::Contrast,
+                !busy && included > 0,
+                notes::start,
+            ));
+        }
     }
-
-    let mut body = vec![limits, bar];
     if !data.error.is_empty() {
         body.push(
             row()
+                .key("note-errors")
                 .w_full()
                 .gap(8.0)
                 .items_center()
@@ -255,7 +260,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         detail: Some(words("dialog.note_export.description1")),
         width: 720.0,
         body,
-        footer: Vec::new(),
+        footer,
     }
     .build(k, layer);
     super::notes_picture::dialog(s, k, layer);

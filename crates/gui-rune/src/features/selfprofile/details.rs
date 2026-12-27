@@ -2,7 +2,7 @@
 
 use rune::{El, Tx, col, row, text};
 use rune_kit::{
-    Button, ButtonVariant, Combobox, ComboboxOption, ControlSize, IconButton, IconButtonVariant,
+    Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant,
     Kit, TextArea, TextInput,
 };
 use serde_json::{Map, Value, json};
@@ -113,7 +113,7 @@ fn status_line(k: &Kit, user: &Value) -> El {
     let state = model::normalize_status(model::text(user, "status"));
     let words = match model::text(user, "statusDescription") {
         "" => i18n::display(model::status_key(state)),
-        words => words.to_owned(),
+        words => crate::searchpage::replace_bio_symbols(words),
     };
     let line = row()
         .key("profile-status")
@@ -142,65 +142,8 @@ fn counted(k: &Kit, count: usize, limit: usize) -> El {
 
 fn languages(s: &State, k: &Kit, layer: &mut Vec<El>, draft: &Details) -> El {
     let editor = &s.features.selfprofile.editor;
-    let name = |key: &str| {
-        editor.languages.iter().find(|(known, _)| known == key).map_or_else(
-            || crate::trust::language_display_name(key),
-            |(_, name)| name.clone(),
-        )
-    };
-    let chosen = draft.languages.iter().enumerate().map(|(index, key)| {
-        row()
-            .h(28.0)
-            .pl(10.0)
-            .pr(2.0)
-            .gap(2.0)
-            .items_center()
-            .radius(14.0)
-            .fill(k.c.surface_raised)
-            .child(text(name(key)).font(k.ty.ui_compact).color(k.c.text_base))
-            .child(
-                IconButton::new(&icons::X)
-                    .variant(IconButtonVariant::Ghost)
-                    .control_size(ControlSize::Small)
-                    .label(i18n::t("ui.selfprofile.remove_language", "Remove {name}").replace("{name}", &name(key)))
-                    .help(i18n::display("common.actions.remove"))
-                    .on_press(move |s: &mut State| {
-                        let languages = &mut draft_languages(s);
-                        if index < languages.len() {
-                            languages.remove(index);
-                        }
-                    })
-                    .build(k)
-                    .key(format!("language-remove-{index}")),
-            )
-    });
-    let mut line = row().w_full().gap(6.0).items_center().flex_wrap().children(chosen);
-    if draft.languages.len() < PROFILE_LIST_LIMIT {
-        let options: Vec<ComboboxOption> = editor
-            .languages
-            .iter()
-            .filter(|(key, _)| !draft.languages.contains(key))
-            .map(|(key, name)| {
-                ComboboxOption::new(key.clone(), format!("{name} ({})", key.to_uppercase()))
-            })
-            .collect();
-        let picker = Combobox::new("profile-language", &editor.combo, &options, |s: &mut State| {
-            &mut s.features.selfprofile.editor.combo
-        })
-        .label(i18n::display("dialog.user.action.select_language"))
-        .placeholder(i18n::display("dialog.user.action.select_language"))
-        .empty_message(i18n::display("dialog.user.empty.no_results"))
-        .width(240.0)
-        .max_height(240.0)
-        .on_choose(|s: &mut State, key: &str, _tx| {
-            let languages = draft_languages(s);
-            if languages.len() < PROFILE_LIST_LIMIT && !languages.iter().any(|known| known == key) {
-                languages.push(key.to_owned());
-            }
-        })
-        .build(k, layer);
-        line = line.child(picker);
-    }
+    let chosen = (draft.languages.as_slice(), editor.languages.as_slice(), PROFILE_LIST_LIMIT);
+    let line = crate::ui::language_picker(s, k, layer, "profile-language", chosen, |s, act| act(draft_languages(s)));
     let body = col().w_full().gap(4.0).child(line).children(editor.languages_offline.then(|| {
         widgets::note(
             k,
@@ -278,7 +221,7 @@ pub(super) fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     };
     // Without the profile endpoint the draft rests on what the session knows.
     let warning = match &me.load {
-        Load::Failed(error) => Some(text(error.clone()).font(k.ty.small).color(k.c.danger.fg).wrap()),
+        Load::Failed(error) => Some(text(error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap()),
         _ => None,
     };
     let bio = TextArea::new(&now.bio)

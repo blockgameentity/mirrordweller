@@ -133,7 +133,7 @@ pub(super) fn build_activity_content(event: &ActivityEvent) -> ActivityContent {
             &title_name,
             ActivityText::message(OverlayMessage::notifications_friend_request()),
         ),
-        ActivityKind::Boop => titled_body("invite", &title_name, literal_body(message)),
+        ActivityKind::Boop => titled_body("invite", &title_name, boop_body(message)),
         ActivityKind::GroupChange => titled_body("group", &title_name, literal_body(message)),
         ActivityKind::GroupAnnouncement => group_message(
             OverlayMessage::notifications_group_announcement_title(),
@@ -319,6 +319,14 @@ fn keyed_body(facts: &ActivityFacts) -> Option<ActivityText> {
     }
 }
 
+/// VRChat words a boop itself, always in English ("Ami Booped You!"): said in the user's language.
+fn boop_body(message: &str) -> ActivityText {
+    if message.trim().is_empty() || message.to_lowercase().contains(" booped you") {
+        return ActivityText::message(OverlayMessage::notifications_boop());
+    }
+    literal_body(message)
+}
+
 fn literal_body(value: &str) -> ActivityText {
     ActivityText::literal(value.trim())
 }
@@ -360,4 +368,17 @@ fn is_location_id_like(value: &str) -> bool {
         || trimmed == "private:private"
         || trimmed.starts_with("wrld_")
         || trimmed.starts_with("grp_")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_servers_own_wording_of_a_boop_is_replaced() {
+        let own = ActivityText::message(OverlayMessage::notifications_boop());
+        assert_eq!(boop_body("Ami Booped You!"), own);
+        assert_eq!(boop_body(" "), own);
+        assert_eq!(boop_body("hey"), ActivityText::literal("hey"));
+    }
 }

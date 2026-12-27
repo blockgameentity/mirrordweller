@@ -173,10 +173,10 @@ fn field_label(field: &str, header: &str) -> String {
 pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(export) = &s.features.favorites.export else { return };
     let kind = export.kind;
-    let mut ticks = row().gap(12.0).flex_wrap();
+    let mut ticks = Vec::new();
     for (field, label) in fields(kind) {
         let field = *field;
-        ticks = ticks.child(
+        ticks.push(
             Checkbox::new(!export.off.contains(field))
                 .label(field_label(field, label))
                 .on_toggle(move |s: &mut State| {
@@ -210,7 +210,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     );
     let items = chosen(s, export);
     let data = csv(export, &items);
-    let count = format!("{} {}", items.len(), i18n::display("view.favorite.label.item_s"));
+    let count = format!("{} {}", i18n::number(items.len()), i18n::display("view.favorite.label.item_s"));
     let copied = data.clone();
     let preview = col()
         .key("export-preview")
@@ -242,10 +242,10 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .key("export-copy"),
         );
     let body = col()
-        .px(20.0)
+        .px(16.0)
         .py(16.0)
         .gap(12.0)
-        .child(ticks)
+        .child(crate::ui::ticks(ticks))
         .child(row().gap(8.0).flex_wrap().child(remote).child(local))
         .child(text(count).font(k.ty.small).color(k.c.text_muted))
         .child(preview)

@@ -35,6 +35,7 @@ pub fn open(s: &mut State, _tx: &mut Tx) {
         |s, result: Result<Prefs, String>, _tx| match result {
             Ok(prefs) => {
                 s.features.feed.prefs = prefs;
+                s.features.feed.prefs.view = prefs::shown(s);
                 s.features.feed.load = Load::Ready;
                 reload(s);
             }
@@ -366,35 +367,4 @@ pub fn clear_filters(s: &mut State) {
     feed.prefs.kinds.clear();
     feed.prefs.favorites_only = false;
     changed_filters(s);
-}
-
-pub fn set_view(s: &mut State, view: View) {
-    s.features.feed.prefs.view = view;
-    prefs::save_view(s);
-    s.ui.open = None;
-    // Lists that already answer the right question stay, live entries and all.
-    if !loaded(s) {
-        reload(s);
-    }
-}
-
-/// Whether every list the current view shows is there for the current filters.
-fn loaded(s: &State) -> bool {
-    let current = |stream: Option<&Stream>, query: Query| {
-        stream.is_some_and(|stream| stream.load == Load::Ready && stream.query == query)
-    };
-    if s.features.feed.prefs.view != View::Columns {
-        return current(Some(&s.features.feed.main), main_query(s));
-    }
-    s.features.feed.prefs.columns.iter().all(|column| {
-        current(s.features.feed.column_streams.get(&column.id), column_query(s, column))
-    })
-}
-
-/// Saves the columns and reloads them.
-pub fn set_columns(s: &mut State, list: Vec<Column>) {
-    s.features.feed.prefs.columns = list;
-    prefs::save_columns(s);
-    s.features.feed.column_streams.clear();
-    reload(s);
 }

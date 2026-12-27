@@ -60,12 +60,17 @@ pub(super) fn visible(s: &State) -> bool {
         if s.dialog.is_open() && s.side_panel_open {
             return true;
         }
-        return slice::read(s, |sh| sh.phone_dock);
+        return phone_list(s);
     }
     if is_settings(s.visible_route()) {
         return slice::read(s, |sh| sh.settings_dock);
     }
     list_wanted(s) || (s.side_panel_open && s.dialog.is_open())
+}
+
+/// Whether a phone shows the friends list, under whatever is open.
+pub(super) fn phone_list(s: &State) -> bool {
+    slice::read(s, |sh| sh.phone_dock)
 }
 
 /// Whether the friends list shows here with nothing else open.

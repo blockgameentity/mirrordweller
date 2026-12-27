@@ -3,9 +3,9 @@
 use std::borrow::Cow;
 
 use rune::{El, SurfaceFit, col, el, row, text};
-use rune_kit::{ButtonVariant, Kit, SegmentedControl};
+use rune_kit::{Kit, SegmentedControl};
 
-use super::frame::{Frame, button, note, select, waiting, with, words};
+use super::frame::{Frame, note, select, waiting, with, words};
 use super::purchases;
 use super::purchases_model::{credits, date};
 use crate::entitydialog::Kind;
@@ -26,15 +26,19 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let tabs: Vec<&str> = tabs.iter().map(String::as_str).collect();
     let mut bar = row().w_full().gap(8.0).items_center().child(
         SegmentedControl::new(&tabs, Some(usize::from(transactions)))
+            .fit()
             .on_pick(|s: &mut State, index, _tx| purchases::show(s, index == 1))
             .build(k)
             .key("purchase-tabs"),
     );
+    // On a phone the types go under the tabs.
+    let phone = crate::ui::phone();
+    let mut under = None;
     let kinds = data.kinds();
     if !transactions && kinds.len() > 1 {
         let mut items = vec![(String::new(), words("dialog.purchase_history.all_types"))];
-        items.extend(kinds.iter().map(|kind| (kind.clone(), kind.clone())));
-        bar = bar.child(select(
+        items.extend(kinds.iter().map(|kind| (kind.clone(), kind_name(kind))));
+        let types = select(
             s,
             k,
             layer,
@@ -44,13 +48,17 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             items,
             &data.kind,
             |s, kind, _tx| s.features.tooldialogs.purchases.kind = kind,
-        ));
+        );
+        if phone {
+            under = Some(types);
+        } else {
+            bar = bar.child(types);
+        }
     }
-    bar = bar.child(rune::spacer()).child(button(
+    bar = bar.child(rune::spacer()).child(crate::ui::refresh_button(
         k,
         "purchase-refresh",
-        &words("common.actions.refresh"),
-        ButtonVariant::Neutral,
+        matches!(data.load, Load::Loading) || matches!(data.transactions_load, Load::Loading),
         |s, _tx| purchases::refresh(s),
     ));
 
@@ -79,7 +87,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         title: words("dialog.purchase_history.header"),
         detail: Some(words("dialog.purchase_history.description")),
         width: 640.0,
-        body: vec![bar, content],
+        body: [Some(bar), under, Some(content)].into_iter().flatten().collect(),
         footer: Vec::new(),
     }
     .build(k, layer);
@@ -127,7 +135,7 @@ fn badge(k: &Kit, words: String) -> El {
 }
 
 fn line(k: &Kit, words: String) -> El {
-    text(words).font(k.ty.small).color(k.c.text_muted).w_full()
+    text(words).font(k.ty.small).color(k.c.text_muted).truncate().w_full()
 }
 
 fn purchase_row(s: &State, k: &Kit, index: usize) -> El {
@@ -143,20 +151,24 @@ fn purchase_row(s: &State, k: &Kit, index: usize) -> El {
         .w_full()
         .gap(6.0)
         .items_center()
-        .child(text(item.name.clone()).font(k.ty.ui_medium).color(color).shrink());
-    if item.gift {
-        title = title.child(badge(k, words("dialog.purchase_history.gift")));
-    }
-    if item.inactive {
-        title = title.child(badge(k, words("dialog.purchase_history.inactive")));
+        .child(text(item.name.clone()).font(k.ty.ui_medium).color(color).truncate().shrink().min_w(0.0));
+    let marks = [(item.gift, "gift"), (item.inactive, "inactive")];
+    let mut marks: Vec<String> = marks
+        .into_iter()
+        .filter(|(on, _)| *on)
+        .map(|(_, key)| words(&format!("dialog.purchase_history.{key}")))
+        .collect();
+    // On a phone the name needs the room, and the marks go with the other facts.
+    if !crate::ui::phone() {
+        title = title.children(marks.drain(..).map(|mark| badge(k, mark)));
     }
     let seller = if item.seller.is_empty() {
         String::new()
     } else {
         with("dialog.purchase_history.seller", &[("name", &item.seller)])
     };
-    let about: Vec<&str> =
-        [item.kind.as_str(), &seller].into_iter().filter(|part| !part.is_empty()).collect();
+    marks.extend([kind_name(&item.kind), seller]);
+    marks.retain(|part| !part.is_empty());
     let mut when = date(&item.date);
     if !item.ends.is_empty() {
         when = format!(
@@ -177,10 +189,19 @@ fn purchase_row(s: &State, k: &Kit, index: usize) -> El {
                 .w(0.0)
                 .gap(1.0)
                 .child(title)
-                .child(line(k, about.join(" · ")))
+                .child(line(k, marks.join(" · ")))
                 .child(line(k, when)),
         )
         .child(text(price).font(k.ty.ui_medium).color(k.c.text_base))
+}
+
+/// The service says "permanent" or "subscription", in small letters.
+fn kind_name(kind: &str) -> String {
+    match kind {
+        "permanent" => words("economy.permanent"),
+        "subscription" => crate::i18n::t("ui.purchases.subscription", "Subscription"),
+        kind => crate::i18n::humanise(kind),
+    }
 }
 
 fn party(k: &Kit, key: &str, label: &str, user: &(String, String)) -> Option<El> {
@@ -212,7 +233,7 @@ fn transaction_row(s: &State, k: &Kit, index: usize) -> El {
         .w_full()
         .gap(6.0)
         .items_center()
-        .child(text(item.name.clone()).font(k.ty.ui_medium).color(k.c.text_base).shrink());
+        .child(text(item.name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate().shrink().min_w(0.0));
     if !item.reason.is_empty() {
         title = title.child(badge(k, item.reason.clone()));
     }

@@ -200,7 +200,8 @@ fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>, viewer: &Viewer) {
     };
     let badges = viewer.badges.join(" \u{b7} ");
     let mut content = col()
-        .px(20.0)
+        .px(16.0)
+        .pt(2.0)
         .pb(12.0)
         .w_full()
         .gap(8.0)
@@ -214,7 +215,7 @@ fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>, viewer: &Viewer) {
         }
     }
     let buttons = row()
-        .px(20.0)
+        .px(16.0)
         .pb(20.0)
         .w_full()
         .gap(8.0)

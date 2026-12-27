@@ -3,11 +3,11 @@
 
 use rune::{Align, El, SurfaceFit, el, icon, row, text};
 use rune_kit::{
-    Button, ButtonVariant, Cell, ControlSize, Kit, Menu, TableColumn,
+    Button, ButtonVariant, Cell, ControlSize, IconButton, IconButtonVariant, Kit, Menu, TableColumn,
 };
 
 use super::layout::{COLUMNS, Columns, SORTABLE};
-use super::model::{Row, date_text, time_text};
+use super::model::{Row, date_text, time_text, visibility_text};
 use super::{grid, menu, tags};
 use crate::avatarperformance::Rank;
 use crate::entitydialog::Kind;
@@ -38,7 +38,7 @@ pub fn label(id: &str) -> String {
     i18n::display(key)
 }
 
-fn row_at(s: &State, i: usize) -> Option<&Row> {
+pub(super) fn row_at(s: &State, i: usize) -> Option<&Row> {
     let slice = &s.features.avatars;
     slice.shown.get(i).and_then(|at| slice.rows.get(*at))
 }
@@ -88,11 +88,7 @@ fn cell(s: &State, k: &Kit, i: usize, column: &str) -> Cell {
                 ),
         ),
         "platforms" => muted(grid::platforms(it)),
-        "visibility" => muted(match it.release_status.as_str() {
-            "public" => i18n::display("dialog.avatar.tags.public"),
-            "private" => i18n::display("dialog.avatar.tags.private"),
-            other => other.to_owned(),
-        }),
+        "visibility" => muted(visibility_text(&it.release_status)),
         "timeSpent" => muted(time_text(it.time_spent)),
         "version" => muted(it.version.to_string()),
         "pcPerf" => rank(k, &it.pc_rank),
@@ -106,16 +102,23 @@ fn cell(s: &State, k: &Kit, i: usize, column: &str) -> Cell {
 }
 
 fn name(s: &State, k: &Kit, it: &Row) -> El {
-    let frame = el().size(32.0, 24.0).radius(4.0).fill(k.c.surface_raised);
-    let picture = match s.ui.images.get(&s.backend, it.picture(), 48.0) {
+    row().w_full().gap(8.0).items_center().child(thumbnail(s, k, it, 32.0, 24.0)).child(title(s, k, it).grow(1.0).w(0.0))
+}
+
+pub(super) fn thumbnail(s: &State, k: &Kit, it: &Row, width: f32, height: f32) -> El {
+    let frame = el().size(width, height).radius(4.0).fill(k.c.surface_raised);
+    match s.ui.images.get(&s.backend, it.picture(), width.max(48.0)) {
         Some(pixels) => frame.clip_rounded(4.0).pixels_fit(&pixels, SurfaceFit::Fill),
         None => frame,
-    };
+    }
+}
+
+/// The name, and whether it is the one worn.
+pub(super) fn title(s: &State, k: &Kit, it: &Row) -> El {
     let mut line = row()
         .w_full()
         .gap(8.0)
         .items_center()
-        .child(picture)
         .child(text(it.name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate());
     if super::current_avatar(s) == it.id {
         let worn = i18n::t("ui.avatars.wearing", "Wearing");
@@ -173,6 +176,7 @@ pub fn view(s: &State, k: &Kit, _: &mut Vec<El>) -> El {
         crate::shell::inspect(s, Kind::Avatar, id, &name, tx);
     })
     ;
+    let wide = crate::shell::page_width(s) > crate::ui::SPREAD_FROM;
     for id in COLUMNS {
         let title = if id == "actions" { String::new() } else { label(id) };
         let base = TableColumn::new(id, title);
@@ -188,6 +192,7 @@ pub fn view(s: &State, k: &Kit, _: &mut Vec<El>) -> El {
             "updated_at" | "created_at" => base.width(160.0).min(130.0),
             _ => base.width(104.0).resizable(false).align(Align::End),
         };
+        let column = if wide && id != "actions" { crate::ui::spread(column) } else { column };
         let column = if SORTABLE.contains(&id) { column.sortable() } else { column };
         table = table.column(column);
     }
@@ -202,13 +207,13 @@ pub fn view(s: &State, k: &Kit, _: &mut Vec<El>) -> El {
 
 pub fn columns_button(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let title = i18n::display("table.label.columns");
-    let trigger = Button::new(title)
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
+    let trigger = IconButton::new(&icons::SLIDERS_HORIZONTAL)
+        .variant(IconButtonVariant::GhostMuted)
+        .label(title.clone())
+        .help(title)
         .on_press(|s: &mut State| s.ui.toggle(COLUMN_BUTTON))
         .build(k)
-        .key("my-avatars-columns-button")
-        .shrink();
+        .key("my-avatars-columns-button");
     let menu = Menu::new(COLUMN_BUTTON.to_owned())
         .trigger(trigger)
         .open(s.ui.is_open(COLUMN_BUTTON))

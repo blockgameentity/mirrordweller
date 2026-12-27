@@ -10,8 +10,8 @@ use crate::ui::flow;
 use crate::ui::{self, icons};
 
 use super::bar::{bar, clear, filtered, type_panel};
-use super::model::{Note, wants_answer};
-use super::parts::clock;
+use super::model::{Note, runs_out};
+use super::parts::{at, day_of};
 use super::row::{item, line};
 use super::{Quick, load, ops};
 
@@ -43,7 +43,7 @@ pub(super) fn typed(s: &State) -> Vec<Note<'_>> {
 /// Action" filter both go by this.
 pub(super) fn needs_answer(note: Note, me: &str, now: i64) -> bool {
     let kind = note.kind();
-    (wants_answer(&kind) || kind == "group.queueReady")
+    runs_out(&kind)
         && note.sender_id() != me
         && !note.expired(now)
 }
@@ -54,22 +54,15 @@ fn heading(k: &Kit, key: String, title: String) -> El {
     )
 }
 
-fn day_title(millis: i64, now: i64) -> String {
-    let day = clock(millis, "%Y-%m-%d");
-    if day == clock(now, "%Y-%m-%d") {
-        i18n::display("view.notification.feed.today")
-    } else if day == clock(now - 86_400_000, "%Y-%m-%d") {
-        i18n::display("view.notification.feed.yesterday")
-    } else {
-        clock(millis, "%-d %B %Y")
-    }
+fn day_title(millis: i64) -> String {
+    day_of(millis).map(i18n::moment::heading).unwrap_or_default()
 }
 
 /// The one line standing for a run of notifications of the same kind.
 fn fold_line(s: &State, k: &Kit, run: &str, items: &[Note], open: bool, now: i64) -> El {
     let first = items[0];
-    let name = first.sender_name();
-    let people = items.iter().any(|note| note.sender_name() != name);
+    let name = first.title();
+    let people = items.iter().any(|note| note.title() != name);
     let key = if people {
         "view.notification.feed.group.from_people"
     } else {
@@ -105,9 +98,11 @@ fn fold_line(s: &State, k: &Kit, run: &str, items: &[Note], open: bool, now: i64
         .on_press(move |s: &mut State| s.features.inbox.folds.toggle(&run))
         .child(if unread { dot.fill(k.c.text_base) } else { dot })
         .child(text(title).font(k.ty.ui_medium).color(k.c.text_base).truncate())
-        .child(text(ops::type_label(&first.kind())).font(k.ty.small).color(k.c.text_faint))
+        .children((!first.sender_name().is_empty()).then(|| {
+            text(ops::type_label(&first.kind())).font(k.ty.small).color(k.c.text_faint)
+        }))
         .child(el().grow(1.0))
-        .child(text(clock(first.millis(), "%H:%M")).font(k.ty.small).color(k.c.text_faint))
+        .child(text(at(first.millis(), i18n::moment::clock)).font(k.ty.small).color(k.c.text_faint))
         .child(text(toggle).font(k.ty.small).color(k.c.text_muted))
 }
 
@@ -133,10 +128,10 @@ fn feed(s: &State, k: &Kit, layer: &mut Vec<El>, rest: &[Note], now: i64) -> Vec
     let mut out = Vec::new();
     let mut start = 0;
     while start < rest.len() {
-        let day = clock(rest[start].millis(), "%Y-%m-%d");
+        let day = day_of(rest[start].millis());
         let end = start
-            + rest[start..].iter().take_while(|n| clock(n.millis(), "%Y-%m-%d") == day).count();
-        out.push(heading(k, format!("day-{day}"), day_title(rest[start].millis(), now)));
+            + rest[start..].iter().take_while(|n| day_of(n.millis()) == day).count();
+        out.push(heading(k, format!("day-{day:?}"), day_title(rest[start].millis())));
         let folds = rules::fold_notifications(
             &rest[start..end],
             |note| note.str("groupKey"),
@@ -199,8 +194,8 @@ fn list(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[Note], now: i64) -> El {
         return nothing(s, k);
     }
     let limit = STEP * (inbox.more + 1);
-    let mut column = col().key("inbox-list").w_full().px(12.0).pb(20.0).gap(2.0);
-    let older = if inbox.table {
+    let mut column = col().key("inbox-list").w_full().px(ui::edge() - 8.0).pb(20.0).gap(2.0);
+    let older = if inbox.table && !ui::phone() {
         let lines: Vec<El> =
             shown.iter().take(limit).map(|note| line(s, k, layer, *note, now)).collect();
         column = column.children(lines);

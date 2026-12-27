@@ -151,10 +151,7 @@ pub fn load_styles(s: &mut State) {
                     .collect();
             }
             if let Some(error) = failed {
-                s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    i18n::display("dialog.avatar.toast.failed_to_load_avatar_styles")
-                ));
+                s.ui.toasts.error(i18n::labelled(i18n::display("dialog.avatar.toast.failed_to_load_avatar_styles"), &error));
             }
         },
     );
@@ -203,6 +200,10 @@ fn style_select(
     }
     let shown = if current.is_empty() { none.clone() } else { current.clone() };
     let control = Select::new(key, &names)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&names))
+        .appearance(rune_kit::SelectAppearance::Field)
+        .fill()
         .label(label.clone())
         .current(Some(&shown))
         .open(s.ui.is_open(key))
@@ -294,7 +295,7 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>, form: &Form) {
     );
     if form.styles_failed {
         let note = i18n::display("dialog.avatar.error.style_list_unavailable");
-        body = body.child(text(note).font(k.ty.small).color(k.c.text_muted).wrap().w_full());
+        body = body.child(text(note).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full());
     }
     let body = body
         .child(editor::buttons(k, s.features.avatars.saving, form.loading, save))

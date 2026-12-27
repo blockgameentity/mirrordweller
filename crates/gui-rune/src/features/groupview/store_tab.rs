@@ -3,11 +3,11 @@
 use std::collections::BTreeSet;
 
 use rune::{El, col, row, text};
-use rune_kit::{Badge, ButtonVariant, Kit, Spinner};
+use rune_kit::{Badge, Kit, Spinner};
 use serde_json::Value;
 
 use super::model::{first, list, str_of, strings};
-use super::widgets::{button, note, problem, scroller};
+use super::widgets::{note, problem, scroller};
 use super::head;
 use crate::i18n;
 use crate::state::State;
@@ -107,26 +107,14 @@ pub fn owned(purchases: &[Value], me: &str) -> (Vec<String>, Vec<String>) {
     (listings, products)
 }
 
-fn credits(value: u64) -> String {
-    let digits = value.to_string();
-    let mut out = String::new();
-    for (at, digit) in digits.chars().enumerate() {
-        if at > 0 && (digits.len() - at).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    format!("{out}V")
-}
-
 pub fn price(listing: &Value) -> String {
-    let price = listing["priceTokens"].as_u64().unwrap_or(0);
+    let price = listing["priceTokens"].as_i64().unwrap_or(0);
     if price == 0 {
         return i18n::display("economy.free");
     }
-    let mut label = credits(price);
-    if let Some(plus) = listing["vrcPlusDiscountPrice"].as_u64().filter(|plus| *plus != price) {
-        label = format!("{label} · {}", i18n::display_with("economy.vrc_plus_price", &[("price", &credits(plus))]));
+    let mut label = i18n::credits(price);
+    if let Some(plus) = listing["vrcPlusDiscountPrice"].as_i64().filter(|plus| *plus != price) {
+        label = format!("{label} · {}", i18n::display_with("economy.vrc_plus_price", &[("price", &i18n::credits(plus))]));
     }
     label
 }
@@ -201,7 +189,7 @@ pub fn view(s: &State, k: &Kit, pad: f32) -> El {
         .gap(6.0)
         .items_center()
         .child(note(k, &i18n::display("economy.store_read_only_hint")).grow(1.0).w(0.0))
-        .child(button(k, "store-refresh", &i18n::display("common.actions.refresh"), ButtonVariant::Neutral, |s, _| {
+        .child(crate::ui::refresh_button(k, "store-refresh", false, |s, _| {
             reload(s);
         }));
     let mut body = col().gap(4.0).child(bar);

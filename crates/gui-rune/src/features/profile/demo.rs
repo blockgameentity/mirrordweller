@@ -200,7 +200,9 @@ pub fn demo(s: &mut State) {
     s.features.profile = slice;
 
     let online_since = chrono::Utc::now().timestamp_millis() - 8_100_000;
-    s.features.now.live.presence.entry(MIRU.into()).or_default().online_since = Some(online_since);
+    if let Some(miru) = s.store.roster.friends.get_mut(MIRU) {
+        miru.online_since = Some(online_since);
+    }
     s.dialog.open(Kind::User, MIRU, "Miru");
     s.side_panel_open = true;
 }

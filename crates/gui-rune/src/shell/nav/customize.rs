@@ -244,9 +244,10 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
             row()
                 .key(format!("nav-hidden-{key}"))
                 .w_full()
-                .h(30.0)
-                
-                .gap(8.0)
+                .h(34.0)
+                // As far in as the icon buttons above.
+                .pl(7.0)
+                .gap(11.0)
                 .items_center()
                 .child(icon(picture, 14.0).color(k.c.icon_muted))
                 .child(text(name).font(k.ty.ui).color(k.c.text_muted).grow(1.0).w(0.0).truncate())
@@ -254,13 +255,10 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         })
         .collect();
     let heading = |key: &str| {
-        text(i18n::display(key)).font(k.ty.small_medium).color(k.c.text_faint).pt(6.0)
+        text(i18n::display(key)).font(k.ty.small_medium).color(k.c.text_faint).pt(10.0).pb(2.0)
     };
     let body = col()
-        .key("nav-dialog-list")
         .w_full()
-        .max_h(420.0)
-        .scroll(rune::ScrollSpec::default())
         .child(heading("nav_menu.custom_nav.visible_items"))
         .children(lines)
         .child(heading("nav_menu.custom_nav.hidden_items"))
@@ -292,7 +290,9 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .open(true)
         .description(i18n::display("nav_menu.custom_nav.dialog_description"))
         .width(520.0)
-        .child(col().w_full().gap(8.0).child(body).child(footer))
+        .fit()
+        .child(crate::ui::dialog_body("nav-dialog-list", body).max_h(520.0))
+        .footer(footer)
         .on_close(close)
         .build(k, layer);
 }

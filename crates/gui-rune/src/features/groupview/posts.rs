@@ -188,7 +188,8 @@ fn body(s: &State, k: &Kit, key: &str, post: &Value) -> El {
     let image = str_of(post, "imageUrl");
     let title = str_of(post, "title");
     let mut line = row().w_full().gap(8.0).items_start().child(content);
-    if !image.is_empty() {
+    // The picture of an old post may be gone from VRChat.
+    if !image.is_empty() && !s.ui.images.failed(image) {
         line = line.child(head::zoomable(s, k, &format!("{key}-image"), image, title, 64.0, 64.0));
     }
     line
@@ -236,10 +237,7 @@ fn delete(s: &mut State, post: &Value) {
                                 s.features.groupview.posts.rows.retain(|row| str_of(row, "id") != gone);
                             }
                         }
-                        Err(error) => s.ui.toasts.error(format!(
-                            "{}: {error}",
-                            i18n::display("dialog.group.toast.failed_to_delete_group_post")
-                        )),
+                        Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("dialog.group.toast.failed_to_delete_group_post"), &error)),
                     }
                 });
             },
@@ -280,7 +278,7 @@ pub fn view(s: &State, k: &Kit, pad: f32) -> El {
     let rows = matching(&posts.rows, &posts.search.text);
     let count = format!("{}/{} {}", rows.len(), posts.rows.len(), i18n::display("dialog.group.posts.header"));
     let mut bar = row().w_full().gap(8.0).items_center().child(
-        TextInput::new(&posts.search)
+        TextInput::new(&posts.search).leading_icon(&crate::ui::icons::SEARCH)
             .label(i18n::display("dialog.group.posts.search_placeholder"))
             .placeholder(i18n::display("dialog.group.posts.search_placeholder"))
             .on_edit(|s: &mut State| &mut s.features.groupview.posts.search)

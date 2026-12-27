@@ -4,6 +4,7 @@
 mod activity;
 mod controls;
 mod menus;
+mod outage;
 mod realtime;
 
 pub(in crate::shell) use controls::ask_isolation;
@@ -20,6 +21,10 @@ use crate::statusbar::{Segment, format_app_uptime, format_status_date};
 use crate::ui::{icons, status_color};
 
 const STATUS_PAGE: &str = "https://status.vrchat.com/";
+/// How tall the bar is on a phone.
+pub(super) const BRIEF: f32 = 24.0;
+/// The most room one segment's words take: VRChat can name a great many broken things.
+const WORDS: f32 = 260.0;
 
 fn text_at<'a>(value: &'a Value, pointer: &str) -> &'a str {
     value.pointer(pointer).and_then(Value::as_str).unwrap_or_default()
@@ -31,13 +36,12 @@ pub(in crate::shell) fn segment(k: &Kit, key: &str, light: Option<Color>, words:
         .key(key.to_owned())
         .label(words.clone())
         .h_full()
-        
         .px(6.0)
         .gap(6.0)
         .items_center()
         .radius(4.0)
         .children(light.map(|color| el().size(6.0, 6.0).radius(3.0).fill(color)))
-        .child(text(words).font(k.ty.small).color(k.c.text_muted))
+        .child(text(words).font(k.ty.small).color(k.c.text_muted).truncate().max_w(WORDS))
 }
 
 fn pressable(k: &Kit, segment: El) -> El {
@@ -51,15 +55,17 @@ fn since(stamp: &str) -> Option<String> {
 
 fn servers(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let link = &s.store.connection;
-    let issue = !matches!(link.indicator.as_str(), "" | "none");
+    let issue = trouble(s);
     let color = match link.indicator.as_str() {
         "" | "none" => status_color("active"),
         "major" | "critical" => status_color("busy"),
         _ => status_color("ask me"),
     };
     let name = i18n::display("status_bar.servers");
-    let words = if issue && !link.summary.is_empty() { link.summary.clone() } else { name.clone() };
-    let trigger = pressable(k, segment(k, "status-servers", Some(color), words))
+    let (broken, regions) = if issue { outage::split(&link.summary) } else { (String::new(), Vec::new()) };
+    let words = if broken.is_empty() { name.clone() } else { broken.clone() };
+    let flags = regions.iter().filter_map(|region| crate::ui::region_flag(k, region));
+    let trigger = pressable(k, segment(k, "status-servers", Some(color), words).children(flags))
         .on_press_tx(|s: &mut State, tx| {
             s.ui.toggle("shell-servers");
             // The keyboard goes into the popover with it.
@@ -82,18 +88,28 @@ fn servers(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 text_at(status, "/error").to_owned(),
             )
         });
-        let summary = [&link.summary, &status]
+        let summary = [&broken, &status]
             .into_iter()
             .find(|it| !it.is_empty())
             .cloned()
             .unwrap_or_else(|| i18n::display("status_bar.servers_ok"));
-        let line = |words: String, color| text(words).font(k.ty.small).color(color).wrap();
+        let line = |words: String, color| text(words).font(crate::ui::small_print(k)).color(color).wrap();
         let body = col()
             .w(240.0)
             .gap(6.0)
             .child(text(summary).font(k.ty.ui).color(k.c.text_base).wrap())
+            .children(regions.iter().map(|region| {
+                row()
+                    .gap(6.0)
+                    .items_center()
+                    .children(crate::ui::flags::region_picture(k, region))
+                    .child(line(crate::ui::flags::region_words(region), k.c.text_muted))
+            }))
             .children((!error.is_empty()).then(|| line(error, k.c.danger.icon)))
-            .children((!fetched.is_empty()).then(|| line(fetched, k.c.text_faint)))
+            .children((!fetched.is_empty()).then(|| line(
+                i18n::t("ui.shell.checked_at", "Checked {time}").replace("{time}", &fetched),
+                k.c.text_faint,
+            )))
             .child(
                 rune_kit::Button::new(i18n::t("ui.shell.open_status_page", "Open status page"))
                     .variant(rune_kit::ButtonVariant::Neutral)
@@ -121,7 +137,6 @@ fn servers(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     popover.build(k, layer)
 }
 
-
 fn vrchat(s: &State, k: &Kit) -> El {
     let running = s.store.connection.game_running;
     let (started, state_changed, joined, world) = slice::read(s, |sh| {
@@ -138,7 +153,7 @@ fn vrchat(s: &State, k: &Kit) -> El {
     if running {
         let mut add = |key: &str, value: Option<String>| {
             if let Some(value) = value.filter(|v| !v.is_empty()) {
-                lines.push(format!("{}: {value}", i18n::display(key)));
+                lines.push(i18n::labelled(i18n::display(key), &value));
             }
         };
         add("app_menu.label.started_at", Some(format_status_date(Some(&started))));
@@ -146,10 +161,7 @@ fn vrchat(s: &State, k: &Kit) -> El {
         add("app_menu.label.instance_duration", since(&joined));
         lines.extend((!world.is_empty()).then_some(world));
     } else if !state_changed.is_empty() {
-        lines.push(format!(
-            "{}: {}",
-            i18n::display("app_menu.label.last_game_event"),
-            format_status_date(Some(&state_changed))
+        lines.push(i18n::labelled(i18n::display("app_menu.label.last_game_event"), format_status_date(Some(&state_changed))
         ));
     }
     let color = if running { status_color("active") } else { k.c.icon_faint };
@@ -187,10 +199,43 @@ fn queue(s: &State, k: &Kit) -> Option<El> {
     Some(if world.is_empty() { out } else { out.help(world) })
 }
 
+fn trouble(s: &State) -> bool {
+    !matches!(s.store.connection.indicator.as_str(), "" | "none")
+}
+
+fn cut_off(s: &State) -> bool {
+    s.store.connection.interrupted && !s.store.connection.realtime
+}
+
+/// Whether the bar has something a phone, which has no room for it otherwise, must show:
+/// trouble with VRChat or the connection, or a place in a queue.
+pub(super) fn matters(s: &State) -> bool {
+    trouble(s) || cut_off(s) || slice::read(s, |sh| sh.live.queue["position"].is_i64())
+}
+
+/// The bar of a phone: only what [`matters`], which is all it is there for.
+pub(super) fn brief(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+    bar(k, true)
+        .children(trouble(s).then(|| servers(s, k, layer)))
+        .children(cut_off(s).then(|| realtime::build(s, k)))
+        .children(queue(s, k))
+}
+
+fn bar(k: &Kit, phone: bool) -> El {
+    row()
+        .key("status-bar")
+        .w_full()
+        .h(if phone { BRIEF } else { 28.0 })
+        .px(if phone { 6.0 } else { 8.0 })
+        .gap(if phone { 4.0 } else { 8.0 })
+        .items_center()
+        .fill(k.c.bg_deep)
+        .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
+}
+
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let shown = s.status_bar;
     let sidebar = s.window_sidebar_mode;
-    let phone = super::is_phone(s);
     let is = |segment| sidebar || shown.is_visible(segment);
     let width = slice::read(s, |sh| sh.width);
     let narrow = width > 0.0 && width < super::NARROW_WINDOW;
@@ -205,52 +250,42 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         if shown.is_visible(Segment::Vrchat) {
             left = left.child(vrchat(s, k));
         }
-        if shown.is_visible(Segment::Steamvr) && !narrow && !phone {
+        if shown.is_visible(Segment::Steamvr) && !narrow {
             left = left.child(steamvr(s, k));
         }
         if shown.is_visible(Segment::InstanceQueue) {
             left = left.children(queue(s, k));
         }
-        if shown.is_visible(Segment::NowPlaying) && !phone {
+        if shown.is_visible(Segment::NowPlaying) {
             left = left.children(now_playing(s, k));
         }
     }
     let mut right = row().key("status-right").h_full().gap(4.0).items_center();
     if !sidebar {
         right = right.children(tasks(s, k));
-        if !phone {
-            if shown.is_visible(Segment::Clocks) && !super::is_tiny(s) {
-                right = right.children(controls::clocks(s, k, layer, narrow));
-            }
-            if shown.is_visible(Segment::Zoom) {
-                right = right.child(controls::zoom(s, k));
-            }
-            if shown.is_visible(Segment::Uptime) {
-                let words = format!(
-                    "{} {}",
-                    i18n::display("status_bar.app_uptime_short"),
-                    format_app_uptime(s.uptime_ms)
-                );
-                right = right.child(
-                    segment(k, "status-uptime", None, words)
-                        .help(i18n::display("status_bar.app_uptime")),
-                );
-            }
-            if shown.is_visible(Segment::Proxy) {
-                right = right.child(controls::proxy(s, k));
-            }
+        if shown.is_visible(Segment::Clocks) && !super::is_tiny(s) {
+            right = right.children(controls::clocks(s, k, layer, narrow));
+        }
+        if shown.is_visible(Segment::Zoom) {
+            right = right.child(controls::zoom(s, k));
+        }
+        if shown.is_visible(Segment::Uptime) {
+            let words = format!(
+                "{} {}",
+                i18n::display("status_bar.app_uptime_short"),
+                format_app_uptime(s.uptime_ms)
+            );
+            right = right.child(
+                segment(k, "status-uptime", None, words)
+                    .help(i18n::display("status_bar.app_uptime")),
+            );
+        }
+        if shown.is_visible(Segment::Proxy) {
+            right = right.child(controls::proxy(s, k));
         }
     }
     right = right.children(controls::toggles(s, k, layer));
-    row()
-        .key("status-bar")
-        .w_full()
-        .h(if phone { 24.0 } else { 28.0 })
-        .px(if phone { 6.0 } else { 8.0 })
-        .gap(if phone { 4.0 } else { 8.0 })
-        .items_center()
-        .fill(k.c.bg_deep)
-        .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
+    bar(k, super::is_phone(s))
         .on_secondary_press(|s: &mut State, at, _tx| open_menu(s, slice::Target::StatusBar, at))
         .child(left)
         .child(spacer())

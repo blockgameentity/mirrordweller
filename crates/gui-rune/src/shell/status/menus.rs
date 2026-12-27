@@ -6,6 +6,7 @@ use rune_kit::{Kit, Menu, MenuItem};
 use super::controls::{run, widget_call};
 use super::stored_clocks;
 use crate::i18n;
+use crate::shell::dock::self_menu::close;
 use crate::shell::{config, slice};
 use crate::state::State;
 use crate::statusbar::Segment;
@@ -18,6 +19,7 @@ fn widget_menu(s: &State, mut menu: Menu) -> Menu {
     }
     menu = menu.item(MenuItem::new(i18n::display("desktop_widget.tray.show")).on_select(
         |s: &mut State| {
+            close(s);
             run(s, "app__desktop_widget_show", |host| {
                 host.desktop_widget().bring_to_front();
                 Ok(())
@@ -103,14 +105,18 @@ fn chatbox_menu(s: &State, mut menu: Menu) -> Menu {
             MenuItem::new(i18n::display("status_bar.chatbox_open"))
                 .icon(&icons::SETTINGS)
                 .on_select_tx(|s: &mut State, tx| {
+                    close(s);
                     crate::shell::go(s, crate::state::Route::Chatbox, tx);
                 }),
         )
 }
 
 fn bar_menu(s: &State, mut menu: Menu) -> Menu {
+    let (_, count) = stored_clocks(s);
     for segment in Segment::ALL {
-        let on = s.status_bar.is_visible(segment);
+        // No clocks at all is the same as the clocks being off.
+        let none = segment == Segment::Clocks && count == 0;
+        let on = s.status_bar.is_visible(segment) && !none;
         let name = match segment {
             Segment::Vrchat => "VRChat".to_owned(),
             Segment::Steamvr => "SteamVR".to_owned(),
@@ -126,30 +132,32 @@ fn bar_menu(s: &State, mut menu: Menu) -> Menu {
         menu = menu.item(
             MenuItem::new(name)
                 .checked(on)
-                .on_select(move |s: &mut State| config::set_segment(s, segment, !on)),
+                .on_select(move |s: &mut State| {
+                    if none {
+                        config::set(s, config::STATUS_CLOCK_COUNT, "1".to_owned());
+                    }
+                    config::set_segment(s, segment, !on);
+                }),
         );
     }
-    let (_, count) = stored_clocks(s);
+    let clocks = s.status_bar.is_visible(Segment::Clocks);
     menu = menu.separator().group_label(i18n::display("status_bar.clocks"));
-    for wanted in 0..=3 {
-        let name = if wanted == 0 {
-            i18n::display("status_bar.clocks_none")
-        } else {
-            wanted.to_string()
-        };
-        menu = menu.item(MenuItem::new(name).checked(wanted == count).on_select(
+    for wanted in 1..=3 {
+        let chosen = clocks && wanted == count;
+        menu = menu.item(MenuItem::new(wanted.to_string()).checked(chosen).on_select(
             move |s: &mut State| {
                 config::set(s, config::STATUS_CLOCK_COUNT, wanted.to_string());
-                if wanted > 0 {
-                    config::set_segment(s, Segment::Clocks, true);
-                }
+                config::set_segment(s, Segment::Clocks, true);
             },
         ));
     }
     menu.separator().item(
         MenuItem::new(i18n::display("status_bar.modify_proxy_address"))
             .icon(&icons::SERVER_COG)
-            .on_select(crate::features::login::open_proxy_settings),
+            .on_select(|s: &mut State| {
+                close(s);
+                crate::features::login::open_proxy_settings(s);
+            }),
     )
 }
 

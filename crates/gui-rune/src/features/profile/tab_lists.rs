@@ -1,6 +1,6 @@
 //! Groups, worlds, favourite worlds and avatars, and the frame of every list.
 
-use rune::{El, SurfaceFit, col, el, icon, row, text};
+use rune::{El, col, el, icon, row, text};
 use rune_kit::{Kit, Spinner};
 use serde_json::Value;
 
@@ -26,7 +26,7 @@ pub(super) fn entry(
 ) -> El {
     let radius = if round { 16.0 } else { 6.0 };
     let face = match s.ui.images.get(&s.backend, picture, 32.0) {
-        Some(pixels) => el().size(32.0, 32.0).radius(radius).pixels_fit(&pixels, SurfaceFit::Fill),
+        Some(pixels) => crate::ui::sign(k, el().size(32.0, 32.0).radius(radius), &pixels),
         None => el().size(32.0, 32.0).radius(radius).fill(k.c.surface_raised),
     };
     let title = name.to_owned();
@@ -34,7 +34,7 @@ pub(super) fn entry(
         .key(key)
         .w_full()
         .h(44.0)
-        .px(6.0)
+        .px(BLEED)
         .gap(10.0)
         .items_center()
         .radius(8.0)
@@ -57,6 +57,20 @@ pub(super) fn entry(
     }
 }
 
+/// Room around a row for the pointer, outside what the page lines up with.
+const BLEED: f32 = 12.0;
+
+/// What a list says that has nothing in it.
+fn nothing(tab: Tab) -> String {
+    i18n::display(match tab {
+        Tab::Mutual => "user_hover_card.no_mutual_friends",
+        Tab::Groups => "dialog.user.empty.no_groups",
+        Tab::Worlds | Tab::FavoriteWorlds => "dialog.user.empty.no_worlds",
+        Tab::Avatars => "dialog.user.empty.no_avatars",
+        _ => "common.no_data",
+    })
+}
+
 /// The frame every remote list is drawn in.
 pub(super) fn framed(
     s: &State,
@@ -71,6 +85,17 @@ pub(super) fn framed(
     let load = data.map_or(Load::Idle, |data| data.load.clone());
     let have = data.is_some_and(|data| !data.rows.is_empty());
     let busy = load == Load::Loading && have;
+    // One's own avatars are asked for by kind: another kind may have some.
+    let chosen = tab == Tab::Avatars && is_me(s) && lists_state.release != "all";
+    if load == Load::Ready && !have && !chosen {
+        // Nothing to look through or to sort.
+        return row()
+            .key("tab-empty")
+            .w_full()
+            .items_center()
+            .child(note(k, &nothing(tab)).grow(1.0).w(0.0))
+            .child(refresh(k, tab));
+    }
     let toolbar = row()
         .key("tab-toolbar")
         .w_full()
@@ -87,7 +112,7 @@ pub(super) fn framed(
         None => {
             let rows = lists::visible(s, tab);
             if rows.is_empty() {
-                note(k, &i18n::display("common.no_data"))
+                note(k, &if have { i18n::display("dialog.user.empty.no_results") } else { nothing(tab) })
             } else {
                 // A graph is of everyone found, not of the first page.
                 let graph = tab == Tab::Mutual && s.features.profile.prefs.mutual_graph;
@@ -97,7 +122,7 @@ pub(super) fn framed(
                 col()
                     .w_full()
                     .gap(2.0)
-                    .child(content(shown))
+                    .child(if graph { content(shown) } else { col().mx(-BLEED).child(content(shown)) })
                     .children(more(k, tab, total, limit))
             }
         }
@@ -152,6 +177,7 @@ pub(super) fn groups(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if me {
         controls.push(
             rune_kit::IconButton::new(&icons::SETTINGS)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
                 .label(i18n::display("dialog.user.groups.manage"))
                 .help(i18n::display("dialog.user.groups.manage"))
                 .on_press_tx(|s: &mut State, tx| {
@@ -168,22 +194,24 @@ pub(super) fn groups(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         if searching {
             return grid(s, rows.iter().map(|g| group_entry(s, k, g, me)).collect());
         }
-        let user = s.features.profile.id.as_str();
-        let own: Vec<&Value> = rows.iter().filter(|g| owns(g, user)).collect();
-        let mutual: Vec<&Value> =
-            rows.iter().filter(|g| !me && flag(g, "mutualGroup")).collect();
-        let rest: Vec<&Value> = rows
-            .iter()
-            .filter(|g| !owns(g, user) && (me || !flag(g, "mutualGroup")))
-            .collect();
-        let sections = [
-            ("dialog.user.groups.own_groups", own),
-            ("dialog.user.groups.mutual_groups", mutual),
-            ("dialog.user.groups.groups", rest),
-        ];
-        col().w_full().children(sections.into_iter().filter(|(_, rows)| !rows.is_empty()).map(
-            |(title, rows)| {
-                let title = format!("{} · {}", i18n::display(title), rows.len());
+        // How many there are, not how many are drawn so far.
+        let mut totals = [0; 3];
+        for group in lists::visible(s, Tab::Groups) {
+            totals[lists::group_part(s, &group)] += 1;
+        }
+        if totals[..2] == [0, 0] {
+            // The tab says already what these are and how many.
+            return grid(s, rows.iter().map(|g| group_entry(s, k, g, me)).collect());
+        }
+        let titles = ["own_groups", "mutual_groups", "groups"];
+        let sections = titles.into_iter().enumerate().map(|(part, title)| {
+            let rows: Vec<&Value> = rows.iter().filter(|g| lists::group_part(s, g) == part).collect();
+            (title, totals[part], rows)
+        });
+        col().w_full().children(sections.filter(|(.., rows)| !rows.is_empty()).map(
+            |(title, total, rows)| {
+                let title = i18n::display(&format!("dialog.user.groups.{title}"));
+                let title = format!("{title} · {total}");
                 crate::ui::section(
                     k,
                     &title,

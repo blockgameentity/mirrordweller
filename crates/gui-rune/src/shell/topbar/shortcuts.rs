@@ -55,6 +55,7 @@ pub(in crate::shell) fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .w_full()
                 .max_h(440.0)
                 .px(16.0)
+                .pt(2.0)
                 .pb(16.0)
                 .gap(18.0)
                 .scroll(ScrollSpec::default())
@@ -94,6 +95,6 @@ fn tray_group(s: &State, k: &Kit) -> El {
         .child(line)
         .children(inactive.then(|| {
             let why = i18n::display("shortcuts.tray.inactive");
-            text(why).font(k.ty.small).color(k.c.warning.fg).wrap()
+            text(why).font(crate::ui::small_print(k)).color(k.c.warning.fg).wrap()
         }))
 }

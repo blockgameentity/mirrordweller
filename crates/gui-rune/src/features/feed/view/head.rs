@@ -7,7 +7,7 @@ use rune_kit::{IconButton, IconButtonVariant, Kit};
 use super::super::layout::{Col, TableLayout};
 use super::super::prefs;
 use super::menus::{MenuAt, Target};
-use super::table::{compact_columns, set_sort, sized, sorting, width_of};
+use super::table::{Room, room, set_sort, sized, sorting, width_of};
 use crate::state::State;
 use crate::ui::icons;
 use crate::i18n;
@@ -16,7 +16,7 @@ const MIN_WIDTH: f32 = 80.0;
 const MAX_WIDTH: f32 = 600.0;
 
 /// The column a heading dragged `dx` points sideways now stands over.
-fn drop_target(layout: &TableLayout, column: Col, dx: f32) -> Option<Col> {
+fn drop_target(layout: &TableLayout, column: Col, dx: f32, room: Room) -> Option<Col> {
     let shown: Vec<Col> = layout.visible().collect();
     let from = shown.iter().position(|it| *it == column)?;
     let beyond: Vec<Col> = if dx > 0.0 {
@@ -27,7 +27,7 @@ fn drop_target(layout: &TableLayout, column: Col, dx: f32) -> Option<Col> {
     let mut travelled = 0.0;
     let mut target = None;
     for other in beyond {
-        let width = width_of(layout, other);
+        let width = width_of(layout, other, room);
         // Passing a neighbour's middle takes its place.
         if dx.abs() < travelled + width / 2.0 {
             break;
@@ -39,22 +39,23 @@ fn drop_target(layout: &TableLayout, column: Col, dx: f32) -> Option<Col> {
 }
 
 pub fn build(s: &State, k: &Kit, layout: &TableLayout) -> El {
-    let compact = compact_columns(s);
+    let room = room(s);
+    let compact = room == Room::Narrow;
     let mut head = row()
         .key("feed-table-head")
         .w_full()
         .h(30.0)
         .items_center()
-        .border(1.0, k.c.border_muted)
-        .radius(6.0)
+        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
         .child(el().w(if compact { 22.0 } else { 28.0 }));
     for column in layout.visible() {
-        head = head.child(sized(cell(s, k, layout, column, compact), layout, column, compact));
+        head = head.child(sized(cell(s, k, layout, column, room), layout, column, room));
     }
     head.child(el().w(28.0))
 }
 
-fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col, compact: bool) -> El {
+fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col, room: Room) -> El {
+    let compact = room == Room::Narrow;
     let searching = s.features.feed.main.query.is_search();
     let order = sorting(s).filter(|(sorted, _)| *sorted == column).map(|(_, desc)| desc);
     let arrow = order.map(|desc| if desc { &icons::ARROW_DOWN } else { &icons::ARROW_UP });
@@ -102,7 +103,7 @@ fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col, compact: bool) ->
                     return;
                 }
                 let table = &mut s.features.feed.prefs.table;
-                if let Some(target) = drop_target(table, column, drag.dx) {
+                if let Some(target) = drop_target(table, column, drag.dx, room) {
                     table.move_to(column, target);
                     prefs::save_table(s);
                 }
@@ -114,7 +115,7 @@ fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col, compact: bool) ->
         .h_full()
         .hover_fill(k.c.border_strong)
         .on_drag(move |s: &mut State, drag, _tx| match drag.phase {
-            Phase::Down => drag.data = width_of(&s.features.feed.prefs.table, column),
+            Phase::Down => drag.data = width_of(&s.features.feed.prefs.table, column, room),
             Phase::Move => {
                 let width = (drag.data + drag.dx).clamp(MIN_WIDTH, MAX_WIDTH);
                 s.features.feed.prefs.table.set_width(column, width);
@@ -122,7 +123,7 @@ fn cell(s: &State, k: &Kit, layout: &TableLayout, column: Col, compact: bool) ->
             Phase::Up => prefs::save_table(s),
         });
     // The same menu as the right button, within reach of the keyboard.
-    let label = format!("{}: {}", i18n::display("accessibility.more"), column.label());
+    let label = i18n::labelled(i18n::display("accessibility.more"), column.label());
     let more = IconButton::new(&icons::CHEVRON_DOWN)
         .variant(IconButtonVariant::GhostMuted)
         .label(label.clone())
@@ -146,8 +147,8 @@ mod tests {
     #[test]
     fn a_heading_takes_the_place_it_was_dragged_past() {
         let layout = TableLayout::default();
-        assert_eq!(drop_target(&layout, Col::Date, 10.0), None);
-        assert_eq!(drop_target(&layout, Col::Date, 100.0), Some(Col::Person));
-        assert_eq!(drop_target(&layout, Col::Type, -250.0), Some(Col::Date));
+        assert_eq!(drop_target(&layout, Col::Date, 10.0, Room::Usual), None);
+        assert_eq!(drop_target(&layout, Col::Date, 100.0, Room::Usual), Some(Col::Person));
+        assert_eq!(drop_target(&layout, Col::Type, -250.0, Room::Usual), Some(Col::Date));
     }
 }

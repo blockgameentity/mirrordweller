@@ -112,20 +112,19 @@ pub fn created(row: &Value) -> &str {
     first(row, &["created_at", "createdAt"])
 }
 
-/// "group.member.role.assign" reads "Member Role Assign".
+/// "group.member.role.assign" reads "Role given". One nobody has named yet keeps VRChat's
+/// words: "group.banner.swap" reads "Banner swap".
 #[must_use]
 pub fn type_name(event: &str) -> String {
-    let parts: Vec<&str> = event.split('.').collect();
-    let rest = if parts.len() > 1 { &parts[1..] } else { &parts[..] };
-    rest.iter()
-        .flat_map(|part| part.split(['-', '_']))
-        .filter(|word| !word.is_empty())
-        .map(|word| {
-            let mut letters = word.chars();
-            letters.next().map_or_else(String::new, |initial| initial.to_uppercase().chain(letters).collect())
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+    let rest = event.split_once('.').map_or(event, |(_, rest)| rest);
+    let plain = rest.replace(['.', '-', '_'], " ");
+    let words = plain.split_whitespace().collect::<Vec<_>>();
+    if let Some(known) = crate::i18n::known(&format!("ui.group_log.{}", words.join("_"))) {
+        return known;
+    }
+    let words = words.join(" ");
+    let mut letters = words.chars();
+    letters.next().map_or_else(String::new, |initial| initial.to_uppercase().chain(letters).collect())
 }
 
 fn short(value: Option<&Value>) -> String {
@@ -181,7 +180,7 @@ pub fn visible<'a>(logs: &'a Logs, sort: Option<(&str, SortDir)>) -> Vec<&'a Val
             let order = match column {
                 "created" => created(a).cmp(created(b)),
                 "type" => str_of(a, "eventType").cmp(str_of(b, "eventType")),
-                _ => actor(a).cmp(&actor(b)),
+                _ => actor(a).to_lowercase().cmp(&actor(b).to_lowercase()),
             };
             if dir == SortDir::Descending { order.reverse() } else { order }
         });
@@ -189,9 +188,10 @@ pub fn visible<'a>(logs: &'a Logs, sort: Option<(&str, SortDir)>) -> Vec<&'a Val
     rows
 }
 
-/// Who did it, as it sorts.
-fn actor(row: &Value) -> String {
-    first(row, &["actorDisplayName", "actorId"]).to_lowercase()
+/// Who did it, by name where VRChat gives one.
+#[must_use]
+pub fn actor(row: &Value) -> String {
+    first(row, &["actorDisplayName", "actorId"]).to_owned()
 }
 
 fn quoted(text: &str) -> String {

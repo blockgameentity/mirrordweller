@@ -10,6 +10,7 @@ pub mod import;
 pub mod load;
 pub mod logs;
 pub mod logs_view;
+pub mod phone;
 pub mod record;
 pub mod reports;
 pub mod table;
@@ -171,11 +172,20 @@ pub struct Moderate {
     pub size: (f32, f32),
 }
 
+/// How wide the group rail is.
+pub const RAIL: f32 = 220.0;
+
 impl Moderate {
     /// No room for the group rail beside the desk.
     #[must_use]
     pub fn narrow(&self) -> bool {
         self.size.0 > 0.0 && self.size.0 < 640.0
+    }
+
+    /// The desk is too narrow for a table: its rows take two lines, as on a phone.
+    #[must_use]
+    pub fn listed(&self) -> bool {
+        crate::ui::phone() || (self.size.0 > 0.0 && self.size.0 - if self.narrow() { 0.0 } else { RAIL } < 640.0)
     }
 
     /// Too little height to hold the header, the tabs and a list at once.
@@ -197,5 +207,19 @@ impl Moderate {
     #[must_use]
     pub fn allows(&self, tab: Tab) -> bool {
         allowed(&self.profile, tab)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Moderate;
+
+    #[test]
+    fn a_portrait_screen_gets_two_line_rows() {
+        let at = |width: f32| Moderate { size: (width, 1700.0), ..Moderate::default() }.listed();
+        assert!(at(745.0), "beside the rail there are 525 points left");
+        assert!(at(500.0), "no rail, but no room either");
+        assert!(!at(1420.0));
+        assert!(!at(0.0), "not laid out yet");
     }
 }

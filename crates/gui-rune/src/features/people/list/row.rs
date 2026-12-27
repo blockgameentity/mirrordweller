@@ -121,7 +121,7 @@ impl Row {
             status: friend.status.clone(),
             status_text: friend.status_text.trim().to_owned(),
             presence: friend.presence.clone(),
-            trust,
+            trust: crate::trust::rank_name(&trust),
             trust_sort: info.trust_sort_num(),
             trust_user: serde_json::json!({
                 "$isModerator": info.is_moderator,

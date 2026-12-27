@@ -23,10 +23,13 @@ mod i18n_data_15;
 mod i18n_data_16;
 mod i18n_data_17;
 
+mod count;
 mod locale;
 
 pub mod ago;
+pub mod dates;
 pub mod duration;
+pub mod moment;
 
 pub use locale::{language, lookup, plural_category, set_language, LANGUAGES};
 
@@ -73,6 +76,45 @@ pub fn humanise(key: &str) -> String {
     }
 }
 
+/// `label: value`, with the colon as the language in use sets it: `label : value`, `label：value`.
+pub fn labelled(label: impl std::fmt::Display, value: impl std::fmt::Display) -> String {
+    format!("{label}{}{value}", colon(language()))
+}
+
+fn colon(language: &str) -> &'static str {
+    match language {
+        "fr" => "\u{a0}: ",
+        "ja" | "zh-CN" | "zh-TW" => "\u{ff1a}",
+        _ => ": ",
+    }
+}
+
+/// A count as the language in use writes it.
+#[must_use]
+pub fn number(count: impl std::fmt::Display) -> String {
+    count::grouped(&count.to_string(), language())
+}
+
+/// VRChat credits with their unit: `1,200V`.
+#[must_use]
+pub fn credits(amount: i64) -> String {
+    let sign = if amount < 0 { "-" } else { "" };
+    format!("{sign}{}V", number(amount.unsigned_abs()))
+}
+
+/// `value` with `places` decimals as the language in use writes it.
+#[must_use]
+pub fn decimal(value: f64, places: usize) -> String {
+    count::decimal(value, places, language())
+}
+
+/// The same with up to one decimal, left out when it is a zero: `1.5`, `15`.
+#[must_use]
+pub fn tenths(value: f64) -> String {
+    let whole = (value * 10.0).round() % 10.0 == 0.0;
+    decimal(value, usize::from(!whole))
+}
+
 /// What the interface draws for `key`: the English string, or the humanised key
 /// while the dictionary has no entry for it.
 #[must_use]
@@ -89,8 +131,21 @@ pub fn plural(base: &str, count: usize) -> String {
     let fallback = format!("{base}_{}", if count == 1 { "one" } else { "other" });
     lookup(&key).or_else(|| lookup(&fallback)).map_or_else(
         || humanise(&fallback),
-        |template| template.replace("{count}", &count.to_string()),
+        |template| template.replace("{count}", &number(count)),
     )
+}
+
+/// A counted sentence of ours, `key` with its plural forms. Where a language has none yet,
+/// `known` from the shared tables says it in one form for every number.
+#[must_use]
+pub fn counted(known: &str, key: &str, count: usize, one: &str, other: &str) -> String {
+    let number = number(count);
+    let english = if count == 1 { one } else { other };
+    match lookup(&format!("{key}_{}", plural_category(count))) {
+        Some(text) => text.replace("{count}", &number),
+        None if language() == "en" => english.replace("{count}", &number),
+        None => display_with(known, &[("count", &number)]),
+    }
 }
 
 #[cfg(test)]
@@ -111,10 +166,36 @@ pub fn t(key: &str, english: &str) -> String {
     lookup(key).map_or_else(|| locale::fallback(english), str::to_owned)
 }
 
+/// The text for `key`, when there is one: for names VRChat may add to.
+#[must_use]
+pub fn known(key: &str) -> Option<String> {
+    lookup(key).map(str::to_owned)
+}
+
+/// `t` for a sentence with a `{count}`, filled in and in the singular for one.
+#[must_use]
+pub fn t_count(key: &str, english: &str, count: usize) -> String {
+    let number = number(count);
+    let mut template = t(key, english);
+    if template == english {
+        template = count::agree(&template, &[("count", &number)]);
+    }
+    template.replace("{count}", &number)
+}
+
 /// `display`, with each `{name}` placeholder filled in.
 #[must_use]
 pub fn display_with(key: &str, values: &[(&str, &str)]) -> String {
-    values.iter().fold(display(key), |text, (name, value)| {
-        text.replace(&format!("{{{name}}}"), value)
+    let mut template = display(key);
+    if translate(key) == Some(template.as_str()) {
+        template = count::agree(&template, values);
+    }
+    values.iter().fold(template, |text, (name, value)| {
+        let slot = format!("{{{name}}}");
+        if matches!(*name, "count" | "total" | "members" | "online" | "loaded" | "fetched" | "current" | "done") {
+            text.replace(&slot, &count::grouped(value, language()))
+        } else {
+            text.replace(&slot, value)
+        }
     })
 }

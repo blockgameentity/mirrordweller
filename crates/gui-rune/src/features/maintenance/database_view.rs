@@ -168,7 +168,7 @@ fn failed(s: &State, k: &Kit, left: &serde_json::Value, fresh: impl Fn(&Kit) -> 
             k,
             "database-log",
             &words("message.database.open_failure_log_folder"),
-            ButtonVariant::Outline,
+            ButtonVariant::Neutral,
             database::open_log_folder,
         ),
         common::link(

@@ -22,7 +22,7 @@ fn cancel_export(s: &mut State) {
 fn progress_line(k: &Kit, label: String, fraction: Option<f32>, stop: Button) -> El {
     col()
         .w_full()
-        .px(20.0)
+        .px(crate::ui::edge())
         .py(6.0)
         .gap(4.0)
         .child(
@@ -74,7 +74,7 @@ pub fn progress(s: &State, k: &Kit) -> Vec<El> {
             col()
                 .key("media-sending")
                 .w_full()
-                .px(20.0)
+                .px(crate::ui::edge())
                 .py(6.0)
                 .gap(4.0)
                 .child(text(label).font(k.ty.small).color(k.c.text_muted))
@@ -106,11 +106,11 @@ pub fn selection_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         .trigger(trigger)
         .open(s.ui.is_open(EXPORT))
         .on_close(|s: &mut State| s.ui.open = None);
-    for (grouped, key) in [
-        (true, "view.tools.gallery_selection.export_grouped"),
-        (false, "view.tools.gallery_selection.export_flat"),
+    for (grouped, icon, key) in [
+        (true, &icons::FOLDER, "view.tools.gallery_selection.export_grouped"),
+        (false, &icons::IMAGES, "view.tools.gallery_selection.export_flat"),
     ] {
-        export_menu = export_menu.item(MenuItem::new(display(key)).on_select_tx(
+        export_menu = export_menu.item(MenuItem::new(display(key)).icon(icon).on_select_tx(
             move |s: &mut State, tx| {
                 s.ui.open = None;
                 let paths = s.features.media.library.selected.clone();
@@ -132,7 +132,7 @@ pub fn selection_bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
         row()
             .key("media-selection")
             .w_full()
-            .px(20.0)
+            .px(crate::ui::edge())
             .py(6.0)
             .gap(4.0)
             .items_center()

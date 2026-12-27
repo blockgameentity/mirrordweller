@@ -1,15 +1,16 @@
 //! The author's three forms: details, warnings and settings, video domains.
 
-use rune::{El, TextEdit, col, row};
+use rune::{El, TextEdit, col};
 use rune_kit::{Checkbox, Kit, TextArea, TextInput};
 
 use super::edit::Open;
 use super::owner_model::{
     AVATAR_SCALING, CONTENT_OPTIONS, DEBUG, DEFAULT_CONTENT, Details, FOCUS_VIEW, THIRD_PERSON, Tags,
 };
-use super::widgets::{caption, input, note, small};
+use super::widgets::{caption, input, note};
 use crate::i18n;
 use crate::state::State;
+use crate::ui::{add_entry, entry};
 
 // What each text box writes to. A box is only drawn while its dialog is open.
 macro_rules! field {
@@ -39,7 +40,6 @@ fn domain_box<const AT: usize>(s: &mut State) -> &mut TextEdit {
     }
 }
 
-/// Text boxes take plain functions, so the list has this many places.
 /// A text box takes a plain function, so there is one per row: far more rows than an
 /// author would type.
 macro_rules! boxes {
@@ -53,21 +53,27 @@ macro_rules! boxes {
 type TextBox = fn(&mut State) -> &mut TextEdit;
 const DOMAINS: [TextBox; 128] = boxes!(0 1 2 3 4 5 6 7);
 
+/// Boxes to tick under what they are about.
+fn ticks(k: &Kit, title: &str, boxes: impl IntoIterator<Item = El>) -> El {
+    col().w_full().gap(6.0).child(caption(k, title)).children(boxes)
+}
+
 pub fn details(k: &Kit, draft: &Details) -> El {
     col()
         .key("world-edit-details")
         .w_full()
-        .gap(8.0)
+        .gap(12.0)
         .child(input(k, "edit-name", &i18n::display("dialog.world.info.name"), &draft.name, name_box))
-        .child(caption(k, &i18n::display("dialog.world.info.description")))
         .child(
-            TextArea::new(&draft.description)
-                .label(i18n::display("dialog.world.info.description"))
-                .rows(4)
-                .on_edit(description_box)
-                .build(k)
-                .key("edit-description")
-                .w_full(),
+            col().w_full().gap(4.0).child(caption(k, &i18n::display("dialog.world.info.description"))).child(
+                TextArea::new(&draft.description)
+                    .label(i18n::display("dialog.world.info.description"))
+                    .rows(4)
+                    .on_edit(description_box)
+                    .build(k)
+                    .key("edit-description")
+                    .w_full(),
+            ),
         )
         .child(input(k, "edit-capacity", &i18n::display("dialog.world.info.capacity"), &draft.capacity, capacity_box))
         .child(input(
@@ -104,8 +110,7 @@ fn tag_box(k: &Kit, draft: &Tags, tag: &'static str, label: &str, inverted: bool
 
 pub fn tags(k: &Kit, draft: &Tags) -> El {
     let action = |key: &str| i18n::display(&format!("dialog.world.action.{key}"));
-    let mut body = col()
-        .key("world-edit-tags")
+    let switches = col()
         .w_full()
         .gap(6.0)
         .child(tag_box(k, draft, AVATAR_SCALING, &action("enable_avatar_scaling"), true))
@@ -118,13 +123,16 @@ pub fn tags(k: &Kit, draft: &Tags) -> El {
                 .build(k)
                 .key("tag-player-movement"),
         )
-        .child(tag_box(k, draft, DEBUG, &action("enable_debugging"), false))
+        .child(tag_box(k, draft, DEBUG, &action("enable_debugging"), false));
+    let content = CONTENT_OPTIONS.map(|tag| tag_box(k, draft, tag, &super::model::content_label(tag), false));
+    let defaults = DEFAULT_CONTENT.map(|(tag, key)| tag_box(k, draft, tag, &i18n::display(key), true));
+    col()
+        .key("world-edit-tags")
+        .w_full()
+        .gap(16.0)
+        .child(switches)
         .child(input(k, "edit-author-tags", &i18n::display("dialog.world.label.author_tags"), &draft.author, author_box))
-        .child(caption(k, &i18n::display("dialog.world.label.content_tags")));
-    for tag in CONTENT_OPTIONS {
-        body = body.child(tag_box(k, draft, tag, &super::model::content_label(tag), false));
-    }
-    body = body
+        .child(ticks(k, &i18n::display("dialog.world.label.content_tags"), content))
         .child(input(
             k,
             "edit-content",
@@ -132,45 +140,29 @@ pub fn tags(k: &Kit, draft: &Tags) -> El {
             &draft.content,
             content_box,
         ))
-        .child(caption(k, &i18n::display("dialog.world.label.default_content_settings")));
-    for (tag, key) in DEFAULT_CONTENT {
-        body = body.child(tag_box(k, draft, tag, &i18n::display(key), true));
-    }
-    body
+        .child(ticks(k, &i18n::display("dialog.world.label.default_content_settings"), defaults))
 }
 
 pub fn domains(k: &Kit, list: &[TextEdit]) -> El {
     let label = i18n::display("dialog.world.label.allowed_domain");
     let mut body = col().key("world-edit-domains").w_full().gap(6.0);
     for (at, edit) in list.iter().take(DOMAINS.len()).enumerate() {
-        body = body.child(
-            row()
-                .w_full()
-                .gap(6.0)
-                .items_center()
-                .child(
-                    TextInput::new(edit)
-                        .label(label.clone())
-                        .on_edit(DOMAINS[at])
-                        .build(k)
-                        .key(format!("domain-{at}"))
-                        .grow(1.0),
-                )
-                .child(small(k, format!("domain-remove-{at}"), i18n::display("common.actions.remove"), move |s, _| {
-                    if let Some(Open::Domains(list)) = s.features.worldview.forms.open.as_mut() {
-                        if at < list.len() {
-                            list.remove(at);
-                        }
-                    }
-                })),
-        );
+        let field = TextInput::new(edit).label(label.clone()).on_edit(DOMAINS[at]).build(k).key(format!("domain-{at}"));
+        let remove = i18n::display("common.actions.remove");
+        body = body.child(entry(k, format!("domain-remove-{at}"), field, &remove, move |s, _| {
+            if let Some(Open::Domains(list)) = s.features.worldview.forms.open.as_mut() {
+                if at < list.len() {
+                    list.remove(at);
+                }
+            }
+        }));
     }
     // More than there are boxes for are kept as they are.
     for edit in list.iter().skip(DOMAINS.len()) {
         body = body.child(note(k, &edit.text));
     }
     if list.len() < DOMAINS.len() {
-        body = body.child(small(k, "domain-add", i18n::display("dialog.world.action.add_domain"), |s, _| {
+        body = body.child(add_entry(k, "domain-add", &i18n::display("dialog.world.action.add_domain"), |s, _| {
             if let Some(Open::Domains(list)) = s.features.worldview.forms.open.as_mut() {
                 list.push(TextEdit::default());
             }

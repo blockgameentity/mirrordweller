@@ -79,7 +79,7 @@ pub fn load_prefs(s: &mut State, _tx: &mut Tx) {
         },
         |s, result, _tx| match result {
             Ok(rows) => apply_prefs(s, &rows),
-            Err(error) => s.ui.toasts.error(format!("{}: {error}", crate::i18n::t("ui.tools.settings_read_failed", "Settings could not be read"))),
+            Err(error) => s.ui.toasts.error(crate::i18n::labelled(crate::i18n::t("ui.tools.settings_read_failed", "Settings could not be read"), &error)),
         },
     );
 }
@@ -167,10 +167,8 @@ pub fn apply_baseline(s: &mut State, output: &Value) {
     super::list::roster_changed(s);
 }
 
-/// A timestamp in this machine's time; anything else as it came.
+/// A timestamp in this machine's time; anything else as it came. Short on a phone, which
+/// has the date of a past year or the time of a day in this one.
 pub fn when(value: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(value).map_or_else(
-        |_| value.to_owned(),
-        |at| at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string(),
-    )
+    crate::i18n::moment::written(value, crate::i18n::moment::recent)
 }

@@ -1,6 +1,6 @@
 //! The overview: its states and the arrangement of its cards.
 
-use rune::{col, row, El, ScrollSpec, Tx};
+use rune::{col, El, ScrollSpec, Tx};
 use rune_kit::{Button, ButtonVariant, Kit, Spinner};
 use vrcx_0_host_desktop::host_capabilities::current_host_capabilities;
 
@@ -47,21 +47,24 @@ pub fn build(s: &State, k: &Kit) -> El {
             None,
         );
     }
-    let mut cards: Vec<El> = Vec::new();
-    cards.extend(places::worlds(s, k, &view));
-    cards.extend(people::companions(s, k, &view));
-    cards.extend(rhythm::card(s, k));
-    cards.extend(people::strangers(s, k, &view));
-    cards.extend(places::access(k, &view));
-    cards.extend(places::avatars(s, k));
+    // Each with roughly how tall it is while nothing in it is folded open.
+    let cards = [
+        (330.0, places::worlds(s, k, &view)),
+        (470.0, people::companions(s, k, &view)),
+        (190.0, rhythm::card(s, k)),
+        (150.0, places::access(k, &view)),
+        (470.0, people::strangers(s, k, &view)),
+        (170.0, places::avatars(s, k)),
+    ];
+    let cards = cards.into_iter().filter_map(|(tall, card)| Some((tall, card?)));
 
-    let mut body = col().key("activity-overview").w_full().px(20.0).pb(20.0).gap(12.0);
+    let mut body = col().key("activity-overview").w_full().px(crate::ui::edge()).pb(20.0).gap(12.0);
     if view.stale {
         body = body.child(parts::caption(k, i18n::display("view.activity.stale")));
     }
-    body = body.child(time::card(s, k, &view));
-    body = body.child(columns(cards));
-    let since = view.coverage.first_source_at.chars().take(10).collect::<String>();
+    body = body.child(time::card(k, &view));
+    body = body.child(columns(s, cards));
+    let since = i18n::moment::written(&view.coverage.first_source_at, |at| i18n::dates::date(at.date_naive()));
     body = body.child(parts::caption(
         k,
         i18n::display_with("view.activity.caveat.recorded_since", &[("date", &since)]),
@@ -75,16 +78,12 @@ pub fn build(s: &State, k: &Kit) -> El {
 }
 
 /// Cards side by side where there is room, one below another where not.
-fn columns(cards: Vec<El>) -> El {
-    row()
-        .key("activity-cards")
-        .w_full()
-        .gap(12.0)
-        .flex_wrap()
-        .items_start()
-        .children(cards.into_iter().enumerate().map(|(i, card)| {
-            col().key(format!("activity-cell-{i}")).w(360.0).grow(1.0).min_w(300.0).child(card)
-        }))
+fn columns(s: &State, cards: impl Iterator<Item = (f32, El)>) -> El {
+    let width = crate::shell::page_width(s) - 2.0 * crate::ui::edge();
+    let cells = cards.enumerate().map(|(i, (tall, card))| {
+        (tall, col().key(format!("activity-cell-{i}")).w_full().pb(16.0).child(card))
+    });
+    ui::flow::columns(width, 320.0, cells.collect()).key("activity-cards")
 }
 
 fn spinner(k: &Kit) -> El {

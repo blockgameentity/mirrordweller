@@ -155,7 +155,8 @@ impl Detail {
 
     #[must_use]
     pub fn players(&self) -> Option<i64> {
-        ["n_users", "userCount", "occupants"].iter().find_map(|key| self.number(key))
+        // VRChat leaves some of these at zero in a room full of people.
+        ["n_users", "userCount", "occupants"].iter().filter_map(|key| self.number(key)).max()
     }
 
     #[must_use]
@@ -187,16 +188,21 @@ impl Filters {
 #[must_use]
 pub fn languages(row: &Row, detail: Option<&Detail>) -> Vec<String> {
     let declared = detail.map(|detail| detail.strings("languagesIso639")).unwrap_or_default();
-    if declared.is_empty() {
+    let mut spoken: Vec<String> = if declared.is_empty() {
         row.ratio.iter().map(|(code, _)| code.clone()).collect()
     } else {
         declared.iter().map(|code| base_language(code)).collect()
+    };
+    // "Several languages" says nothing once they are named.
+    if spoken.iter().any(|code| code != "mul") {
+        spoken.retain(|code| code != "mul");
     }
+    spoken
 }
 
 #[must_use]
 pub fn occupants(row: &Row, detail: Option<&Detail>) -> i64 {
-    detail.and_then(Detail::players).unwrap_or(row.listed)
+    detail.and_then(Detail::players).filter(|count| *count > 0).unwrap_or(row.listed)
 }
 
 #[must_use]

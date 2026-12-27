@@ -79,6 +79,18 @@ fn auto_migrates_legacy_sqlite_file_on_startup_once() -> Result<(), Error> {
         crate::config::get_string(&reopened, "auto_migrated_key", "")?,
         "updated-in-fjall"
     );
+    drop(reopened);
+
+    // A data folder that was moved keeps what the app wrote since.
+    let moved = TestDir::new("auto-sqlite-migration-moved");
+    for name in ["VRCX-0.sqlite3", "VRCX-0.fjall"] {
+        std::fs::rename(dir.path.join(name), moved.path.join(name)).expect("move the data folder");
+    }
+    let elsewhere = DatabaseService::new(&moved.path.join("VRCX-0.sqlite3"))?;
+    assert_eq!(
+        crate::config::get_string(&elsewhere, "auto_migrated_key", "")?,
+        "updated-in-fjall"
+    );
     Ok(())
 }
 

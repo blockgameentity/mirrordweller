@@ -3,8 +3,8 @@
 use rune::{El, TextEdit, col, row, text};
 use rune_kit::{IconButtonVariant, Button, ButtonVariant, Checkbox, Dialog, IconButton, Kit, TextInput};
 
+use super::super::views;
 use super::super::columns::group_options;
-use super::super::control;
 use super::super::kind::Kind;
 use super::columns::describe;
 use super::now_ms;
@@ -35,7 +35,7 @@ impl Draft {
 
     fn select(&mut self, id: String) {
         let title = self.columns.iter().find(|column| column.id == id);
-        self.title = TextEdit::new(title.map(|column| column.title.clone()).unwrap_or_default());
+        self.title = TextEdit::new(title.map(|column| column.shown_title()).unwrap_or_default());
         self.selected = id;
     }
 
@@ -90,7 +90,7 @@ fn scope(s: &mut State, change: impl FnOnce(&mut FriendScope)) {
 fn close(s: &mut State) {
     let Some(draft) = s.features.feed.manager.take() else { return };
     if draft.columns != s.features.feed.prefs.columns {
-        control::set_columns(s, draft.columns);
+        views::set_columns(s, draft.columns);
     }
 }
 
@@ -99,12 +99,18 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let body = if draft.restoring {
         restore(k)
     } else {
-        row().w_full().gap(16.0).items_start().child(names(k, draft)).child(form(s, k, draft))
+        let (names, form) = (names(k, draft), form(s, k, draft));
+        if crate::shell::is_phone(s) {
+            col().w_full().gap(12.0).child(names.w_full()).child(crate::ui::divider(k)).child(form.w_full())
+        } else {
+            row().w_full().gap(16.0).items_start().child(names).child(form)
+        }
     };
     Dialog::new("feed-manager", i18n::display("view.feed.columns.manage"))
         .open(true)
         .width(620.0)
-        .child(body)
+        .fit()
+        .child(crate::ui::dialog_body("feed-manager-body", body))
         .on_close(close)
         .build(k, layer);
 }
@@ -155,7 +161,7 @@ fn names(k: &Kit, draft: &Draft) -> El {
         let mut line = row()
             .key(format!("feed-manage-{id}"))
             .role("button")
-            .label(column.title.clone())
+            .label(column.shown_title())
             .w_full()
             .px(8.0)
             .py(4.0)
@@ -168,7 +174,7 @@ fn names(k: &Kit, draft: &Draft) -> El {
                 col()
                     .grow(1.0)
                     .w(0.0)
-                    .child(text(column.title.clone()).font(k.ty.ui).color(k.c.text_base).truncate())
+                    .child(text(column.shown_title()).font(k.ty.ui).color(k.c.text_base).truncate())
                     .child(
                         text(format!("{who} · {types}"))
                             .font(k.ty.small)
@@ -186,11 +192,11 @@ fn names(k: &Kit, draft: &Draft) -> El {
                     .key(format!("feed-remove-{}", column.id)),
             );
         if chosen {
-            line = line.fill(k.c.surface_raised);
+            line = line.fill(k.c.hover);
         }
         list = list.child(line);
     }
-    list.child(
+    let below = col().w_full().pt(8.0).gap(6.0).child(
         Button::new(i18n::display("view.feed.columns.add"))
             .variant(ButtonVariant::Neutral)
             .icon(&icons::PLUS)
@@ -209,7 +215,8 @@ fn names(k: &Kit, draft: &Draft) -> El {
             .on_press(|s: &mut State| edit(s, |draft| draft.restoring = true))
             .build(k)
             .key("feed-column-restore"),
-    )
+    );
+    list.child(below)
 }
 
 fn heading(k: &Kit, key: &str) -> El {

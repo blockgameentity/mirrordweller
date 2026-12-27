@@ -120,7 +120,7 @@ pub fn drop_at(s: &mut State, kind: Kind, from: usize, to: usize) {
 pub fn view(s: &State, k: &Kit, kind: Kind, items: &[Item]) -> El {
     let mut list = col().key("favorite-order").w_full().px(8.0).pb(16.0).child(
         text(i18n::display("view.favorite.order.hint"))
-            .font(k.ty.small)
+            .font(crate::ui::small_print(k))
             .color(k.c.text_muted)
             .wrap()
             .pb(6.0),

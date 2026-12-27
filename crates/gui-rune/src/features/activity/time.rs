@@ -4,7 +4,7 @@ use rune::{col, el, row, spacer, text, El, Tx};
 use rune_kit::Kit;
 use vrcx_0_contracts::activity_page::{ActivityPageView, ActivitySeriesBucket, ActivitySeriesPoint};
 
-use super::model::{hours, hours_unit, short_date};
+use super::model::{hour_unit, hours, measured, spent, short_date};
 use super::{control, parts};
 use crate::i18n;
 use crate::state::State;
@@ -27,7 +27,7 @@ fn previous(k: &Kit, view: &ActivityPageView) -> El {
         "view.activity.previous.summary",
         &[
             ("days", &days),
-            ("hours", &hours_unit(before)),
+            ("hours", &spent(before)),
             ("activeDays", &view.previous.active_days.to_string()),
         ],
     );
@@ -57,18 +57,18 @@ pub fn ceiling(minutes: i64) -> i64 {
     step * 60
 }
 
-fn point_text(point: &ActivitySeriesPoint, iso: bool) -> String {
-    let start = short_date(&point.start_date, iso);
+fn point_text(point: &ActivitySeriesPoint) -> String {
+    let start = short_date(&point.start_date);
     let range = if point.start_date == point.end_date {
         start
     } else {
-        format!("{start}–{}", short_date(&point.end_date, iso))
+        format!("{start}–{}", short_date(&point.end_date))
     };
-    format!("{range} · {}", hours_unit(point.minutes))
+    format!("{range} · {}", spent(point.minutes))
 }
 
 /// The chart in a sentence, for who cannot see it.
-fn series_summary(points: &[ActivitySeriesPoint], label: &str, iso: bool) -> String {
+fn series_summary(points: &[ActivitySeriesPoint], label: &str) -> String {
     let (Some(first), Some(last)) = (points.first(), points.last()) else { return label.to_owned() };
     let mut peak = first;
     for point in points {
@@ -77,33 +77,30 @@ fn series_summary(points: &[ActivitySeriesPoint], label: &str, iso: bool) -> Str
         }
     }
     let span = if peak.start_date == peak.end_date {
-        short_date(&peak.start_date, iso)
+        short_date(&peak.start_date)
     } else {
-        format!("{}–{}", short_date(&peak.start_date, iso), short_date(&peak.end_date, iso))
+        format!("{}–{}", short_date(&peak.start_date), short_date(&peak.end_date))
     };
     i18n::display_with(
         "view.activity.chart.series_summary",
         &[
             ("label", label),
-            ("from", &short_date(&first.start_date, iso)),
-            ("to", &short_date(&last.end_date, iso)),
-            ("total", &hours_unit(points.iter().map(|p| p.minutes).sum())),
+            ("from", &short_date(&first.start_date)),
+            ("to", &short_date(&last.end_date)),
+            ("total", &spent(points.iter().map(|p| p.minutes).sum())),
             ("peak", &span),
-            ("peakHours", &hours_unit(peak.minutes)),
+            ("peakHours", &spent(peak.minutes)),
         ],
     )
 }
 
-fn chart(s: &State, k: &Kit, view: &ActivityPageView, title: &str) -> El {
-    let iso = s.features.activity.prefs.iso_dates;
+fn chart(k: &Kit, view: &ActivityPageView, title: &str) -> El {
     let points = &view.series.points;
     let most = points.iter().map(|p| p.minutes).max().unwrap_or(0);
     let top = ceiling(most);
-    let unit = i18n::display("view.activity.unit.hours");
+    let unit = hour_unit();
     let tick = |minutes: i64| {
-        let value = minutes as f64 / 60.0;
-        let shown = if value.fract() == 0.0 { format!("{value:.0}") } else { format!("{value:.1}") };
-        text(format!("{shown}{unit}")).font(k.ty.small).color(k.c.text_faint)
+        text(measured(hours(minutes), &unit)).font(k.ty.small).color(k.c.text_faint)
     };
     let axis = col()
         .w(36.0)
@@ -117,7 +114,7 @@ fn chart(s: &State, k: &Kit, view: &ActivityPageView, title: &str) -> El {
     let gap = if points.len() > 60 { 1.0 } else { 3.0 };
     let bars = row().w_full().h(PLOT).gap(gap).items_end().children(points.iter().map(|point| {
         let tall = (point.minutes as f32 / top as f32 * PLOT).clamp(0.0, PLOT);
-        let words = point_text(point, iso);
+        let words = point_text(point);
         let (from, to) = (point.start_date.clone(), point.end_date.clone());
         let mut column = col()
             .key(format!("activity-bar-{}", point.start_date))
@@ -148,7 +145,7 @@ fn chart(s: &State, k: &Kit, view: &ActivityPageView, title: &str) -> El {
         .child(line(7.0 + PLOT))
         .child(bars);
     let label = |point: Option<&ActivitySeriesPoint>| {
-        let words = point.map_or_else(String::new, |p| short_date(&p.start_date, iso));
+        let words = point.map_or_else(String::new, |p| short_date(&p.start_date));
         text(words).font(k.ty.small).color(k.c.text_faint)
     };
     let mut dates = row().w_full().pl(44.0).child(label(points.first())).child(spacer());
@@ -160,14 +157,14 @@ fn chart(s: &State, k: &Kit, view: &ActivityPageView, title: &str) -> El {
     }
     col()
         .key("activity-series")
-        .label(series_summary(points, title, iso))
+        .label(series_summary(points, title))
         .w_full()
         .gap(4.0)
         .child(row().w_full().gap(8.0).items_start().child(axis).child(plot))
         .child(dates)
 }
 
-pub fn card(s: &State, k: &Kit, view: &ActivityPageView) -> El {
+pub fn card(k: &Kit, view: &ActivityPageView) -> El {
     let summary = &view.summary;
     let per_day = if summary.window_days > 0 {
         (summary.total_minutes as f64 / summary.window_days as f64).round() as i64
@@ -177,23 +174,20 @@ pub fn card(s: &State, k: &Kit, view: &ActivityPageView) -> El {
     let mut facts = row()
         .gap(24.0)
         .flex_wrap()
-        .child(fact(k, hours_unit(per_day), i18n::display("view.activity.hero.per_day")))
+        .child(fact(k, spent(per_day), i18n::display("view.activity.hero.per_day")))
         .child(fact(
             k,
-            summary.session_count.to_string(),
+            i18n::number(summary.session_count),
             i18n::display("view.activity.hero.sessions"),
         ));
     if summary.longest_session_minutes > 0 {
         facts = facts.child(fact(
             k,
-            hours_unit(summary.longest_session_minutes),
+            spent(summary.longest_session_minutes),
             i18n::display("view.activity.hero.longest"),
         ));
     }
-    let unit = i18n::display("view.activity.unit.hours");
-    let mut total = col()
-        .gap(4.0)
-        .child(parts::headline(k, &hours(summary.total_minutes), &unit));
+    let mut total = col().gap(4.0).child(parts::headline(k, &spent(summary.total_minutes)));
     if view.range_days > 0 {
         total = total.child(previous(k, view));
     }
@@ -210,12 +204,12 @@ pub fn card(s: &State, k: &Kit, view: &ActivityPageView) -> El {
     } else {
         "view.activity.section.daily_time"
     };
-    let mut card = parts::card(k, "activity-time", &i18n::display("view.activity.stat.total_time"), None)
+    let mut card = parts::card(k, "activity-time", &i18n::display("view.activity.stat.total_time"))
         .child(head);
     if !view.series.points.is_empty() {
         card = card
-            .child(text(i18n::display(by)).font(k.ty.small).color(k.c.text_muted))
-            .child(chart(s, k, view, &i18n::display(by)));
+            .child(text(i18n::display(by)).font(k.ty.small).color(k.c.text_muted).mt(8.0))
+            .child(chart(k, view, &i18n::display(by)));
     }
     card
 }

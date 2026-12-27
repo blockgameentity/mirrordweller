@@ -132,7 +132,7 @@ pub fn view(s: &State, k: &Kit) -> El {
             col()
                 .key("media-album-rows")
                 .w_full()
-                .px(20.0)
+                .px(crate::ui::edge())
                 .on_layout(|s: &mut State, rect: [f32; 4]| {
                     let width = rect[2] - 40.0;
                     if width > 0.0 && (s.features.media.grid.width - width).abs() > 0.5 {
@@ -162,7 +162,7 @@ pub fn view(s: &State, k: &Kit) -> El {
                                     text(title.clone()).font(k.ty.body_medium).color(k.c.text_base),
                                 )
                                 .child(
-                                    text(count.to_string()).font(k.ty.small).color(k.c.text_faint),
+                                    text(crate::i18n::number(count)).font(k.ty.small).color(k.c.text_faint),
                                 ),
                             Some(Line::Covers(list)) => row()
                                 .w_full()

@@ -450,7 +450,8 @@ fn traveling_announces_joining_and_arrival_writes_gps_from_the_origin() {
         state.travel_from,
         Some(Stay {
             place: inst("wrld_a:1"),
-            since_ms: T - 60_000
+            since_ms: T - 60_000,
+            arrival_seen: true,
         })
     );
     assert_eq!(feed_types(&prev, &traveling, T), ["OnPlayerJoining"]);

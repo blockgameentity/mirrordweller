@@ -102,7 +102,7 @@ fn entry(s: &State, k: &Kit, report: &Value) -> El {
     let detail = [
         when(first(report, &["created", "createdAt"])),
         type_label,
-        str_of(report, "reason").to_owned(),
+        Some(str_of(report, "reason")).filter(|reason| !reason.is_empty()).map(i18n::humanise).unwrap_or_default(),
     ]
     .into_iter()
     .filter(|it| !it.is_empty())
@@ -111,7 +111,7 @@ fn entry(s: &State, k: &Kit, report: &Value) -> El {
     let radius = if kind == "user" { 20.0 } else { 8.0 };
     let url = str_of(report, "contentThumbnailImageUrl");
     let description = str_of(report, "description");
-    let mut middle = col().grow(1.0).w(0.0).child(words(k, &name, &detail).w_full().grow(0.0));
+    let mut middle = words(k, &name, &detail);
     if !description.is_empty() {
         middle = middle.child(text(description.to_owned()).font(k.ty.small).color(k.c.text_base).truncate());
     }
@@ -186,7 +186,7 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 let retry = button(k, "reports-retry", &i18n::display("common.action.retry"), ButtonVariant::Neutral, |s, _| {
                     load(s, false);
                 });
-                list = list.child(note(k, &format!("{failed}: {error}"))).child(retry);
+                list = list.child(note(k, &i18n::labelled(&failed, error))).child(retry);
             }
             other => list = list.children(ui::loading(k, other, |s, _| load(s, false))),
         }

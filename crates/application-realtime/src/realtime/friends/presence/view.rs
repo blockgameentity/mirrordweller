@@ -20,11 +20,11 @@ pub(crate) fn dwell_place(phase: &Phase) -> FriendPlace {
     match &state.place {
         Place::Instance(tag) => FriendPlace::Present {
             location: tag.clone(),
-            since_ms: state.since_ms,
+            since_ms: state.arrived_ms(),
         },
         Place::Traveling { to } => FriendPlace::Traveling {
             destination: to.clone().unwrap_or_default(),
-            since_ms: state.since_ms,
+            since_ms: state.arrived_ms(),
         },
         place => FriendPlace::Elsewhere {
             location: place.tag().to_string(),

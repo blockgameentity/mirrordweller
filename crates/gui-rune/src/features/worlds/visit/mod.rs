@@ -19,7 +19,7 @@ mod timeline;
 mod tests;
 
 pub(crate) use load::{load, start};
-pub(crate) use super::util::{length, ms, stamp};
+pub(crate) use super::util::{length, ms, written};
 pub(crate) use model::{Player, Stay};
 pub use model::Visit;
 pub(crate) use panel::build;

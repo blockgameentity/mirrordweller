@@ -1,7 +1,7 @@
 //! What is embedded in the picture: where, who took it, who was there.
 
-use rune::{El, ScrollSpec, col, row, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Spinner};
+use rune::{El, ScrollSpec, col, icon, row, text};
+use rune_kit::{Kit, Spinner};
 
 use super::model;
 use crate::entitydialog::Kind;
@@ -17,23 +17,38 @@ fn line(k: &Kit, value: String) -> El {
     text(value).font(k.ty.ui).color(k.c.text_base).wrap()
 }
 
-fn link(
-    k: &Kit,
-    key: String,
-    picture: &'static rune::Icon,
-    label: String,
-    kind: Kind,
-    id: String,
-) -> El {
+/// Something that has a page of its own: its picture or sign, and its name.
+fn link(k: &Kit, key: String, picture: El, label: String, kind: Kind, id: String) -> El {
     let title = label.clone();
-    Button::new(label)
-        .icon(picture)
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
-        .on_press_tx(move |s: &mut State, tx| crate::shell::inspect(s, kind, &id, &title, tx))
-        .build(k)
+    row()
         .key(key)
+        .role("button")
+        .label(label.clone())
         .self_start()
+        .max_w(280.0)
+        .h(28.0)
+        .px(6.0)
+        .mx(-6.0)
+        .gap(8.0)
+        .items_center()
+        .radius(6.0)
+        .hover_fill(k.c.hover)
+        .on_press_tx(move |s: &mut State, tx| crate::shell::inspect(s, kind, &id, &title, tx))
+        .child(picture)
+        .child(text(label).font(k.ty.ui).color(k.c.text_base).truncate().shrink().min_w(0.0))
+}
+
+fn sign(k: &Kit, picture: &'static rune::Icon) -> El {
+    row().size(18.0, 18.0).center().child(icon(picture, 14.0).color(k.c.icon_muted))
+}
+
+/// Someone who was there: a friend's face, or the sign of a person.
+fn person(s: &State, k: &Kit, key: String, name: String, id: &str) -> El {
+    let picture = match s.store.roster.friends.get(id) {
+        Some(friend) => ui::avatar(s, k, friend, 18.0),
+        None => sign(k, &icons::USER),
+    };
+    link(k, key, picture, name, Kind::User, id.to_owned())
 }
 
 pub fn view(s: &State, k: &Kit) -> El {
@@ -61,7 +76,7 @@ pub fn view(s: &State, k: &Kit) -> El {
         };
     };
     if !meta.error.is_empty() {
-        panel = panel.child(text(meta.error.clone()).font(k.ty.small).color(k.c.danger.fg).wrap());
+        panel = panel.child(text(meta.error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap());
     }
 
     panel = panel.child(heading(k, display("dialog.screenshot_metadata.section_location")));
@@ -76,11 +91,18 @@ pub fn view(s: &State, k: &Kit) -> El {
         panel = panel.child(link(
             k,
             "viewer-world".into(),
-            &icons::GLOBE,
+            sign(k, &icons::GLOBE),
             world_name,
             Kind::World,
             meta.world_id.clone(),
         ));
+        panel = panel.children(super::menu::location(meta).and_then(|location| {
+            let kind = crate::location::parse_location(&location).access_type_name;
+            let kind = crate::accesstype::AccessType::parse(&kind).map_or(kind.clone(), |known| known.label().to_owned());
+            let flag = ui::location_flag(k, &location)?;
+            let words = text(kind).font(k.ty.small).color(k.c.text_muted);
+            Some(row().h(20.0).gap(8.0).items_center().child(flag).child(words))
+        }));
         panel = panel.children(super::menu::instance(s, k, meta));
     }
     if !meta.author_id.is_empty() {
@@ -92,7 +114,7 @@ pub fn view(s: &State, k: &Kit) -> El {
         panel = panel.child(link(
             k,
             "viewer-author".into(),
-            &icons::CAMERA,
+            sign(k, &icons::CAMERA),
             name,
             Kind::User,
             meta.author_id.clone(),
@@ -116,7 +138,7 @@ pub fn view(s: &State, k: &Kit) -> El {
                 .color(k.c.text_muted),
         );
     }
-    let mut people = row().w_full().gap(4.0).flex_wrap();
+    let mut people = row().w_full().gap(16.0).flex_wrap();
     for (at, (id, name)) in meta.players.iter().enumerate() {
         let label = [name, id]
             .into_iter()
@@ -126,7 +148,7 @@ pub fn view(s: &State, k: &Kit) -> El {
         people = people.child(if id.is_empty() {
             text(label).font(k.ty.small).color(k.c.text_muted).px(6.0).py(3.0)
         } else {
-            link(k, format!("viewer-player-{at}"), &icons::USER, label, Kind::User, id.clone())
+            person(s, k, format!("viewer-player-{at}"), label, id)
         });
     }
     panel = panel.child(people);
@@ -140,7 +162,7 @@ pub fn view(s: &State, k: &Kit) -> El {
         .child(heading(k, display("dialog.screenshot_metadata.section_file_info")))
         .child(line(k, model::date_time(meta.taken_ms)))
         .child(line(k, facts))
-        .child(text(meta.name.clone()).font(k.ty.small).color(k.c.text_muted).wrap());
+        .child(text(meta.name.clone()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap());
     if !meta.note.is_empty() {
         panel = panel
             .child(heading(k, display("dialog.screenshot_metadata.section_note")))

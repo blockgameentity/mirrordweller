@@ -62,10 +62,7 @@ pub fn groups(s: &mut State) {
             match result {
                 Ok(output) => apply_groups(s, output),
                 Err(error) => {
-                    s.features.groups.moderate.groups_load = Load::Failed(format!(
-                        "{}: {error}",
-                        i18n::display("host.tools_dialogs.toast.failed_to_load_moderatable_groups")
-                    ));
+                    s.features.groups.moderate.groups_load = Load::Failed(i18n::labelled(i18n::display("host.tools_dialogs.toast.failed_to_load_moderatable_groups"), &error));
                 }
             }
         },
@@ -93,12 +90,15 @@ pub fn apply_groups(s: &mut State, output: Value) {
     preselect(s);
 }
 
-/// The group on the details panel is the one the user came from.
+/// The group on the details panel is the one the user came from; an only one needs no choice.
 fn preselect(s: &mut State) {
     let from = s.features.groupview.id.clone();
     let moderate = &s.features.groups.moderate;
     if moderate.group_id != from && moderate.groups.iter().any(|group| group.id == from) {
         choose(s, &from);
+    } else if moderate.group_id.is_empty() && moderate.groups.len() == 1 {
+        let only = moderate.groups[0].id.clone();
+        choose(s, &only);
     }
 }
 
@@ -140,10 +140,7 @@ pub fn profile(s: &mut State) {
                 }
             }
             Err(error) => {
-                moderate.profile_load = Load::Failed(format!(
-                    "{}: {error}",
-                    i18n::display("host.tools_dialogs.toast.failed_to_open_group_moderation")
-                ));
+                moderate.profile_load = Load::Failed(i18n::labelled(i18n::display("host.tools_dialogs.toast.failed_to_open_group_moderation"), &error));
             }
         }
     });

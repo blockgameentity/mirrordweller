@@ -8,6 +8,7 @@ use super::menus::{item, joinable, say, web};
 use crate::i18n;
 use crate::location::parse_location;
 use crate::state::State;
+use crate::ui::icons;
 use crate::ui::Confirm;
 use crate::vrchatweburls;
 
@@ -18,13 +19,13 @@ pub fn entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
         return menu;
     }
     let (asked, to) = (id.clone(), name.clone());
-    menu = item(menu, say("dialog.user.actions.request_invite"), false, move |s, tx| {
+    menu = item(menu, &icons::MAIL, say("dialog.user.actions.request_invite"), false, move |s, tx| {
         crate::features::invites::request_invite(s, &asked, &to, false, tx);
     });
     let here = crate::features::invites::current_location(s);
     if crate::features::invites::may_invite(s, &here) {
         let (to, name) = (id.clone(), name.clone());
-        menu = item(menu, say("dialog.user.actions.invite"), false, move |s, _| {
+        menu = item(menu, &icons::SEND, say("dialog.user.actions.invite"), false, move |s, _| {
             ask_invite(s, &to, &name);
         });
     }
@@ -32,7 +33,7 @@ pub fn entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
         session.user["isBoopingEnabled"].as_bool() == Some(true)
     });
     if boops {
-        menu = item(menu, say("dialog.user.actions.send_boop"), false, move |s, tx| {
+        menu = item(menu, &icons::HAND, say("dialog.user.actions.send_boop"), false, move |s, tx| {
             crate::features::invites::boop(s, &id, &name, tx);
         });
     }
@@ -44,16 +45,16 @@ pub fn entries(mut menu: Menu, s: &State, it: &Item) -> Menu {
 
 fn location_entries(mut menu: Menu, location: &str) -> Menu {
     let world_id = parse_location(location).world_id;
-    menu = item(menu.separator(), i18n::t("ui.favorites.view_world", "View world"), false, move |s, tx| {
+    menu = item(menu.separator(), &icons::GLOBE, i18n::t("ui.dock.view_world", "View world"), false, move |s, tx| {
         let kind = crate::entitydialog::Kind::World;
         crate::shell::inspect(s, kind, &world_id, "", tx);
     });
     let tag = location.to_owned();
-    menu = item(menu, say("dialog.launch.open_ingame"), false, move |s, _| {
+    menu = item(menu, &icons::GAMEPAD2, say("dialog.launch.open_ingame"), false, move |s, _| {
         open_in_game(s, &tag);
     });
     let tag = location.to_owned();
-    item(menu, say("dialog.launch.self_invite"), false, move |s, tx| {
+    item(menu, &icons::LOG_IN, say("dialog.launch.self_invite"), false, move |s, tx| {
         let me = s.store.me().to_owned();
         crate::features::invites::invite_to_instance(s, &tag, vec![me], tx);
     })

@@ -4,6 +4,7 @@ use serde_json::Value;
 use vrcx_0_contracts::notifications::NotificationListQueryInput;
 
 use crate::features::invites::{self, config};
+use crate::features::now::info;
 use crate::state::State;
 use crate::store::Load;
 
@@ -165,8 +166,31 @@ pub(super) fn projection(s: &mut State, payload: &Value) {
     emojis(s);
 }
 
+/// Asks for the worlds that rows name by id only, a few at a time.
+fn worlds(s: &mut State) {
+    let mut wanted: Vec<String> = Vec::new();
+    for note in s.features.inbox.rows.iter().map(Note) {
+        if wanted.len() >= PICTURE_LOOKUPS {
+            break;
+        }
+        let Some((location, name)) = note.place() else { continue };
+        let id = crate::location::parse_location(&location).world_id;
+        if name.is_empty()
+            && id.starts_with("wrld_")
+            && !s.features.now.info.worlds.contains_key(&id)
+            && !wanted.contains(&id)
+        {
+            wanted.push(id);
+        }
+    }
+    for id in wanted {
+        info::load_world(s, id);
+    }
+}
+
 /// Looks up pictures the rows did not carry, a few at a time.
 fn pictures(s: &mut State) {
+    worlds(s);
     let mut wanted: Vec<(bool, String)> = Vec::new();
     for note in s.features.inbox.rows.iter().map(Note) {
         if wanted.len() >= PICTURE_LOOKUPS {

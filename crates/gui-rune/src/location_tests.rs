@@ -164,11 +164,11 @@ fn display_location_covers_every_branch() {
     assert_eq!(display_location("wrld_1", "The World", ""), "The World");
     assert_eq!(
         display_location("wrld_1:8~region(us)", "The World", ""),
-        "The World public"
+        "The World · Public"
     );
     assert_eq!(
         display_location("wrld_1:8~group(g)~groupAccessType(public)", "The World", "Group"),
-        "The World groupPublic(Group)"
+        "The World · Group Public · Group"
     );
     assert_eq!(display_location("wrld_1", "", ""), "");
 }

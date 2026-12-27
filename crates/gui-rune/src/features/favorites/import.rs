@@ -167,6 +167,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         return;
     }
     let field = TextInput::new(&import.name)
+        .width(None)
         .on_edit(|s: &mut State| -> &mut TextEdit {
             &mut s.features.favorites.import.get_or_insert_with(Import::default).name
         })
@@ -195,7 +196,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .key("import-confirm"),
         );
     let body = col()
-        .px(20.0)
+        .px(16.0)
         .py(16.0)
         .gap(12.0)
         .child(text(description).font(k.ty.ui).color(k.c.text_muted).wrap())

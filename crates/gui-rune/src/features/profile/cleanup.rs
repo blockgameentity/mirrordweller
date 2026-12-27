@@ -19,22 +19,5 @@ pub fn printable(text: &str) -> String {
 /// Undoes the look-alike characters VRChat puts into free text.
 #[must_use]
 pub fn plain_symbols(text: &str) -> String {
-    const SYMBOLS: [(char, char); 27] = [
-        ('＠', '@'), ('＃', '#'), ('＄', '$'), ('％', '%'), ('＆', '&'), ('＝', '='),
-        ('＋', '+'), ('⁄', '/'), ('＼', '\\'), (';', ';'), ('˸', ':'), ('‚', ','),
-        ('？', '?'), ('ǃ', '!'), ('＂', '"'), ('≺', '<'), ('≻', '>'), ('․', '.'),
-        ('＾', '^'), ('｛', '{'), ('｝', '}'), ('［', '['), ('］', ']'), ('（', '('),
-        ('）', ')'), ('｜', '|'), ('∗', '*'),
-    ];
-    let mapped: String = printable(text)
-        .chars()
-        .map(|c| SYMBOLS.iter().find(|(from, _)| *from == c).map_or(c, |(_, to)| *to))
-        .collect();
-    let mut out = String::with_capacity(mapped.len());
-    for c in mapped.chars() {
-        if !(c == ' ' && out.ends_with(' ')) {
-            out.push(c);
-        }
-    }
-    out.trim_end().to_owned()
+    crate::searchpage::replace_bio_symbols(&printable(text))
 }

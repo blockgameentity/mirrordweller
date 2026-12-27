@@ -225,7 +225,8 @@ pub fn preview_overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     Dialog::new("feed-preview", title.clone())
         .open(true)
         .width(520.0)
-        .child(picture(s, k, url, 480.0, 360.0))
+        .fit()
+        .child(crate::ui::dialog_body("feed-preview-body", picture(s, k, url, 488.0, 366.0)))
         .on_close(|s: &mut State| s.features.feed.preview = None)
         .build(k, layer);
 }

@@ -1,26 +1,12 @@
 //! The small pieces the groups pages share.
 
-use rune::{El, ScrollSpec, SurfaceFit, TextEdit, Tx, col, el, icon, row, text};
-use rune_kit::{Button, ButtonVariant, IconButton, Kit, Menu, MenuItem, Select, TextInput};
+use rune::{El, ScrollSpec, TextEdit, Tx, col, el, icon, row, text};
+use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuItem, Select, TextInput};
 
-use crate::i18n;
 use crate::state::State;
 use crate::ui::icons;
 
 pub type Edit = fn(&mut State) -> &mut TextEdit;
-
-/// A sentence with a number in it, singular or plural. `known` is the
-/// dictionary's single form, which other languages keep until it has `key`'s.
-pub fn counted(known: &str, key: &str, count: usize, one: &str, other: &str) -> String {
-    let number = count.to_string();
-    let own = i18n::lookup(&format!("{key}_{}", i18n::plural_category(count)));
-    let english = if count == 1 { one } else { other };
-    match own {
-        Some(text) => text.replace("{count}", &number),
-        None if i18n::language() == "en" => english.replace("{count}", &number),
-        None => i18n::display_with(known, &[("count", &number)]),
-    }
-}
 
 pub fn button(
     k: &Kit,
@@ -39,16 +25,12 @@ pub fn icon_button(
     label: &str,
     press: impl Fn(&mut State, &mut Tx) + 'static,
 ) -> El {
-    IconButton::new(picture)
-        .label(label.to_owned())
-        .help(label.to_owned())
-        .on_press_tx(press)
-        .build(k)
-        .key(key.to_owned())
+    crate::ui::icon_button(k, key, picture, label, false, press)
 }
 
 pub fn search(k: &Kit, key: &str, edit: &TextEdit, hint: &str, on: Edit) -> El {
     TextInput::new(edit)
+        .leading_icon(&icons::SEARCH)
         .label(hint.to_owned())
         .placeholder(hint.to_owned())
         .on_edit(on)
@@ -69,6 +51,10 @@ pub fn select(
     let chosen = options.get(current).cloned();
     let labels = options.clone();
     Select::new(key, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
+        .appearance(rune_kit::SelectAppearance::Field)
+        .width(crate::ui::kit::select_width(&labels))
         .label(label.to_owned())
         .current(chosen.as_deref())
         .open(s.ui.is_open(key))
@@ -109,7 +95,7 @@ pub fn more(k: &Kit, key: &str, label: &str) -> El {
 pub fn picture(s: &State, k: &Kit, url: &str, size: f32, radius: f32, fallback: &'static rune::Icon) -> El {
     let face = el().size(size, size).radius(radius);
     match s.ui.images.get(&s.backend, url, size).filter(|_| !url.is_empty()) {
-        Some(pixels) => face.pixels_fit(&pixels, SurfaceFit::Fill),
+        Some(pixels) => crate::ui::sign(k, face, &pixels),
         None => face.fill(k.c.surface_raised).center().child(icon(fallback, size * 0.5).color(k.c.icon_faint)),
     }
 }
@@ -127,13 +113,26 @@ pub fn words(k: &Kit, title: &str, detail: &str) -> El {
 }
 
 pub fn note(k: &Kit, content: &str) -> El {
-    text(content.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap()
+    text(content.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()
 }
 
 /// A section's header that opens and closes it.
 pub fn header(
     k: &Kit,
     key: &str,
+    title: &str,
+    count: usize,
+    open: bool,
+    toggle: impl Fn(&mut State, &mut Tx) + 'static,
+) -> El {
+    pictured_header(k, key, None, title, count, open, toggle)
+}
+
+/// [`header`] with the picture of what it is about.
+pub fn pictured_header(
+    k: &Kit,
+    key: &str,
+    picture: Option<El>,
     title: &str,
     count: usize,
     open: bool,
@@ -152,6 +151,7 @@ pub fn header(
         .hover_fill(k.c.hover)
         .on_press_tx(toggle)
         .child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint))
+        .children(picture)
         .child(text(format!("{title} · {count}")).font(k.ty.small_medium).color(k.c.text_muted))
 }
 
@@ -168,7 +168,7 @@ pub fn choices(
     current: Option<usize>,
     pick: impl Fn(&mut State, usize, &mut Tx) + Clone + 'static,
 ) -> El {
-    let mut line = row().key(key.to_owned()).gap(4.0).items_center().flex_wrap();
+    let mut line = row().gap(4.0).items_center();
     for (at, label) in labels.iter().enumerate() {
         let pick = pick.clone();
         let chip = crate::ui::chip(k, &format!("{key}-{at}"), label, current == Some(at), move |s, tx| {
@@ -176,7 +176,10 @@ pub fn choices(
         });
         line = line.child(chip.checked(current == Some(at)));
     }
-    line
+    if crate::ui::phone() {
+        return crate::ui::sliding(line).key(key.to_owned()).shrink();
+    }
+    line.key(key.to_owned()).flex_wrap()
 }
 
 /// A dialog's content with the kit's side margins; it gives way in a short window.

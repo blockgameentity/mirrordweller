@@ -7,11 +7,10 @@ use rune::{El, col, el, row, spacer, text};
 use rune_kit::{Button, ButtonVariant, IconButton, IconButtonVariant, Kit};
 
 use super::super::util;
-use super::super::visit;
 use super::model::{self, Line, Sort, Visit};
-use super::{ask_delete, clear_filters, show};
+use super::{clear_filters, row_menu, show};
 use crate::i18n;
-use crate::location::{display_location, parse_location, resolve_region};
+use crate::location::{display_location, parse_location};
 use crate::state::State;
 use crate::store::Load;
 use crate::ui::{self, icons};
@@ -36,30 +35,15 @@ pub fn world_name(s: &State, visit: &Visit) -> String {
         .unwrap_or_else(|| i18n::display("dashboard.widget.unknown_world"))
 }
 
-/// A row's two parts: the world, and which room of it (access, group, region,
-/// number).
-fn parts(s: &State, visit: &Visit) -> (String, String) {
+/// A row's two parts: the world, and which room of it (access, number,
+/// group). Its region is a flag beside them.
+pub(super) fn parts(s: &State, visit: &Visit) -> (String, String) {
     let parsed = parse_location(&visit.location);
     if parsed.is_offline || parsed.is_private || parsed.is_traveling {
         let name = display_location(&visit.location, "", "");
         return (name, String::new());
     }
-    let number = match parsed.instance_name.as_str() {
-        "" => String::new(),
-        number => format!("#{number}"),
-    };
-    // The group's name goes last: in a narrow list it is what gets cut.
-    let room = [
-        crate::accesstype::name(&parsed.access_type_name),
-        resolve_region(&parsed).to_uppercase(),
-        number,
-        visit.group_name.clone(),
-    ]
-    .into_iter()
-        .filter(|part| !part.trim().is_empty())
-        .collect::<Vec<_>>()
-        .join(" \u{b7} ");
-    (world_name(s, visit), room)
+    (world_name(s, visit), visit.room())
 }
 
 /// The indexes on screen, in order.
@@ -73,9 +57,9 @@ pub fn order(s: &State) -> Vec<usize> {
 
 fn capped(count: usize) -> String {
     if count >= 10_000 {
-        "9999+".to_owned()
+        format!("{}+", i18n::number(9_999))
     } else {
-        count.to_string()
+        i18n::number(count)
     }
 }
 
@@ -97,8 +81,10 @@ pub fn build(s: &State, k: &Kit, width: f32) -> El {
     let filtered = !page.day_mode
         && (!page.search.text.trim().is_empty() || page.user_chose_range());
     let count = if order.len() == total {
-        i18n::display("dialog.previous_instances.label.recorded_instance_visits_count")
-            .replace("{count}", &capped(total))
+        i18n::display_with(
+            "dialog.previous_instances.label.recorded_instance_visits_count",
+            &[("count", &capped(total))],
+        )
     } else {
         format!(
             "{}/{} {}",
@@ -117,7 +103,7 @@ pub fn build(s: &State, k: &Kit, width: f32) -> El {
     let mut head = row()
         .w_full()
         .h(28.0)
-        .px(20.0)
+        .px(crate::ui::edge())
         .gap(8.0)
         .items_center()
         .child(text(count).font(k.ty.small).color(k.c.text_muted))
@@ -158,7 +144,6 @@ pub fn build(s: &State, k: &Kit, width: f32) -> El {
         (
             columns,
             dated,
-            s.features.worlds.prefs.hour12,
             page.details.as_ref().map(|d| (d.visit.location.as_str(), d.visit.created_at.as_str())),
             page.day.worlds.len(),
             page.load == Load::Loading,
@@ -170,9 +155,10 @@ pub fn build(s: &State, k: &Kit, width: f32) -> El {
     let keys = Rc::clone(&lines);
     let heads = Rc::clone(&lines);
     let list = ui::flow_versioned(
-        s,
         "visited-list",
-        560.0,
+        // Nothing was measured yet on the first frame.
+        if width > 0.0 { width } else { crate::shell::page_width(s) },
+        680.0,
         lines.len(),
         HEIGHT,
         version,
@@ -210,7 +196,6 @@ pub fn build(s: &State, k: &Kit, width: f32) -> El {
 fn line(s: &State, k: &Kit, visit: &Visit, dated: bool, columns: bool) -> El {
     let page = &s.features.worlds.visited;
     let selected = page.details.as_ref().is_some_and(|d| d.visit.same(visit));
-    let hour12 = s.features.worlds.prefs.hour12;
     let joined = visit.joined_ms();
     let time = |value: String, width: f32| {
         text(value).font(k.ty.small).color(k.c.text_muted).w(width)
@@ -234,13 +219,20 @@ fn line(s: &State, k: &Kit, visit: &Visit, dated: bool, columns: bool) -> El {
         press = press.fill(k.c.surface_raised);
     }
     if dated {
-        press = press.child(time(util::stamp(joined, "%m-%d"), 38.0));
+        press = press.child(time(util::written(joined, |at| crate::i18n::moment::day(at.date_naive())), 50.0));
     }
     let title = text(name).font(k.ty.ui).color(k.c.text_base).truncate();
-    let room = (!room.is_empty())
-        .then(|| text(room).font(k.ty.small).color(k.c.text_muted).truncate());
+    let room = (!room.is_empty()).then(|| {
+        row()
+            .w_full()
+            .gap(6.0)
+            .items_center()
+            .children(crate::ui::location_flag(k, &visit.location))
+            .child(text(room).font(k.ty.small).color(k.c.text_muted).truncate().shrink().min_w(0.0))
+            .children(crate::ui::age_mark_at(k, &visit.location, "visit"))
+    });
     let mut press =
-        press.child(time(util::clock(joined, hour12), if hour12 { 58.0 } else { 38.0 }));
+        press.child(time(util::clock(joined), if crate::i18n::moment::hour12() { 58.0 } else { 38.0 }));
     press = if columns {
         press
             .child(title.grow(1.0).w(0.0))
@@ -253,16 +245,13 @@ fn line(s: &State, k: &Kit, visit: &Visit, dated: bool, columns: bool) -> El {
         text(util::length(visit.time)).font(k.ty.small).color(k.c.text_muted)
     });
     let press = press.child(row().w(56.0).justify_end().children(spent));
-    let launch = i18n::display("dialog.instance.action.launch_instance");
-    let delete = i18n::display("common.actions.delete");
-    let (location, gone) = (visit.location.clone(), visit.clone());
+    let launch = i18n::display("component.instance_action_bar.join");
+    let location = visit.location.clone();
     let id = format!("{}-{}", visit.location, visit.created_at);
-    let mut line = row().w_full().h(HEIGHT).gap(2.0).items_center().child(press);
+    let mut line = row().w_full().h(HEIGHT).px(4.0).gap(2.0).items_center().child(press);
     if crate::location::is_real_instance(&visit.location) {
-        let more = i18n::display("dialog.previous_instances.action.more_actions");
-        let room = visit.location.clone();
         line = line.child(
-            IconButton::new(&icons::LOG_IN)
+            IconButton::new(&icons::ROCKET)
                 .variant(IconButtonVariant::GhostMuted)
                 .label(launch.clone())
                 .help(launch)
@@ -272,26 +261,18 @@ fn line(s: &State, k: &Kit, visit: &Visit, dated: bool, columns: bool) -> El {
                 .build(k)
                 .key(format!("visit-launch-{id}")),
         );
-        line = line.child(
-            IconButton::new(&icons::ELLIPSIS)
-                .variant(IconButtonVariant::GhostMuted)
-                .label(more.clone())
-                .help(more)
-                .on_press_tx(move |s: &mut State, tx| visit::actions::open_menu(s, tx, &room))
-                .build(k)
-                .key(format!("visit-more-{id}")),
-        );
     }
+    let more = i18n::display("dialog.previous_instances.action.more_actions");
+    let (here, clicked) = (visit.clone(), visit.clone());
     line.child(
-        IconButton::new(&icons::TRASH2)
+        IconButton::new(&icons::ELLIPSIS)
             .variant(IconButtonVariant::GhostMuted)
-            .label(delete.clone())
-            .help(delete)
-            .disabled(visit.location.is_empty() || page.load == Load::Loading)
-            .on_press(move |s: &mut State| ask_delete(s, gone.clone()))
+            .label(more)
+            .on_press_tx(move |s: &mut State, tx| row_menu::open_here(s, tx, here.clone()))
             .build(k)
-            .key(format!("visit-delete-{id}")),
+            .key(format!("visit-more-{id}")),
     )
+    .on_secondary_press(move |s: &mut State, at, _| row_menu::open_at(s, clicked.clone(), at))
 }
 
 #[cfg(test)]
@@ -309,7 +290,7 @@ mod tests {
         let (name, room) =
             parts(&s, &visit("wrld_a:123~private(usr_a)~canRequestInvite~region(jp)"));
         assert_eq!(name, "Avatar Testing Chamber");
-        assert_eq!(room, "Invite+ \u{b7} JP \u{b7} #123");
+        assert_eq!(room, "Invite+ \u{b7} #123");
         assert_eq!(parts(&s, &visit("private")).1, "");
     }
 }

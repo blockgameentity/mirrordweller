@@ -1,6 +1,8 @@
 use super::*;
 use std::path::PathBuf;
 
+use vrcx_0_contracts::realtime::FriendLogDelete;
+
 struct TestDir {
     path: PathBuf,
 }

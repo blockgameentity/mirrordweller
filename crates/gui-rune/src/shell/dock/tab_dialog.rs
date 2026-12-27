@@ -152,7 +152,6 @@ fn sources(k: &Kit, id: &str, chosen: &[String], sets: &[FavoriteSet]) -> El {
                         .build(k)
                         .key(format!("source-{id}-{}", set.key)),
                 )
-                .child(text(set.label.clone()).font(k.ty.ui).color(k.c.text_base).truncate()),
         );
     }
     list
@@ -223,6 +222,7 @@ fn line(
             },
             &[("value", &label(item))],
         ))
+        .hide_label()
         .disabled(friends)
         .on_toggle(move |s: &mut State| {
             change(s, |draft| {
@@ -319,14 +319,12 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .open(true)
         .description(i18n::display("side_panel.settings.custom_tabs.subtitle"))
         .width(480.0)
-        .child(
-            col()
-                .w_full()
-                .gap(8.0)
-                .child(col().w_full().gap(2.0).children(lines))
-                .child(row().child(add))
-                .child(row().w_full().gap(8.0).child(reset).child(spacer()).child(cancel).child(save)),
-        )
+        .fit()
+        .child(crate::ui::dialog_body(
+            "tabs-body",
+            col().w_full().gap(8.0).child(col().w_full().gap(2.0).children(lines)).child(row().child(add)),
+        ))
+        .footer(row().w_full().gap(8.0).child(reset).child(spacer()).child(cancel).child(save))
         .on_close(close)
         .build(k, layer);
 }

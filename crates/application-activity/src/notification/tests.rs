@@ -82,6 +82,34 @@ fn keyed_activity_renders_a_standalone_body_and_a_full_sentence() {
 }
 
 #[test]
+fn a_sentence_is_written_in_every_language_of_the_interface() {
+    let mut delivery = delivery();
+    delivery.entry.kind = ActivityKind::RequestInvite;
+    delivery.entry.content.title = ActivityText::literal("Alice");
+    delivery.entry.content.body = ActivityText::message(
+        vrcx_0_i18n::OverlayMessage::notifications_request_invite(""),
+    );
+    let written = OverlayLocale::ALL.map(|locale| render_delivery(&delivery, locale, false).text);
+
+    assert_eq!(written[2], "Alice bittet um eine Einladung");
+    assert!(written.iter().all(|text| text.contains("Alice")));
+    assert!(written[1..].iter().all(|text| *text != written[0]), "{written:?}");
+}
+
+#[test]
+fn a_boop_is_told_in_the_language_of_the_user() {
+    let mut delivery = delivery();
+    delivery.entry.kind = ActivityKind::Boop;
+    delivery.entry.content.title = ActivityText::literal("Alice");
+    delivery.entry.content.body =
+        ActivityText::message(vrcx_0_i18n::OverlayMessage::notifications_boop());
+
+    assert_eq!(render_delivery(&delivery, OverlayLocale::En, false).text, "Alice booped you");
+    let german = render_delivery(&delivery, OverlayLocale::De, false);
+    assert_eq!((german.body.as_str(), german.text.as_str()), ("Hat dich geboopt", "Alice hat dich geboopt"));
+}
+
+#[test]
 fn sentence_localizes_the_location_like_the_body() {
     let mut delivery = delivery();
     delivery.entry.kind = ActivityKind::Gps;

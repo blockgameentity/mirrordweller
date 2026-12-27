@@ -6,7 +6,7 @@ use std::rc::Rc;
 use rune::{El, col, el, row, text};
 use rune_kit::Kit;
 
-use super::rows::{self, Item};
+use super::rows::Item;
 use super::model::Segment;
 use super::people::person;
 use super::{menu, toolbar};
@@ -55,8 +55,8 @@ pub fn width(s: &State) -> f32 {
 
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let load = &s.store.roster.load;
-    let menu = menu::build(s, k, layer);
-    let (items, counts, items_ver) = rows::cached_view(s);
+    let menu = menu::build(s, k, layer, false);
+    let (items, counts, items_ver) = super::cache::cached_view(s);
     let content = match ui::loading(k, load, |s: &mut State, tx| {
         crate::features::now::refresh(s, tx);
     })
@@ -66,7 +66,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         None => list(s, k, items, items_ver),
     };
     let bar = toolbar::bar(s, k, layer, width(s), counts).pt(10.0);
-    ui::page("now-places", Some(bar), col().child(content.grow(1.0).min_h(0.0)).children(menu))
+    ui::page("now-places", Some(bar.key("now-places-bar")), col().key("now-places-body").child(content.grow(1.0).min_h(0.0)).children(menu))
 }
 
 fn list(s: &State, k: &Kit, items: Rc<Vec<Item>>, items_ver: u64) -> El {
@@ -152,15 +152,16 @@ fn side_by_side(cells: Vec<El>, across: usize, cards: bool) -> El {
         .pb(if cards { 8.0 } else { 0.0 })
         .items_stretch()
         // Wrapped, or a cell's own padding would push it out of line with the row above.
-        .children(cells.into_iter().map(|cell| {
+        .children(cells.into_iter().enumerate().map(|(at, cell)| {
             let wrap = col()
+                .key(format!("cell-{at}"))
                 .grow(1.0)
                 .w(0.0)
                 .min_w(0.0)
                 .child(if cards { cell.w_full().grow(1.0) } else { cell.w_full() });
             if single_card { wrap.max_w(920.0) } else { wrap }
         }))
-        .children((0..blank).map(|_| el().grow(1.0).w(0.0)))
+        .children((across - blank..across).map(|at| el().key(format!("cell-{at}")).grow(1.0).w(0.0)))
 }
 
 fn heading(k: &Kit, key: &str, title: &str, count: usize, collapse: Option<bool>) -> El {

@@ -6,6 +6,7 @@
 //! presets, the sanitisers and the density presets.
 
 use crate::feedtime::{ColumnConfig, FriendScope, GroupSelection};
+use crate::i18n::t;
 
 /// `MAX_FEED_COLUMNS`.
 pub const MAX_COLUMNS: usize = 8;
@@ -27,6 +28,21 @@ pub struct Column {
     pub title: String,
     pub width: u32,
     pub config: ColumnConfig,
+}
+
+impl Column {
+    /// The title in the reader's language while it is still the one the preset has.
+    /// What is stored stays as it is, so a change of language changes the title too.
+    #[must_use]
+    pub fn shown_title(&self) -> String {
+        match (self.id.as_str(), self.title.as_str()) {
+            ("fav", "Favorites") => t("ui.feed.preset_favorites", "Favorites"),
+            ("location", "Location") => t("ui.feed.preset_location", "Location"),
+            ("profile", "Profile") => t("ui.feed.preset_profile", "Profile"),
+            ("presence", "Presence") => t("ui.feed.preset_presence", "Presence"),
+            _ => self.title.clone(),
+        }
+    }
 }
 
 /// `FEED_COLUMNS_DEFAULT_CONFIG`, in declaration order.

@@ -3,8 +3,9 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use rune::{col, el, row, text, El, GrowthSpec, ScrollSpec};
+use rune::{col, el, row, text, El, GrowthSpec};
 
+use crate::ui::ScrollList as _;
 use super::cards;
 use super::items::Item;
 use crate::favorites::{Density, Kind};
@@ -13,7 +14,12 @@ use crate::state::State;
 use crate::ui::flow;
 
 pub const GAP: f32 = 10.0;
-const PAD: f32 = 8.0;
+
+/// The room beside the lines. Cards start where the toolbar does; a row has its own inside.
+fn pad(cards: bool) -> f32 {
+    if cards && crate::ui::phone() { crate::ui::edge() } else { 8.0 }
+}
+
 /// The narrowest a row gets before there are fewer beside each other.
 const ROW_MIN: f32 = 420.0;
 
@@ -31,7 +37,7 @@ pub enum Line {
 /// Cards across, and how wide each is, for a list `width` points wide.
 #[must_use]
 pub fn columns(width: f32, items: usize) -> (usize, f32) {
-    let room = (width - PAD * 2.0).max(cards::CARD_MIN);
+    let room = (width - pad(true) * 2.0).max(cards::CARD_MIN);
     let count = (((room + GAP) / (cards::CARD_MIN + GAP)) as usize).min(items).max(1);
     let card = (room - GAP * (count - 1) as f32) / count as f32;
     (count, card.min(cards::CARD_MAX))
@@ -93,14 +99,13 @@ pub fn view(
     // Friends are always rows; standard ones are taller.
     let dense = kind == Kind::Friend || compact;
     let (across, card_width) = columns(width, items.len());
-    let beside = flow::across(width - PAD * 2.0, ROW_MIN);
+    let beside = flow::across(width - pad(false) * 2.0, ROW_MIN);
     let lines = Rc::new(lines(&items, headed, (!dense).then_some(across), beside));
     let items = Rc::new(items);
-    let noted = items.iter().any(|it| it.unavailable || !cards::notes(s, kind, it, searching).is_empty());
     let height = match (dense, kind) {
         (true, Kind::Friend) if !compact => 72.0,
         (true, _) => 58.0,
-        (false, _) => cards::card_height(card_width, noted) + GAP,
+        (false, _) => cards::card_height(card_width, false) + GAP,
     };
     let items_fp = {
         use std::collections::hash_map::DefaultHasher;
@@ -145,7 +150,6 @@ pub fn view(
             across,
             beside,
             card_width.to_bits(),
-            noted,
             searching,
             headed,
             items_fp,
@@ -176,16 +180,17 @@ pub fn view(
             let line = flow::Line { from: *from, to: *to, whole: false };
             flow::line(line, beside, |at| cards::line(s, kind, &items[at], searching))
         },
-        Some(Line::Cards(from, to)) => row()
-            .w_full()
-            .pb(GAP)
-            .gap(GAP)
-            .items_start()
-            .children(
-                items[*from..*to]
+        Some(Line::Cards(from, to)) => {
+            let items = &items[*from..*to];
+            let noted = items
+                .iter()
+                .any(|it| cards::has_third_line(s, kind, it, searching));
+            row().w_full().pb(GAP).gap(GAP).items_start().children(
+                items
                     .iter()
                     .map(|item| cards::card(s, kind, item, searching, card_width, noted)),
-            ),
+            )
+        },
         None => el(),
     };
     col()
@@ -193,17 +198,17 @@ pub fn view(
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .scroll(ScrollSpec::default())
+        .scroll_list(&format!("favorite-scroll-{}", kind.key()))
         .child(
             col()
                 .key("favorite-items")
                 .w_full()
-                .px(PAD)
+                .px(pad(!dense))
                 .pb(16.0)
                 .growth(GrowthSpec::default())
                 .focus_group()
                 .virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL)
-                .virtual_rows(count, height, key_of, build)
-                .virtual_rows_version(version),
+                .virtual_rows(count, height, key_of, crate::ui::roomed(build))
+                .virtual_rows_version((version, crate::ui::measure::room().map(f32::to_bits), crate::i18n::moment::style())),
         )
 }

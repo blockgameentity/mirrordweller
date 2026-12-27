@@ -9,13 +9,7 @@ use crate::state::State;
 
 /// The body of a successful answer, or the reason VRChat gave.
 pub fn unwrap<E: Display>(response: Result<VrchatResponse, E>) -> Result<Value, String> {
-    let response = response.map_err(|error| error.to_string())?;
-    let body = serde_json::from_str::<Value>(&response.data).unwrap_or(Value::Null);
-    if (200..300).contains(&response.status) {
-        return Ok(body);
-    }
-    let reason = body["error"]["message"].as_str().or_else(|| body["error"].as_str());
-    Err(reason.map_or_else(|| format!("VRChat answered {}", response.status), str::to_owned))
+    crate::answer::read(response)
 }
 
 /// One `DesktopGroupRuntime` method with its input written as JSON, answered
@@ -53,7 +47,7 @@ pub fn settle(
             s.features.groupview.is(id, generation)
         }
         Err(error) => {
-            s.ui.toasts.error(format!("{failed}: {error}"));
+            s.ui.toasts.error(crate::i18n::labelled(failed, &error));
             false
         }
     }

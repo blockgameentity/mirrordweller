@@ -1,6 +1,6 @@
 //! Choices, wording and time arithmetic of the page.
 
-use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Timelike};
+use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone};
 
 use crate::activity::{CompanionOrder, Date};
 use crate::i18n;
@@ -75,8 +75,6 @@ pub struct Prefs {
     pub density: Density,
     /// 0 is Sunday.
     pub week_start: u8,
-    pub iso_dates: bool,
-    pub hour12: bool,
     /// Friends' VRC+ cosmetics in the journey.
     pub frames: bool,
     pub nameplates: bool,
@@ -90,23 +88,36 @@ pub fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
+/// The unit a figure in hours carries, as the lengths of time beside it write it.
+pub fn hour_unit() -> String {
+    i18n::display("common.time_units_short.h")
+}
+
 /// `1.5` for ninety minutes.
 pub fn hours(minutes: i64) -> String {
-    format!("{:.1}", minutes as f64 / 60.0)
+    i18n::tenths(minutes as f64 / 60.0)
 }
 
-pub fn hours_unit(minutes: i64) -> String {
-    // Three minutes would read "0.0h".
-    if (1..6).contains(&minutes) {
-        return duration(minutes * 60_000);
+/// `18m`, `1h 53m`, and from ten hours on `42h`: the minutes say nothing any more, and days
+/// would be hard to compare.
+pub fn spent(minutes: i64) -> String {
+    match minutes {
+        ..=0 => measured(0, &hour_unit()),
+        1..600 => duration(minutes * 60_000),
+        _ => measured(i18n::number((minutes + 30) / 60), &hour_unit()),
     }
-    format!("{}{}", hours(minutes), i18n::display("view.activity.unit.hours"))
 }
 
-pub use crate::i18n::duration::text as duration;
+/// The width of a column of [`spent`]: some languages write the units in words.
+pub fn spent_width() -> f32 {
+    let minute = i18n::display("common.time_units_short.m");
+    if hour_unit().chars().chain(minute.chars()).count() > 2 { 74.0 } else { 58.0 }
+}
 
-pub fn hour_label(hour: usize, hour12: bool) -> String {
-    if !hour12 {
+pub use crate::i18n::duration::{measured, text as duration};
+
+pub fn hour_label(hour: usize) -> String {
+    if !i18n::moment::hour12() {
         return format!("{hour:02}:00");
     }
     let shown = match hour % 12 {
@@ -130,31 +141,23 @@ pub fn date_key(date: Date) -> String {
 }
 
 /// A full date in the user's chosen style.
-pub fn date_text(date: Date, iso: bool) -> String {
+pub fn date_text(date: Date) -> String {
     match naive(date) {
-        Some(day) if !iso => day.format("%-d %b %Y").to_string(),
+        Some(day) if !i18n::moment::iso() => i18n::dates::short(day),
         _ => date_key(date),
     }
 }
 
 /// `dateKey` as a short axis label.
-pub fn short_date(key: &str, iso: bool) -> String {
-    if iso {
-        return key.get(5..).unwrap_or(key).to_owned();
-    }
+pub fn short_date(key: &str) -> String {
     parse_date(key)
         .and_then(naive)
-        .map_or_else(|| key.to_owned(), |day| day.format("%-d %b").to_string())
+        .map_or_else(|| key.to_owned(), i18n::dates::short_no_year)
 }
 
-/// The heading of a journey day: "Mon, 5 Mar 2026".
-pub fn day_heading(key: &str, iso: bool) -> String {
-    let Some(day) = parse_date(key).and_then(naive) else {
-        return key.to_owned();
-    };
-    let weekday = weekday_name(day.weekday().num_days_from_sunday() as usize);
-    let date = if iso { key.to_owned() } else { day.format("%-d %b %Y").to_string() };
-    format!("{weekday}, {date}")
+/// The heading of a journey day.
+pub fn day_heading(key: &str) -> String {
+    parse_date(key).and_then(naive).map_or_else(|| key.to_owned(), i18n::moment::heading)
 }
 
 pub fn weekday_name(from_sunday: usize) -> String {
@@ -170,15 +173,8 @@ pub fn local_day(ms: i64) -> String {
     local(ms).map_or_else(String::new, |at| at.format("%Y-%m-%d").to_string())
 }
 
-pub fn clock(ms: i64, hour12: bool) -> String {
-    let Some(at) = local(ms) else {
-        return String::new();
-    };
-    if hour12 {
-        at.format("%-I:%M %p").to_string()
-    } else {
-        format!("{:02}:{:02}", at.hour(), at.minute())
-    }
+pub fn clock(ms: i64) -> String {
+    local(ms).map_or_else(String::new, |at| i18n::moment::clock(&at))
 }
 
 /// Local midnight at the start of `key` and of the day after.

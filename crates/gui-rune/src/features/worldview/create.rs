@@ -36,10 +36,7 @@ pub fn open(s: &mut State, self_invite: bool, preset: Preset) {
             let stored: HashMap<String, String> = match result {
                 Ok(rows) => rows.into_iter().map(|row| (row.key, row.value)).collect(),
                 Err(error) => {
-                    s.ui.toasts.error(format!(
-                        "{}: {error}",
-                        i18n::display("dialog.world.toast.failed_to_load_new_instance_settings")
-                    ));
+                    s.ui.toasts.error(i18n::labelled(i18n::display("dialog.world.toast.failed_to_load_new_instance_settings"), &error));
                     HashMap::new()
                 }
             };

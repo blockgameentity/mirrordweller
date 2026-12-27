@@ -204,7 +204,7 @@ Entry {
         card_id: "notifications.webhook",
         label_key: "view.settings.notifications.notifications.webhook.pause_with_do_not_disturb",
         description_key: Some("view.settings.notifications.notifications.webhook.pause_with_do_not_disturb_description"),
-        depends_on: None,
+        depends_on: Some("notifications.webhook.enabled"),
         requires_restart: false,
         pref_key: Some("webhookPauseWithDoNotDisturb"),
         platforms: &[],

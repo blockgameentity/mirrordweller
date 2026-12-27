@@ -3,6 +3,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+pub use super::favorites::{Favorites, selected_keys};
+use super::favorites::{by_group, selected_ids};
 pub use super::sort::{sort, sort_active};
 pub use super::worlds::worlds;
 
@@ -90,14 +92,6 @@ impl Person {
     }
 }
 
-/// The favourites, remote and local.
-#[derive(Debug, Clone, Default)]
-pub struct Favorites {
-    /// `(key, title, friend ids)` in display order.
-    pub groups: Vec<(String, String, Vec<String>)>,
-    pub all: HashSet<String>,
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct Options {
     pub sorts: Vec<String>,
@@ -106,29 +100,6 @@ pub struct Options {
     pub divide_by_group: bool,
     pub same_instance_in_online: bool,
     pub favorites_in_online: bool,
-}
-
-/// The groups the user chose to see, or all of them when the choice is empty.
-pub fn selected_keys(favorites: &Favorites, configured: &[String]) -> HashSet<String> {
-    let known = |key: &String| favorites.groups.iter().any(|group| &group.0 == key);
-    let chosen: HashSet<String> = configured.iter().filter(|key| known(key)).cloned().collect();
-    if chosen.is_empty() {
-        favorites.groups.iter().map(|group| group.0.clone()).collect()
-    } else {
-        chosen
-    }
-}
-
-fn selected_ids(favorites: &Favorites, keys: &HashSet<String>) -> HashSet<String> {
-    if favorites.groups.is_empty() {
-        return favorites.all.clone();
-    }
-    favorites
-        .groups
-        .iter()
-        .filter(|group| keys.contains(&group.0))
-        .flat_map(|group| group.2.iter().cloned())
-        .collect()
 }
 
 pub(crate) fn matches_lower(person: &Person, query: &str, favorite: bool) -> bool {
@@ -197,7 +168,7 @@ pub struct Section<'a> {
     pub people: Vec<&'a Person>,
 }
 
-fn section<'a>(key: &str, title: Title, people: Vec<&'a Person>) -> Section<'a> {
+pub(super) fn section<'a>(key: &str, title: Title, people: Vec<&'a Person>) -> Section<'a> {
     Section { key: key.to_owned(), title, collapsible: false, people }
 }
 
@@ -367,44 +338,6 @@ impl<'a> Lists<'a> {
         }
         sections
     }
-}
-
-fn by_group<'a>(
-    people: &[&'a Person],
-    prefix: &str,
-    ungrouped: Title,
-    favorites: &Favorites,
-    options: &Options,
-) -> Vec<Section<'a>> {
-    let by_id: HashMap<&str, &Person> =
-        people.iter().map(|person| (person.id.as_str(), *person)).collect();
-    let keys = selected_keys(favorites, &options.selected_groups);
-    let rank = |key: &str| options.group_order.iter().position(|it| it == key);
-    let mut groups: Vec<_> =
-        favorites.groups.iter().filter(|group| keys.contains(&group.0)).collect();
-    // Account groups come before the ones kept on this machine.
-    groups.sort_by_key(|group| {
-        let at = rank(&group.0).unwrap_or(usize::MAX);
-        (group.0.starts_with("local:"), at, group.1.to_lowercase())
-    });
-    let mut seen = HashSet::new();
-    let mut sections = Vec::new();
-    for (key, label, ids) in groups {
-        let mut members: Vec<&Person> =
-            ids.iter().filter_map(|id| by_id.get(id.as_str()).copied()).collect();
-        seen.extend(members.iter().map(|person| person.id.as_str()));
-        sort(&mut members, &options.sorts);
-        sections.push(Section {
-            collapsible: true,
-            ..section(&format!("{prefix}:{key}"), Title::Group(label.clone()), members)
-        });
-    }
-    let rest = people.iter().copied().filter(|p| !seen.contains(p.id.as_str())).collect();
-    sections.push(Section {
-        collapsible: true,
-        ..section(&format!("{prefix}:ungrouped"), ungrouped, rest)
-    });
-    sections
 }
 
 #[cfg(test)]

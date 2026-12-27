@@ -69,7 +69,7 @@ mod tests {
     use super::*;
 
     fn found(s: &App) -> Vec<String> {
-        let places = super::super::rows::items(s).into_iter().flat_map(|item| match item {
+        let places = super::super::cache::items(s).into_iter().flat_map(|item| match item {
             Item::Places { places, .. } => places,
             _ => Vec::new(),
         });

@@ -31,7 +31,7 @@ fn suggestion(
         .focusable(focusable)
         .child(rune::icon(picture, 14.0).color(k.c.icon_faint))
         .child(text(label).font(k.ty.ui).color(k.c.text_base).truncate().grow(1.0).min_w(0.0))
-        .children(count.map(|count| text(count.to_string()).font(k.ty.small).color(k.c.text_faint)))
+        .children(count.map(|count| text(crate::i18n::number(count)).font(k.ty.small).color(k.c.text_faint)))
         .on_press(pick)
 }
 

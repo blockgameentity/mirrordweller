@@ -4,6 +4,7 @@ use rune::{El, PointerPress, TextStyle, col, el, icon, row, spacer, text};
 use rune_kit::Kit;
 
 use super::model::{Facts, Kind, Row};
+use super::place_rows::{compact_secondary, locked_label, place_line, right_meta};
 use crate::entitydialog::Kind as Entity;
 use crate::i18n;
 use crate::shell::slice::{self, Context, Target};
@@ -80,217 +81,6 @@ fn context(s: &mut State, target: Target, at: PointerPress) {
         sh.submenu = None;
         sh.hover = None;
     });
-}
-
-fn world_row(k: &Kit, glyph: &'static rune::Icon, tint: rune::Color, world: &super::text::WorldPlace) -> El {
-    let min_name = (world.name.chars().count() as f32 * 5.5).min(130.0);
-    row()
-        .w_full()
-        .gap(4.0)
-        .items_center()
-        .child(icon(glyph, 11.0).color(tint))
-        .child(
-            text(world.name.clone())
-                .font(k.ty.small_medium)
-                .color(k.c.text_base)
-                .truncate()
-                .shrink()
-                .min_w(min_name),
-        )
-        .children((!world.meta.is_empty()).then(|| {
-            text(format!("· {}", world.meta))
-                .font(k.ty.small)
-                .color(k.c.text_faint)
-                .truncate()
-                .shrink()
-                .min_w(0.0)
-        }))
-}
-
-fn locked_label(place: &super::text::PlaceInfo) -> Option<String> {
-    match place {
-        super::text::PlaceInfo::Private => Some(i18n::display("location.private")),
-        super::text::PlaceInfo::AgeRestricted => {
-            Some(i18n::display("dialog.user.info.instance_age_restricted"))
-        }
-        _ => None,
-    }
-}
-
-fn right_meta(
-    k: &Kit,
-    locked: Option<String>,
-    stay: Option<String>,
-    over_plate: bool,
-) -> Option<El> {
-    if locked.is_none() && stay.is_none() {
-        return None;
-    }
-    let mut tag = row().gap(3.0).items_center();
-    if let Some(label) = locked {
-        let shown = match stay {
-            Some(ref time) => format!("{label} · {time}"),
-            None => label,
-        };
-        tag = tag
-            .child(icon(&icons::LOCK, 10.0).color(k.c.icon_faint))
-            .child(text(shown).font(k.ty.small).color(k.c.text_faint));
-    } else if let Some(time) = stay {
-        tag = tag.child(text(time).font(k.ty.small).color(k.c.text_faint));
-    }
-    if over_plate {
-        tag = tag.px(5.0).py(1.0).radius(4.0).fill(k.c.bg_deep.alpha(0.72));
-    }
-    Some(tag)
-}
-
-fn place_line(k: &Kit, place: &super::text::PlaceInfo) -> Option<El> {
-    match place {
-        super::text::PlaceInfo::None => None,
-        super::text::PlaceInfo::World(world) => {
-            Some(world_row(k, &icons::MAP_PIN, k.c.icon_muted, world))
-        }
-        super::text::PlaceInfo::Traveling(Some(world)) => {
-            Some(world_row(k, &icons::ARROW_RIGHT, k.c.text_accent, world))
-        }
-        super::text::PlaceInfo::Traveling(None) => Some(
-            row()
-                .w_full()
-                .gap(4.0)
-                .items_center()
-                .child(icon(&icons::ARROW_RIGHT, 11.0).color(k.c.text_accent))
-                .child(
-                    text(i18n::display("location.traveling"))
-                        .font(k.ty.small)
-                        .color(k.c.text_muted)
-                        .truncate(),
-                ),
-        ),
-        super::text::PlaceInfo::Private | super::text::PlaceInfo::AgeRestricted => {
-            let label = locked_label(place)?;
-            Some(
-                row()
-                    .w_full()
-                    .gap(4.0)
-                    .items_center()
-                    .child(icon(&icons::LOCK, 10.0).color(k.c.icon_faint))
-                    .child(text(label).font(k.ty.small).color(k.c.text_faint).truncate()),
-            )
-        }
-    }
-}
-
-fn compact_secondary(
-    k: &Kit,
-    status: &str,
-    place: &super::text::PlaceInfo,
-) -> (Option<El>, bool) {
-    match place {
-        super::text::PlaceInfo::World(world) => (
-            Some(
-                row()
-                    .grow(1.0)
-                    .w(0.0)
-                    .gap(4.0)
-                    .items_center()
-                    .child(icon(&icons::MAP_PIN, 10.0).color(k.c.icon_muted))
-                    .child(
-                        text(world.name.clone())
-                            .font(k.ty.small)
-                            .color(k.c.text_muted)
-                            .truncate()
-                            .grow(1.0)
-                            .w(0.0),
-                    ),
-            ),
-            false,
-        ),
-        super::text::PlaceInfo::Traveling(Some(world)) => (
-            Some(
-                row()
-                    .grow(1.0)
-                    .w(0.0)
-                    .gap(4.0)
-                    .items_center()
-                    .child(icon(&icons::ARROW_RIGHT, 10.0).color(k.c.text_accent))
-                    .child(
-                        text(world.name.clone())
-                            .font(k.ty.small)
-                            .color(k.c.text_muted)
-                            .truncate()
-                            .grow(1.0)
-                            .w(0.0),
-                    ),
-            ),
-            false,
-        ),
-        super::text::PlaceInfo::Traveling(None) => (
-            Some(
-                row()
-                    .grow(1.0)
-                    .w(0.0)
-                    .gap(4.0)
-                    .items_center()
-                    .child(icon(&icons::ARROW_RIGHT, 10.0).color(k.c.text_accent))
-                    .child(
-                        text(i18n::display("location.traveling"))
-                            .font(k.ty.small)
-                            .color(k.c.text_muted)
-                            .truncate()
-                            .grow(1.0)
-                            .w(0.0),
-                    ),
-            ),
-            false,
-        ),
-        super::text::PlaceInfo::Private | super::text::PlaceInfo::AgeRestricted => {
-            if !status.is_empty() {
-                (
-                    Some(
-                        text(status.to_owned())
-                            .font(k.ty.small)
-                            .color(k.c.text_muted)
-                            .truncate()
-                            .grow(1.0)
-                            .w(0.0),
-                    ),
-                    true,
-                )
-            } else {
-                let label = locked_label(place).unwrap_or_default();
-                (
-                    Some(
-                        row()
-                            .grow(1.0)
-                            .w(0.0)
-                            .gap(3.0)
-                            .items_center()
-                            .child(icon(&icons::LOCK, 10.0).color(k.c.icon_faint))
-                            .child(
-                                text(label)
-                                    .font(k.ty.small)
-                                    .color(k.c.text_faint)
-                                    .truncate()
-                                    .grow(1.0)
-                                    .w(0.0),
-                            ),
-                    ),
-                    false,
-                )
-            }
-        }
-        super::text::PlaceInfo::None => (
-            (!status.is_empty()).then(|| {
-                text(status.to_owned())
-                    .font(k.ty.small)
-                    .color(k.c.text_muted)
-                    .truncate()
-                    .grow(1.0)
-                    .w(0.0)
-            }),
-            false,
-        ),
-    }
 }
 
 /// One person in the list.
@@ -430,9 +220,9 @@ pub fn person(
 
 /// The heading of an instance several friends share.
 pub fn instance(s: &State, k: &Kit, location: &str, count: usize, current: bool) -> El {
-    let (world, detail) = slice::read(s, |sh| match super::text::world_place(s, sh, location) {
-        Some(place) => (place.name, place.meta),
-        None => (super::text::world_name(s, location), super::text::place(s, sh, location)),
+    let (world, region, detail) = slice::read(s, |sh| match super::text::world_place(s, sh, location) {
+        Some(place) => (place.name, place.region, place.meta),
+        None => (super::text::world_name(s, location), String::new(), super::text::place(s, sh, location)),
     });
     let tag = location.to_owned();
     let menu = location.to_owned();
@@ -466,7 +256,11 @@ pub fn instance(s: &State, k: &Kit, location: &str, count: usize, current: bool)
                 .w(0.0)
                 .child(text(world).font(k.ty.ui_medium).color(k.c.text_base).truncate())
                 .children((!detail.is_empty()).then(|| {
-                    text(detail).font(k.ty.small).color(k.c.text_muted).truncate()
+                    row()
+                        .gap(5.0)
+                        .items_center()
+                        .children(crate::ui::region_flag(k, &region))
+                        .child(text(detail).font(k.ty.small).color(k.c.text_muted).truncate().shrink().min_w(0.0))
                 })),
         )
         .child(text(friends).font(k.ty.small_medium).color(k.c.text_muted))

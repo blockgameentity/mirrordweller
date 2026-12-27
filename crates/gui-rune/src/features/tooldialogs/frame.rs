@@ -1,6 +1,6 @@
 //! The dialog frame and the controls every tool dialog shares.
 
-use rune::{El, ScrollSpec, Tx, col, row, spacer, text};
+use rune::{El, ScrollSpec, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, Dialog, Kit, Select, SelectAppearance, Switch};
 
 use crate::i18n;
@@ -15,11 +15,11 @@ pub(super) fn with(key: &str, values: &[(&str, &str)]) -> String {
 }
 
 pub(super) fn note(k: &Kit, words: impl Into<String>) -> El {
-    text(words.into()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
+    text(words.into()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full()
 }
 
 pub(super) fn warning(k: &Kit, words: impl Into<String>) -> El {
-    text(words.into()).font(k.ty.small).color(k.c.danger.fg).wrap().w_full()
+    text(words.into()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap().w_full()
 }
 
 pub(super) fn button(
@@ -50,7 +50,7 @@ pub(super) fn button_if(
 
 /// A row of buttons pushed to the right.
 pub(super) fn actions(items: impl IntoIterator<Item = El>) -> El {
-    row().w_full().gap(8.0).flex_wrap().items_center().child(spacer()).children(items)
+    row().w_full().gap(8.0).flex_wrap().items_center().justify_end().children(items)
 }
 
 /// Asks again after something could not be read.
@@ -60,6 +60,20 @@ pub(super) fn retry(k: &Kit, key: &str, again: fn(&mut State)) -> El {
 }
 
 /// A setting: what it is on the left, the control on the right.
+/// A setting whose choice is wide: on a phone it stands under its words, which would
+/// otherwise be left a column of one word a line.
+pub(super) fn wide_line(k: &Kit, label: &str, detail: &str, control: El) -> El {
+    if !crate::ui::phone() {
+        return line(k, label, Some(detail), control);
+    }
+    col()
+        .w_full()
+        .gap(6.0)
+        .child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap().w_full())
+        .child(note(k, detail))
+        .child(control)
+}
+
 pub(super) fn line(k: &Kit, label: &str, detail: Option<&str>, control: El) -> El {
     let mut left = col()
         .grow(1.0)
@@ -118,6 +132,7 @@ pub(super) fn select(
     // Room for the longest choice and the chevron, in any language.
     let longest = labels.iter().map(|label| label.chars().count()).max().unwrap_or(0);
     let width = width.max(longest as f32 * 7.0 + 44.0);
+    let width = if crate::ui::phone() { width.min(300.0) } else { width };
     Select::new(id.clone(), &labels)
         .label(label.to_owned())
         .appearance(SelectAppearance::Field)
@@ -164,6 +179,8 @@ impl Frame {
             .max_h(crate::ui::DIALOG_BODY)
             .gap(10.0)
             .px(16.0)
+            // Room for the outline of a field that comes first.
+            .pt(2.0)
             .pb(16.0)
             .scroll(ScrollSpec::default())
             .children(self.body)
@@ -191,8 +208,17 @@ impl Frame {
     }
 }
 
-/// Two columns that fit the narrowest window: a list and its editor.
+/// Said once, in the middle, with the way to begin.
+pub(super) fn nothing(k: &Kit, picture: &'static rune::Icon, title: &str, detail: &str, begin: El) -> El {
+    let empty = crate::ui::empty(k, picture, &words(title), &words(detail), Some(begin));
+    rune::el().w_full().h(240.0).shrink().child(empty)
+}
+
+/// A list and its editor: side by side, or one over the other on a phone.
 pub(super) fn split(left: El, right: El) -> El {
+    if crate::ui::measure::phone() {
+        return col().w_full().gap(16.0).child(left.w_full()).child(right.w_full());
+    }
     row()
         .w_full()
         .gap(12.0)
@@ -203,5 +229,5 @@ pub(super) fn split(left: El, right: El) -> El {
 
 /// A spinner standing where content is on its way.
 pub(super) fn waiting(k: &Kit, height: f32) -> El {
-    rune::el().w_full().h(height).shrink().center().child(rune_kit::Spinner::new().build(k))
+    rune::el().key("waiting").w_full().h(height).shrink().center().child(rune_kit::Spinner::new().build(k))
 }

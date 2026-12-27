@@ -82,6 +82,7 @@ pub fn default_emoji_preview_url(emoji_id: &str) -> String {
     let key = emoji_id.trim();
     DEFAULT_EMOJI_CATALOG
         .iter()
+        .chain(crate::vrchatemojis::DEFAULT_EMOJI_CATALOG)
         .find(|(name, _)| default_emoji_id(name) == key)
         .map_or_else(String::new, |(_, preview)| {
             format!("https://wiki-files.vrchat.com/{preview}")
@@ -137,7 +138,10 @@ pub fn type_label_key(kind: &str) -> String {
 }
 
 /// The response labels the notification actions show.
-pub static RESPONSE_TEXT_KEYS: [(&str, &str); 3] = [
+pub static RESPONSE_TEXT_KEYS: [(&str, &str); 6] = [
+    ("accept", "view.notification.actions.accept"),
+    ("decline", "view.notification.actions.decline"),
+    ("ignore", "view.notification.actions.ignore"),
     (
         "acknowledge and dismiss this notification",
         "view.notification.responses.acknowledge_and_dismiss",
@@ -153,9 +157,11 @@ pub static RESPONSE_TEXT_KEYS: [(&str, &str); 3] = [
 ];
 
 /// `getResponseLabel`: the translated key for a known response text, else the
-/// text itself, else the type, else `Respond`.
+/// text itself, else the type, else `Respond`. A response without a text is
+/// looked up by its type.
 #[must_use]
 pub fn response_label(text: &str, kind: &str) -> String {
+    let text = if text.trim().is_empty() { kind } else { text };
     let normalized = text.trim().replace('\u{2019}', "'").to_lowercase();
     if let Some((_, key)) = RESPONSE_TEXT_KEYS
         .iter()
@@ -166,10 +172,6 @@ pub fn response_label(text: &str, kind: &str) -> String {
     let text = text.trim();
     if !text.is_empty() {
         return text.to_owned();
-    }
-    let kind = kind.trim();
-    if !kind.is_empty() {
-        return kind.to_owned();
     }
     "Respond".to_owned()
 }

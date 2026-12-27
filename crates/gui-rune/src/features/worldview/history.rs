@@ -1,16 +1,16 @@
 //! My recorded visits to this world, newest first.
 
-use rune::{El, col, row};
+use rune::{El, col, row, text};
 use rune_kit::Kit;
 
 use super::load::{self, Visit};
 use super::model::duration;
-use super::widgets::{date_time, line, note, small};
+use super::widgets::{date_time, note, small};
 use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::location::parse_location;
 use crate::state::State;
-use crate::ui::Confirm;
+use crate::ui::{Confirm, icon_button, icons};
 
 /// Visits drawn at a time.
 const STEP: usize = 50;
@@ -46,35 +46,42 @@ fn entry(k: &Kit, at: usize, visit: &Visit) -> El {
     if !visit.group_name.is_empty() {
         what = format!("{what} · {}", visit.group_name);
     }
-    if !parsed.region.is_empty() {
-        what = format!("{} · {what}", parsed.region.to_uppercase());
-    }
     let when = format!("{} · {}", date_time(&visit.created_at), duration(visit.time));
     let location = visit.location.clone();
-    let gone = location.clone();
-    col()
-        .key(format!("visit-{at}"))
-        .w_full()
-        .py(4.0)
+    let (gone, asked) = (location.clone(), format!("{what} · {when}"));
+    let (copy, delete) = (i18n::display("common.actions.copy"), i18n::display("common.actions.delete"));
+    let words = col()
+        .grow(1.0)
+        .w(0.0)
         .gap(2.0)
-        .child(line(k, &when))
-        .child(note(k, &what))
+        .child(text(when).font(k.ty.ui).color(k.c.text_base).truncate())
         .child(
             row()
-                .gap(4.0)
-                .child(small(k, format!("visit-copy-{at}"), i18n::display("common.actions.copy"), move |s, tx| {
-                    super::actions::copy(s, tx, &location, "common.actions.copied");
-                }))
-                .child(small(k, format!("visit-delete-{at}"), i18n::display("common.actions.delete"), move |s, _| {
-                    ask_delete(s, gone.clone());
-                })),
-        )
+                .w_full()
+                .gap(6.0)
+                .items_center()
+                .children(crate::ui::location_flag(k, &visit.location))
+                .child(text(what).font(k.ty.small).color(k.c.text_muted).truncate().shrink().min_w(0.0)),
+        );
+    row()
+        .key(format!("visit-{at}"))
+        .w_full()
+        .py(6.0)
+        .items_center()
+        .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
+        .child(words)
+        .child(icon_button(k, format!("visit-copy-{at}"), &icons::COPY, &copy, false, move |s, tx| {
+            super::actions::copy(s, tx, &location, "common.actions.copied");
+        }))
+        .child(icon_button(k, format!("visit-delete-{at}"), &icons::TRASH2, &delete, false, move |s, _| {
+            ask_delete(s, gone.clone(), asked.clone());
+        }))
 }
 
-fn ask_delete(s: &mut State, location: String) {
+fn ask_delete(s: &mut State, location: String, which: String) {
     let confirm = Confirm::new(
         i18n::display("dialog.previous_instances_table.modal.delete_instance_record"),
-        location.clone(),
+        which,
         i18n::display("common.actions.delete"),
         move |s, _| {
             let gone = location.clone();

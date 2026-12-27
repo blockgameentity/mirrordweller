@@ -207,6 +207,31 @@ fn rejects_empty_or_injection_user_table_prefix() {
 }
 
 #[test]
+fn friends_added_in_one_batch_get_numbers_of_their_own() -> Result<(), crate::Error> {
+    let dir = TestDir::new("realtime-friend-numbers");
+    let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;
+    let added = |id: &str| FriendLogUpsert {
+        target_user_id: id.into(),
+        display_name: id.into(),
+        trust_level: "Known".into(),
+        friend_number: 0,
+        created_at: "2026-05-15T00:00:00Z".into(),
+        force_history: false,
+    };
+    write_realtime_batch(
+        &db,
+        &OwnerId::new("usr_self"),
+        &RealtimePersistenceBatch {
+            friend_log_upserts: vec![added("usr_a"), added("usr_b"), added("usr_c")],
+            ..RealtimePersistenceBatch::default()
+        },
+    )?;
+    let number = |id: &str| friend_current(&db, "usr_self", id).unwrap().friend_number;
+    assert_eq!([number("usr_a"), number("usr_b"), number("usr_c")], [1, 2, 3]);
+    Ok(())
+}
+
+#[test]
 fn writes_friend_log_and_feed_rows() -> Result<(), crate::Error> {
     let dir = TestDir::new("realtime-persistence");
     let db = DatabaseService::new(&dir.path.join("VRCX-0.sqlite3"))?;

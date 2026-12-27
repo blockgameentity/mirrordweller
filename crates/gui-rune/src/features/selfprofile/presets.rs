@@ -41,7 +41,7 @@ fn store(s: &mut State, presets: Vec<Preset>, done: Option<String>, failed: &'st
             }
             Err(error) => {
                 s.features.selfprofile.presets = previous;
-                s.ui.toasts.error(format!("{}: {error}", i18n::display(failed)));
+                s.ui.toasts.error(i18n::labelled(i18n::display(failed), &error));
             }
         },
     );

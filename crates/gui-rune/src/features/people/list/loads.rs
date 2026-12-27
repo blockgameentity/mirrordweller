@@ -138,10 +138,7 @@ pub fn start_profiles(s: &mut State) {
             }
             Err(error) => {
                 s.features.people.list.profiles.dialog = false;
-                s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    i18n::display("view.friend_list.error.failed_to_load_friend_details")
-                ));
+                s.ui.toasts.error(i18n::labelled(i18n::display("view.friend_list.error.failed_to_load_friend_details"), &error));
             }
         },
     );
@@ -278,8 +275,8 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
     Dialog::new("friend-details-load", i18n::display("view.friend_list.loading.loading_friend_details"))
         .open(true)
         .width(420.0)
-        .child(body)
-        .child(buttons)
+        .fit()
+        .child(crate::ui::dialog_body("details-body", col().w_full().gap(16.0).child(body).child(buttons)))
         .on_close(|s: &mut State| s.features.people.list.profiles.dialog = false)
         .build(k, layer);
 }

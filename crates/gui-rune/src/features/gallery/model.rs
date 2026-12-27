@@ -1,6 +1,5 @@
 //! Turning VRChat's JSON into the items the grids draw.
 
-use chrono::{DateTime, Local};
 use serde_json::Value;
 
 use super::state::Item;
@@ -33,10 +32,7 @@ pub fn sized_url(url: &str, size: u32) -> String {
 
 /// An ISO timestamp in local time, or the text as it came.
 pub fn when(value: &str) -> String {
-    DateTime::parse_from_rfc3339(value).map_or_else(
-        |_| value.to_owned(),
-        |date| date.with_timezone(&Local).format("%-d %B %Y, %H:%M").to_string(),
-    )
+    crate::i18n::moment::written(value, crate::i18n::moment::full)
 }
 
 fn number(value: &Value, key: &str) -> Option<u64> {
@@ -70,7 +66,7 @@ pub fn file_item(file: &Value) -> Item {
         preview: url,
         id,
         // Often empty: an id says nothing, and the details have it.
-        title: name,
+        title: if name.starts_with("file_") { String::new() } else { name },
         badges,
         raw: file.clone(),
         ..Item::default()

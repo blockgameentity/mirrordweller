@@ -27,7 +27,7 @@ pub fn line(k: &Kit, s: &State, id: &str, label: &str, detail: Option<&str>, con
         .child(
             col()
                 .grow(1.0)
-                .min_w(if phone { 160.0 } else { 0.0 })
+                .min_w(if phone { 190.0 } else { 0.0 })
                 .gap(2.0)
                 .child(text(label.to_owned()).font(k.ty.ui).color(k.c.text_base).wrap())
                 .children(
@@ -43,15 +43,41 @@ pub fn line(k: &Kit, s: &State, id: &str, label: &str, detail: Option<&str>, con
     if marked { body.fill(k.c.hover) } else { body }
 }
 
+/// Settings that belong together: a heading, and a frame with a line between the rows.
+#[must_use]
+pub fn card(k: &Kit, title: &str, rows: Vec<El>) -> El {
+    let mut frame = col().w_full().radius(10.0).border(1.0, k.c.border_muted);
+    for (at, row) in rows.into_iter().enumerate() {
+        if at > 0 {
+            frame = frame.child(crate::ui::divider(k).key(format!("line-{at}")));
+        }
+        frame = frame.child(row);
+    }
+    col()
+        .key(format!("card-{title}"))
+        .w_full()
+        .gap(8.0)
+        .pb(20.0)
+        .child(text(title.to_owned()).font(k.ty.ui_medium).color(k.c.text_base).px(if crate::ui::phone() { 8.0 } else { 12.0 }))
+        .child(frame)
+}
+
+/// A setting with more choices than fit beside its name: they stand under it.
+#[must_use]
+pub fn stacked(k: &Kit, s: &State, id: &str, label: &str, detail: Option<&str>, below: El) -> El {
+    let head = line(k, s, id, label, detail, row());
+    col().key(format!("{id}-stacked")).w_full().child(head).child(below.w_full().px(if crate::ui::phone() { 8.0 } else { 12.0 }).pb(10.0))
+}
+
 /// The small muted line under a label.
 #[must_use]
 pub fn note(k: &Kit, words: &str) -> El {
-    text(words.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap()
+    text(words.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()
 }
 
 #[must_use]
 pub fn controls(items: impl IntoIterator<Item = El>) -> El {
-    row().gap(6.0).items_center().flex_wrap().children(items)
+    row().gap(6.0).items_center().flex_wrap().shrink().min_w(0.0).children(items)
 }
 
 #[must_use]
@@ -63,6 +89,21 @@ pub fn button(
 ) -> El {
     Button::new(label.to_owned())
         .variant(ButtonVariant::Neutral)
+        .on_press_tx(press)
+        .build(k)
+        .key(key.to_owned())
+}
+
+/// The main answer of a dialog.
+#[must_use]
+pub fn primary(
+    k: &Kit,
+    key: &str,
+    label: &str,
+    press: impl Fn(&mut State, &mut Tx) + 'static,
+) -> El {
+    Button::new(label.to_owned())
+        .variant(ButtonVariant::Contrast)
         .on_press_tx(press)
         .build(k)
         .key(key.to_owned())
@@ -105,9 +146,11 @@ pub fn select(
     let id = format!("select:{key}");
     let toggle = id.clone();
     Select::new(id.clone(), &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
         .label(label.to_owned())
         .appearance(SelectAppearance::Field)
-        .width(if crate::shell::is_phone(s) { 168.0 } else { 220.0 })
+        .width(crate::ui::kit::select_between(&labels, select_width(s), 300.0))
         .current(shown.as_deref())
         .open(s.ui.is_open(&id))
         .on_toggle(move |s: &mut State| s.ui.toggle(&toggle))
@@ -119,6 +162,12 @@ pub fn select(
             }
         })
         .build(k, layer)
+}
+
+/// How wide the drop-downs of Settings are, unless a choice needs more.
+#[must_use]
+pub fn select_width(s: &State) -> f32 {
+    if crate::shell::is_phone(s) { 168.0 } else { 220.0 }
 }
 
 /// The label of a fixed option.
@@ -143,11 +192,13 @@ pub fn input(
     s: &State,
     key: &'static str,
     label: &str,
+    hint: &str,
     width: f32,
     submit: impl Fn(&mut State, &mut Tx) + Clone + 'static,
 ) -> El {
     TextInput::new(&drafts::peek(s, key))
         .label(label.to_owned())
+        .placeholder(hint.to_owned())
         .width(Some(width))
         .on_edit(move |s: &mut State| drafts::draft(s, key))
         .on_submit(submit)
@@ -174,7 +225,7 @@ fn number_field(k: &Kit, s: &State, label: &str, number: Number) -> El {
     let save = changed.then(|| {
         button(k, &format!("save:{}", number.key), &i18n::display("common.actions.save"), commit)
     });
-    let field = input(k, s, number.key, label, 80.0, commit);
+    let field = input(k, s, number.key, label, "", 80.0, commit);
     controls([Some(field), unit, save].into_iter().flatten())
 }
 
@@ -212,6 +263,7 @@ pub fn entry_row(
     let modified = prefs.raw(key).is_some_and(|value| value != prefs::default_of(key));
     let reset = modified.then(|| {
         IconButton::new(&icons::ROTATE_CCW)
+            .variant(rune_kit::IconButtonVariant::GhostMuted)
             .label(i18n::t("ui.settings.reset", "Reset to default"))
             .help(i18n::t("ui.settings.reset", "Reset to default"))
             .on_press_tx(move |s: &mut State, tx| change::reset(s, key, tx))
@@ -244,7 +296,7 @@ pub fn percent(k: &Kit, s: &State, key: &'static str, label: &str) -> El {
                 s.features.settings.sliding = Some((key, value));
             }
         })
-        .build(k);
+        .build(&crate::ui::bright_knobs(k));
     let shown = text(format!("{}%", value.round()))
         .font(k.ty.small)
         .color(k.c.text_muted)

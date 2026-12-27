@@ -49,6 +49,7 @@ fn chip(k: &Kit, id: &str, name: &str) -> El {
         .child(text(name.to_owned()).font(k.ty.small).color(k.c.text_base))
         .child(
             IconButton::new(&icons::X)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
                 .label(remove.clone())
                 .help(remove)
                 .on_press(move |s: &mut State| toggle(s, &gone))
@@ -78,14 +79,11 @@ pub(super) fn picker(s: &State, k: &Kit, rule: &Value) -> El {
                 .children(chosen.iter().map(|id| chip(k, id, &named(id)))),
         );
     }
-    let search = words("common.actions.search");
-    body = body.child(parts::input(
+    body = body.child(parts::search_input(
         k,
         "presence-friend-search",
-        &search,
         &data.fields.friend_search,
         |f| &mut f.friend_search,
-        |_, _| {},
     ));
     let found = Rc::new(matching(&all, &data.fields.friend_search.text));
     if found.is_empty() {

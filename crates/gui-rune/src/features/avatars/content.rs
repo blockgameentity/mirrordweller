@@ -9,7 +9,7 @@ use vrcx_0_application::avatars::MyAvatarsInput;
 use vrcx_0_application::social::AvatarContentTagsBatchInput;
 
 use super::editor::{self, Editor, Fields};
-use super::model::Row;
+use super::model::{Row, visibility_text};
 use super::Source;
 use crate::i18n;
 use crate::state::State;
@@ -111,12 +111,9 @@ pub fn load_own(s: &mut State) {
             let rows = match result {
                 Ok(values) => values.iter().filter_map(|it| Row::parse(it, false)).collect(),
                 Err(error) => {
-                    s.ui.toasts.error(format!(
-                        "{}: {error}",
-                        i18n::display(
+                    s.ui.toasts.error(i18n::labelled(i18n::display(
                             "dialog.avatar_owner_edit_dialogs.toast.failed_to_load_own_avatars"
-                        )
-                    ));
+                        ), &error));
                     Vec::new()
                 }
             };
@@ -203,7 +200,7 @@ fn options(s: &State, k: &Kit) -> El {
             .build(k)
             .key(tag)
     });
-    row().w_full().flex_wrap().gap(12.0).children(boxes)
+    crate::ui::ticks(boxes)
 }
 
 fn line(s: &State, k: &Kit, form: &Form, at: usize) -> El {
@@ -219,11 +216,10 @@ fn line(s: &State, k: &Kit, form: &Form, at: usize) -> El {
             .child(rune::icon(&crate::ui::icons::PERSON_STANDING, 16.0).color(k.c.text_muted)),
     };
     let tags = content_csv(&it.vrc_tags);
-    let facts = format!(
-        "{} · {}",
-        it.release_status,
-        if tags.is_empty() { "—".to_owned() } else { tags }
-    );
+    let mut facts = visibility_text(&it.release_status);
+    if !tags.is_empty() {
+        facts = format!("{facts} · {tags}");
+    }
     let tick = Checkbox::new(form.picked.contains(&id))
         .label(i18n::display_with("accessibility.select_avatar", &[("avatar", &it.name)]))
         .hide_label()

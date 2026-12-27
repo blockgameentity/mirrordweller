@@ -2,7 +2,7 @@
 //! group.
 
 use chrono::{DateTime, Datelike, Days, Local, Months, NaiveDate, Timelike};
-use rune::{El, ScrollSpec, Tx, col, el, row, spacer, text};
+use rune::{El, ScrollSpec, Tx, col, el, icon, row, spacer, text};
 use rune_kit::{ButtonVariant, Kit};
 use serde_json::Value;
 
@@ -146,13 +146,16 @@ fn bar(s: &State, k: &Kit, line: &Line, event: &Value, at: (f32, f32, f32)) -> E
     }
     let (group, id) = (line.group.clone(), model::id(event).to_owned());
     let hue = color(k, &line.group);
+    // The name stays in sight while the start of a long event is scrolled away.
+    let hidden = (calendar.scroll_x - x).clamp(0.0, (width - 72.0).max(0.0));
     let bar = row()
         .key(format!("bar-{id}"))
         .role("button")
         .label(title)
         .absolute(x, y)
         .size(width, LANE - 4.0)
-        .px(6.0)
+        .pl(6.0 + hidden)
+        .pr(6.0)
         .items_center()
         .radius(5.0)
         .clip_rounded(5.0)
@@ -201,10 +204,27 @@ fn track(s: &State, k: &Kit, line: &Line) -> (El, f32) {
             "dialog.group_calendar.timeline.jump_to_event",
             &[("title", &model::title(next))],
         );
-        let jump = button(k, &format!("jump-{}", line.group), &label, ButtonVariant::Neutral, move |s, tx| {
-            go(s, date, tx);
-        });
-        track = track.child(jump.absolute(left + 4.0, 0.0).max_w(320.0));
+        let later = model::starts(next).is_some_and(|at| place(month, at, at).is_some_and(|(from, _)| from * hour >= left));
+        let arrow = icon(if later { &icons::ARROW_RIGHT } else { &icons::ARROW_LEFT }, 13.0).color(k.c.icon_faint);
+        let words = format!("{} \u{b7} {}", model::title(next), i18n::dates::short_day(date));
+        track = track.child(
+            row()
+                .key(format!("jump-{}", line.group))
+                .role("button")
+                .label(label.clone())
+                .help(label)
+                .absolute(left + 4.0, 2.0)
+                .h(LANE - 4.0)
+                .max_w((calendar.port.1 - 8.0).clamp(80.0, 360.0))
+                .px(6.0)
+                .gap(6.0)
+                .items_center()
+                .radius(5.0)
+                .hover_fill(k.c.hover)
+                .on_press_tx(move |s: &mut State, tx| go(s, date, tx))
+                .child(arrow)
+                .child(text(words).font(k.ty.small).color(k.c.text_muted).truncate()),
+        );
     }
     (track, height)
 }
@@ -232,9 +252,10 @@ fn nav(s: &State, k: &Kit) -> El {
     let arrow = |id: &str, icon: &'static rune::Icon, label: &str, forward: bool| {
         icon_button(k, id, icon, &i18n::display(label), move |s, tx| step(s, forward, tx))
     };
+    let shown = if crate::ui::phone() { i18n::dates::short_day(day) } else { i18n::dates::full(day) };
     row()
         .w_full()
-        .px(20.0)
+        .px(crate::ui::edge())
         .gap(8.0)
         .items_center()
         .child(button(k, "timeline-today", &i18n::display("dialog.group_calendar.today"), ButtonVariant::Neutral, |s, tx| {
@@ -244,7 +265,7 @@ fn nav(s: &State, k: &Kit) -> El {
         }))
         .child(arrow("timeline-previous", &icons::CHEVRON_LEFT, "dialog.group_calendar.timeline.previous_day", false))
         .child(arrow("timeline-next", &icons::CHEVRON_RIGHT, "dialog.group_calendar.timeline.next_day", true))
-        .child(text(day.format("%A, %B %-d, %Y").to_string()).font(k.ty.ui_medium).color(k.c.text_base))
+        .child(text(i18n::dates::capital(&shown)).font(k.ty.ui_medium).color(k.c.text_base).truncate())
         .child(spacer())
         .child(icon_button(k, "zoom-out", &icons::ZOOM_OUT, &i18n::display("dialog.group_calendar.timeline.zoom_out"), |s, tx| {
             zoom(s, 0.8, tx);
@@ -265,12 +286,14 @@ fn head(s: &State, k: &Kit) -> El {
     let width = if calendar.port.1 > 0.0 { calendar.port.1 } else { 2000.0 };
     let first = ((calendar.scroll_x - width) / hour).max(0.0) as u32;
     let last = (((calendar.scroll_x + 2.0 * width) / hour) as u32 + 1).min(days * 24);
-    for at in (first..last).filter(|at| at % every == 0) {
+    // The name of a day is wider than an hour that is drawn small.
+    let crowded = |at: u32| at % 24 == 1 && hour < 60.0;
+    for at in (first..last).filter(|at| at % every == 0 && !crowded(*at)) {
         let of_day = at % 24;
-        let label = match (of_day, calendar.hour12) {
+        let label = match (of_day, i18n::moment::hour12()) {
             (0, _) => month
                 .checked_add_days(Days::new(u64::from(at / 24)))
-                .map_or_else(String::new, |day| day.format("%a %-d").to_string()),
+                .map_or_else(String::new, |day| format!("{} {}", i18n::dates::weekday_short(day), day.day())),
             (_, false) => format!("{of_day:02}:00"),
             (12, true) => "12 PM".to_owned(),
             (_, true) => format!("{} {}", of_day % 12, if of_day < 12 { "AM" } else { "PM" }),
@@ -307,9 +330,11 @@ pub fn view(s: &State, k: &Kit) -> El {
                     .help(name)
                     .w(LABEL)
                     .h(height)
-                    .items_center()
+                    // Beside the first of its lanes.
+                    .pt((LANE - 24.0) / 2.0)
+                    .items_start()
                     .justify_center()
-                    .child(picture(s, k, url.unwrap_or_default(), 24.0, 6.0, &icons::USERS_ROUND)),
+                    .child(picture(s, k, url.unwrap_or_default(), 24.0, 6.0, &icons::BOXES)),
             );
             tracks = tracks.child(track);
         }

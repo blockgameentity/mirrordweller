@@ -7,12 +7,14 @@
 mod model;
 mod month;
 mod panel;
+mod trigger;
 #[cfg(test)]
 mod tests;
 
 pub use model::{Options, Picker, Range, day_text, days_label, local_ms, parse_day};
 pub use month::{Day, month_grid, month_of, step_month};
 pub use panel::{focus_calendar, panel, popover};
+pub use trigger::trigger;
 
 /// Short weekday names for a calendar's column heads, Sunday first.
 #[must_use]

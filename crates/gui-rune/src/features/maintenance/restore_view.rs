@@ -44,7 +44,7 @@ pub(super) fn flow(s: &State, k: &Kit, layer: &mut Vec<El>) {
             ];
             body.push(common::boxed(
                 k,
-                rows.map(|(key, value)| common::note(k, format!("{}: {value}", words(key)))),
+                rows.map(|(key, value)| common::note(k, crate::i18n::labelled(words(key), &value))),
             ));
             body.push(common::actions([
                 button(

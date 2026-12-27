@@ -1,15 +1,13 @@
-//! The first tab: my notes, the facts, where it is sold, ranks and tags.
+//! The first tab: my notes, the facts, where it is sold, and tags.
 
-use rune::{El, TextEdit, col, row, text};
+use rune::{El, TextEdit, col, row};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit, TextArea};
 
 use super::model::Avatar;
-use super::performance::{Analysis, PLATFORMS, megabytes};
-use super::widgets::{fact, heading, link, note, small, tag, value};
-use super::{Tab, actions, market};
-use crate::avatarperformance::Platform;
+use super::widgets::{fact, heading, link, small, tag, value};
+use super::{actions, market};
 use crate::entitydialog::Kind;
-use crate::features::avatars::{date_text, rank_colour, rank_label, tag_chip, time_text};
+use crate::features::avatars::{date_text, tag_chip, time_text};
 use crate::i18n;
 use crate::state::State;
 
@@ -19,10 +17,7 @@ pub fn view(s: &State, k: &Kit, avatar: &Avatar) -> El {
     if !listings.is_empty() {
         blocks.push((6.0, market::view(s, k, avatar, &listings)));
     }
-    if let Some(ranks) = ranks(s, k, avatar) {
-        blocks.push((4.0, ranks));
-    }
-    blocks.push((3.0, tags(k, avatar)));
+    blocks.extend(tags(k, avatar).map(|tags| (3.0, tags)));
     let page = col().key("avatar-info").w_full().gap(16.0);
     match crate::shell::detail_width(s) {
         width if width > 0.0 => {
@@ -91,12 +86,10 @@ fn personal(s: &State, k: &Kit, avatar: &Avatar) -> El {
         block = block.child(row().w_full().gap(4.0).child(save).child(revert));
     }
     let spent = time_spent(s, &avatar.row.id);
-    let spent = if spent > 0 { time_text(spent) } else { "—".to_owned() };
-    block = block.child(fact(
-        k,
-        &i18n::display("dialog.avatar.info.time_spent"),
-        value(k, &spent),
-    ));
+    if spent > 0 {
+        let label = i18n::display("dialog.avatar.info.time_spent");
+        block = block.child(fact(k, &label, value(k, &time_text(spent))));
+    }
     if !avatar.row.tags.is_empty() {
         let chips = row().w_full().flex_wrap().gap(4.0).children(
             avatar
@@ -122,7 +115,9 @@ fn details(k: &Kit, avatar: &Avatar) -> El {
             &i18n::display("dialog.world.label.author"),
             link(k, "avatar-info-author", shown, move |s, tx| {
                 crate::shell::inspect(s, Kind::User, &author, &name, tx);
-            }),
+            })
+            // As tall as the words of the other facts, so that it stands on the line of its label.
+            .my(-6.0),
         ));
     }
     let version = if it.version > 0 { it.version.to_string() } else { String::new() };
@@ -136,51 +131,6 @@ fn details(k: &Kit, avatar: &Avatar) -> El {
     block
 }
 
-/// One line per platform; pressing it opens that platform's figures.
-fn ranks(s: &State, k: &Kit, avatar: &Avatar) -> Option<El> {
-    let stats = &s.features.avatarview.performance;
-    if !stats.worth_showing() {
-        return None;
-    }
-    let mut block = section(k, "dialog.avatar.info.sections.performance");
-    for (platform, _, label) in PLATFORMS {
-        let Some(analysis) = stats.get(platform) else {
-            continue;
-        };
-        let rank = match platform {
-            Platform::Pc => &avatar.row.pc_rank,
-            Platform::Android => &avatar.row.android_rank,
-            Platform::Ios => &avatar.row.ios_rank,
-        };
-        let size = match analysis {
-            Analysis::Ready(json) => megabytes(json, "fileSize"),
-            _ => None,
-        };
-        let line = row()
-            .key(format!("avatar-rank-{label}"))
-            .w_full()
-            .py(4.0)
-            .gap(8.0)
-            .items_center()
-            .role("button")
-            .label(format!("{label} {}", rank_label(rank)))
-            .on_press(move |s: &mut State| {
-                s.features.avatarview.performance.picked = Some(platform);
-                s.features.avatarview.tab = Tab::Performance;
-            })
-            .child(text(label).font(k.ty.small_medium).color(k.c.text_base).w(56.0))
-            .child(text(rank_label(rank)).font(k.ty.small).color(rank_colour(k, rank)))
-            .child(rune::spacer())
-            .child(text(size.unwrap_or_default()).font(k.ty.small).color(k.c.text_muted))
-            .child(
-                rune::icon(&crate::ui::icons::CHEVRON_RIGHT, 14.0)
-                    .color(k.c.text_muted),
-            );
-        block = block.child(line);
-    }
-    Some(block)
-}
-
 fn group(k: &Kit, label: &str, words: Vec<String>) -> El {
     let chips = row()
         .w_full()
@@ -190,7 +140,7 @@ fn group(k: &Kit, label: &str, words: Vec<String>) -> El {
     fact(k, label, chips)
 }
 
-fn tags(k: &Kit, avatar: &Avatar) -> El {
+fn tags(k: &Kit, avatar: &Avatar) -> Option<El> {
     let it = &avatar.row;
     let mut block = section(k, "dialog.avatar.info.sections.tags");
     let mut attributes = Vec::new();
@@ -232,8 +182,5 @@ fn tags(k: &Kit, avatar: &Avatar) -> El {
             block = block.child(group(k, &i18n::display(label), words));
         }
     }
-    if !any {
-        block = block.child(note(k, "—"));
-    }
-    block
+    any.then_some(block)
 }

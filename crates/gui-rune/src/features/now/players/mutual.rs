@@ -90,13 +90,15 @@ pub fn matched(s: &State) -> Option<usize> {
     })
 }
 
-/// Whether some friend's mutuals were never fetched, so the graph is worth building.
+/// Whether no friend's mutuals were ever fetched, so that there is no graph to
+/// compare with. One new friend missing from it is not that.
 pub fn needs_graph(s: &State) -> bool {
     let scan = &s.features.now.players.scan;
     scan.graph_loaded
         && !scan.graph_running
         && (scan.completed || scan.running())
-        && s.store.roster.friends.keys().any(|id| !scan.graph.get(id).is_some_and(|node| node.fetched))
+        && !s.store.roster.friends.is_empty()
+        && !s.store.roster.friends.keys().any(|id| scan.graph.get(id).is_some_and(|node| node.fetched))
 }
 
 pub fn cell(s: &State, user_id: &str) -> Cell {

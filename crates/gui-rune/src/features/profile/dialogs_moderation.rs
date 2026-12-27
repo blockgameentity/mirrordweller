@@ -73,7 +73,7 @@ fn ask(s: &mut State, group: String, name: String, ban: bool) {
         (i18n::display("dialog.group_member_moderation.kick"), "kick")
     };
     let user = s.features.profile.id.clone();
-    let title = format!("{action}: {who}");
+    let title = i18n::labelled(&action, &who);
     s.ui.confirm = Some(
         crate::ui::Confirm::new(title, name.clone(), action, move |s, _tx| {
             if s.features.profile.id == user {

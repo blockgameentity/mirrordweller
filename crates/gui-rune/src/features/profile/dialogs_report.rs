@@ -1,7 +1,7 @@
 //! Reporting someone to VRChat.
 
 use rune::{El, Tx, col};
-use rune_kit::{Dialog, Kit, Select, TextField};
+use rune_kit::{Dialog, Kit, Select};
 use serde_json::Value;
 
 use super::dialogs::{Modal, Report, close, footer};
@@ -125,7 +125,10 @@ fn report_select(
         options.iter().map(|o| (o.label.clone(), o.value.clone())).collect();
     let current = options.iter().find(|o| o.value == chosen).map(|o| o.label.as_str());
     Select::new(key, &labels)
-        .width(390.0)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
+        .appearance(rune_kit::SelectAppearance::Field)
+        .fill()
         .placeholder(placeholder)
         .current(current)
         .open(s.ui.is_open(key))
@@ -188,22 +191,24 @@ pub(super) fn report_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, report: &Re
                 }
             }
             content = content.child(
-                TextField::new(
-                    i18n::display("dialog.avatar.info.sections.details"),
+                crate::ui::text_area(
+                    k,
+                    "report-description",
+                    &i18n::display("dialog.avatar.info.sections.details"),
                     &report.description,
-                )
-                .multiline()
-                .on_edit(|s: &mut State| match s.features.profile.modal.as_mut() {
-                    Some(Modal::Report(report)) => &mut report.description,
-                    _ => &mut s.features.profile.json_search,
-                })
-                .build(k)
-                .key("report-description"),
+                    4,
+                    |s| match s.features.profile.modal.as_mut() {
+                        Some(Modal::Report(report)) => &mut report.description,
+                        _ => &mut s.features.profile.json_search,
+                    },
+                ),
             );
         }
     }
     let ready = !report.sending && !report.reason.is_empty();
+    // The menu entry ends in dots because it asks first; this one does it.
     let action = i18n::display("dialog.user.actions.report_user");
+    let action = action.trim_end_matches(['…', '.']).to_owned();
     content = content.child(footer(k, action, ready, send_report));
     Dialog::new("profile-report", i18n::display("dialog.user.report.header"))
         .open(true)

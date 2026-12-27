@@ -49,7 +49,7 @@ impl Tab {
     }
 }
 
-/// The tabs offered: your own page has no shared history to speak of.
+/// The tabs offered: your own changes are not in the feed.
 pub(super) fn offered(me: bool, opted_out: bool) -> Vec<Tab> {
     let mut tabs = vec![Tab::Info];
     if !me && !opted_out {
@@ -227,6 +227,16 @@ pub(super) fn group_id(row: &Value) -> &str {
     if id.starts_with("grp_") { id } else { "" }
 }
 
+/// Which part of the groups `row` is in: their own, those we share, and the rest.
+pub(super) fn group_part(s: &State, row: &Value) -> usize {
+    let owner = super::model::first(row, &["ownerId", "owner_id"]);
+    match () {
+        () if owner == s.features.profile.id => 0,
+        () if !is_me(s) && super::model::flag(row, "mutualGroup") => 1,
+        () => 2,
+    }
+}
+
 /// The rows of `tab`, searched, filtered and sorted as chosen.
 pub(super) fn visible(s: &State, tab: Tab) -> Vec<Value> {
     let lists = &s.features.profile.lists;
@@ -266,19 +276,23 @@ pub(super) fn visible(s: &State, tab: Tab) -> Vec<Value> {
                 _ => rows.sort_by(by_name),
             }
         }
-        Tab::Groups => match group_sort(s) {
-            "members" => rows.sort_by(|a, b| {
-                number(b, "memberCount").cmp(&number(a, "memberCount")).then_with(|| by_name(a, b))
-            }),
-            "inGame" => {
-                let order = in_game_order(s);
-                let at = |row: &Value| {
-                    order.iter().position(|id| id == group_id(row)).unwrap_or(usize::MAX)
-                };
-                rows.sort_by(|a, b| at(a).cmp(&at(b)).then_with(|| by_name(a, b)));
+        Tab::Groups => {
+            match group_sort(s) {
+                "members" => rows.sort_by(|a, b| {
+                    number(b, "memberCount").cmp(&number(a, "memberCount")).then_with(|| by_name(a, b))
+                }),
+                "inGame" => {
+                    let order = in_game_order(s);
+                    let at = |row: &Value| {
+                        order.iter().position(|id| id == group_id(row)).unwrap_or(usize::MAX)
+                    };
+                    rows.sort_by(|a, b| at(a).cmp(&at(b)).then_with(|| by_name(a, b)));
+                }
+                _ => rows.sort_by(by_name),
             }
-            _ => rows.sort_by(by_name),
-        },
+            // Drawn in these parts, and only so many at a time.
+            rows.sort_by_key(|row| group_part(s, row));
+        }
         Tab::Avatars => {
             if !["all", "licensed"].contains(&lists.release) {
                 rows.retain(|row| text(row, "releaseStatus") == lists.release);

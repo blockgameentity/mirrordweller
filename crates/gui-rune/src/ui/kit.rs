@@ -5,9 +5,9 @@
 
 use std::cell::RefCell;
 
-use rune::Color;
+use rune::{Color, TextStyle};
 use rune::color::{srgb_decode, srgb_encode};
-use rune_kit::{Kit, PaletteSeed, StateColors};
+use rune_kit::{DialogMetrics, Kit, PaletteSeed, StateColors};
 
 use super::contrast::{ratio, readable, readable_on};
 use crate::features::themes::{self, Palette};
@@ -72,13 +72,39 @@ fn build(dark: bool, color: &str, theme: Option<Palette>) -> Kit {
     }
     super::lines::draw(&mut kit, theme.is_some_and(|theme| theme.card.is_some()));
     // A knob in the text colour is lost on an accent that is nearly as bright.
-    kit.c.knob_on = readable(kit.c.knob_on, main, 8.0);
+    let page = kit.c.page;
+    kit.c.knob_on =
+        if ratio(page, main) >= 8.0 { page } else { readable(kit.c.knob_on, main, 8.0) };
     // The knob's shading would turn a dark knob grey.
-    kit.metrics.switch_look = Some(rune_kit::SwitchLook::flat(&kit));
+    let mut look = rune_kit::SwitchLook::flat(&kit);
+    if kit.dark {
+        // A bright knob on a dark track mirrors a dark knob on a bright one: off and on
+        // would look the same. Off is an outline with a grey knob, so only on is bright.
+        kit.c.knob = kit.c.icon_faint;
+        (look.track_border, look.track_border_off) = (1.0, kit.c.border_base);
+        look.track_border_on = main;
+    }
+    kit.metrics.switch_look = Some(look);
+    // The library draws a dialog's title larger where a line of explanation follows it.
+    kit.metrics.dialog = Some(DialogMetrics {
+        title: Some(TextStyle { size: 15.0, ..kit.ty.ui_medium }.lh(20.0)),
+        ..DialogMetrics::kit(&kit)
+    });
     if !kit.dark {
         // The palette paints knobs in the text colour, which is near black here.
         kit.c.knob = Color::WHITE;
         kit.c.knob_on = Color::WHITE;
+    }
+    kit
+}
+
+/// The kit for a slider, whose knob is bright: only a switch dims the shared knob
+/// colour, to say it is off.
+#[must_use]
+pub fn bright_knobs(kit: &Kit) -> Kit {
+    let mut kit = kit.clone();
+    if kit.dark {
+        kit.c.knob = kit.c.text_base;
     }
     kit
 }
@@ -110,6 +136,7 @@ fn over_picture(kit: &mut Kit, scrim: u8) {
     ] {
         *color = readable(*color, worst, 4.5);
     }
+    super::lines::over_picture(kit, worst);
 }
 
 /// A translucent colour as it looks over `under`.
@@ -210,11 +237,52 @@ pub fn status_color(status: &str) -> Color {
     })
 }
 
+/// What a status is called, by its stored name.
+#[must_use]
+pub fn status_name(status: &str) -> String {
+    let key = match status {
+        "join me" => "join_me",
+        "active" => "online",
+        "ask me" => "ask_me",
+        "busy" => "busy",
+        _ => "offline",
+    };
+    crate::i18n::display(&format!("dialog.user.status.{key}"))
+}
+
 /// `0xrrggbb` as a colour.
 #[must_use]
 pub fn rgb(value: u32) -> Color {
     let channel = |shift: u32| srgb_decode(((value >> shift) & 0xff) as f32 / 255.0);
     Color { r: channel(16), g: channel(8), b: channel(0), a: 1.0 }
+}
+
+/// A drop-down as wide as its longest choice needs, within reason. On a phone long names give
+/// way, so that what stands beside it keeps its line.
+#[must_use]
+pub fn select_width(options: &[String]) -> f32 {
+    select_between(options, 130.0, if super::phone() { 180.0 } else { 280.0 })
+}
+
+/// As `select_width`, between a `least` and a `most` of its own.
+#[must_use]
+pub fn select_between(options: &[String], least: f32, most: f32) -> f32 {
+    (widest(options) + 46.0).clamp(least, most)
+}
+
+/// How wide the open list of a drop-down is at least: its longest choice and the tick
+/// beside it. A phone's narrow field still opens a list that can be read.
+#[must_use]
+pub fn menu_width<S: AsRef<str>>(options: &[S]) -> f32 {
+    (widest(options) + 60.0).clamp(160.0, 340.0)
+}
+
+/// About how wide the longest of `options` is drawn.
+fn widest<S: AsRef<str>>(options: &[S]) -> f32 {
+    let needed = |option: &S| {
+        option.as_ref().chars().map(|letter| if letter >= '\u{2e80}' { 13.0 } else { 7.2 }).sum::<f32>()
+    };
+    options.iter().map(needed).fold(0.0, f32::max)
 }
 
 #[cfg(test)]
@@ -252,6 +320,10 @@ mod tests {
                 let c = &kit.c;
                 for text in [c.text_base, c.text_muted, c.text_faint, c.text_accent] {
                     assert!(ratio(text, worst) >= 4.4, "dark: {dark}, scrim: {scrim}");
+                }
+                for line in [c.border_muted, c.border_base] {
+                    assert!(ratio(line, worst) >= 1.3, "dark: {dark}, scrim: {scrim}");
+                    assert!(ratio(line, c.page) >= 1.3, "dark: {dark}, scrim: {scrim}");
                 }
             }
         }

@@ -32,7 +32,7 @@ impl SystemTab {
     pub fn icon(self) -> &'static str {
         match self {
             Self::Friends => "lucide:UserRound",
-            Self::Groups => "lucide:UsersRound",
+            Self::Groups => "lucide:Boxes",
         }
     }
 

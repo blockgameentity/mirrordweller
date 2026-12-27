@@ -18,7 +18,7 @@ mod performance_view;
 mod tests;
 mod widgets;
 
-use rune::{El, ScrollSpec, Tx, col, row as line};
+use rune::{El, ScrollSpec, Tx, col};
 use rune_kit::Kit;
 
 use super::Feature;
@@ -27,6 +27,7 @@ use crate::entitydialog::Kind;
 use crate::features::avatars::{Row, Tag};
 use crate::state::State;
 use crate::store::Load;
+use crate::ui::{TabItem, tab_line};
 
 pub use demo::{demo, demo_gallery, demo_json, demo_open, demo_performance, demo_wide};
 
@@ -159,15 +160,14 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         Tab::Gallery => gallery_view::view(s, k, avatar),
         Tab::Json => json::view(k, avatar),
     };
-    let chips = tabs.into_iter().map(|(next, label)| {
-        let key = format!("avatar-tab-{next:?}");
-        crate::ui::tab(k, &key, &label, tab == next, move |s, _| {
-            s.features.avatarview.tab = next;
-            if next == Tab::Gallery {
-                gallery::ensure(s);
-            }
-        })
+    let items = tabs.into_iter().map(|(tab, name)| TabItem { tab, key: format!("avatar-tab-{tab:?}"), name });
+    let line = tab_line(s, k, layer, "avatar-tabs", items.collect(), tab, |s, next, _| {
+        s.features.avatarview.tab = next;
+        if next == Tab::Gallery {
+            gallery::ensure(s);
+        }
     });
+    let head = head::view(s, k, layer, avatar, wide);
     let pad = if wide { 20.0 } else { 12.0 };
     let page = col()
         .key(format!("avatar-{}", view.id))
@@ -175,8 +175,8 @@ fn detail(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool) -> Option<El> {
         .gap(12.0)
         .px(pad)
         .pb(16.0)
-        .child(head::view(s, k, layer, avatar, wide))
-        .child(line().key("avatar-tabs").w_full().flex_wrap().gap(2.0).children(chips))
+        .child(head)
+        .child(line)
         .child(crate::ui::motion::rise(col().key(format!("avatar-tab-body-{tab:?}")).w_full().child(content.w_full())));
     Some(body.scroll(ScrollSpec::default()).child(page))
 }
@@ -199,7 +199,7 @@ fn waiting(k: &Kit) -> El {
         .h(240.0)
         .center()
         .gap(8.0)
-        .px(20.0)
+        .px(crate::ui::edge())
         .child(rune_kit::Spinner::new().build(k))
         .child(widgets::centered(
             k,

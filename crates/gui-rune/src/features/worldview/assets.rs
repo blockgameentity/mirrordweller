@@ -80,7 +80,7 @@ pub fn load(s: &mut State) {
                     return;
                 };
                 if let Some(bytes) = json.get("fileSize").and_then(Value::as_f64) {
-                    let size = format!("{:.2} MB", bytes / 1_048_576.0);
+                    let size = crate::bytes::megabytes(bytes);
                     s.features.worldview.personal.sizes.insert(label, size);
                 }
             },

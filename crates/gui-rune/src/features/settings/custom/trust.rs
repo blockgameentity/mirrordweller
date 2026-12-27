@@ -94,7 +94,8 @@ pub fn rows(s: &State, k: &Kit) -> Vec<El> {
             .get(rank)
             .cloned()
             .unwrap_or_else(|| TextEdit::new(color.clone()));
-        let choices = row().gap(4.0).children(presets.iter().map(|preset| {
+        // The one in use shows beside the field.
+        let choices = row().gap(4.0).children(presets.iter().filter(|preset| !preset.eq_ignore_ascii_case(&color)).map(|preset| {
             let preset: &'static str = preset;
             row()
                 .key(format!("preset:{rank}:{preset}"))

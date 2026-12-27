@@ -92,7 +92,7 @@ pub fn view(s: &State, k: &Kit) -> El {
     let mut facts = col().w_full().gap(4.0);
     let texture = assess(platform, "totalTextureUsage", &figures).map(|stat| {
         let limit = stat.limit.map(|max| format!(" / {max}")).unwrap_or_default();
-        format!("{}{limit} MB", stat.value)
+        format!("{}{limit} {}", stat.value, crate::bytes::megabyte())
     });
     let triangles = assess(platform, "totalPolygons", &figures).map(|stat| stat.value);
     for (label, words) in [

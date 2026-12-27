@@ -1,7 +1,7 @@
-//! Shared history, previous instances and the raw record.
+//! Feed, previous instances and the raw record.
 
 use rune::{El, TextEdit, col, row, spacer, text};
-use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, Kit, TextField};
+use rune_kit::{Button, ButtonVariant, ControlSize, IconButton, Kit, TextInput};
 use serde_json::{Value, json};
 
 use super::host::{input, json as to_json, load};
@@ -113,7 +113,7 @@ pub(super) fn feed_detail(s: &State, entry: &Value) -> String {
     match field(entry, "type") {
         "Status" => [
             super::head::status_word(field(entry, "status")),
-            field(entry, "statusDescription").to_owned(),
+            super::cleanup::plain_symbols(field(entry, "statusDescription")),
         ]
             .into_iter()
             .filter(|part| !part.is_empty())
@@ -150,7 +150,14 @@ fn entry(k: &Kit, key: String, title: String, detail: String, location: &str) ->
         .py(4.0)
         .radius(6.0)
         .child(text(title.clone()).font(k.ty.small).color(k.c.text_faint))
-        .child(text(detail.clone()).font(k.ty.ui).color(k.c.text_base).wrap());
+        .child(
+            row()
+                .w_full()
+                .gap(6.0)
+                .items_center()
+                .children(crate::ui::location_flag(k, location))
+                .child(text(detail.clone()).font(k.ty.ui).color(k.c.text_base).wrap().grow(1.0).w(0.0)),
+        );
     if !world.is_empty() {
         block = block
             .role("button")
@@ -163,8 +170,32 @@ fn entry(k: &Kit, key: String, title: String, detail: String, location: &str) ->
     block
 }
 
+/// A search field and what stands beside it. It is as long on a full page as in the other tabs.
+fn search_bar(
+    s: &State,
+    k: &Kit,
+    key: &'static str,
+    edit: &TextEdit,
+    on_edit: fn(&mut State) -> &mut TextEdit,
+    beside: Option<El>,
+    end: El,
+) -> El {
+    let wide = crate::shell::detail_width(s) > 900.0;
+    let field = TextInput::new(edit)
+        .label(i18n::display("common.actions.search"))
+        .placeholder(i18n::display("common.actions.search"))
+        .width(None)
+        .leading_icon(&icons::SEARCH)
+        .on_edit(on_edit)
+        .build(k)
+        .key(key);
+    let field = if wide { field.w(320.0) } else { field.grow(1.0) };
+    row().w_full().gap(8.0).items_center().child(field).children(beside).children(wide.then(spacer)).child(end)
+}
+
 fn reload(k: &Kit, key: &str, again: fn(&mut State)) -> El {
     IconButton::new(&icons::REFRESH_CW)
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.refresh"))
         .help(i18n::display("common.actions.refresh"))
         .on_press(again)
@@ -195,8 +226,7 @@ pub(super) fn feed(s: &State, k: &Kit) -> El {
         return block.child(waiting);
     }
     if !have {
-        let empty = i18n::display("view.feed.empty.no_feed_rows_match_the_current_filters");
-        return block.child(note(k, &empty));
+        return block.child(note(k, &i18n::display("dialog.group.empty.no_rows")));
     }
     let cells = feed.rows.iter().enumerate().map(|(index, value)| {
         let kind = field(value, "type");
@@ -204,7 +234,8 @@ pub(super) fn feed(s: &State, k: &Kit) -> El {
         let title = format!("{label} · {}", date_time(field(value, "created_at")));
         entry(k, format!("feed-{index}"), title, feed_detail(s, value), field(value, "location"))
     });
-    block.child(crate::ui::flow::spread(s, 360.0, cells.collect()))
+    // The words of a row begin where the page does, its hover reaches around them.
+    block.child(col().mx(-12.0).child(crate::ui::flow::spread(s, 360.0, cells.collect())))
 }
 
 pub(super) fn instances(s: &State, k: &Kit) -> El {
@@ -222,22 +253,15 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
         })
         .build(k)
         .key("full-history");
-    let search = TextField::new(i18n::display("common.actions.search"), &history.search)
-        .placeholder(i18n::display("common.actions.search"))
-        .hide_label()
-        .on_edit(|s: &mut State| &mut s.features.profile.history.search)
-        .build(k)
-        .key("history-search")
-        .grow(1.0);
-    let header = row()
-        .w_full()
-        .gap(8.0)
-        .items_center()
-        .child(search)
-        .child(full)
-        .child(reload(k, "history-refresh", fetch_instances));
-    let block = col().w_full().gap(4.0).child(header);
     let have = !history.rows.is_empty();
+    let again = reload(k, "history-refresh", fetch_instances);
+    if history.load == Load::Ready && !have {
+        let none = i18n::display("dialog.previous_instances.empty.no_instance_records");
+        return row().w_full().items_center().child(note(k, &none).grow(1.0).w(0.0)).child(again);
+    }
+    let edit: fn(&mut State) -> &mut TextEdit = |s| &mut s.features.profile.history.search;
+    let header = search_bar(s, k, "history-search", &history.search, edit, Some(full), again);
+    let block = col().w_full().gap(4.0).child(header);
     if let Some(waiting) = waiting(k, &history.load, have, |s, _| fetch_instances(s)) {
         return block.child(waiting);
     }
@@ -251,7 +275,7 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
         })
         .collect();
     if found.is_empty() {
-        return block.child(note(k, &i18n::display("common.no_data")));
+        return block.child(note(k, &i18n::display("dialog.user.empty.no_results")));
     }
     let cells = found.into_iter().enumerate().map(|(index, value)| {
         let location = field(value, "location").to_owned();
@@ -274,6 +298,7 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
             )))
             .child(
                 IconButton::new(&icons::ROCKET)
+                    .variant(rune_kit::IconButtonVariant::GhostMuted)
                     .label(i18n::display("component.instance_action_bar.join"))
                     .help(i18n::display("component.instance_action_bar.join"))
                     .on_press_tx(move |s: &mut State, tx| {
@@ -283,7 +308,8 @@ pub(super) fn instances(s: &State, k: &Kit) -> El {
                     .key(format!("instance-launch-{index}")),
             )
     });
-    block.child(crate::ui::flow::spread(s, 360.0, cells.collect()))
+    // The words of a row begin where the page does, its hover reaches around them.
+    block.child(col().mx(-12.0).child(crate::ui::flow::spread(s, 360.0, cells.collect())))
 }
 
 /// The lines of the record that hold the search.
@@ -299,17 +325,8 @@ pub(super) fn json_lines(user: &Value, query: &str) -> Vec<String> {
 
 pub(super) fn json(s: &State, k: &Kit) -> El {
     let p = &s.features.profile;
-    let search = TextField::new(i18n::display("common.actions.search"), &p.json_search)
-        .placeholder(i18n::display("common.actions.search"))
-        .hide_label()
-        .on_edit(|s: &mut State| {
-            s.features.profile.json_page = 0;
-            &mut s.features.profile.json_search
-        })
-        .build(k)
-        .key("json-search")
-        .grow(1.0);
     let copy = IconButton::new(&icons::COPY)
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(i18n::display("common.actions.copy"))
         .help(i18n::display("common.actions.copy"))
         .on_press_tx(|s: &mut State, tx| {
@@ -318,11 +335,15 @@ pub(super) fn json(s: &State, k: &Kit) -> El {
         })
         .build(k)
         .key("json-copy");
-    let header = row().w_full().gap(8.0).items_center().child(search).child(copy);
+    let edit: fn(&mut State) -> &mut TextEdit = |s| {
+        s.features.profile.json_page = 0;
+        &mut s.features.profile.json_search
+    };
+    let header = search_bar(s, k, "json-search", &p.json_search, edit, None, copy);
     let lines = json_lines(&p.user, &p.json_search.text);
     let shown = (p.json_page + 1) * JSON_LINES;
     let parts = lines.chunks(JSON_LINES).take(p.json_page + 1).enumerate().map(|(at, part)| {
-        text(part.join("\n")).font(k.ty.small).color(k.c.text_base).wrap().key(format!("json-{at}"))
+        text(part.join("\n")).font(crate::ui::small_print(k)).color(k.c.text_base).wrap().key(format!("json-{at}"))
     });
     let more = (lines.len() > shown)
         .then(|| crate::ui::more(k, "json-more", shown, None, |s: &mut State, _| s.features.profile.json_page += 1));

@@ -275,7 +275,7 @@
         "phase_package": "Sicherung wird erstellt",
         "phase_deliver": "Sicherung wird am Ziel gespeichert",
         "phase_finalize": "Speichern wird abgeschlossen",
-        "background_backup_notice": "Sie können diesen Dialog schließen. Die Sicherung wird im Hintergrund fortgesetzt.",
+        "background_backup_notice": "Du kannst diesen Dialog schließen. Die Sicherung wird im Hintergrund fortgesetzt.",
         "backup_now": "Jetzt sichern",
         "backup_now_confirm": "Sicherung erstellen",
         "restore": "Daten wiederherstellen",
@@ -618,8 +618,8 @@
                 "resetZoom": "Zoom zurücksetzen"
             },
             "tools": {
-                "title": "Tools",
-                "allTools": "Alle Tools"
+                "title": "Werkzeuge",
+                "allTools": "Alle Werkzeuge"
             },
             "edit": {
                 "title": "Bearbeiten",
@@ -669,7 +669,7 @@
         "settings": "Einstellungen",
         "expand_nav": "Navigation erweitern",
         "collapse_nav": "Navigation einklappen",
-        "toggle_theme": "Design wechseln"
+        "toggle_theme": "Theme wechseln"
     },
     "nav_menu": {
         "changelog": "Änderungsprotokoll",
@@ -742,11 +742,11 @@
         },
         "registry": {
             "feed_widget": "Feed-Widget",
-            "compact_feed_widget_configuration": "Kompakte Feed-Widget-Konfiguration.",
+            "compact_feed_widget_configuration": "Neueste Aktivität deiner Freunde auf einen Blick.",
             "game_log_widget": "Spielprotokoll-Widget",
-            "compact_game_log_widget_configuration": "Kompakte Spielprotokoll-Widget-Konfiguration.",
+            "compact_game_log_widget_configuration": "Neueste Ereignisse im Spielprotokoll auf einen Blick.",
             "instance_widget": "Instanz-Widget",
-            "compact_in_game_status_widget_configuration": "Kompakte Widget-Konfiguration für den Status im Spiel.",
+            "compact_in_game_status_widget_configuration": "Deine aktuelle Instanz auf einen Blick.",
             "icon": "Symbol",
             "display_name": "Anzeigename",
             "rank": "Rang",
@@ -755,33 +755,33 @@
             "language": "Sprache",
             "status": "Status",
             "feed": "Feed",
-            "feed_table_page": "Feed-Tabellenseite.",
+            "feed_table_page": "Der ganze Aktivitäts-Feed deiner Freunde.",
             "friend_locations": "Freund-Standorte",
-            "live_friend_location_board": "Live-Übersicht der Freund-Standorte.",
+            "live_friend_location_board": "Wo deine Freunde gerade sind.",
             "game_log": "Spielprotokoll",
-            "game_log_table_page": "Spielprotokoll-Tabellenseite.",
+            "game_log_table_page": "Dein ganzes Spielprotokoll.",
             "current_players": "Aktuelle Spieler",
-            "current_instance_player_page": "Spielerseite der aktuellen Instanz.",
+            "current_instance_player_page": "Spieler in deiner aktuellen Instanz.",
             "search": "Suche",
-            "search_worlds_and_groups": "Welten und Gruppen durchsuchen.",
+            "search_worlds_and_groups": "Welten und Gruppen suchen.",
             "favorite_friends": "Favoriten-Freunde",
-            "favorite_friends_page": "Seite der Favoriten-Freunde.",
+            "favorite_friends_page": "Deine favorisierten Freunde.",
             "favorite_worlds": "Favoriten-Welten",
-            "favorite_worlds_page": "Seite der Favoriten-Welten.",
+            "favorite_worlds_page": "Deine favorisierten Welten.",
             "favorite_avatars": "Favoriten-Avatare",
-            "favorite_avatars_page": "Seite der Favoriten-Avatare.",
+            "favorite_avatars_page": "Deine favorisierten Avatare.",
             "friend_history": "Freundesverlauf",
-            "friend_history_table_page": "Tabellenseite des Freundesverlaufs.",
+            "friend_history_table_page": "Änderungen in deiner Freundesliste.",
             "friends": "Freunde",
             "friend_management_page": "Seite zur Freundesverwaltung.",
             "moderation": "Moderation",
             "moderation_table_page": "Moderations-Tabellenseite.",
             "notification_center": "Benachrichtigungszentrale",
-            "notification_center_page": "Seite der Benachrichtigungszentrale.",
+            "notification_center_page": "Alle deine Benachrichtigungen.",
             "my_avatars": "Meine Avatare",
-            "avatar_collection_page": "Avatar-Sammlungsseite.",
+            "avatar_collection_page": "Avatare, die du hochgeladen hast.",
             "vrchat_log": "VRChat-Log-Viewer",
-            "vrchat_log_page": "VRChat-Ausgabeprotokoll live ansehen und filtern.",
+            "vrchat_log_page": "Das VRChat-Ausgabeprotokoll live ansehen und filtern.",
             "tools": "Werkzeuge",
             "tools_launcher_page": "Werkzeug-Startseite."
         }
@@ -803,7 +803,7 @@
         "enter_sidebar_mode": "Seitenleistenmodus",
         "restore_full_window": "Zum vollständigen Fenster zurückkehren",
         "title_bar_card": {
-            "quick_search": "Suche nach Freunden, Avataren, Welten und Gruppen oder springe zu einer Seite oder einem Tool. Füge einen VRChat-Link oder eine ID (usr_, wrld_ usw.) ein, um sie direkt zu öffnen – der frühere Direktzugriff ist jetzt hier.",
+            "quick_search": "Suche nach Freunden, Avataren, Welten und Gruppen oder springe zu einer Seite oder einem Werkzeug. Füge einen VRChat-Link oder eine ID (usr_, wrld_ usw.) ein, um sie direkt zu öffnen – der frühere Direktzugriff ist jetzt hier.",
             "open_quick_search": "Schnellsuche öffnen",
             "notification": "Freundschaftsanfragen, Einladungen, Gruppenmitteilungen und andere VRChat-Benachrichtigungen. Die Benachrichtigungszentrale zeigt die letzten 24 Stunden, ältere stehen im Verlauf.",
             "unseen": "{count} ungelesen",
@@ -924,7 +924,7 @@
         },
         "settings": {
             "label": "Privatsphäre-Sperre",
-            "description": "Verbirgt das Fenster hinter einem Sperrpasswort, während Mirrordweller weiter aufzeichnet. Sperren über das Tray-Menü oder das Kontomenü in der Seitenleiste.",
+            "description": "Verbirgt das Fenster hinter einem Sperrpasswort, während Mirrordweller weiter aufzeichnet. Sperren über das Menü im Infobereich oder das Kontomenü in der Seitenleiste.",
             "status_set": "Passwort festgelegt",
             "status_unset": "Kein Passwort"
         },
@@ -1009,9 +1009,9 @@
         "settings": {
             "auto_hide": {
                 "label": "Automatisch ausblenden, wenn am Desktoprand angedockt",
-                "description": "Ziehe das Seitenleistenfenster an den oberen, linken oder rechten Desktoprand. Es wird ausgeblendet, sobald du den Mauszeiger wegbewegst. Fahre über den Rand oder öffne es über das Tray-Symbol, um es wieder einzublenden.",
+                "description": "Ziehe das Seitenleistenfenster an den oberen, linken oder rechten Desktoprand. Es wird ausgeblendet, sobald du den Mauszeiger wegbewegst. Fahre über den Rand oder öffne es über das Symbol im Infobereich, um es wieder einzublenden.",
                 "save_failed": "Die Einstellung zum automatischen Ausblenden konnte nicht gespeichert werden.",
-                "paused": "Das automatische Ausblenden wurde wegen eines Fensterfehlers pausiert. Öffne das Fenster erneut über das Tray-Symbol oder wechsle erneut in den Seitenleistenmodus, um es noch einmal zu versuchen."
+                "paused": "Das automatische Ausblenden wurde wegen eines Fensterfehlers pausiert. Öffne das Fenster erneut über das Symbol im Infobereich oder wechsle erneut in den Seitenleistenmodus, um es noch einmal zu versuchen."
             },
             "display": "Anzeige",
             "sort": "Sortieren",
@@ -1174,7 +1174,7 @@
             "search_placeholder": "Suchen",
             "date_range": "Zeitraum",
             "filters": {
-                "GPS": "GPS",
+                "GPS": "Standort",
                 "Online": "Online",
                 "Offline": "Offline",
                 "Status": "Status",
@@ -1257,7 +1257,7 @@
                 "loading_feed_rows": "Feed-Einträge werden geladen"
             },
             "empty": {
-                "no_feed_rows_match_the_current_filters": "Keine Feed-Einträge entsprechen den aktuellen Filtern"
+                "no_feed_rows_match_the_current_filters": "Keine Aktivität entspricht den aktuellen Filtern"
             },
             "first_run_tip": {
                 "title": "Willkommen bei Mirrordweller",
@@ -1379,7 +1379,7 @@
             },
             "empty": {
                 "no_game_log_sessions_match_the_current_filters": "Keine Spielprotokoll-Sitzungen entsprechen den aktuellen Filtern",
-                "no_game_log_rows_match_the_current_filters": "Keine Spielprotokoll-Einträge entsprechen den aktuellen Filtern",
+                "no_game_log_rows_match_the_current_filters": "Kein Spielprotokoll-Eintrag entspricht den aktuellen Filtern",
                 "no_authenticated_user_is_available_for_the_game_log_snapshot": "Melde dich an, um das Spielprotokoll anzuzeigen."
             },
             "description": {
@@ -1569,8 +1569,8 @@
                 "failed_to_search_worlds": "Welten konnten nicht durchsucht werden",
                 "failed_to_search_groups": "Gruppen konnten nicht durchsucht werden",
                 "failed_to_search_avatars": "Avatare konnten nicht durchsucht werden",
-                "avatar_provider_blocked": "Der Server des Avatar-Anbieters hat die Anfrage blockiert (HTTP {{status}}). Versuche es später erneut oder wähle einen anderen Anbieter.",
-                "avatar_search_http_error": "Avatare konnten nicht durchsucht werden (HTTP {{status}})",
+                "avatar_provider_blocked": "Der Server des Avatar-Anbieters hat die Anfrage blockiert (HTTP {status}). Versuche es später erneut oder wähle einen anderen Anbieter.",
+                "avatar_search_http_error": "Avatare konnten nicht durchsucht werden (HTTP {status})",
                 "failed_to_save_avatar_provider": "Avatar-Anbieter konnte nicht gespeichert werden",
                 "failed_to_load_hot_worlds": "Beliebte Welten konnten nicht geladen werden"
             }
@@ -1769,7 +1769,7 @@
                 "broaden_the_type_filters_or_search_query_to_see_more_history": "Erweitere die Typfilter oder die Suchanfrage, um mehr Verlauf zu sehen"
             },
             "empty": {
-                "no_friend_history_rows_match_the_current_filters": "Keine Freundschaftsverlauf-Zeilen entsprechen den aktuellen Filtern"
+                "no_friend_history_rows_match_the_current_filters": "Kein Eintrag im Freundschaftsverlauf entspricht den aktuellen Filtern"
             }
         },
         "moderation": {
@@ -1796,7 +1796,7 @@
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "Erweitere die Typfilter oder die Suchanfrage, um mehr Ergebnisse zu sehen"
             },
             "empty": {
-                "no_moderation_rows_match_the_current_filters": "Keine Moderationseinträge entsprechen den aktuellen Filtern"
+                "no_moderation_rows_match_the_current_filters": "Keine Moderation entspricht den aktuellen Filtern"
             },
             "dynamic": {
                 "deleted_value_for_value": "{value} für {value2} gelöscht"
@@ -2169,9 +2169,9 @@
                 "my_groups_description": "Beigetretene Gruppen sortieren, ausblenden und verlassen"
             },
             "user": {
-                "discord_names_description": "Finde die Discord-Benutzernamen deiner VRChat-Freunde",
-                "export_friend_list_description": "Exportiere deine Freundesliste aus VRChat",
-                "export_own_avatars_description": "Exportiere deine persönlichen Avatare aus VRChat"
+                "discord_names_description": "Die Discord-Benutzernamen deiner VRChat-Freunde finden",
+                "export_friend_list_description": "Deine Freundesliste aus VRChat exportieren",
+                "export_own_avatars_description": "Deine persönlichen Avatare aus VRChat exportieren"
             },
             "export": {
                 "header": "Exportieren",
@@ -2185,8 +2185,8 @@
                 "pictures": {
                     "vrc_photos": "VRChat-Fotos",
                     "steam_screenshots": "Steam-Screenshots",
-                    "vrc_photos_description": "Öffnet deinen VRChat-Fotoordner",
-                    "steam_screenshots_description": "Öffnet deinen Steam-Screenshot-Ordner"
+                    "vrc_photos_description": "Deinen VRChat-Fotoordner öffnen",
+                    "steam_screenshots_description": "Deinen Steam-Screenshot-Ordner öffnen"
                 },
                 "header": "Medien",
                 "screenshot": "Screenshot",
@@ -2390,8 +2390,8 @@
                 "failed_to_redeem_reward": "Belohnung konnte nicht eingelöst werden",
                 "failed_to_open_folder": "Ordner konnte nicht geöffnet werden",
                 "failed_to_copy_image": "Bild konnte nicht kopiert werden",
-                "failed_to_pin_tool_to_navigation": "Tool konnte nicht an Navigation angeheftet werden",
-                "failed_to_unpin_tool_from_navigation": "Tool konnte nicht von Navigation gelöst werden",
+                "failed_to_pin_tool_to_navigation": "Werkzeug konnte nicht an Navigation angeheftet werden",
+                "failed_to_unpin_tool_from_navigation": "Werkzeug konnte nicht von Navigation gelöst werden",
                 "failed_to_update_print_favorite": "Print-Favorit konnte nicht aktualisiert werden"
             },
             "modal": {
@@ -2617,7 +2617,7 @@
             "sections": "Abschnitte",
             "chatbox": {
                 "title": "Chatbox",
-                "description": "Zeigt Uhrzeit, laufende Musik und eigene Texte in der Chatbox im Spiel an. Nachrichten kannst du direkt oder übersetzt senden.",
+                "description": "Uhrzeit, laufende Musik und eigene Texte in der Chatbox im Spiel anzeigen, Nachrichten direkt oder übersetzt senden",
                 "save_failed": "Chatbox-Einstellungen konnten nicht gespeichert werden.",
                 "load_failed": "Chatbox-Einstellungen konnten nicht geladen werden.",
                 "enabled": "An VRChat senden",
@@ -2864,7 +2864,7 @@
                     "style_compact": "Kompakt",
                     "friend_icons": "Freundessymbole anzeigen",
                     "tracker_disconnect": "Hinweis bei getrenntem Tracker",
-                    "timeout": "Timeout",
+                    "timeout": "Anzeigedauer",
                     "opacity": "Deckkraft",
                     "filters": "HMD-Benachrichtigungsfilter"
                 },
@@ -2890,7 +2890,9 @@
                     "vr_device_status": "VR-Gerätestatus",
                     "battery_percentage": "Akkustand in Prozent",
                     "show_seconds": "Sekunden anzeigen",
-                    "wrist_feed_notifications": "Filter für Handgelenk-Overlay-Benachrichtigungen"
+                    "wrist_feed_notifications": "Filter für Handgelenk-Overlay-Benachrichtigungen",
+                    "backend": "Overlay-Technik",
+                    "backend_auto": "Automatisch"
                 },
                 "test_mode": {
                     "header": "Overlay-Test",
@@ -2980,7 +2982,7 @@
                     "tray_description": "Beim Schließen in den Infobereich minimieren, statt Mirrordweller zu beenden.",
                     "system_window_frame": "Fenster-Kompatibilitätsmodus",
                     "system_window_frame_description": "Standardmäßigen Systemfensterstil verwenden. Aktiviere diese Option, wenn das Fenster flackert oder der Desktop durchscheint.",
-                    "system_window_frame_saved": "Gespeichert. Starten Sie Mirrordweller neu, um die Änderung zu übernehmen.",
+                    "system_window_frame_saved": "Gespeichert. Starte Mirrordweller neu, um die Änderung zu übernehmen.",
                     "system_window_frame_restart_now": "Jetzt neu starten",
                     "background_mode": "Hintergrundmodus im Infobereich",
                     "background_mode_description": "Spart ~90 % Speicher im Infobereich. Manche Seitenzustände können beim Wiederherstellen zurückgesetzt werden.",
@@ -2991,12 +2993,12 @@
                     "auto_install_updates_on_startup_description": "Updates beim Start automatisch herunterladen und installieren.",
                     "check_for_updates_and_update": "Nach Updates suchen und aktualisieren",
                     "update_check_disabled": "Deaktiviert",
-                    "update_check_disabled_build_description": "In dieser speziellen Version ist die Update-Suche deaktiviert. Aktualisieren Sie Mirrordweller über Ihren Paketmanager oder wenden Sie sich an den Maintainer.",
+                    "update_check_disabled_build_description": "In dieser speziellen Version ist die Update-Suche deaktiviert. Aktualisiere Mirrordweller über deinen Paketmanager oder wende dich an den Maintainer.",
                     "proxy": "Proxy-Einstellungen"
                 },
                 "favorites": {
                     "header": "Filter für Favoritengruppen",
-                    "header_tooltip": "Wenn der Favoritenfilter im Feed, Game Log, auf der Benachrichtigungsseite oder im VR-Overlay aktiviert ist, werden nur Einträge der ausgewählten Gruppen angezeigt",
+                    "header_tooltip": "Wenn der Favoritenfilter im Feed, Game Log, auf der Benachrichtigungsseite oder im VR-Overlay aktiviert ist, werden nur Einträge der ausgewählten Gruppen angezeigt.",
                     "group_placeholder": "Gruppen auswählen"
                 },
                 "logging": {
@@ -3067,7 +3069,7 @@
                     "table_page_sizes": "Tabellen-Seitengrößen",
                     "table_page_sizes_description": "Füge die in Tabellensteuerungen angezeigten Seitengrößen-Optionen hinzu, entferne sie oder wähle sie aus.",
                     "table_page_sizes_error": "Die Seitengröße muss eine Zahl zwischen 1 und 1000 sein",
-                    "show_notification_icon_dot": "Tray-Benachrichtigungspunkt",
+                    "show_notification_icon_dot": "Benachrichtigungspunkt im Infobereich",
                     "show_taskbar_icon_dot": "Taskleisten-Benachrichtigungspunkt",
                     "show_taskbar_icon_dot_description": "Zeigt einen roten Punkt auf der Mirrordweller-Schaltfläche in der Taskleiste, solange Benachrichtigungen ungelesen sind.",
                     "striped_data_table_mode": "Gestreifte Tabellen",
@@ -3097,7 +3099,7 @@
                     "feed_time_display_relative": "Relative Zeit"
                 },
                 "theme_color": {
-                    "header": "Designfarbe",
+                    "header": "Theme-Farbe",
                     "default": "Neutral",
                     "blue": "Blau",
                     "green": "Grün",
@@ -3127,9 +3129,9 @@
                 "user_dialog": {
                     "header": "Benutzer-Dialog",
                     "vrchat_notes": "VRChat-Notizen",
-                    "vrchat_notes_description": "Zeigt in VRChat gespeicherte Notizen an",
+                    "vrchat_notes_description": "Zeigt in VRChat gespeicherte Notizen an.",
                     "vrcx_memos": "Lokale Notizen",
-                    "vrcx_memos_description": "Zeigt lokal in Mirrordweller gespeicherte Notizen an",
+                    "vrcx_memos_description": "Zeigt lokal in Mirrordweller gespeicherte Notizen an.",
                     "recent_action_cooldown": "Symbol für letzte Aktion",
                     "recent_action_cooldown_description": "Zeigt ein Uhrsymbol bei kürzlichen Einladungs- und Anfrageaktionen an."
                 },
@@ -3182,7 +3184,7 @@
                     },
                     "do_not_disturb": {
                         "header": "Nicht stören",
-                        "description": "Pausiert vorübergehend Desktop-Benachrichtigungen, TTS, XSOverlay, OVR Toolkit und HMD-Einblendungen von Mirrordweller. Handgelenk-Aktivitäten und der Benachrichtigungsverlauf laufen weiter. Webhooks werden weiter gesendet, außer „Bei „Nicht stören“ pausieren“ ist unter Webhook-Benachrichtigungen aktiviert.",
+                        "description": "Pausiert vorübergehend Desktop-Benachrichtigungen, TTS, XSOverlay, OVR Toolkit und HMD-Einblendungen von Mirrordweller. Handgelenk-Aktivitäten und der Benachrichtigungsverlauf laufen weiter. Webhooks werden weiter gesendet, außer „Bei ‚Nicht stören‘ pausieren“ ist unter Webhook-Benachrichtigungen aktiviert.",
                         "end_on_game_start": "Beim Start von VRChat ausschalten",
                         "end_on_game_start_description": "Gilt nur, wenn VRChat vom beendeten in den laufenden Zustand wechselt. Während des Spielens kann „Nicht stören“ erneut aktiviert werden.",
                         "busy_status": "Bei Status „Nicht stören“ aktivieren",
@@ -3201,8 +3203,8 @@
                         "ovrtoolkit_wrist_notifications": "OVR-Toolkit-Handgelenk-Benachrichtigungen",
                         "notification_filters": "VR-Overlay-Benachrichtigungsfilter",
                         "user_images": "Freundessymbole anzeigen",
-                        "notification_opacity": "Benachrichtigungs-Transparenz",
-                        "notification_timeout": "Benachrichtigungs-Anzeigedauer"
+                        "notification_opacity": "Deckkraft der Benachrichtigung",
+                        "notification_timeout": "Anzeigedauer der Benachrichtigung"
                     },
                     "conditions": {
                         "never": "Nie",
@@ -3224,7 +3226,7 @@
                     "desktop_widget": {
                         "header": "Desktop-Overlay",
                         "description": "Zeigt aktuelle Aktivitäten in einem Fenster auf dem Desktop an und behält bis zu 50 Einträge.",
-                        "usage_hint": "Schalte es in der Statusleiste ein oder aus. Mit einem Rechtsklick auf das Fenster legst du Immer im Vordergrund oder das Durchlassen von Mausklicks fest. Solange Mausklicks durchgelassen werden, schaltest du das im Tray-Menü wieder aus.",
+                        "usage_hint": "Schalte es in der Statusleiste ein oder aus. Mit einem Rechtsklick auf das Fenster legst du Immer im Vordergrund oder das Durchlassen von Mausklicks fest. Solange Mausklicks durchgelassen werden, schaltest du das im Menü des Infobereichs wieder aus.",
                         "background_opacity": "Hintergrunddeckkraft",
                         "order": "Reihenfolge",
                         "order_newest_top": "Neueste oben",
@@ -3320,7 +3322,7 @@
                     "show_images": "Weltbilder anzeigen",
                     "show_current_platform": "Aktuelle Plattform anzeigen",
                     "world_integration": "Aktuelle Wiedergabe anzeigen",
-                    "world_integration_tooltip": "Zeigt das laufende Video und seinen Fortschritt in deinem Discord-Status. Funktioniert in Popcorn Palace, PyPyDance, VRDancing und LS Media sowie in Welten, deren Player die Wiedergabeinfos von ProTV unterstützt",
+                    "world_integration_tooltip": "Zeigt das laufende Video und seinen Fortschritt in deinem Discord-Status. Funktioniert in Popcorn Palace, PyPyDance, VRDancing und LS Media sowie in Welten, deren Player die Wiedergabeinfos von ProTV unterstützt.",
                     "display_world_name_as_discord_status": "Weltname als Aktivität verwenden"
                 },
                 "rpc": {
@@ -3391,7 +3393,7 @@
                             "status_account_mismatch_skipped": "Gehört zu einem anderen Konto · übersprungen",
                             "status_live_file": "Wird von VRChat geschrieben · Spiel beenden und erneut versuchen",
                             "status_unreadable": "Datei kann nicht gelesen werden",
-                            "inserted": "Importierte Einträge: {{count}}",
+                            "inserted": "Importierte Einträge: {count}",
                             "nothing_new": "Alle Einträge sind bereits vorhanden",
                             "unverified_warning": "Einige Logs enthalten keine Angaben zum angemeldeten Konto. Wenn sie von deinem Konto stammen, aktiviere die Option unten, um sie einzubeziehen. Lässt sich das nicht bestätigen, lass die Option deaktiviert; Einträge eines anderen Kontos würden deinen Verlauf verfälschen.",
                             "confirm_unverified": "Ich bestätige, dass diese Logs von meinem Konto stammen",
@@ -3660,10 +3662,10 @@
                 "update_produced_invalid_config": "Das Dashboard konnte nicht gespeichert werden, weil seine Einstellungen ungültig sind."
             },
             "empty": {
-                "no_feed_rows": "Keine Feed-Einträge",
-                "no_game_log_rows": "Keine Game-Log-Einträge",
+                "no_feed_rows": "Keine Aktivität",
+                "no_game_log_rows": "Keine Einträge im Spielprotokoll",
                 "that_dashboard_no_longer_exists_in_the_stored_config": "Dieses Dashboard existiert nicht mehr",
-                "no_dashboard_definitions_are_stored_yet": "Es sind noch keine Dashboard-Definitionen gespeichert"
+                "no_dashboard_definitions_are_stored_yet": "Du hast noch keine Dashboards erstellt"
             },
             "action": {
                 "show_type_column": "Typ-Spalte anzeigen",
@@ -3692,7 +3694,7 @@
             },
             "modal": {
                 "delete_dashboard": "Dashboard löschen?",
-                "this_removes_the_dashboard_definition_from_the_s": "Dieses Dashboard wird aus deiner gespeicherten Navigation entfernt"
+                "this_removes_the_dashboard_definition_from_the_s": "Dieses Dashboard wird dauerhaft gelöscht."
             },
             "dynamic": {
                 "widget_value": "Widget · {value}",
@@ -3995,23 +3997,23 @@
                 "override_disabled": "Benutzerdefiniertes CSS deaktiviert.",
                 "override_cleared": "Override-CSS gelöscht.",
                 "disable_failed": "Einstellungen für Community-Theme konnten nicht aktualisiert werden.",
-                "update_available": "Neue Version von {{name}} verfügbar",
-                "theme_updated": "Community-Theme auf {{version}} aktualisiert.",
+                "update_available": "Neue Version von {name} verfügbar",
+                "theme_updated": "Community-Theme auf {version} aktualisiert.",
                 "update_failed": "Community-Theme konnte nicht aktualisiert werden."
             },
             "confirm": {
                 "delete_theme_title": "Dieses Theme löschen?",
                 "delete_theme_description": "Das Theme wird von diesem Gerät entfernt.",
                 "clear_override_title": "Benutzerdefiniertes CSS löschen?",
-                "clear_override_description": "Ihr gespeichertes CSS wird gelöscht. Das lässt sich nicht rückgängig machen."
+                "clear_override_description": "Dein gespeichertes CSS wird gelöscht. Das lässt sich nicht rückgängig machen."
             }
         },
         "themes": {
             "header": "Themes",
             "settings": {
                 "header": "Themes",
-                "description": "Verwalte Theme-Quelle, Hintergrundbild, Community-Themes, Akzentfarbe und benutzerdefiniertes CSS.",
-                "current_source": "Aktuelle Quelle"
+                "description": "Verwalte Hintergrundbild, Community-Themes, Akzentfarbe und benutzerdefiniertes CSS.",
+                "current_source": "Aktuelles Theme"
             },
             "summary": {
                 "header": "Aktuelles Theme",
@@ -4028,7 +4030,7 @@
                 "custom": "Benutzerdefiniert",
                 "hex_label": "Hex-Farbwert",
                 "override_theme": "Theme-Akzent überschreiben",
-                "provided_by_theme": "Vom Community-Theme „{{name}}“ vorgegeben",
+                "provided_by_theme": "Vom Community-Theme „{name}“ vorgegeben",
                 "override_hint": "Deine Akzentfarbe passt eventuell nicht zum Theme"
             },
             "custom_css": {
@@ -4040,8 +4042,8 @@
             },
             "developer": {
                 "preview_active": "Vorschau von {name} aktiv.",
-                "show": "Tools anzeigen",
-                "hide": "Tools ausblenden"
+                "show": "Werkzeuge anzeigen",
+                "hide": "Werkzeuge ausblenden"
             },
             "action": {
                 "open_themes": "Themes öffnen"
@@ -4159,7 +4161,7 @@
                 "failed_to_load": "Aktivität konnte nicht geladen werden"
             },
             "caveat": {
-                "recorded_since": "Nur bei laufender App erfasst."
+                "recorded_since": "Nur bei laufendem Mirrordweller erfasst (seit {date})."
             },
             "worlds": {
                 "visit_count": "{count} Besuche",
@@ -4587,7 +4589,7 @@
                 "search_worlds": "Welten suchen",
                 "search_favorite_worlds": "Favoriten-Welten suchen",
                 "search_avatars": "Avatare suchen",
-                "unfriend_was_not_sent_because_the_active_account_changed": "Unfriend wasn't sent because the active account changed. Refresh and try again."
+                "unfriend_was_not_sent_because_the_active_account_changed": "Der Freund wurde nicht entfernt, weil sich das aktive Konto geändert hat. Aktualisiere und versuche es erneut."
             },
             "loading": {
                 "loading_activity": "Aktivität wird geladen",
@@ -4915,7 +4917,7 @@
                 "user_id": "Benutzer-ID",
                 "strict": "Strikt",
                 "location": "Standort",
-                "self_invite": "Selbsteinladung",
+                "self_invite": "Dich selbst einladen",
                 "the_instance_was_created_but_vrchat_did_not_return_a_launch_location": "Die Instanz wurde erstellt, aber VRChat hat keinen Startort zurückgegeben",
                 "youtube_preview_must_be_a_video_id_or_valid_url": "Die YouTube-Vorschau muss eine Video-ID oder eine gültige URL sein",
                 "recommended_capacity": "Empfohlene Kapazität",
@@ -5413,7 +5415,7 @@
             },
             "empty": {
                 "no_group_id_was_provided_for_this_dialog": "Für diesen Dialog wurde keine Gruppen-ID angegeben",
-                "no_rows": "Keine Zeilen",
+                "no_rows": "Keine Einträge",
                 "no_roles": "Keine Rollen",
                 "no_gallery_images": "Keine Galeriebilder"
             },
@@ -5567,7 +5569,7 @@
             "instance_id": "Instanz-ID",
             "group_placeholder": "Gruppe auswählen",
             "group_id": "Gruppe",
-            "url": "URL",
+            "url": "Link",
             "create_instance": "Instanz erstellen",
             "create_and_invite": "Erstellen und einladen",
             "queueEnabled": "Warteschlange",
@@ -5640,9 +5642,9 @@
             "more_copy_options": "Weitere Kopieroptionen",
             "invite": "Einladen",
             "open_ingame": "Im Spiel öffnen",
-            "self_invite": "Selbsteinladung",
+            "self_invite": "Dich selbst einladen",
             "label": {
-                "self_invite": "Selbsteinladung"
+                "self_invite": "Dich selbst einladen"
             },
             "subtitle_fallback": "VRChat-Instanz",
             "avatar_switch": {
@@ -5679,9 +5681,9 @@
             "save": "Speichern"
         },
         "invite": {
-            "add_self": "Mich selbst hinzufügen",
-            "add_friends_in_instance": "Freunde in der Instanz hinzufügen",
-            "add_favorite_friends": "Favoriten-Freunde hinzufügen",
+            "add_self": "Dich selbst",
+            "add_friends_in_instance": "Freunde in der Instanz",
+            "add_favorite_friends": "Favoriten",
             "invite": "Einladen",
             "error": {
                 "cannot_invite_location_is_not_a_concrete_instance": "Einladen nicht möglich: Du befindest dich derzeit nicht in einer beitretbaren Instanz"
@@ -5702,7 +5704,7 @@
             "invite": "Einladen"
         },
         "invite_message": {
-            "header": "Mit Nachricht senden",
+            "header": "Mit Nachricht einladen",
             "clear_selected_image": "Ausgewähltes Bild entfernen",
             "error": {
                 "message_required": "Die Nachricht darf nicht leer sein.",
@@ -5740,9 +5742,9 @@
         "edit_invite_messages": {
             "header": "Nachrichtenvorlagen",
             "invite_message_tab": "Einladung",
-            "invite_request_tab": "Einladung anfragen",
+            "invite_request_tab": "Einladungsanfrage",
             "invite_request_response_tab": "Antwort auf Einladungsanfrage",
-            "invite_response_tab": "Einladungsantwort",
+            "invite_response_tab": "Antwort auf Einladung",
             "error": {
                 "failed_to_load_templates": "Einladungsnachrichtenvorlagen konnten nicht geladen werden.",
                 "failed_to_update_template": "Nachrichtenvorlage konnte nicht aktualisiert werden.",
@@ -5776,11 +5778,11 @@
         },
         "note_export": {
             "header": "Notizexport",
-            "description1": "Dieser Vorgang exportiert alle deine lokalen Mirrordweller-Notizen und importiert sie in die VRChat-Notizen.",
-            "description2": "Beachte folgende Einschränkungen:",
-            "description3": "- Der API-Endpunkt hat ein Ratenlimit, das eine große Verzögerung zwischen den Anfragen erfordert.",
+            "description1": "Kopiert alle deine lokalen Mirrordweller-Notizen in deine VRChat-Notizen.",
+            "description2": "Vor dem Export:",
+            "description3": "- VRChat begrenzt, wie schnell Notizen geändert werden können; der Export kann also etwas dauern.",
             "description4": "- Zeichenlimit von 256 pro Notiz.",
-            "description5": "- Filter für Schimpfwörter (kein Spaß erlaubt).",
+            "description5": "- Der Filter für Schimpfwörter gilt.",
             "description6": "- Keine Zeilenumbrüche (werden durch ein Leerzeichen ersetzt).",
             "description7": "- Dies überschreibt vorhandene VRChat-Notizen für diese Nutzer.",
             "description8": "- Änderungen, die hier vorgenommen werden, wirken sich nicht auf lokale Mirrordweller-Notizen aus, wohl aber auf VRChat-Notizen nach dem Export.",
@@ -6012,7 +6014,7 @@
         },
         "config_json": {
             "header": "VRChat Config JSON",
-            "description1": "Diese Optionen sind nur für fortgeschrittene Nutzer gedacht.",
+            "description1": "Diese Optionen sind nur für erfahrene Nutzer gedacht.",
             "description2": "Lasse ein Feld leer, um den Standardwert zu verwenden. Ein Neustart des Spiels ist erforderlich, damit Änderungen wirksam werden.",
             "cache_size": "Cache-Größe",
             "section_cache": "Cache",
@@ -6092,15 +6094,15 @@
         },
         "vr_notifications": {
             "title": "VR-Overlay-Benachrichtigungsfilter",
-            "description": "Wähle aus, welche Laufzeitbenachrichtigungen an XSOverlay und OVR Toolkit gesendet werden, solange SteamVR läuft."
+            "description": "Wähle aus, welche Benachrichtigungen an XSOverlay und OVR Toolkit gesendet werden, solange SteamVR läuft."
         },
         "tts_notifications": {
             "title": "TTS-Benachrichtigungsfilter",
-            "description": "Wähle aus, welche Laufzeitbenachrichtigungen per Text-zu-Sprache vorgelesen werden. Die obige Bedingung für die TTS-Wiedergabe gilt weiterhin."
+            "description": "Wähle aus, welche Benachrichtigungen per Text-zu-Sprache vorgelesen werden. Die obige Bedingung für die TTS-Wiedergabe gilt weiterhin."
         },
         "hmd_notifications": {
             "title": "HMD-Benachrichtigungsfilter",
-            "description": "Wähle aus, welche Laufzeitbenachrichtigungen im Headset erscheinen."
+            "description": "Wähle aus, welche Benachrichtigungen im Headset erscheinen."
         },
         "desktop_notifications": {
             "title": "Desktop-Benachrichtigungsfilter",
@@ -6112,7 +6114,7 @@
         },
         "webhook_notifications": {
             "title": "Webhook-Benachrichtigungsfilter",
-            "description": "Wähle aus, welche Laufzeitbenachrichtigungen an den konfigurierten Webhook gesendet werden."
+            "description": "Wähle aus, welche Benachrichtigungen an den konfigurierten Webhook gesendet werden."
         },
         "wrist_feed_notifications": {
             "title": "Filter für Handgelenk-Overlay-Benachrichtigungen",
@@ -6139,7 +6141,7 @@
                 "favoriteMovement": {
                     "label": "Freunde-Aktivität",
                     "description": "Online-, Offline-, Standort- und Statusänderungen für Freunde.",
-                    "example": "Online, GPS"
+                    "example": "Online, Standort"
                 },
                 "profileChange": {
                     "label": "Profiländerungen",
@@ -6220,10 +6222,10 @@
             "table_view": "Spieler",
             "chart_view": "Zeitverlauf",
             "empty": {
-                "no_player_detail_rows": "Keine Spielerdetailzeilen",
-                "there_are_no_timeline_rows_for_this_instance": "Für diese Instanz gibt es keine Zeitverlauf-Einträge",
+                "no_player_detail_rows": "Keine Spieler aufgezeichnet",
+                "there_are_no_timeline_rows_for_this_instance": "Keine Zeitleiste für diese Instanz",
                 "no_instance_selected": "Keine Instanz ausgewählt",
-                "no_player_detail_rows_for_this_instance": "Keine Spielerdetailzeilen für diese Instanz",
+                "no_player_detail_rows_for_this_instance": "Keine Spieler für diese Instanz aufgezeichnet",
                 "no_instance_records": "Keine Instanzeinträge"
             },
             "description": {
@@ -6245,7 +6247,7 @@
                 "search_limited_to_recent": "Es werden die letzten {count} Besuche durchsucht — vollständigen Verlauf durchsuchen",
                 "players_count": "{count} Spieler",
                 "recorded_instance_visits": "aufgezeichnete Instanzbesuche",
-                "recorded_instance_visits_count": "{count} aufgezeichnete Instanzbesuche.",
+                "recorded_instance_visits_count": "{count} aufgezeichnete Instanzbesuche",
                 "rows": "Zeilen",
                 "location": "Standort",
                 "page": "Seite",
@@ -6258,7 +6260,7 @@
             }
         },
         "group_member_moderation": {
-            "filter_type": "Filtertyp",
+            "filter_type": "Nach Typ filtern",
             "members": "Mitglieder",
             "bans": "Bans",
             "invites": "Einladungen",
@@ -6292,7 +6294,7 @@
             "bulk_action_confirm": "Dies wird auf {count} ausgewählte Mitglieder angewendet.",
             "bulk_action_completed": "{value} für {count} Mitglieder abgeschlossen",
             "import_bans": "Bans importieren",
-            "import_bans_description": "Fügen Sie Benutzer-IDs, Profil-URLs oder CSV-Daten mit usr_ IDs ein, um sie in großer Zahl zu bannen.",
+            "import_bans_description": "Füge Benutzer-IDs, Profil-URLs oder CSV-Daten mit usr_-IDs ein, um sie in großer Zahl zu bannen.",
             "import_bans_warning": "Dadurch werden alle passenden Benutzer sofort gebannt. Diese Aktion kann nicht rückgängig gemacht werden.",
             "import_bans_placeholder": "usr_11111111-1111-1111-1111-111111111111\nusr_22222222-2222-2222-2222-222222222222",
             "import_bans_start": "Import starten",
@@ -6440,9 +6442,9 @@
             "today": "Heute",
             "previous_month": "Vorheriger Monat",
             "next_month": "Nächster Monat",
-            "list_view": "Listenansicht",
-            "calendar_view": "Kalenderansicht",
-            "timeline_view": "Zeitleistenansicht",
+            "list_view": "Liste",
+            "calendar_view": "Monat",
+            "timeline_view": "Zeitleiste",
             "discover_view": "Entdecken",
             "discover": {
                 "live": "Läuft gerade",
@@ -6640,7 +6642,7 @@
                 "instance_queuing_enabled": "Instanz-Warteschlange aktiviert",
                 "disabled_content": "Deaktivierte Inhalte",
                 "instance_closed": "Instanz geschlossen",
-                "self_invite": "Selbsteinladung"
+                "self_invite": "Dich selbst einladen"
             },
             "action": {
                 "close_instance": "Instanz schließen",
@@ -6818,7 +6820,7 @@
         }
     },
     "message": {
-        "auto_login_delay_countdown": "Automatische Anmeldung in {seconds}s",
+        "auto_login_delay_countdown": "Automatische Anmeldung in {seconds} s",
         "auth": {
             "logout_greeting": "Bis bald, {name}!",
             "account_removed": "Account entfernt",
@@ -6855,7 +6857,7 @@
             "migration_found_title": "Bestehende VRCX-Datenbank gefunden",
             "migration_found_description": "Auf diesem Computer wurde eine bestehende VRCX-Datenbank gefunden. Möchtest du sie zu Mirrordweller migrieren? Die ursprünglichen VRCX-Daten werden dabei nicht verändert. Stelle vor der Migration sicher, dass VRCX vollständig beendet ist, auch im Infobereich der Taskleiste.",
             "legacy_vrcx_running_title": "VRCX wird noch ausgeführt",
-            "legacy_vrcx_running_description": "Mirrordweller hat erkannt, dass VRCX noch ausgeführt wird. Beenden Sie es und wählen Sie anschließend „Erneut versuchen“. Eine erzwungene Migration kann fehlschlagen.",
+            "legacy_vrcx_running_description": "Mirrordweller hat erkannt, dass VRCX noch ausgeführt wird. Beende es und wähle anschließend „Erneut versuchen“. Eine erzwungene Migration kann fehlschlagen.",
             "legacy_vrcx_check_again": "Erneut versuchen",
             "legacy_vrcx_force_migration": "Migration erzwingen",
             "migration_skip": "Überspringen",
@@ -7159,7 +7161,7 @@
             "instance_name": "Instanzname",
             "instance_creator": "Instanz-Ersteller",
             "avatars": "Avatare",
-            "time": "Zeit",
+            "time": "Dauer",
             "action": "Aktion",
             "joined": "Beigetreten",
             "left": "Verlassen"
@@ -7383,7 +7385,7 @@
                 "failed_to_delete_dashboard": "Dashboard konnte nicht gelöscht werden",
                 "failed_to_save_custom_navigation": "Benutzerdefinierte Navigation konnte nicht gespeichert werden",
                 "failed_to_save_dashboard_navigation": "Dashboard-Navigation konnte nicht gespeichert werden",
-                "failed_to_unpin_tool_from_navigation": "Tool konnte nicht aus der Navigation gelöst werden"
+                "failed_to_unpin_tool_from_navigation": "Werkzeug konnte nicht aus der Navigation gelöst werden"
             }
         },
         "app_status_bar": {
@@ -7557,8 +7559,8 @@
         },
         "tool_action_service": {
             "dynamic": {
-                "unknown_tool_action_value": "Unbekannte Tool-Aktion: {value}",
-                "unsupported_tool_action_value": "Nicht unterstützte Tool-Aktion: {value}"
+                "unknown_tool_action_value": "Unbekannte Werkzeug-Aktion: {value}",
+                "unsupported_tool_action_value": "Nicht unterstützte Werkzeug-Aktion: {value}"
             }
         },
         "background_maintenance": {
@@ -7668,16 +7670,16 @@
             "settings": "Einstellungen",
             "settings_and_diagnostics": "Einstellungen und Diagnose.",
             "current_instance_player_roster_rebuilt_from_local_activity_data": "Spielerübersicht der aktuellen Instanz, erstellt aus lokalen Aktivitätsdaten.",
-            "themes": "Designs",
-            "themes_description": "Verwaltung von Design-Quellen und eigenem CSS.",
+            "themes": "Themes",
+            "themes_description": "Verwaltung von Theme-Quellen und eigenem CSS.",
             "chatbox": "Chatbox",
             "chatbox_description": "Status und Nachrichten in der Chatbox im Spiel anzeigen."
         }
     },
     "linux_rendering": {
         "title": "Hardwarebeschleunigung (experimentell)",
-        "description": "Wird nach einem Neustart von Mirrordweller wirksam. Bestätigen Sie nach dem Aktivieren innerhalb von 30 Sekunden nach dem Start; andernfalls wird die Beschleunigung deaktiviert und Mirrordweller neu gestartet.",
-        "saved": "Gespeichert. Starten Sie Mirrordweller neu, um die Änderung zu übernehmen.",
+        "description": "Wird nach einem Neustart von Mirrordweller wirksam. Bestätige nach dem Aktivieren innerhalb von 30 Sekunden nach dem Start; andernfalls wird die Beschleunigung deaktiviert und Mirrordweller neu gestartet.",
+        "saved": "Gespeichert. Starte Mirrordweller neu, um die Änderung zu übernehmen.",
         "restart_now": "Jetzt neu starten",
         "confirm_title": "Wird die Oberfläche korrekt dargestellt?",
         "confirm_description": "Ohne Bestätigung innerhalb von 30 Sekunden nach dem Start deaktiviert Mirrordweller die Hardwarebeschleunigung und startet neu.",

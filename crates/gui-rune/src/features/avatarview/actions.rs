@@ -44,10 +44,7 @@ pub fn save_memo(s: &mut State) {
                     s.features.avatarview.local.memo_saved = memo;
                 }
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("dialog.avatar.toast.failed_to_save_memo")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("dialog.avatar.toast.failed_to_save_memo"), &error)),
         },
     );
 }
@@ -106,10 +103,7 @@ fn block(s: &mut State, id: String, on: bool) {
                     load::moderations(s);
                 }
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("dialog.avatar.toast.failed_to_update_avatar_moderation")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("dialog.avatar.toast.failed_to_update_avatar_moderation"), &error)),
         },
     );
 }

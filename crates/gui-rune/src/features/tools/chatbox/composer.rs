@@ -205,10 +205,7 @@ fn sent(s: &mut State, source: String, result: Result<ChatboxSendOutcome, String
             s.ui.toasts.error(model::pause_hint(&reason));
         }
         Ok(ChatboxSendOutcome::Empty) => {}
-        Err(error) => s.ui.toasts.error(format!(
-            "{}: {error}",
-            i18n::display("view.tools.chatbox.composer.send_failed")
-        )),
+        Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("view.tools.chatbox.composer.send_failed"), &error)),
     }
 }
 
@@ -254,10 +251,7 @@ fn answered(s: &mut State, source: String, result: Result<String, String>) {
             composer.translation = Some(Translation { source, text });
         }
         Ok(_) => {}
-        Err(error) => s.ui.toasts.error(format!(
-            "{}: {error}",
-            i18n::display("view.tools.chatbox.composer.translation_failed")
-        )),
+        Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("view.tools.chatbox.composer.translation_failed"), &error)),
     }
 }
 

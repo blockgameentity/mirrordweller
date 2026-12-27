@@ -32,7 +32,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         Some(select),
     );
 
-    let mut footer = row().w_full().gap(8.0).items_center();
+    let mut footer = row().w_full().flex_wrap().justify_end().gap(8.0).items_center();
     if state.with_image {
         footer = match &state.image {
             Some(path) => {
@@ -63,34 +63,25 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             ),
         };
     }
-    footer = footer.child(spacer()).child(templates_view::refresh(
+    // They move to a line of their own together where the picture's button leaves no room.
+    let mut end = row().gap(8.0).items_center().child(templates_view::refresh(
         k,
         Owner::Compose,
         shown.kind,
         shown.load == Load::Loading,
     ));
     if state.sending {
-        footer = footer.child(Spinner::new().build(k));
+        end = end.child(Spinner::new().build(k));
     }
-    let action = shown.kind.action();
-    let action = match state.selected {
-        Some(slot) => format!(
-            "{action} · {}",
-            i18n::display_with(
-                "dialog.invite_message.slot_value",
-                &[("value", &slot.to_string())]
-            )
-        ),
-        None => action,
-    };
-    footer = footer.child(
-        Button::new(action)
+    end = end.child(
+        Button::new(shown.kind.action())
             .variant(ButtonVariant::Contrast)
             .disabled(state.selected.is_none() || state.sending)
             .on_press_tx(compose::send)
             .build(k)
             .key("compose-send"),
     );
+    footer = footer.child(spacer()).child(end);
 
     let target = if state.target.is_empty() {
         String::new()
@@ -107,7 +98,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 .gap(6.0)
                 .items_center()
                 .child(rune::icon(&icons::CIRCLE_ALERT, 14.0).color(k.c.danger.icon))
-                .child(text(state.error.clone()).font(k.ty.small).color(k.c.danger.fg).wrap()),
+                .child(text(state.error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap()),
         );
     }
     Dialog::new("invite-compose", shown.kind.title())
@@ -115,7 +106,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .fit()
         .width(520.0)
         .description(description)
-        .child(super::dialog_body(content.child(footer)))
+        .child(super::dialog_body(content.child(crate::ui::divider(k)).child(footer)))
         .on_close(|s: &mut State| s.features.invites.compose = None)
         .build(k, layer);
 }

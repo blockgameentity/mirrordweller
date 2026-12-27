@@ -18,7 +18,7 @@ mod port;
 mod view;
 
 pub use port::Port;
-pub use view::translation_status;
+pub use view::{translatable, translation_status};
 
 pub static FEATURE: Feature = Feature::named("translate");
 

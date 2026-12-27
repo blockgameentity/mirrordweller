@@ -1,8 +1,9 @@
 //! The table: a column per field, sortable and resizable.
 
-use rune::{El, GrowthSpec, ScrollSpec, col, row, text};
+use rune::{El, GrowthSpec, col, row, text};
 use rune_kit::{IconButton, Kit, Menu};
 
+use crate::ui::ScrollList as _;
 use super::super::layout::{self, Col};
 use super::super::model;
 use super::{cells, head};
@@ -40,7 +41,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 s.features.sessions.rows.get(index).map_or_else(|| foot(s, &kit), |item| cells::line(s, &kit, item))
             },
         )
-        .virtual_rows_version((slice.revision, s.store.closed.revision, crate::shell::shift_held(s)))
+        .virtual_rows_version((crate::i18n::moment::style(), slice.revision, s.store.closed.revision, crate::shell::shift_held(s)))
         .growth(GrowthSpec::default());
     col()
         .key("sessions-table")
@@ -63,7 +64,7 @@ pub fn build(s: &State, k: &Kit) -> El {
                 .w_full()
                 .grow(1.0)
                 .h(0.0)
-                .scroll(ScrollSpec::default())
+                .scroll_list("sessions-table-scroll")
                 .child(rows),
         )
 }
@@ -86,6 +87,7 @@ pub fn options(s: &State, menu: Menu) -> Menu {
 pub fn view_options(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let label = i18n::display("table.label.columns");
     let trigger = IconButton::new(&icons::SLIDERS_HORIZONTAL)
+        .variant(rune_kit::IconButtonVariant::GhostMuted)
         .label(label.clone())
         .help(label)
         .on_press(|s: &mut State| s.ui.toggle("sessions-options"))

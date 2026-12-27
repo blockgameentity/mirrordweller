@@ -29,16 +29,16 @@ pub enum Segment {
 impl Segment {
     /// Every segment, in the order the bar draws them.
     pub const ALL: [Segment; 10] = [
+        Segment::Servers,
+        Segment::Ws,
         Segment::Vrchat,
         Segment::Steamvr,
-        Segment::Proxy,
-        Segment::Ws,
         Segment::InstanceQueue,
         Segment::NowPlaying,
-        Segment::Uptime,
-        Segment::Zoom,
         Segment::Clocks,
-        Segment::Servers,
+        Segment::Zoom,
+        Segment::Uptime,
+        Segment::Proxy,
     ];
 
     /// The option key the preference is stored under.
@@ -135,14 +135,15 @@ pub fn format_clock_label(offset_minutes: i32) -> String {
     }
 }
 
-/// `formatStatusDate`: `MM/DD HH:MM`, or empty when the value is missing or
-/// unparseable.
+/// A stored time in the user's own time and style, or empty when it is missing or unparseable.
 #[must_use]
 pub fn format_status_date(value: Option<&str>) -> String {
     let Some(value) = value.filter(|v| !v.is_empty()) else {
         return String::new();
     };
-    crate::iso::status_date(Some(value))
+    crate::iso::parse_millis(value)
+        .and_then(crate::i18n::moment::local)
+        .map_or_else(String::new, |at| crate::i18n::moment::recent(&at))
 }
 
 #[cfg(test)]
@@ -171,11 +172,11 @@ mod tests {
         assert_eq!(format_status_date(None), "");
         assert_eq!(format_status_date(Some("")), "");
         assert_eq!(format_status_date(Some("not a date")), "");
-        assert_eq!(format_status_date(Some("2024-03-05T07:08:09Z")), "03/05 07:08");
-        assert_eq!(format_status_date(Some("1970-01-01T00:00:00Z")), "01/01 00:00");
-        assert_eq!(format_status_date(Some("2024-12-31T23:59:00Z")), "12/31 23:59");
-        // A zone is honoured: 23:59+09 is 14:59 UTC the same day.
-        assert_eq!(format_status_date(Some("2024-12-31T23:59:00+09:00")), "12/31 14:59");
+        // The computer's own time, whatever zone it was written in.
+        let shown = format_status_date(Some("2024-03-05T07:08:09Z"));
+        let at = chrono::DateTime::parse_from_rfc3339("2024-03-05T07:08:09Z").unwrap();
+        assert!(shown.ends_with(&crate::i18n::moment::clock(&at.with_timezone(&chrono::Local))));
+        assert_eq!(format_status_date(Some("2024-03-05T16:08:09+09:00")), shown);
     }
 
     #[test]
@@ -207,8 +208,8 @@ mod tests {
         assert_eq!(
             keys,
             vec![
-                "vrchat", "steamvr", "proxy", "ws", "instanceQueue", "nowPlaying", "uptime", "zoom",
-                "clocks", "servers",
+                "servers", "ws", "vrchat", "steamvr", "instanceQueue", "nowPlaying", "clocks", "zoom",
+                "uptime", "proxy",
             ]
         );
     }

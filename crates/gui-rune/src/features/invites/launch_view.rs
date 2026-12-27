@@ -1,7 +1,7 @@
 //! The launch dialog's face.
 
-use rune::{col, el, row, spacer, text, El, ScrollSpec, SurfaceFit, Tx};
-use rune_kit::{Button, ButtonVariant, Dialog, Kit, Menu, MenuItem, Spinner, TextInput};
+use rune::{col, el, icon, row, spacer, text, El, ScrollSpec, SurfaceFit, Tx};
+use rune_kit::{Button, ButtonVariant, Dialog, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Spinner, TextInput};
 
 use crate::i18n;
 use crate::state::State;
@@ -92,13 +92,27 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             running,
         ));
 
+    let place = row()
+        .key("launch-place")
+        .w_full()
+        .gap(6.0)
+        .items_center()
+        .children(crate::ui::location_flag(k, &state.tag))
+        .child(
+            text(subtitle.clone())
+                .font(k.ty.ui)
+                .color(k.c.text_muted)
+                .shrink()
+                .min_w(0.0)
+                .truncate(),
+        )
+        .children(crate::ui::age_mark_at(k, &state.tag, "launch"));
     let footer = footer(s, k, layer, state, &details, &subtitle, &instance);
     Dialog::new("launch", i18n::display("component.instance_action_bar.join"))
         .open(true)
         .fit()
         .width(480.0)
-        .description(subtitle.clone())
-        .child(super::dialog_body(col().w_full().gap(10.0).child(tiles).child(avatars(s, k, state)).child(footer)))
+        .child(super::dialog_body(col().w_full().gap(10.0).child(place).child(tiles).child(avatars(s, k, state)).child(crate::ui::divider(k)).child(footer)))
         .on_close(|s: &mut State| s.features.invites.launch = None)
         .build(k, layer);
 }
@@ -127,9 +141,10 @@ fn footer(
 
     let mut menu = Menu::new(COPY)
         .trigger(
-            Button::new(i18n::display("dialog.launch.more_copy_options"))
-                .variant(ButtonVariant::Neutral)
-                .icon(&icons::COPY)
+            IconButton::new(&icons::COPY)
+                .variant(IconButtonVariant::Ghost)
+                .label(i18n::display("dialog.launch.more_copy_options"))
+                .help(i18n::display("dialog.launch.more_copy_options"))
                 .disabled(!ready)
                 .on_press(|s: &mut State| s.ui.toggle(COPY))
                 .build(k)
@@ -148,26 +163,28 @@ fn footer(
         }
         let (label, value) = (i18n::display(key), value.clone());
         let item = i18n::display_with("accessibility.copy_value", &[("value", &label)]);
-        menu = menu.item(MenuItem::new(item).on_select_tx(move |s: &mut State, tx| {
+        menu = menu.item(MenuItem::new(item).icon(&icons::COPY).on_select_tx(move |s: &mut State, tx| {
             copy(s, tx, &label, value.clone());
         }));
     }
 
     let mut bar = row().w_full().gap(4.0).items_center().flex_wrap();
+    // Once it is known who may invite here, nobody else is shown the button.
+    let may_invite = !ready || common::may_invite(s, &details.location);
     bar = bar
-        .child(
+        .children(may_invite.then(|| {
             Button::new(i18n::display("dialog.launch.invite"))
                 .variant(ButtonVariant::Neutral)
                 .icon(&icons::USER_PLUS)
-                .disabled(!ready || busy || !common::may_invite(s, &details.location))
+                .disabled(!ready || busy)
                 .on_press_tx(launch::invite_others)
                 .build(k)
-                .key("launch-invite"),
-        )
+                .key("launch-invite")
+        }))
         .child(
             Button::new(i18n::display("dialog.launch.label.self_invite"))
                 .variant(ButtonVariant::Neutral)
-                .icon(&icons::MAIL)
+                .icon(&icons::LOG_IN)
                 .disabled(!ready || busy)
                 .on_press(|s: &mut State| launch::act(s, Action::SelfInvite))
                 .build(k)
@@ -180,9 +197,9 @@ fn footer(
             &[("name", &format!("{subtitle} #{instance}")), ("url", &link)],
         );
         bar = bar.child(
-            Button::new(i18n::display("dialog.launch.share"))
-                .variant(ButtonVariant::Neutral)
-                .icon(&icons::SHARE2)
+            IconButton::new(&icons::SHARE2)
+                .variant(IconButtonVariant::Ghost)
+                .label(i18n::display("dialog.launch.share"))
                 .help(i18n::display("dialog.launch.share_description"))
                 .on_press_tx(move |s: &mut State, tx| {
                     let label = i18n::display("dialog.world.info.vrcx_url");
@@ -197,15 +214,24 @@ fn footer(
 
 fn avatars(s: &State, k: &Kit, state: &Launch) -> El {
     let chevron = if state.switching { &icons::CHEVRON_DOWN } else { &icons::CHEVRON_RIGHT };
-    let head = row().w_full().child(
-        Button::new(i18n::display("dialog.launch.avatar_switch.toggle"))
-            .variant(ButtonVariant::Neutral)
-            .icon(chevron)
-            .help(i18n::display("dialog.launch.avatar_switch.hint"))
-            .on_press(launch_avatars::toggle_avatars)
-            .build(k)
-            .key("launch-avatars"),
-    );
+    let label = i18n::display("dialog.launch.avatar_switch.toggle");
+    // It opens more of the dialog, as a heading does, and does nothing itself.
+    let head = row()
+        .key("launch-avatars")
+        .role("button")
+        .label(label.clone())
+        .help(i18n::display("dialog.launch.avatar_switch.hint"))
+        .w_full()
+        .h(30.0)
+        .px(6.0)
+        .mx(-6.0)
+        .gap(6.0)
+        .items_center()
+        .radius(6.0)
+        .hover_fill(k.c.hover)
+        .on_press(launch_avatars::toggle_avatars)
+        .child(icon(chevron, 14.0).color(k.c.icon_muted))
+        .child(text(label).font(k.ty.ui).color(k.c.text_base));
     let mut block = col().w_full().gap(6.0).child(head);
     if !state.switching {
         return block;
@@ -222,6 +248,7 @@ fn avatars(s: &State, k: &Kit, state: &Launch) -> El {
             .label(i18n::display("dialog.launch.avatar_switch.search_placeholder"))
             .placeholder(i18n::display("dialog.launch.avatar_switch.search_placeholder"))
             .leading_icon(&icons::SEARCH)
+            .width(None)
             .on_edit(|s: &mut State| match s.features.invites.launch.as_mut() {
                 Some(launch) => &mut launch.avatar_query,
                 None => &mut s.side_panel_filter,

@@ -26,7 +26,7 @@ pub(super) fn labelled(
         .children(error.map(|error| {
             text(error.clone())
                 .key(format!("{key}-error"))
-                .font(k.ty.small)
+                .font(crate::ui::small_print(k))
                 .color(k.c.danger.fg)
                 .wrap()
                 .w_full()
@@ -125,7 +125,7 @@ pub(super) fn methods(k: &Kit, current: Method, disabled: bool) -> El {
 
 fn line(k: &Kit, value: String) -> El {
     text(value)
-        .font(k.ty.small)
+        .font(crate::ui::small_print(k))
         .color(k.c.text_muted)
         .wrap()
         .w_full()
@@ -197,7 +197,7 @@ pub(super) fn qr(s: &State, k: &Kit) -> El {
     body.children(lock.qr_error.clone().map(|error| {
         text(error)
             .key("lock-qr-error")
-            .font(k.ty.small)
+            .font(crate::ui::small_print(k))
             .color(k.c.danger.fg)
             .wrap()
             .w_full()

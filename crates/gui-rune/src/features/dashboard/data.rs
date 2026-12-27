@@ -71,7 +71,7 @@ impl Line {
         let text = |key: &str| row.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
         let kind = text("type");
         let detail = match kind.as_str() {
-            "Status" => text("statusDescription"),
+            "Status" => crate::searchpage::replace_bio_symbols(&text("statusDescription")),
             "Avatar" => text("avatarName"),
             "VideoPlay" => Some(text("videoName")).filter(|n| !n.is_empty()).unwrap_or_else(|| text("videoUrl")),
             "Event" => text("data"),

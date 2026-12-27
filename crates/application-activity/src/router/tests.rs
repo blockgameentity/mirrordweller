@@ -366,7 +366,7 @@ fn queue_ready_names_the_ready_instance() {
     );
     assert_eq!(
         entries[0].content.summary,
-        "Instance Queue Ready Instance ready to join Queue World public"
+        "Instance queue ready Instance ready to join Queue World public"
     );
 }
 
@@ -388,7 +388,7 @@ fn instance_closed_names_the_closed_instance() {
     assert_eq!(entries.len(), 1);
     assert_eq!(
         entries[0].content.summary,
-        "Instance Closed Closed World public closed"
+        "Instance closed Closed World public closed"
     );
 }
 

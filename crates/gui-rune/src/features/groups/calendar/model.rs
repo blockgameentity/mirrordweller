@@ -1,6 +1,6 @@
 //! What an event says, and how events group into days, series and lanes.
 
-use chrono::{DateTime, Local, NaiveDate, Timelike, Utc};
+use chrono::{DateTime, Local, NaiveDate, Utc};
 use serde_json::Value;
 
 use crate::features::groups::host::str_of;
@@ -48,31 +48,27 @@ pub fn cancelled(event: &Value) -> bool {
     shared::cancelled(str_of(event, "title"))
 }
 
-pub fn clock(at: DateTime<Local>, hour12: bool) -> String {
-    if !hour12 {
-        return format!("{:02}:{:02}", at.hour(), at.minute());
-    }
-    let (pm, hour) = at.hour12();
-    format!("{hour}:{:02} {}", at.minute(), if pm { "PM" } else { "AM" })
+pub fn clock(at: DateTime<Local>) -> String {
+    crate::i18n::moment::clock(&at)
 }
 
-/// "20:00 - 22:00", with the dates when asked or when it spans days.
-pub fn range(event: &Value, with_date: bool, hour12: bool) -> String {
+/// "20:00 – 22:00", with the dates when asked or when it spans days.
+pub fn range(event: &Value, with_date: bool) -> String {
     let (Some(start), Some(end)) = (starts(event), ends(event)) else {
         return String::new();
     };
     let stamp = |at: DateTime<Local>, dated: bool| {
         if dated {
-            format!("{} {}", at.format("%a %m-%d"), clock(at, hour12))
+            format!("{} {}", crate::i18n::dates::short_day(at.date_naive()), clock(at))
         } else {
-            clock(at, hour12)
+            clock(at)
         }
     };
     let from = stamp(start, with_date);
     if str_of(event, "endsAt").is_empty() {
         return from;
     }
-    format!("{from} - {}", stamp(end, end.date_naive() != start.date_naive()))
+    format!("{from} – {}", stamp(end, end.date_naive() != start.date_naive()))
 }
 
 /// "in 3 h", "in 2 d": how long until `at`.

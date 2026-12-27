@@ -24,7 +24,7 @@ pub const CAPTION: f32 = 44.0;
 
 /// How many cards fit a row, how wide each is, and how tall its picture.
 pub fn columns(width: f32) -> (usize, f32, f32) {
-    let usable = (width - 40.0).max(CARD);
+    let usable = (width - ui::edge() * 2.0).max(CARD);
     let count = (((usable + GAP) / (CARD + GAP)).floor() as usize).max(1);
     let card = ((usable - GAP * (count - 1) as f32) / count as f32).floor();
     (count, card, (card * 0.5625).floor())
@@ -91,11 +91,8 @@ fn person(s: &State, k: &Kit, user: &Value) -> El {
         top = top.child(line(i18n::display(trust.label_key), k.ty.small, rank_colour));
     }
     let languages = model::languages(user);
-    for language in languages.iter().take(2) {
-        top = top.child(line((*language).to_owned(), k.ty.small, k.c.text_faint));
-    }
-    if languages.len() > 2 {
-        top = top.child(line(format!("+{}", languages.len() - 2), k.ty.small, k.c.text_faint));
+    if !languages.is_empty() {
+        top = top.child(crate::ui::language_flags(k, languages));
     }
     let bio = replace_bio_symbols(field(user, "bio")).replace('\n', " ");
     let body = col()
@@ -138,18 +135,18 @@ fn group(s: &State, k: &Kit, group: &Value) -> El {
         .px(8.0)
         .gap(12.0)
         .items_center()
-        .child(util::picture(s, k, url, (44.0, 44.0), 8.0, &icons::USERS))
+        .child(util::picture(s, k, url, (44.0, 44.0), 8.0, &icons::BOXES))
         .child(body)
 }
 
 /// A picture with a name and a line under it.
-pub fn card(picture: El, k: &Kit, name: String, detail: String, width: f32) -> El {
+pub fn card(picture: El, k: &Kit, name: String, detail: El, width: f32) -> El {
     col()
         .w(width)
         .gap(2.0)
         .child(picture)
         .child(line(name, k.ty.ui, k.c.text_base).w_full().px(4.0))
-        .child(line(detail, k.ty.small, k.c.text_muted).w_full().px(4.0))
+        .child(detail.w_full().px(4.0))
 }
 
 fn media(s: &State, k: &Kit, tab: Tab, row_value: &Value, width: f32, image: f32) -> El {
@@ -167,6 +164,7 @@ fn media(s: &State, k: &Kit, tab: Tab, row_value: &Value, width: f32, image: f32
         (&icons::PERSON_STANDING, author)
     };
     let picture = util::picture(s, k, url, (width, image), 8.0, fallback);
+    let detail = line(detail, k.ty.small, k.c.text_muted);
     card(picture, k, field(row_value, "name").to_owned(), detail, width)
 }
 
@@ -227,7 +225,7 @@ pub fn list(s: &State, tab: Tab) -> El {
             if at >= lines {
                 return foot(s, &k, tab);
             }
-            let mut line = row().w_full().h(image + CAPTION + GAP).px(12.0).gap(GAP).items_start();
+            let mut line = row().w_full().h(image + CAPTION + GAP).px(ui::edge() - 8.0).gap(GAP).items_start();
             for value in visible(s, tab).iter().skip(at * per_row).take(per_row) {
                 let body = media(s, &k, tab, value, width, image);
                 let id = field(value, "id");

@@ -30,7 +30,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                     text(display(
                         "view.tools.loading.resolving_file_list_and_metadata_summaries",
                     ))
-                    .font(k.ty.small)
+                    .font(crate::ui::small_print(k))
                     .color(k.c.text_muted)
                     .wrap(),
                 ),

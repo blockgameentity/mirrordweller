@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, Local, TimeDelta};
 use rune::{El, col, el, row, text};
-use rune_kit::{Kit, MenuItem};
+use rune_kit::{IconButton, IconButtonVariant, Kit, MenuItem};
 use serde_json::Value;
 
 use super::actions::{self, Ics};
@@ -11,7 +11,7 @@ use crate::entitydialog::Kind as Entity;
 use crate::features::groups::widgets::{icon_button, item, menu, more, note, picture};
 use crate::i18n;
 use crate::state::State;
-use crate::ui::icons;
+use crate::ui::{self, icons};
 
 /// Where the row is shown, which decides what it has to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -51,7 +51,7 @@ fn chips(s: &State, k: &Kit, key: &str, events: &[&Value], shown: usize, now: Da
         let Some(start) = model::starts(event) else {
             continue;
         };
-        let mut label = start.format("%m-%d").to_string();
+        let mut label = i18n::dates::short_no_year(start.date_naive());
         if actions::is_following(s, event) {
             label.push_str(" \u{2605}");
         }
@@ -72,13 +72,13 @@ fn event_menu(s: &State, k: &Kit, layer: &mut Vec<El>, event: &Value, key: &str)
     let copy = event.clone();
     list = list.item(item(&i18n::display("dialog.tools.action.copy_event_link"), move |s, tx| {
         actions::copy_link(s, &copy, tx);
-    }));
-    let entry = |label: &str, to: Ics| -> MenuItem {
+    }).icon(&icons::LINK));
+    let entry = |label: &str, icon: &'static rune::Icon, to: Ics| -> MenuItem {
         let event = event.clone();
-        item(&i18n::display(label), move |s, _| actions::ics(s, &event, to))
+        item(&i18n::display(label), move |s, _| actions::ics(s, &event, to)).icon(icon)
     };
-    list.item(entry("dialog.group_calendar.event_card.export_to_calendar", Ics::Open))
-        .item(entry("dialog.group_calendar.event_card.download_ics", Ics::Save))
+    list.item(entry("dialog.group_calendar.event_card.export_to_calendar", &icons::CALENDAR, Ics::Open))
+        .item(entry("dialog.group_calendar.event_card.download_ics", &icons::DOWNLOAD, Ics::Save))
         .build(k, layer)
 }
 
@@ -90,10 +90,17 @@ fn follow_button(s: &State, k: &Kit, event: &Value, key: &str) -> El {
         i18n::display("dialog.tools.label.follow_event")
     };
     let target = event.clone();
-    let button = icon_button(k, &format!("follow-{key}"), &icons::STAR, &label, move |s, _| {
-        actions::follow(s, &target, !on);
-    });
-    if on { button.fill(k.c.bg_accent.alpha(0.25)).radius(6.0) } else { button }
+    let star = if on {
+        ui::tinted(&icons::STAR_FILLED, ui::gold(k))
+    } else {
+        IconButton::new(&icons::STAR)
+    };
+    star.variant(IconButtonVariant::GhostMuted)
+        .label(label.clone())
+        .help(label)
+        .on_press(move |s: &mut State| actions::follow(s, &target, !on))
+        .build(k)
+        .key(format!("follow-{key}"))
 }
 
 /// The row of a series (one event is a series of one).
@@ -131,11 +138,11 @@ pub fn series(
         Some(first) => i18n::display_with(
             "dialog.group_calendar.series.weekly",
             &[
-                ("weekday", &first.format("%A").to_string()),
-                ("time", &model::clock(first, calendar.hour12)),
+                ("weekday", i18n::dates::weekday(first.date_naive())),
+                ("time", &model::clock(first)),
             ],
         ),
-        None => model::range(event, events.len() > 1 || place == Place::Discover, calendar.hour12),
+        None => model::range(event, events.len() > 1 || place == Place::Discover),
     };
     let mut facts = row().gap(8.0).items_center().flex_wrap();
     if place != Place::Group {
@@ -148,7 +155,7 @@ pub fn series(
     let open = calendar.expanded.contains(model::id(event));
     let mut body = col().grow(1.0).w(0.0).gap(2.0).child(heading).child(facts);
     if events.len() > 1 {
-        body = body.child(chips(s, k, key, events, shown, now));
+        body = body.child(chips(s, k, key, events, shown, now).py(4.0));
     }
     if open {
         let about = actions::facts(event).join(" · ");

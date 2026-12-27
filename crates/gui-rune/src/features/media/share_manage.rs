@@ -55,7 +55,7 @@ fn save_draft(s: &mut State) {
 }
 
 fn muted(k: &Kit, value: String) -> El {
-    text(value).font(k.ty.small).color(k.c.text_muted).wrap()
+    text(value).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()
 }
 
 fn icon_button(
@@ -291,7 +291,7 @@ fn form(s: &State, k: &Kit, layer: &mut Vec<El>, draft: &Draft) -> Vec<El> {
             ),
     );
     if let Some(error) = &draft.error {
-        body.push(text(error.clone()).font(k.ty.small).color(k.c.danger.fg).wrap());
+        body.push(text(error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap());
     }
     let ready = !draft.name.text.trim().is_empty()
         && (draft.id.is_some() || !draft.url.text.trim().is_empty());
@@ -376,7 +376,8 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .child(
             col()
                 .key("dialog-body")
-                .px(20.0)
+                .px(16.0)
+                .pt(2.0)
                 .pb(20.0)
                 .w_full()
                 .gap(8.0)

@@ -136,10 +136,7 @@ fn upload(s: &mut State, png: Vec<u8>) {
                     super::load::refresh(s);
                 }
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("dialog.world.toast.failed_to_upload_world_image")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("dialog.world.toast.failed_to_upload_world_image"), &error)),
         },
     );
 }

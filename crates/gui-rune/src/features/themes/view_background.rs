@@ -38,6 +38,8 @@ fn select(
     let labels: Vec<String> = items.iter().map(|(_, shown)| shown.clone()).collect();
     let shown = items.iter().find(|(value, _)| value == current).map(|(_, shown)| shown.clone());
     let select = Select::new(key, &labels)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&labels))
         .label(label.to_owned())
         .appearance(SelectAppearance::Field)
         .width(220.0)
@@ -83,12 +85,12 @@ pub fn block(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     });
     let mut block = col().key("themes-background").w_full().gap(10.0).child(row().child(tabs));
     if !derive::background_active(slice) {
-        block = block.child(line(k, &i18n::t("ui.themes.mode", "Light or dark"), mode(s, k)));
+        block = block.child(line(k, &i18n::t("ui.themes.mode", "Light or dark"), mode(s, k)).key("bg-light"));
     }
     if let Some(error) = slice.background.as_ref().and_then(|b| b.error.as_deref()) {
-        block = block.child(warning(k, error));
+        block = block.child(warning(k, error).key("bg-error"));
     }
-    block = block.child(current(s, k));
+    block = block.child(current(s, k).key("bg-current"));
     block = match mode_now {
         "daily" => {
             let provider = slice.background.as_ref().map_or("nasa-epic", |b| b.provider_id.as_str());
@@ -111,7 +113,7 @@ pub fn block(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             background::set_scrim(s, *scrim);
         }
     });
-    block.child(line(k, &scrim_label, scrim))
+    block.child(line(k, &scrim_label, scrim).key("bg-scrim-line"))
 }
 
 /// The picture in use, what it is and what can be done with it.
@@ -186,10 +188,7 @@ fn current(s: &State, k: &Kit) -> El {
         )
         .child(hint(k, &kind));
     if let Some(snap) = snapshot.filter(|_| !decoration) {
-        let resolved = chrono::DateTime::parse_from_rfc3339(&snap.resolved_at)
-            .ok()
-            .map(|at| at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string())
-            .unwrap_or_else(|| snap.resolved_at.clone());
+        let resolved = crate::i18n::moment::written(&snap.resolved_at, crate::i18n::moment::recent);
         let facts = if custom {
             let many = if count > 1 {
                 display_with("view.background_image.settings.image_count", &[("count", &count.to_string())])

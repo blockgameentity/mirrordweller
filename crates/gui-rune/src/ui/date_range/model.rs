@@ -200,6 +200,9 @@ impl Range {
 
 /// What a button says for the chosen days; `None` while none are chosen.
 pub fn days_label(from: &str, to: &str) -> Option<String> {
-    let end = |day: &str| if day.is_empty() { "…".to_owned() } else { day.to_owned() };
+    let end = |day: &str| match parse_day(day) {
+        Some(day) => crate::i18n::moment::day(day),
+        None => "…".to_owned(),
+    };
     (!from.is_empty() || !to.is_empty()).then(|| format!("{} – {}", end(from), end(to)))
 }

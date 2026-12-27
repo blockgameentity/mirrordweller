@@ -20,7 +20,7 @@ pub fn options(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .value_text(value.to_string())
             .width(240.0)
             .on_change(move |s: &mut State, value, _| set(s, value.round() as u32))
-            .build(k)
+            .build(&crate::ui::bright_knobs(k))
     };
     let mut out = col()
         .w_full()
@@ -32,6 +32,9 @@ pub fn options(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         )
         .child(
             Select::new("gallery-emoji-style", &names)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&names))
+        .appearance(rune_kit::SelectAppearance::Field)
                 .label(i18n::display("dialog.gallery_icons.emoji_animation_styles"))
                 .width(240.0)
                 .current(Some(chosen))

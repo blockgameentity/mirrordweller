@@ -1,6 +1,6 @@
 //! The page of saved group collections.
 
-use rune::{col, el, row, text, El, ScrollSpec, SurfaceFit, TextEdit};
+use rune::{col, el, row, text, El, ScrollSpec, TextEdit};
 use rune_kit::{Button, ButtonVariant, Dialog, IconButton, IconButtonVariant, Kit, TextInput};
 use serde_json::Value;
 
@@ -25,6 +25,15 @@ fn new_button(k: &Kit, variant: ButtonVariant, key: &str) -> El {
         .key(key.to_owned())
 }
 
+/// Beside the page's title.
+pub fn actions(s: &State, k: &Kit) -> Vec<El> {
+    let busy = matches!(s.features.favorites.saved.load, Load::Loading);
+    vec![crate::ui::refresh_button(k, "saved-refresh", busy, |s: &mut State, _| {
+        s.features.favorites.saved.groups.clear();
+        saved::load(s);
+    })]
+}
+
 pub fn view(s: &State, k: &Kit, _layer: &mut Vec<El>) -> El {
     let saved = &s.features.favorites.saved;
     let mut search = TextInput::new(&saved.search)
@@ -38,21 +47,11 @@ pub fn view(s: &State, k: &Kit, _layer: &mut Vec<El>) -> El {
         .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.favorites.saved.search })
         .build(k)
         .key("saved-search");
-    let refresh = IconButton::new(&icons::REFRESH_CW)
-        .variant(IconButtonVariant::GhostMuted)
-        .label(say("common.actions.refresh"))
-        .help(say("common.actions.refresh"))
-        .on_press(|s: &mut State| {
-            s.features.favorites.saved.groups.clear();
-            saved::load(s);
-        })
-        .build(k)
-        .key("saved-refresh");
-    let bar = filter_bar([search, el().grow(1.0), refresh]);
+    let bar = filter_bar([search]);
     let body = match &saved.load {
         Load::Ready if saved.collections.is_empty() => el().w_full().h_full().child(empty(
             k,
-            &icons::USERS,
+            &icons::BOXES,
             &say("saved_group_favorites.empty_collections"),
             &say("saved_group_favorites.description"),
             Some(new_button(k, ButtonVariant::Contrast, "saved-first")),
@@ -65,7 +64,9 @@ pub fn view(s: &State, k: &Kit, _layer: &mut Vec<El>) -> El {
             .child(groups(s, k, saved)),
         load => loading(k, load, |s: &mut State, _| saved::load(s)).unwrap_or_else(el),
     };
-    page("favorite-groups", Some(bar), body)
+    // Without a collection there is nothing to search.
+    let bare = matches!(saved.load, Load::Ready) && saved.collections.is_empty();
+    page("favorite-groups", (!bare).then_some(bar), body)
 }
 
 fn rail(k: &Kit, saved: &Saved) -> El {
@@ -147,7 +148,7 @@ fn groups(s: &State, k: &Kit, saved: &Saved) -> El {
                 say("view.favorite.label.try_a_different_search_term"),
             )
         };
-        return main.child(empty(k, &icons::USERS, &title, &detail, None));
+        return main.child(empty(k, &icons::BOXES, &title, &detail, None));
     }
     let mut list = col().w_full().gap(2.0).px(8.0).pb(16.0);
     for id in shown {
@@ -170,15 +171,17 @@ fn card(s: &State, k: &Kit, id: &str, group: &Value) -> El {
     let icon_url = text_of("iconUrl");
     let face = el().size(40.0, 40.0).radius(8.0).shrink();
     let face = match s.ui.images.get(&s.backend, &icon_url, 40.0) {
-        Some(pixels) => face.clip_rounded(8.0).pixels_fit(&pixels, SurfaceFit::Fill),
+        Some(pixels) => crate::ui::sign(k, face.clip_rounded(8.0), &pixels),
         None => face.fill(k.c.surface_raised),
     };
     let mut words = col().gap(1.0).grow(1.0).min_w(0.0).child(
         text(name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate(),
     );
     if let Some(members) = group["memberCount"].as_u64() {
-        let line = i18n::display("host.tools_dialogs.group_moderation.member_count")
-            .replace("{count}", &members.to_string());
+        let line = i18n::display_with(
+            "host.tools_dialogs.group_moderation.member_count",
+            &[("count", &members.to_string())],
+        );
         words = words.child(text(line).font(k.ty.small).color(k.c.text_muted).truncate());
     }
     let gone = id.to_owned();
@@ -212,6 +215,7 @@ fn card(s: &State, k: &Kit, id: &str, group: &Value) -> El {
 pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(naming) = &s.features.favorites.saved.naming else { return };
     let field = TextInput::new(naming)
+        .width(None)
         .on_edit(|s: &mut State| -> &mut TextEdit {
             s.features.favorites.saved.naming.get_or_insert_with(TextEdit::default)
         })
@@ -238,7 +242,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .open(true)
         .width(400.0)
         .fit()
-        .child(col().px(20.0).py(16.0).gap(12.0).child(field).child(buttons))
+        .child(col().px(16.0).py(16.0).gap(12.0).child(field).child(buttons))
         .on_close(close)
         .build(k, layer);
 }

@@ -91,7 +91,7 @@ pub(super) fn load(s: &mut State, time: bool) {
                     data.load = Load::Ready;
                     data.select("");
                 }
-                Err(error) => data.load = Load::Failed(format!("{}: {error}", failed(time, false))),
+                Err(error) => data.load = Load::Failed(crate::i18n::labelled(failed(time, false), &error)),
             }
         },
     );
@@ -130,7 +130,7 @@ pub(super) fn save(s: &mut State) {
                         rules.into_iter().map(RawJson::into_value).collect();
                 }
                 Ok(_) => {}
-                Err(error) => s.ui.toasts.error(format!("{}: {error}", failed(time, true))),
+                Err(error) => s.ui.toasts.error(crate::i18n::labelled(failed(time, true), &error)),
             }
         },
     );

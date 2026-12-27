@@ -15,7 +15,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(edit) = &s.features.favorites.edit else { return };
     let body = col()
         .gap(16.0)
-        .px(20.0)
+        .px(16.0)
         .py(16.0)
         .child(remote(s, k, edit))
         .child(local(s, k, edit))

@@ -44,6 +44,8 @@ pub struct Item {
     pub status: Option<String>,
     /// Where a friend can be joined.
     pub join: Option<String>,
+    /// In the game, which is where a request for an invite arrives.
+    pub reachable: bool,
     pub favorite: bool,
     /// The shortcut that does the same.
     pub hint: String,
@@ -59,6 +61,7 @@ impl Item {
             image: String::new(),
             status: None,
             join: None,
+            reachable: false,
             favorite: false,
             hint: String::new(),
         }
@@ -85,6 +88,7 @@ pub enum Section {
     FavoriteAvatars,
     OwnWorlds,
     FavoriteWorlds,
+    Worlds,
     OwnGroups,
     JoinedGroups,
     Settings,
@@ -106,6 +110,7 @@ impl Section {
             Self::FavoriteAvatars => i18n::display("side_panel.search_fav_avatars"),
             Self::OwnWorlds => i18n::display("side_panel.search_own_worlds"),
             Self::FavoriteWorlds => i18n::display("side_panel.search_fav_worlds"),
+            Self::Worlds => i18n::display("side_panel.search_worlds"),
             Self::OwnGroups => i18n::display("side_panel.search_own_groups"),
             Self::JoinedGroups => i18n::display("side_panel.search_joined_groups"),
             Self::Settings => i18n::display("view.settings.header"),

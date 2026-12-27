@@ -1,6 +1,7 @@
 //! My instance: the live table of the players in it.
 
 mod circles;
+mod counting;
 mod demo;
 mod demo_looks;
 mod groups;
@@ -9,6 +10,7 @@ mod layout;
 pub mod load;
 mod model;
 mod mutual;
+mod phone;
 mod preview;
 mod rows;
 mod table;
@@ -17,6 +19,7 @@ mod tests;
 pub mod view;
 
 pub use demo::demo;
+pub use table::open;
 
 use crate::features::people::colour;
 
@@ -52,6 +55,9 @@ pub struct State {
     pub load: Load,
     pub profiles: HashMap<String, Value>,
     pub asked: HashSet<String>,
+    pub counting: bool,
+    /// The links friends have in their bio, as last seen: a user lookup has none.
+    pub links: HashMap<String, Vec<String>>,
     pub moderation: HashMap<String, model::Moderation>,
     pub colours: Colours,
     pub scope: Option<Scope>,

@@ -65,10 +65,7 @@ pub fn list(value: Value, key: &str) -> Vec<Value> {
     }
 }
 
-/// "Sat 12-27 2026 20:00" in this machine's time, or the text as it came.
+/// "27 Dec, 20:00" in this machine's time, or the text as it came.
 pub fn when(text: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(text).map_or_else(
-        |_| text.to_owned(),
-        |at| at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string(),
-    )
+    crate::i18n::moment::written(text, crate::i18n::moment::recent)
 }

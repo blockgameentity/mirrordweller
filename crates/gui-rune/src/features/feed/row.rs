@@ -4,6 +4,7 @@ use serde_json::Value;
 use vrcx_0_contracts::feed::{FeedCursorInput, FeedRowOutput};
 
 use super::kind::Kind;
+use crate::searchpage::replace_bio_symbols as typed;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Row {
@@ -57,9 +58,9 @@ impl Row {
             previous_location: out.previous_location.unwrap_or_default(),
             time: out.time,
             status: out.status.unwrap_or_default(),
-            status_description: out.status_description.unwrap_or_default(),
+            status_description: typed(&out.status_description.unwrap_or_default()),
             previous_status: out.previous_status.unwrap_or_default(),
-            previous_status_description: out.previous_status_description.unwrap_or_default(),
+            previous_status_description: typed(&out.previous_status_description.unwrap_or_default()),
             bio: out.bio.unwrap_or_default(),
             previous_bio: out.previous_bio.unwrap_or_default(),
             avatar_name: out.avatar_name.unwrap_or_default(),
@@ -106,9 +107,9 @@ impl Row {
             }
             Kind::Status => {
                 row.status = text("status");
-                row.status_description = text("statusDescription");
+                row.status_description = typed(&text("statusDescription"));
                 row.previous_status = text("previousStatus");
-                row.previous_status_description = text("previousStatusDescription");
+                row.previous_status_description = typed(&text("previousStatusDescription"));
             }
             Kind::Bio => {
                 row.bio = text("bio");

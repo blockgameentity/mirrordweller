@@ -1,6 +1,6 @@
 //! Search, the date range and the type chips.
 
-use rune::{El, TextEdit, spacer};
+use rune::{El, TextEdit, col, spacer};
 use rune_kit::{Kit, TextInput};
 
 use super::super::control;
@@ -36,7 +36,7 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         first.push(dates::button(s, k, layer));
     }
     let wide = crate::shell::page_width(s) >= ONE_LINE;
-    if !wide {
+    if !wide && !ui::phone() {
         first.push(spacer());
     }
 
@@ -58,5 +58,12 @@ pub fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             control::toggle_kind(s, kind);
         }));
     }
-    ui::filter_bars(wide, first, chips).key("sessions-toolbar")
+    if wide {
+        return ui::filter_bars(true, first, chips).key("sessions-toolbar");
+    }
+    col()
+        .key("sessions-toolbar")
+        .w_full()
+        .child(ui::filter_bar(first).pb(8.0))
+        .child(ui::chip_bar("sessions-chips", chips))
 }

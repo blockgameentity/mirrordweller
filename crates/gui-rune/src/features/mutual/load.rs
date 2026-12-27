@@ -1,7 +1,9 @@
 //! Settings, the cached snapshot and laying the graph out.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use rune::Tx;
 use serde_json::Value;
 use vrcx_0_contracts::mutual_graph::MutualGraphSnapshotOutput;
 
@@ -9,6 +11,7 @@ use super::model::{self, Scene};
 use crate::backend::Host;
 use crate::mutual::{apply_filters, normalize_excluded, Layout};
 use crate::state::State;
+use crate::store::Load;
 
 pub(super) const EXCLUDED_KEY: &str = "VRCX_MutualGraphExcludedFriends";
 const KEYS: [(&str, &str); 4] = [
@@ -109,8 +112,8 @@ fn land(s: &mut State, snapshot: MutualGraphSnapshotOutput) {
 }
 
 fn name_of(s: &State, id: &str) -> Option<String> {
-    let friend = s.store.roster.friends.get(id)?;
-    (!friend.name.is_empty()).then(|| friend.name.clone())
+    let friend = s.store.roster.friends.get(id).map(|friend| &friend.name);
+    friend.or_else(|| s.features.mutual.names.get(id)).filter(|name| !name.is_empty()).cloned()
 }
 
 /// The graph for the current snapshot and exclusions, not yet placed.
@@ -184,6 +187,33 @@ pub(super) fn refilter(s: &mut State) {
     slice.revision += 1;
 }
 
+/// Brings everyone the filters leave into view: the whole graph, or closer to the few that are left.
+pub(super) fn frame_shown(s: &mut State, tx: &mut Tx) {
+    let slice = &mut s.features.mutual;
+    match shown_area(slice) {
+        Some(area) => slice.zoom.0.fit_rect(area, tx),
+        None => slice.zoom.0.fit(tx),
+    }
+}
+
+/// The rectangle around the people shown, with room for their names. None when that is everyone or no one.
+pub(super) fn shown_area(slice: &super::Slice) -> Option<[f32; 4]> {
+    if slice.shown.iter().all(|shown| *shown) {
+        return None;
+    }
+    let [mut left, mut top, mut right, mut bottom] = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+    for (at, _) in slice.at.iter().zip(slice.shown.iter()).filter(|(_, shown)| **shown) {
+        (left, top) = (left.min(at[0]), top.min(at[1]));
+        (right, bottom) = (right.max(at[0]), bottom.max(at[1]));
+    }
+    if left > right {
+        return None;
+    }
+    // One person alone still shows some of the space around them.
+    let (width, height) = ((right - left + 80.0).max(320.0), (bottom - top + 80.0).max(240.0));
+    Some([(left + right - width) / 2.0, (top + bottom - height) / 2.0, width, height])
+}
+
 /// Saves one layout setting.
 pub(super) fn save_setting(s: &State, name: &str) {
     let Some(value) = s.features.mutual.settings.get(name) else { return };
@@ -213,14 +243,20 @@ fn store(s: &State, key: &'static str, value: String) {
     );
 }
 
-/// Pictures of the people the roster does not have, asked for when they show.
+/// Names, and pictures, of the people the roster does not have: a name as soon as
+/// they are drawn, a picture when it shows.
 pub(super) fn pictures(s: &mut State) {
     let slice = &s.features.mutual;
-    let Some(focus) = slice.selected.as_ref().or(slice.hovered.as_ref()) else { return };
-    let Some(&i) = slice.scene.index.get(focus) else { return };
-    let wanted: Vec<String> = std::iter::once(i)
-        .chain(slice.scene.neighbors[i].iter().copied())
-        .map(|n| slice.scene.graph.nodes[n].id.clone())
+    let nodes = &slice.scene.graph.nodes;
+    let focus = slice.selected.as_ref().or(slice.hovered.as_ref());
+    let focus = focus.and_then(|id| slice.scene.index.get(id)).copied();
+    let near = focus.into_iter().flat_map(|i| std::iter::once(i).chain(slice.scene.neighbors[i].iter().copied()));
+    // Before the friends are there, everyone would seem to be a stranger.
+    let ready = s.store.roster.load == Load::Ready;
+    let nameless = (0..nodes.len()).filter(|&n| ready && nodes[n].label == nodes[n].id);
+    let wanted: BTreeSet<String> = near
+        .chain(nameless)
+        .map(|n| nodes[n].id.clone())
         .filter(|id| !s.store.roster.friends.contains_key(id))
         .filter(|id| !slice.pictures.contains_key(id))
         .take(24)
@@ -235,6 +271,12 @@ pub(super) fn pictures(s: &mut State) {
             move |s, result, _| {
                 let Ok(response) = result else { return };
                 let Ok(value) = serde_json::from_str::<Value>(&response.data) else { return };
+                if let Some(name) = value["displayName"].as_str().filter(|name| !name.is_empty()) {
+                    let slice = &mut s.features.mutual;
+                    slice.names.insert(id.clone(), name.to_owned());
+                    Arc::make_mut(&mut slice.scene).name(&id, name);
+                    slice.revision += 1;
+                }
                 let url = ["iconUrl", "userIcon", "profilePicOverrideThumbnail", "currentAvatarThumbnailImageUrl"]
                     .iter()
                     .filter_map(|key| value[*key].as_str())

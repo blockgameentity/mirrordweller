@@ -7,7 +7,7 @@ use vrcx_0_application::favorites::{
     FavoriteImportTarget,
 };
 
-use super::{Operation, Row, Run, Status, account, check_account, id_kind, slice};
+use super::{Operation, Row, Run, Status, account, check_account, slice};
 use crate::backend::events::Event;
 use crate::favorites::Kind;
 use crate::features::favorites::model::entity_kind;
@@ -171,16 +171,7 @@ pub fn apply(s: &mut State, status: &Status, tx: &mut Tx) {
 }
 
 fn finished(s: &mut State, kind: Kind, remote: bool, count: u32, tx: &mut Tx) {
-    let label = id_kind(kind).label();
-    let title = i18n::display_with(
-        "service.favorite_import_service.dynamic.value_import_complete",
-        &[("value", label)],
-    );
-    let detail = i18n::display_with(
-        "service.favorite_import_service.dynamic.value_item_s_imported",
-        &[("value", &count.to_string())],
-    );
-    s.ui.toasts.success(format!("{title}. {detail}"));
+    s.ui.toasts.success(i18n::plural("ui.tools.favorites_imported", count as usize));
     // The runtime does not announce what an import added, so ask for a re-read.
     let payload = json!({
         "ownerUserId": s.store.me(),

@@ -8,7 +8,7 @@ use crate::state::State;
 use crate::ui::icons;
 
 /// A titled block of the overview.
-pub fn card(k: &Kit, key: &str, title: &str, aside: Option<El>) -> El {
+pub fn card(k: &Kit, key: &str, title: &str) -> El {
     col()
         .key(key.to_owned())
         .w_full()
@@ -18,34 +18,33 @@ pub fn card(k: &Kit, key: &str, title: &str, aside: Option<El>) -> El {
         .radius(10.0)
         .border(1.0, k.c.border_muted)
         .child(
-            row()
-                .w_full()
-                .gap(8.0)
-                .items_center()
-                .flex_wrap()
-                .child(
-                    text(title.to_owned())
-                        .font(k.ty.small_medium)
-                        .color(k.c.text_muted)
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .wrap(),
-                )
-                .children(aside),
+            text(title.to_owned()).font(k.ty.small_medium).color(k.c.text_muted).wrap().w_full(),
         )
 }
 
-/// The big number of a card with its unit.
-pub fn headline(k: &Kit, value: &str, unit: &str) -> El {
+/// The line under a card's title: how many it is about, and what changes the list. Beside
+/// the title, a switch would squeeze that into three lines.
+pub fn counted(k: &Kit, words: String, switch: Option<El>) -> El {
     row()
-        .gap(4.0)
-        .items_end()
-        .child(text(value.to_owned()).font(rune::TextStyle::new(28.0, 650.0)).color(k.c.text_base))
-        .child(text(unit.to_owned()).font(k.ty.ui).color(k.c.text_muted).pb(4.0))
+        .w_full()
+        .gap(8.0)
+        .items_center()
+        .child(caption(k, words).w(0.0).grow(1.0))
+        .children(switch)
+}
+
+/// The big number of a card with its unit.
+pub fn headline(k: &Kit, value: &str) -> El {
+    text(value.to_owned()).font(rune::TextStyle::new(28.0, 650.0)).color(k.c.text_base)
 }
 
 pub fn caption(k: &Kit, words: impl Into<String>) -> El {
-    text(words.into()).font(k.ty.small).color(k.c.text_muted).wrap().w_full()
+    text(words.into()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().w_full()
+}
+
+/// A number in a column `width` wide, against its right edge.
+pub fn at_end(number: El, width: f32) -> El {
+    row().w(width).justify_end().child(number)
 }
 
 /// A share drawn as a filled track. The number beside it says the same.

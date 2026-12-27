@@ -214,7 +214,9 @@ fn response_labels_fold_the_known_texts() {
     );
     // Anything else is its own label, then the type, then `Respond`.
     assert_eq!(response_label(" Sure ", "accept"), "Sure");
-    assert_eq!(response_label("", "accept"), "accept");
+    assert_eq!(response_label("", "accept"), "view.notification.actions.accept");
+    assert_eq!(response_label("Accept", "accept"), "view.notification.actions.accept");
+    assert_eq!(response_label("", "snooze"), "snooze");
     assert_eq!(response_label("", ""), "Respond");
 }
 

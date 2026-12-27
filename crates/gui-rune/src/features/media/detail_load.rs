@@ -168,7 +168,7 @@ mod tests {
             &json!({ "sourceFile": "/p/VRChat_2026-12-01_10-30-00.000_1920x1080.png" }),
             &json!({ "fileSizeBytes": 2048 }),
         );
-        assert_eq!(super::super::model::date_time(meta.taken_ms), "2026-12-01 10:30");
+        assert_eq!(super::super::model::date_time(meta.taken_ms), "1 Dec 2026, 10:30");
         assert_eq!(meta.name, "VRChat_2026-12-01_10-30-00.000_1920x1080.png");
         assert_eq!(meta.size, 2048);
     }

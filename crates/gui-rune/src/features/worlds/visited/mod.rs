@@ -18,6 +18,7 @@ pub mod link;
 pub mod list;
 pub mod model;
 mod people;
+mod row_menu;
 pub mod view;
 
 use model::{Sort, Visit};
@@ -43,6 +44,8 @@ pub struct Visited {
     pub generation: u64,
     pub day: day::Day,
     pub details: Option<visit::Details>,
+    /// The visit whose menu is open, and where it was asked for.
+    pub menu: Option<(Visit, rune::PointerPress)>,
     pub width: f32,
     /// The visit a link asked for: location and when it was left.
     pub pending: Option<(String, i64)>,
@@ -153,10 +156,11 @@ pub fn set_day(s: &mut State, day: NaiveDate) {
 
 /// Asks, then removes the record of one visit.
 pub fn ask_delete(s: &mut State, visit: Visit) {
+    let when = super::util::written(visit.joined_ms(), crate::i18n::moment::recent);
     s.ui.confirm = Some(
         Confirm::new(
             crate::i18n::display("dialog.previous_instances_table.modal.delete_instance_record"),
-            visit.location.clone(),
+            format!("{} \u{b7} {when}", list::parts(s, &visit).0),
             crate::i18n::display("common.actions.delete"),
             move |s: &mut State, _tx: &mut Tx| host::delete(s, visit.clone()),
         )

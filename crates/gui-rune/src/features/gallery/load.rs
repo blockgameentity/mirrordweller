@@ -26,17 +26,7 @@ pub fn input<T: DeserializeOwned>(value: Value) -> Result<T, String> {
 
 /// VRChat's answer, or what it said went wrong.
 pub fn body<E: std::fmt::Display>(response: Result<VrchatResponse, E>) -> Result<Value, String> {
-    let response = response.map_err(|error| error.to_string())?;
-    let json: Value = serde_json::from_str(&response.data).unwrap_or(Value::Null);
-    if response.status >= 400 {
-        let message = json
-            .pointer("/error/message")
-            .or_else(|| json.get("message"))
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        return Err(message.unwrap_or_else(|| format!("VRChat answered {}", response.status)));
-    }
-    Ok(json)
+    crate::answer::read(response)
 }
 
 /// Starts over when another account has signed in, and reads the densities.
@@ -115,7 +105,7 @@ pub fn list(s: &mut State, place: Place) {
                         Place::Stock(category, _) => category.to_owned(),
                     };
                     let title = i18n::display_with("view.tools.toast.failed_to_load_value", &[("value", &name)]);
-                    s.ui.toasts.error(format!("{title}: {error}"));
+                    s.ui.toasts.error(i18n::labelled(&title, &error));
                     shelf.load = Load::Failed(error);
                 }
             }

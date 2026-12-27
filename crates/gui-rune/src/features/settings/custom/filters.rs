@@ -1,7 +1,7 @@
 //! Which activity reaches each place that can notify: one dialog for all seven.
 
 use rune::{El, Tx, col, row, text};
-use rune_kit::{Kit, SegmentedControl};
+use rune_kit::Kit;
 use vrcx_0_application_activity::notification::{
     ActivityFilterProfile, NotificationActivityFilterProfiles, NotificationActivityFiltersSetInput,
 };
@@ -196,6 +196,14 @@ fn toggled(key: &str, mut rule: ActivityRule, group: &str) -> ActivityRule {
     rule
 }
 
+/// What a kind of notification is called.
+pub(super) fn event_name(key: &str) -> String {
+    match key {
+        GROUP_INSTANCE => i18n::display("saved_group_favorites.notification_type"),
+        _ => i18n::t(&format!("dialog.wrist_feed_notifications.types.{}", key.replace('.', "_")), key),
+    }
+}
+
 fn scope_label(key: &str, scope: ActivityScope) -> String {
     match (key, scope) {
         (GROUP_INSTANCE, ActivityScope::AllFavorites) => {
@@ -263,16 +271,14 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>, surface: Surface) {
             ))
         })
         .collect();
-    body.push(
-        SegmentedControl::new(&tabs, Some(selected))
-            .label(title.clone())
-            .on_pick(|s: &mut State, index, _tx| {
-                s.features.settings.custom.filters.category = index;
-                s.ui.open = None;
-            })
-            .build(k)
-            .key("filter-categories"),
-    );
+    // Too many for one line of a dialog in most languages.
+    let chips = tabs.iter().enumerate().map(|(index, label)| {
+        ui::chip(k, &format!("filter-category-{index}"), label, index == selected, move |s, _tx| {
+            s.features.settings.custom.filters.category = index;
+            s.ui.open = None;
+        })
+    });
+    body.push(row().key("filter-categories").w_full().gap(4.0).flex_wrap().children(chips));
     let current = categories.get(selected).copied();
     if let Some(category) = current {
         body.push(rows::note(
@@ -294,6 +300,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>, surface: Surface) {
             .key("filter-types")
             .w_full()
             .max_h(320.0)
+            .padding(1.0) // Room for the outline of the drop-downs.
             .gap(4.0)
             .scroll(rune::ScrollSpec::default())
             .children(list),
@@ -317,7 +324,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>, surface: Surface) {
                     Some(ActivityFilterProfile { version: 1, types });
             }))
             .child(rune::spacer())
-            .child(rows::button(k, "filters-save", &i18n::display("common.actions.save"), save)),
+            .child(rows::primary(k, "filters-save", &i18n::display("common.actions.save"), save)),
     );
     dialog(k, layer, "settings-filters", title, 620.0, body);
     // Open menus go above the dialog, so after it.
@@ -336,14 +343,7 @@ fn type_rows(
     let key = name(def.key);
     let rule = rule_of(surface, draft, def);
     let collections = &s.features.settings.custom.filters.collections;
-    let label = if key == GROUP_INSTANCE {
-        i18n::display("saved_group_favorites.notification_type")
-    } else {
-        i18n::t(
-            &format!("dialog.wrist_feed_notifications.types.{}", key.replace('.', "_")),
-            &key,
-        )
-    };
+    let label = event_name(&key);
     let items = def
         .allowed_scopes
         .iter()

@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use rune::{El, TextEdit, col, el, icon, row, spacer, text};
 use rune_kit::{
-    Button, ButtonVariant, IconButton, IconButtonVariant, Kit, Menu, MenuItem, Spinner,
+    IconButton, IconButtonVariant, Kit, Menu, MenuItem, Spinner,
     TextInput,
 };
 use vrcx_0_contracts::browse_history::{BrowseHistoryEntityKind, BrowseHistoryItemOutput};
@@ -35,24 +35,17 @@ fn facts(kind: BrowseHistoryEntityKind) -> (Kind, &'static rune::Icon, &'static 
         BrowseHistoryEntityKind::User => (Kind::User, &icons::USER, "user"),
         BrowseHistoryEntityKind::World => (Kind::World, &icons::GLOBE, "world"),
         BrowseHistoryEntityKind::Avatar => (Kind::Avatar, &icons::PERSON_STANDING, "avatar"),
-        BrowseHistoryEntityKind::Group => (Kind::Group, &icons::USERS, "group"),
+        BrowseHistoryEntityKind::Group => (Kind::Group, &icons::BOXES, "group"),
     }
 }
 
 pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     let recent = &s.features.worlds.recent;
-    let refresh = Button::new(i18n::display("common.actions.refresh"))
-        .icon(&icons::REFRESH_CW)
-        .variant(ButtonVariant::Neutral)
-        .disabled(recent.load == Load::Loading || s.store.me().is_empty())
-        .on_press(load)
-        .build(k)
-        .key("recent-refresh");
+    let refresh = ui::refresh_button(k, "recent-refresh", recent.load == Load::Loading || s.store.me().is_empty(), |s, _| load(s));
     let label = i18n::display("accessibility.more");
     let more = IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
-        .label(label.clone())
-        .help(label)
+        .label(label)
         .on_press(|s: &mut State| s.ui.toggle("recent-more"))
         .build(k)
         .key("recent-more-button");
@@ -78,7 +71,7 @@ pub fn actions(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
 
 fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let recent = &s.features.worlds.recent;
-    let mut items: Vec<El> = KINDS
+    let kinds: Vec<El> = KINDS
         .iter()
         .map(|(kind, name)| {
             let kind = *kind;
@@ -91,22 +84,23 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             )
         })
         .collect();
-    items.push(spacer());
     let hint = i18n::display("browse_history.search_placeholder");
-    items.push(
-        TextInput::new(&recent.search)
+    let search = TextInput::new(&recent.search)
             .placeholder(hint.clone())
             .label(hint)
             .leading_icon(&icons::SEARCH)
             .clear_when_filled(&recent.search.text)
-            .width(Some(180.0))
+            .width(None)
             .on_change(|s: &mut State, _tx| load(s))
             .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.worlds.recent.search })
             .build(k)
-            .key("recent-search"),
-    );
-    items.push(dates_button(s, k, layer));
-    ui::filter_bar(items)
+            .key("recent-search");
+    let search = ui::search_box(search, 280.0);
+    let dates = dates_button(s, k, layer);
+    if ui::phone() {
+        return col().w_full().child(ui::filter_bar([search, dates])).child(ui::chip_bar("recent-kinds", kinds).pb(0.0));
+    }
+    ui::filter_bar(kinds.into_iter().chain([spacer(), search, dates]))
 }
 
 fn dates_button(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -149,7 +143,8 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         _ if recent.items.is_empty() => empty(k, recent.filtered()),
         _ => list(s),
     };
-    ui::page("recently-viewed", Some(bar), content)
+    // The first day has the room of a row above it already.
+    ui::page("recently-viewed", Some(bar.pb(0.0)), content)
 }
 
 fn empty(k: &Kit, filtered: bool) -> El {
@@ -170,7 +165,6 @@ fn list(s: &State) -> El {
         recent.generation,
         recent.items.len(),
         more,
-        s.features.worlds.prefs.hour12,
         s.ui.images.revision(),
         s.dark,
         s.theme_color.as_str(),
@@ -178,8 +172,8 @@ fn list(s: &State) -> El {
     let keys = std::rc::Rc::clone(&lines);
     let heads = std::rc::Rc::clone(&lines);
     ui::flow_versioned(
-        s,
         "recent-list",
+        crate::shell::page_width(s),
         420.0,
         count,
         HEIGHT,
@@ -232,7 +226,7 @@ fn entry(s: &State, k: &Kit, item: &BrowseHistoryItemOutput) -> El {
     } else {
         item.title.clone()
     };
-    let mut meta = util::clock(util::ms(&item.last_viewed_at), s.features.worlds.prefs.hour12);
+    let mut meta = util::clock(util::ms(&item.last_viewed_at));
     if item.view_count > 1 {
         meta = format!("{meta} \u{b7} \u{d7}{}", item.view_count);
     }

@@ -1,7 +1,7 @@
 //! The panel's buttons: the one main action, favourite, and everything else.
 
-use rune::{El, Tx, row};
-use rune_kit::{Button, ButtonVariant, ControlSize, Kit, Menu, MenuItem};
+use rune::{El, Tx};
+use rune_kit::{Button, ButtonVariant, Kit, Menu, MenuItem};
 use vrcx_0_contracts::vrchat_requests::WorldRatingValue;
 
 use super::create_model::Preset;
@@ -10,6 +10,7 @@ use super::{Tab, actions, assets, create, edit, image};
 use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
+use crate::ui::{icons, more_button};
 
 const MENU: &str = "world-more";
 
@@ -24,47 +25,34 @@ fn item(label: String, act: impl Fn(&mut State, &mut Tx) + 'static) -> MenuItem 
 pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, world: &World) -> El {
     let location = s.features.worldview.location.clone();
     let joinable = crate::features::invites::concrete(&location).is_some();
-    let mut bar = row().key("world-actions").w_full().flex_wrap().gap(6.0).items_center();
+    let mut buttons = Vec::new();
     if joinable {
-        bar = bar.child(
+        buttons.push(
             Button::new(i18n::t("ui.worldview.join", "Join"))
                 .variant(ButtonVariant::Contrast)
-                .control_size(ControlSize::Small)
                 .on_press_tx(move |s: &mut State, tx| crate::features::invites::launch(s, &location, tx))
                 .build(k)
                 .key("world-join"),
         );
     }
     let variant = if joinable { ButtonVariant::Neutral } else { ButtonVariant::Contrast };
-    bar = bar.child(
+    let (id, name) = (world.id.clone(), world.name.clone());
+    let kept = s.store.favorites.has_world(&world.id);
+    buttons.push(
         Button::new(i18n::display("dialog.world.actions.new_instance"))
             .variant(variant)
-            .control_size(ControlSize::Small)
             .on_press_tx(|s: &mut State, _| create::open(s, false, Preset::default()))
             .build(k)
             .key("world-new-instance"),
     );
-    let (id, name) = (world.id.clone(), world.name.clone());
-    bar = bar.child(
-        Button::new(i18n::display("dialog.screenshot_metadata.favorite"))
-            .variant(ButtonVariant::Neutral)
-            .control_size(ControlSize::Small)
-            .on_press_tx(move |s: &mut State, tx| {
-                crate::features::favorites::edit(s, crate::favorites::Kind::World, &id, &name, tx);
-            })
-            .build(k)
-            .key("world-favorite"),
-    );
-    bar.child(more(s, k, layer, world))
+    let favorite = crate::ui::favorite_button(k, "world-favorite", kept, move |s, tx| {
+        crate::features::favorites::edit(s, crate::favorites::Kind::World, &id, &name, tx);
+    });
+    crate::ui::action_bar("world-actions", buttons, vec![favorite, more(s, k, layer, world)])
 }
 
 fn more(s: &State, k: &Kit, layer: &mut Vec<El>, world: &World) -> El {
-    let trigger = Button::new(i18n::display("accessibility.more"))
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
-        .on_press(|s: &mut State| s.ui.toggle(MENU))
-        .build(k)
-        .key("world-more-button");
+    let trigger = more_button(k, "world-more-button", MENU);
     let menu = Menu::new(MENU.to_owned())
         .trigger(trigger)
         .open(s.ui.is_open(MENU))
@@ -93,33 +81,33 @@ fn general(s: &State, menu: Menu, world: &World) -> Menu {
     menu.item(item(i18n::display("common.actions.refresh"), |s, _| {
         super::load::refresh(s);
         s.ui.toasts.success(i18n::display("dialog.world.success.world_refreshed"));
-    }))
-    .item(item(i18n::display(open_label), |s, _| create::open(s, true, Preset::default())))
-    .item(item(i18n::display(home), |s, _| actions::toggle_home(s)))
+    }).icon(&icons::REFRESH_CW))
+    .item(item(i18n::display(open_label), |s, _| create::open(s, true, Preset::default())).icon(&icons::LOG_IN))
+    .item(item(i18n::display(home), |s, _| actions::toggle_home(s)).icon(&icons::HOUSE))
     .item(item(i18n::display("dialog.world.actions.show_previous_instances"), move |s, tx| {
         crate::features::invites::previous_instances(s, Kind::World, &history_id, &history_name, tx);
-    }))
+    }).icon(&icons::HISTORY))
     .item(
-        item(i18n::display("dialog.world.actions.like"), |s, _| actions::rate(s, WorldRatingValue::Like))
+        item(i18n::display("dialog.world.actions.like"), |s, _| actions::rate(s, WorldRatingValue::Like)).icon(&icons::THUMBS_UP)
             .checked(rating == 1),
     )
     .item(
         item(i18n::display("dialog.world.actions.dislike"), |s, _| {
             actions::rate(s, WorldRatingValue::Dislike);
-        })
+        }).icon(&icons::THUMBS_DOWN)
         .checked(rating == -1),
     )
     .separator()
-    .item(item(i18n::display("dialog.world.actions.share"), actions::share))
-    .item(item(i18n::display("dialog.world.info.copy_url"), move |s, tx| {
-        actions::copy(s, tx, &copy_url, "message.world.url_copied");
-    }))
+    .item(item(i18n::display("dialog.world.actions.share"), actions::share).icon(&icons::SHARE2))
+    .item(item(i18n::display("message.external_link.copy_link"), move |s, tx| {
+        actions::copy(s, tx, &copy_url, "ui.favorites.link_copied");
+    }).icon(&icons::LINK))
     .item(item(i18n::display("common.actions.view_on_website"), move |s, tx| {
         actions::open_url(s, tx, &url);
-    }))
+    }).icon(&icons::EXTERNAL_LINK))
     .item(item(i18n::display("dialog.world.info.copy_id"), move |s, tx| {
         actions::copy(s, tx, &copy_id, "message.world.id_copied");
-    }))
+    }).icon(&icons::COPY))
 }
 
 fn manage(menu: Menu, world: &World) -> Menu {
@@ -130,27 +118,27 @@ fn manage(menu: Menu, world: &World) -> Menu {
         .group_label(i18n::display("dialog.world.actions.manage_world"))
         .item(item(i18n::display("dialog.world.actions.edit_details"), |s, _| {
             edit::open(s, edit::Kind::Details);
-        }))
-        .item(item(i18n::display("dialog.world.actions.change_image"), image::pick))
+        }).icon(&icons::PENCIL))
+        .item(item(i18n::display("dialog.world.actions.change_image"), image::pick).icon(&icons::IMAGE))
         .item(item(i18n::display("dialog.world.actions.change_warnings_settings_tags"), |s, _| {
             edit::open(s, edit::Kind::Tags);
-        }))
+        }).icon(&icons::TAGS))
         .item(item(i18n::display("dialog.world.actions.change_allowed_video_player_domains"), |s, _| {
             edit::open(s, edit::Kind::Domains);
-        }));
+        }).icon(&icons::GLOBE));
     if !package.is_empty() {
         menu = menu.item(item(i18n::display("dialog.world.actions.download_package"), move |s, tx| {
             actions::open_url(s, tx, &package);
-        }));
+        }).icon(&icons::DOWNLOAD));
     }
     let publish = if published {
-        item(i18n::display("dialog.world.actions.unpublish"), |s, _| actions::ask_publish(s, false))
+        item(i18n::display("dialog.world.actions.unpublish"), |s, _| actions::ask_publish(s, false)).icon(&icons::EYE_OFF)
             .danger(true)
     } else {
-        item(i18n::display("dialog.world.actions.publish_to_labs"), |s, _| actions::ask_publish(s, true))
+        item(i18n::display("dialog.world.actions.publish_to_labs"), |s, _| actions::ask_publish(s, true)).icon(&icons::UPLOAD)
     };
     menu.item(publish).item(
-        item(i18n::display("dialog.world.actions.delete"), |s, _| actions::ask_delete(s)).danger(true),
+        item(i18n::display("dialog.world.actions.delete"), |s, _| actions::ask_delete(s)).icon(&icons::TRASH2).danger(true),
     )
 }
 
@@ -164,16 +152,16 @@ fn local(s: &State, menu: Menu) -> Menu {
         let size = crate::bytes::format_bytes(bytes as f64);
         let open = format!("{} ({size})", i18n::display("dialog.world.actions.open_cache"));
         menu = menu
-            .item(item(open, |s, _| assets::open_folder(s)))
+            .item(item(open, |s, _| assets::open_folder(s)).icon(&icons::FOLDER_OPEN))
             .item(item(i18n::display("dialog.world.actions.delete_cache_tooltip"), |s, _| {
                 assets::delete_cache(s);
-            }));
+            }).icon(&icons::TRASH2));
     }
     if personal.persist {
         menu = menu.item(
             item(i18n::display("dialog.world.actions.delete_persistent_data"), |s, _| {
                 actions::ask_delete_persistent_data(s);
-            })
+            }).icon(&icons::TRASH2)
             .danger(true),
         );
     }

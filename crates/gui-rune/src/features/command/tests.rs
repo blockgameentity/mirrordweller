@@ -157,3 +157,73 @@ fn each_page_is_listed_once_and_no_setting_is_just_enable() {
     let enable = crate::i18n::display("view.settings.discord_presence.discord_presence.enable");
     assert!(!all.iter().any(|entry| entry.item.name == enable), "a bare {enable}");
 }
+
+#[test]
+fn a_short_word_is_not_looked_for_inside_others() {
+    let mut window = window();
+    type_in(&mut window, "nim");
+    let shown = names(&mut window);
+    assert_eq!(shown[0], "Nim");
+    assert!(!shown.iter().any(|name| name.contains("minimized")), "{shown:?}");
+    // Four letters say enough.
+    type_in(&mut window, "nimi");
+    assert!(names(&mut window).iter().any(|name| name.contains("minimized")));
+}
+
+#[test]
+fn only_a_kept_world_is_called_a_favorite() {
+    use super::model::Section;
+    use vrcx_0_application::social::{
+        QuickSearchEntityType, QuickSearchMatchedField, QuickSearchQueryOutput, QuickSearchQueryStatus,
+        QuickSearchResult,
+    };
+    let world = |id: &str, name: &str| QuickSearchResult {
+        id: id.into(),
+        entity_type: QuickSearchEntityType::World,
+        source: "local".into(),
+        name: name.into(),
+        subtitle: String::new(),
+        image_url: String::new(),
+        seed_data: None,
+        memo: String::new(),
+        note: String::new(),
+        matched_field: QuickSearchMatchedField::Name,
+        user_colour: String::new(),
+    };
+    let output = QuickSearchQueryOutput {
+        status: QuickSearchQueryStatus::Ready,
+        detail: String::new(),
+        friends: Vec::new(),
+        own_avatars: Vec::new(),
+        favorite_avatars: Vec::new(),
+        own_worlds: Vec::new(),
+        favorite_worlds: vec![world("wrld_seen", "Blackout"), world("wrld_kept", "The Blackest Cat")],
+        own_groups: Vec::new(),
+        joined_groups: Vec::new(),
+    };
+    let mut window = window();
+    type_in(&mut window, "black");
+    let shown = with(&mut window, |s| {
+        remote::land(&mut s.features.command.remote, output, |id| id == "wrld_kept");
+        super::results::build(s)
+    });
+    let of = |section: Section| {
+        let at = shown.iter().position(|group| group.section == section).expect("is shown");
+        (at, shown[at].items.iter().map(|it| it.name.as_str()).collect::<Vec<_>>())
+    };
+    let (kept, seen) = (of(Section::FavoriteWorlds), of(Section::Worlds));
+    assert_eq!((kept.1, seen.1), (vec!["The Blackest Cat"], vec!["Blackout"]));
+    assert!(kept.0 < seen.0, "a favorite comes first");
+}
+
+#[test]
+fn only_a_friend_in_the_game_is_asked_for_an_invite() {
+    use super::model::{Item, Target};
+    let mut friend = Item::new(Target::Entity(crate::entitydialog::Kind::User, "usr_1".into()), "Nim");
+    friend.status = Some("ask me".into());
+    let full_page = super::perform::second(&friend);
+    friend.reachable = true;
+    let ask = super::perform::second(&friend);
+    assert_eq!(ask, Some(crate::i18n::display("dialog.user.actions.request_invite")));
+    assert_ne!(full_page, ask);
+}

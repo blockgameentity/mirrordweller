@@ -38,6 +38,8 @@ pub(super) fn a_default_emoji_suffix_is_stripped_from_a_boop() {
     // A message without the suffix stays, trimmed.
     assert_eq!(boop_body("  hi  ", Some("default_wave")), "hi");
     assert_eq!(boop_body("", Some("default_wave")), "");
+    assert_eq!(boop_body("Ami Booped You!", None), "");
+    assert_eq!(boop_body("Ami Booped You! hearts", Some("default_hearts")), "");
 }
 
 #[test]

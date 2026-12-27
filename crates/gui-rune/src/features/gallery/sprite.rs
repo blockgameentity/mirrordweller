@@ -5,12 +5,13 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use rune::{Beat, Easing, El, Pixels, Sequence, StepPosition, SurfaceFit, el};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// The side of one frame before the whole thing is scaled to the tile.
 const CELL: f32 = 128.0;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Sheet {
     pub frames: u32,
     pub fps: u32,

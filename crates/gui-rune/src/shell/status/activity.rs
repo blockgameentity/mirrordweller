@@ -101,7 +101,7 @@ pub(super) fn tasks(s: &State, k: &Kit) -> Vec<El> {
             return;
         }
         let mut words = if failed {
-            format!("{label}: {}", i18n::display("status_bar.failed"))
+            i18n::labelled(label, i18n::display("status_bar.failed"))
         } else {
             label.to_owned()
         };

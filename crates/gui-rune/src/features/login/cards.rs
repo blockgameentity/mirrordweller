@@ -8,11 +8,11 @@ use rune_kit::{
 };
 use vrcx_0_application::auth::SavedCredentialSnapshot;
 
-use super::page::{link, open_link};
+use super::page::open_link;
 use super::{accounts, auto, Flow, Step};
 use crate::i18n;
 use crate::state::State;
-use crate::ui::icons;
+use crate::ui::{icons, text_link};
 
 const FORGOT_PASSWORD: &str = "https://vrchat.com/home/password";
 const REGISTER: &str = "https://vrchat.com/home/register";
@@ -166,7 +166,7 @@ fn group_label(k: &Kit, title: &str, hint: &str) -> El {
         )
         .child(
             text(i18n::display(hint))
-                .font(k.ty.small)
+                .font(crate::ui::small_print(k))
                 .color(k.c.text_faint)
                 .wrap()
                 .w_full(),
@@ -211,7 +211,7 @@ fn field_error(k: &Kit, key: &str, error: Option<&String>) -> Option<El> {
     error.map(|error| {
         text(error.clone())
             .key(key.to_owned())
-            .font(k.ty.small)
+            .font(crate::ui::small_print(k))
             .color(k.c.danger.fg)
             .wrap()
             .w_full()
@@ -265,7 +265,7 @@ pub(super) fn form(s: &State, k: &Kit, has_accounts: bool) -> El {
                         )
                         .child(
                             text(i18n::display("view.login.passwordless_account_hint"))
-                                .font(k.ty.small)
+                                .font(crate::ui::small_print(k))
                                 .color(k.c.text_muted)
                                 .wrap(),
                         ),
@@ -316,10 +316,10 @@ pub(super) fn form(s: &State, k: &Kit, has_accounts: bool) -> El {
                 .items_center()
                 .child(text(password).font(k.ty.small_medium).color(k.c.text_base))
                 .child(rune::spacer())
-                .child(link(
+                .child(text_link(
                     k,
                     "login-forgot",
-                    i18n::display("view.login.forgotPassword"),
+                    &i18n::display("view.login.forgotPassword"),
                     |s, tx| {
                         open_link(s, FORGOT_PASSWORD, tx);
                     },
@@ -381,10 +381,10 @@ pub(super) fn form(s: &State, k: &Kit, has_accounts: bool) -> El {
                 .key("login-qr-start")
                 .w_full(),
         )
-        .child(row().w_full().justify_center().child(link(
+        .child(row().w_full().justify_center().pt(4.0).child(text_link(
             k,
             "login-register",
-            i18n::display("view.login.register"),
+            &i18n::display("view.login.register"),
             |s, tx| open_link(s, REGISTER, tx),
         )))
 }

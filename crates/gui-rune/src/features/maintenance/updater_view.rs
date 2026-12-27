@@ -18,10 +18,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             title,
             detail: Some(words(build)),
             width: 480.0,
-            body: vec![common::note(
-                k,
-                words("view.settings.general.application.update_check_disabled"),
-            )],
+            body: Vec::new(),
             footer: Vec::new(),
             close: Some(&common::closes),
         }

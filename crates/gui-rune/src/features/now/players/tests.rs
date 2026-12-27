@@ -82,6 +82,32 @@ fn a_closed_game_explains_itself() {
 }
 
 #[test]
+fn a_friend_has_the_links_last_seen_in_their_bio() {
+    let mut s = State::default();
+    s.features.now.live.game_running = true;
+    let players = &mut s.features.now.players;
+    players.location = "wrld_a:1".into();
+    players.players = vec![source("usr_a", "Ada", 1), source("usr_b", "Bo", 2)];
+    assert!(super::rows::all(&s).iter().all(|row| row.bio_links.is_empty()));
+    s.features.now.players.links.insert("usr_a".into(), vec!["https://example.com".into()]);
+    let rows = super::rows::all(&s);
+    let links = |id: &str| rows.iter().find(|row| row.user_id == id).unwrap().bio_links.len();
+    assert_eq!((links("usr_a"), links("usr_b")), (1, 0));
+}
+
+#[test]
+fn a_right_click_on_a_player_offers_what_can_be_done() {
+    let mut s = State::default();
+    s.features.now.live.game_running = true;
+    s.features.now.players.location = "wrld_a:1".into();
+    s.features.now.players.players = vec![source("usr_a", "Ada", 1)];
+    let target = crate::features::now::places::Target::Player { id: "usr_a".into(), name: "Ada".into() };
+    s.features.now.places.menu = Some((target, rune::PointerPress { x: 200.0, y: 200.0 }));
+    let runtime = frame(s);
+    assert!(runtime.find("now-menu-anchor").is_some());
+}
+
+#[test]
 fn players_in_the_instance_get_a_table() {
     let mut s = State::default();
     s.features.now.live.game_running = true;

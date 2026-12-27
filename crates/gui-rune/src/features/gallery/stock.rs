@@ -68,7 +68,7 @@ fn change(
             }
             Err(error) => {
                 let title = i18n::display(failed);
-                s.ui.toasts.error(format!("{title}: {error}"));
+                s.ui.toasts.error(i18n::labelled(&title, &error));
             }
         }
     });
@@ -160,7 +160,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
         .key("gallery-redeem-code")
         .w_full();
     let buttons = rune::row()
-        .px(20.0)
+        .px(16.0)
         .pb(20.0)
         .w_full()
         .gap(8.0)
@@ -188,7 +188,7 @@ pub fn overlays(s: &State, k: &Kit, layer: &mut Vec<El>) {
             rune::col()
                 .w_full()
                 .gap(6.0)
-                .px(20.0)
+                .px(16.0)
                 .pb(12.0)
                 .child(
                     rune::text(i18n::display("prompt.redeem.description"))

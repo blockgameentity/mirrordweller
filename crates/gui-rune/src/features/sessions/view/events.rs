@@ -8,7 +8,7 @@ use super::super::{actions, control, time};
 use super::menus::{self, Target};
 use super::count;
 use crate::state::State;
-use crate::ui::icons;
+use crate::ui::{self, icons};
 use crate::i18n;
 
 fn line(k: &Kit, key: String) -> El {
@@ -17,7 +17,7 @@ fn line(k: &Kit, key: String) -> El {
         .w_full()
         .max_w(640.0)
         .h(30.0)
-        .pl(20.0)
+        .pl(crate::ui::edge())
         .pr(8.0)
         .gap(8.0)
         .items_center()
@@ -25,33 +25,23 @@ fn line(k: &Kit, key: String) -> El {
         .hover_fill(k.c.hover)
 }
 
-fn clock(s: &State, k: &Kit, at: &str, key: &str) -> El {
-    let hour12 = s.features.sessions.prefs.hour12;
+fn clock(k: &Kit, at: &str, key: &str) -> El {
     let at = model::millis(at);
-    text(time::clock(at, hour12))
+    text(time::clock(at))
         .key(format!("sessions-time-{key}"))
         .font(k.ty.small)
         .color(k.c.text_faint)
-        .help(time::full(at, hour12))
-        .w(if hour12 { 62.0 } else { 40.0 })
+        .help(time::full(at))
+        .w(if crate::i18n::moment::hour12() { 62.0 } else { 40.0 })
 }
 
 /// A star for a favourite, a heart for a friend.
 pub fn affinity(s: &State, k: &Kit, user_id: &str, key: String) -> El {
-    let slot = col().key(key).size(14.0, 14.0).center();
-    let mark = |slot: El, icon: &'static rune::Icon, name: &str, color| {
-        let name = i18n::display(name);
-        slot.help(name.clone()).label(name).child(rune::icon(icon, 12.0).color(color))
-    };
-    if user_id.is_empty() {
-        slot
-    } else if s.store.favorites.is_friend_favorite(user_id) {
-        mark(slot, &icons::STAR, "common.affinity.favorite", k.c.icon_accent)
-    } else if s.store.roster.friends.contains_key(user_id) {
-        mark(slot, &icons::HEART, "common.affinity.friend", k.c.icon_base)
-    } else {
-        slot
-    }
+    col()
+        .key(key)
+        .size(14.0, 14.0)
+        .center()
+        .children(ui::Affinity::of(s, user_id).map(|it| it.mark(k, 12.0)))
 }
 
 fn label(kind: &str) -> String {
@@ -61,6 +51,11 @@ fn label(kind: &str) -> String {
 fn icon(k: &Kit, kind: &str) -> El {
     let glyph = if model::is_join(kind) { &icons::LOG_IN } else { &icons::LOG_OUT };
     rune::icon(glyph, 13.0).color(k.c.icon_faint)
+}
+
+/// What the arrow at the front says, in words where names leave the room.
+fn kind_words(k: &Kit, kind: &str) -> Option<El> {
+    (!ui::phone()).then(|| text(label(kind)).font(k.ty.small).color(k.c.text_faint).truncate())
 }
 
 /// A person's name, opening their profile.
@@ -114,13 +109,13 @@ pub fn event(s: &State, k: &Kit, at: usize, index: usize) -> El {
     };
     let row = line(k, format!("sessions-event-{key}"))
         .label(format!("{} {}", who.name, label(&kind)))
-        .child(clock(s, k, &who.at, &key))
+        .child(clock(k, &who.at, &key))
         .child(icon(k, &kind))
         .child(affinity(s, k, &who.user_id, format!("sessions-affinity-{key}")))
         .child(
             row_of(name(k, &who, format!("sessions-name-{key}"))),
         )
-        .child(text(label(&kind)).font(k.ty.small).color(k.c.text_faint).truncate())
+        .children(kind_words(k, &kind))
         .child(duration(k, spent));
     person_menu(row, &who, &kind)
 }
@@ -154,11 +149,11 @@ fn group(s: &State, k: &Kit, at: usize, index: usize, key: &str) -> El {
             control::flip(s, |slice| &mut slice.open_groups, &toggled);
         })
         .on_secondary_press(move |s: &mut State, at, _| menus::open_at(s, target.clone(), at))
-        .child(clock(s, k, &event.created_at, key))
+        .child(clock(k, &event.created_at, key))
         .child(icon(k, &kind))
         .child(rune::icon(&icons::USERS, 13.0).color(k.c.icon_base))
         .child(text(who).font(k.ty.ui).color(k.c.text_muted).truncate().grow(1.0).w(0.0))
-        .child(text(label(&kind)).font(k.ty.small).color(k.c.text_faint).truncate())
+        .children(kind_words(k, &kind))
         .child(row().w(56.0).child(spacer()).child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint)))
 }
 
@@ -177,7 +172,7 @@ pub fn member(s: &State, k: &Kit, at: usize, index: usize, member: usize) -> El 
     let row = line(k, format!("sessions-member-{key}"))
         .pl(42.0)
         .label(who.name.clone())
-        .child(clock(s, k, &who.at, &key))
+        .child(clock(k, &who.at, &key))
         .child(affinity(s, k, &who.user_id, format!("sessions-affinity-{key}")))
         .child(row_of(name(k, &who, format!("sessions-name-{key}"))))
         .child(duration(k, spent));
@@ -208,10 +203,13 @@ pub fn video(s: &State, k: &Kit, at: usize, index: usize) -> El {
     let text_of = |value: &Option<String>| value.clone().unwrap_or_default();
     let (url, title, id) =
         (text_of(&event.video_url), text_of(&event.video_name), text_of(&event.video_id));
-    let shown = [&title, &url, &id]
+    // A video nobody could name was recorded under its id, which says less than its address.
+    let named = if url.contains(&title) { String::new() } else { title.clone() };
+    let address = url.trim_start_matches("https://").trim_start_matches("http://");
+    let address = address.trim_start_matches("www.").to_owned();
+    let shown = [named, address, id.clone()]
         .into_iter()
         .find(|value| !value.is_empty())
-        .cloned()
         .unwrap_or_else(|| i18n::display("view.game_log.sessions.unknown_video"));
     let link = model::video_link(&id, &title, &url);
     let key = format!("{}|{index}", model::session_key(session));
@@ -237,7 +235,7 @@ pub fn video(s: &State, k: &Kit, at: usize, index: usize) -> El {
     let mut row = line(k, format!("sessions-video-{key}"))
         .label(shown)
         .on_secondary_press(move |s: &mut State, at, _| menus::open_at(s, target.clone(), at))
-        .child(clock(s, k, &event.created_at, &key))
+        .child(clock(k, &event.created_at, &key))
         .child(rune::icon(&icons::PLAY, 13.0).color(k.c.icon_faint))
         .child(row_of(words));
     if event.play_count.unwrap_or(0) > 1 {

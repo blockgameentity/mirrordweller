@@ -111,7 +111,7 @@ fn has_size(json: &Value) -> bool {
 
 pub fn megabytes(json: &Value, key: &str) -> Option<String> {
     let bytes = json.get(key).and_then(Value::as_f64)?;
-    Some(format!("{:.2} MB", bytes / PERFORMANCE_TEXTURE_BYTES_PER_MIB))
+    Some(crate::bytes::megabytes(bytes))
 }
 
 /// One figure as the tab draws it.
@@ -125,18 +125,7 @@ pub struct Stat {
 }
 
 fn number(value: f64) -> String {
-    if value.fract() != 0.0 {
-        return format!("{value:.2}");
-    }
-    let digits = format!("{value:.0}");
-    let mut out = String::new();
-    for (i, ch) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
+    crate::i18n::decimal(value, if value.fract() == 0.0 { 0 } else { 2 })
 }
 
 fn bounds(value: &Value) -> Option<Stat> {
@@ -152,7 +141,7 @@ fn bounds(value: &Value) -> Option<Stat> {
     let ratio = axes.iter().zip(max).map(|(a, m)| a / m).fold(0.0, f64::max);
     let join = |axes: &[f64]| {
         axes.iter()
-            .map(|axis| format!("{axis:.2}"))
+            .map(|axis| crate::i18n::decimal(*axis, 2))
             .collect::<Vec<_>>()
             .join("×")
     };

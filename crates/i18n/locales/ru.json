@@ -40,7 +40,38 @@
         "blocked_player_joined": "Заблокированный пользователь присоединился",
         "blocked_player_left": "Заблокированный пользователь ушел",
         "muted_player_joined": "Заглушённый пользователь присоединился",
-        "muted_player_left": "Заглушённый пользователь вышел"
+        "muted_player_left": "Заглушённый пользователь вышел",
+        "sentence": {
+            "has_joined": "{name} заходит",
+            "has_left": "{name} выходит",
+            "is_joining": "{name} подключается",
+            "gps": "{name} сейчас здесь: {location}",
+            "online_location": "{name} теперь в сети: {location}",
+            "online": "{name} теперь в сети",
+            "offline": "{name} теперь не в сети",
+            "status_update": "Новый статус {name}: {status} {description}",
+            "invite": "{name} приглашает вас: {location} {message}",
+            "request_invite": "{name} просит приглашение {message}",
+            "invite_response": "{name} отвечает на ваше приглашение {message}",
+            "request_invite_response": "{name} отвечает на ваш запрос приглашения {message}",
+            "friend_request": "{name} отправляет вам заявку в друзья",
+            "friend": "Вы и {name} теперь друзья",
+            "unfriend": "{name} больше не в списке ваших друзей",
+            "trust_level": "Уровень доверия {name} теперь {trustLevel}",
+            "display_name": "{name} меняет имя на {displayName}",
+            "bio": "{name} обновляет «О себе»",
+            "avatar_change": "{name} переключается на аватар {avatar}",
+            "boop": "{name} отправляет вам буп"
+        },
+        "bio": "Обновлено «О себе»",
+        "event_title": "Событие",
+        "external_title": "Внешнее приложение",
+        "video_play_title": "Воспроизведение видео",
+        "tracker_title": "Трекер",
+        "tracker_disconnected": "отключён",
+        "tracker_disconnected_battery": "отключён · последний заряд {percent}%",
+        "trackers_disconnected": "Отключено: {count}",
+        "boop": "Буп"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "Инстанс {location} готов к входу"
@@ -178,7 +209,7 @@
                 "undo": "Отменить",
                 "redo": "Повторить",
                 "cut": "Вырезать",
-                "copy": "Копировать",
+                "copy": "Скопировать",
                 "paste": "Вставить",
                 "selectAll": "Выделить все"
             },

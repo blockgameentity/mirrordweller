@@ -299,13 +299,14 @@ pub fn display_location(location: &str, world_name: &str, group_name: &str) -> S
     if parsed.world_id.is_empty() {
         return world_name.to_owned();
     }
+    let access = crate::accesstype::name(&parsed.access_type_name);
     if !group_name.is_empty() {
-        return format!("{world_name} {}({group_name})", parsed.access_type_name);
+        return format!("{world_name} · {access} · {group_name}");
     }
     if parsed.instance_id.is_empty() {
         return world_name.to_owned();
     }
-    format!("{world_name} {}", parsed.access_type_name)
+    format!("{world_name} · {access}")
 }
 
 /// `normalizeLocationStatus`: folds the doubled sentinels back to their short form.

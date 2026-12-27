@@ -11,7 +11,7 @@ fn the_default_layout_is_friends_then_groups() {
     assert_eq!(layout.len(), 2);
     assert_eq!(layout[0].id(), "friends");
     assert_eq!(layout[1].id(), "groups");
-    assert_eq!(layout[1].icon(), "lucide:UsersRound");
+    assert_eq!(layout[1].icon(), "lucide:Boxes");
 }
 
 #[test]

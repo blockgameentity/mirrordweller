@@ -3,7 +3,7 @@
 use rune::{Align, El, Key, Side, TextEdit, col, el, row, spacer, text};
 use rune_kit::{
     Button, ButtonVariant, ControlSize, IconButton, IconButtonVariant, Kit, Popover,
-    SegmentedControl, TextInput, popover};
+    SegmentedControl, TextInput};
 
 use super::load;
 use super::state::Mode;
@@ -85,7 +85,7 @@ fn input(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let search = &s.features.media.search;
     if search.suggesting && !search.draft.text.trim().is_empty() && !s.ui.is_open(SUGGEST) {
         let list = col().padding(4.0).child(super::suggest::suggestions(s, k, false));
-        let surface = popover::raised(k, list, k.radius.lg).preserve_focus_on_press(true);
+        let surface = crate::ui::floating(k, list, k.radius.lg).preserve_focus_on_press(true);
         layer.push(surface.anchored_fit("media-search", Side::Bottom, Align::Start, 4.0));
     }
     let drop = if s.ui.is_open(SUGGEST) {
@@ -105,7 +105,7 @@ fn input(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .items_center()
         .grow(1.0)
         .min_w(160.0)
-        .max_w(420.0)
+        .max_w(if ui::phone() { f32::INFINITY } else { 420.0 })
         .on_focus_within_change(|s: &mut State, within, _| focused(s, within))
         .on_key(|s: &mut State, event, _| {
             let search = &mut s.features.media.search;
@@ -130,18 +130,24 @@ fn dates(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         (true, true) => title.clone(),
         _ => format!("{} \u{2013} {}", scope.date_from, scope.date_to),
     };
-    let trigger = Button::new(label)
-        .icon(&icons::CALENDAR)
-        .variant(ButtonVariant::Neutral)
-        .control_size(ControlSize::Small)
-        .on_press(|s: &mut State| {
-            let search = &mut s.features.media.search;
-            search.date_from = TextEdit::new(search.scope.date_from.clone());
-            search.date_to = TextEdit::new(search.scope.date_to.clone());
-            s.ui.toggle(DATES);
-        })
-        .build(k)
-        .key(DATES);
+    let toggle = |s: &mut State| {
+        let search = &mut s.features.media.search;
+        search.date_from = TextEdit::new(search.scope.date_from.clone());
+        search.date_to = TextEdit::new(search.scope.date_to.clone());
+        s.ui.toggle(DATES);
+    };
+    // The words come back once there are dates to show.
+    let trigger = if crate::ui::phone() && label == title {
+        crate::ui::icon_button(k, DATES, &icons::CALENDAR, &title, false, move |s, _| toggle(s))
+    } else {
+        Button::new(label)
+            .icon(&icons::CALENDAR)
+            .variant(ButtonVariant::Neutral)
+            .control_size(ControlSize::Small)
+            .on_press(toggle)
+            .build(k)
+            .key(DATES)
+    };
     if !s.ui.is_open(DATES) {
         return trigger;
     }
@@ -221,7 +227,7 @@ fn chips(s: &State, k: &Kit) -> Option<El> {
         return None;
     }
     let scope = &search.scope;
-    let mut line = row().w_full().px(20.0).pb(8.0).gap(6.0).items_center().flex_wrap();
+    let mut line = row().w_full().px(crate::ui::edge()).pb(8.0).gap(6.0).items_center().flex_wrap();
     if !scope.text.is_empty() {
         line = line.child(token(k, "token-text".into(), format!("\u{201c}{}\u{201d}", scope.text), |s| {
             s.features.media.search.scope.text.clear();
@@ -308,7 +314,9 @@ fn layout_picker(s: &State, k: &Kit) -> El {
 
 /// The bar above the pictures.
 pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
-    let mut line = vec![input(s, k, layer), dates(s, k, layer), spacer()];
+    let mut line = vec![input(s, k, layer), dates(s, k, layer)];
+    // On a phone the box takes the whole line.
+    line.extend((!ui::phone()).then(spacer));
     if s.features.media.library.mode == Mode::Results {
         line.push(layout_picker(s, k));
     }

@@ -122,7 +122,7 @@ fn list(s: &State, k: &Kit, rows: &[Value]) -> El {
             lists::name_of(row).to_owned()
         };
         let detail = friend.map_or_else(
-            || field(row, "statusDescription").to_owned(),
+            || super::plain_symbols(field(row, "statusDescription")),
             head::friend_whereabouts,
         );
         let open = (!hidden && !id.is_empty()).then(|| (Kind::User, id.to_owned()));

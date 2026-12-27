@@ -73,6 +73,7 @@ impl Slice {
 }
 
 pub use demo::demo;
+pub use perform::opened;
 
 pub static FEATURE: Feature =
     Feature { overlays: view::overlays, on_event, ..Feature::named("command") };

@@ -167,6 +167,7 @@ fn a_feature_dialog_holds_the_hidden_window_open_and_no_page_does_by_itself() {
     assert!(crate::ui::open::layer_open());
 }
 
+mod going_back;
 mod keyboard;
 
 #[test]
@@ -214,7 +215,16 @@ fn phone_layout_uses_bottom_nav_full_width_pages_and_exclusive_dock() {
     press(&mut window, "toggle-dock");
     assert!(window.find("self-header").is_some(), "friends dock should open when toggled on phone");
 
-    // Tapping a bottom nav destination dismisses the dock and switches pages.
+    // What the bar has no room for is in its menu. Going there closes the dock.
+    assert!(window.find("status-bar").is_none(), "a phone has no status bar while all is well");
+    window.update(|s: &mut State, _tx| s.store.connection.indicator = "minor".to_owned());
+    window.frame(3.2);
+    assert!(window.find("status-servers").is_some(), "but it says when VRChat is in trouble");
+    assert!(window.find("status-vrchat").is_none() && window.find("status-right").is_none());
+    window.update(|s: &mut State, _tx| s.store.connection.indicator.clear());
+    window.frame(3.3);
+    press(&mut window, "nav-more-button");
+    window.frame(3.5);
     press(&mut window, "nav-settings");
     assert_eq!(window.state.route, Route::Settings);
     assert!(window.find("self-header").is_none(), "navigating on phone should close the dock");

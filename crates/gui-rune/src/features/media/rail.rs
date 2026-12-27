@@ -69,7 +69,7 @@ fn rail_row(
                 .shrink(),
         );
     if count > 0 {
-        line = line.child(text(count.to_string()).font(k.ty.small).color(k.c.text_faint));
+        line = line.child(text(crate::i18n::number(count)).font(k.ty.small).color(k.c.text_faint));
     }
     if on {
         line = line.fill(k.c.surface_raised);
@@ -241,7 +241,7 @@ pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> El {
         PEOPLE => super::pictures::counted("dialog.screenshot_metadata.people_album_count", library.people.len()),
         _ => super::pictures::counted("dialog.screenshot_metadata.image_count", count),
     };
-    let mut line = row().key("media-header").w_full().px(20.0).pb(8.0).gap(8.0).items_center();
+    let mut line = row().key("media-header").w_full().px(crate::ui::edge()).pb(8.0).gap(8.0).items_center();
     if narrow {
         line = line.child(folder_menu(s, k, layer, &title)).child(spacer());
     } else {
@@ -267,18 +267,17 @@ pub fn header(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> El {
         );
     }
     if folder != WORLDS && folder != PEOPLE {
-        line = line
-            .child(
-                Button::new(display("dialog.screenshot_metadata.feeling_lucky"))
-                    .icon(&icons::ROCKET)
-                    .variant(ButtonVariant::Neutral)
-                    .control_size(ControlSize::Small)
-                    .disabled(count == 0)
-                    .on_press_tx(actions::lucky)
-                    .build(k)
-                    .key("media-lucky"),
-            )
-            .child(view_menu(s, k, layer));
+        // Nothing to pick from: the page itself says that there are no pictures.
+        line = line.children((count > 0).then(|| {
+            Button::new(display("dialog.screenshot_metadata.feeling_lucky"))
+                .icon(&icons::ROCKET)
+                .variant(ButtonVariant::Neutral)
+                .control_size(ControlSize::Small)
+                .on_press_tx(actions::lucky)
+                .build(k)
+                .key("media-lucky")
+        }));
+        line = line.child(view_menu(s, k, layer));
     }
     line
 }

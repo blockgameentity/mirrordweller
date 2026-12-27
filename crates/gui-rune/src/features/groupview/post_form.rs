@@ -1,12 +1,12 @@
 //! Writing and editing a post.
 
-use rune::{El, TextEdit, col};
+use rune::{El, TextEdit};
 use rune_kit::{Kit, SegmentedControl};
 use serde_json::{Value, json};
 
 use super::editor::{self, Open};
-use super::model::{roles, str_of, strings};
-use super::widgets::{area, caption, check, flip, footer, form, input, note, scrolling};
+use super::model::{role_name, roles, str_of, strings};
+use super::widgets::{area, check, checks, flip, footer, form, group, input, note, scrolling};
 use super::{Tab, image_field, posts};
 use crate::i18n;
 use crate::state::State;
@@ -107,32 +107,34 @@ pub fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
             &mut s.features.groupview.forms.post.text
         }));
     if new {
-        body = body.child(check(k, "post-notify", &i18n::display("dialog.shared_feed_filters.notification"), post.notify, true, |s| {
+        body = body.child(check(k, "post-notify", &i18n::t("ui.groupview.notify_members", "Notify the group's members"), post.notify, true, |s| {
             let notify = &mut s.features.groupview.forms.post.notify;
             *notify = !*notify;
         }));
     }
     let labels = [i18n::display("dialog.new_instance.access_type_public"), i18n::display("dialog.new_instance.access_type_group")];
+    let seen = i18n::display("dialog.group.posts.visibility");
+    let seen = seen.trim_end_matches([':', '：']).to_owned();
     let visibility = SegmentedControl::new(&labels, Some(usize::from(!post.public)))
-        .label(i18n::display("dialog.group.posts.visibility"))
+        .label(seen.clone())
         .on_pick(|s: &mut State, at, _| s.features.groupview.forms.post.public = at == 0)
         .fit()
         .build(k)
         .key("post-visibility");
-    body = body.child(caption(k, &i18n::display("dialog.group.posts.visibility"))).child(visibility);
+    body = body.child(group(k, &seen, visibility));
     if !post.public {
-        let mut list = col().w_full().gap(4.0);
+        let mut list = Vec::new();
         for role in roles(&gv.profile) {
             let id = str_of(role, "id").to_owned();
             let on = post.role_ids.contains(&id);
-            list = list.child(check(k, &format!("post-role-{id}"), str_of(role, "name"), on, !id.is_empty(), move |s| {
+            list.push(check(k, &format!("post-role-{id}"), &role_name(str_of(role, "name")), on, !id.is_empty(), move |s| {
                 flip(&mut s.features.groupview.forms.post.role_ids, &id);
             }));
         }
         if roles(&gv.profile).is_empty() {
-            list = list.child(note(k, &i18n::display("dialog.group.empty.no_roles")));
+            list.push(note(k, &i18n::display("dialog.group.empty.no_roles")));
         }
-        body = body.child(caption(k, &i18n::display("dialog.group.info.roles"))).child(list);
+        body = body.child(group(k, &i18n::display("dialog.group.info.roles"), checks(list)));
     }
     body = body.child(image_field::view(s, k));
     let (title, action) = if new {

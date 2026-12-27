@@ -34,15 +34,13 @@ fn preferences(s: &mut State) {
             Ok::<_, String>((
                 host.config_bool(FEATURED, false),
                 host.config_string("weekStartsOn", "1"),
-                host.config_bool("dtHour12", false),
             ))
         },
-        |s, result: Result<(bool, String, bool), String>, _| {
-            if let Ok((featured, week_start, hour12)) = result {
+        |s, result: Result<(bool, String), String>, _| {
+            if let Ok((featured, week_start)) = result {
                 let calendar = &mut s.features.groups.calendar;
                 calendar.featured = featured;
                 calendar.week_start = week_start.trim().parse().ok().filter(|day| *day < 7).unwrap_or(1);
-                calendar.hour12 = hour12;
             }
             // The month depends on whether featured events are wanted.
             month(s);
@@ -90,10 +88,7 @@ pub fn month(s: &mut State) {
             match result {
                 Ok(snapshot) => apply(s, snapshot),
                 Err(error) => {
-                    s.features.groups.calendar.load = Load::Failed(format!(
-                        "{}: {error}",
-                        i18n::display("host.tools_dialogs.toast.failed_to_load_group_events")
-                    ));
+                    s.features.groups.calendar.load = Load::Failed(i18n::labelled(i18n::display("host.tools_dialogs.toast.failed_to_load_group_events"), &error));
                 }
             }
         },

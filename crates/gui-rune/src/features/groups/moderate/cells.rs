@@ -5,15 +5,14 @@ use rune_kit::{ButtonVariant, Checkbox, Kit, Spinner};
 use serde_json::Value;
 
 use super::actions::{self, RowAction};
-use super::{Moderate, record};
+use super::{Moderate, Tab, record};
 use crate::entitydialog::Kind as Entity;
-use crate::features::groups::host::when;
 use crate::features::groups::widgets::{button, picture};
-use crate::i18n;
+use crate::i18n::{self, moment};
 use crate::state::State;
 use crate::ui::icons;
 
-fn toggle(s: &mut State, user: &str) {
+pub(super) fn toggle(s: &mut State, user: &str) {
     let selected = &mut s.features.groups.moderate.table_mut().selected;
     if !selected.remove(user) {
         selected.insert(user.to_owned());
@@ -32,19 +31,18 @@ fn status_cell(k: &Kit, status: &str) -> El {
         k.c.danger.icon
     } else if ["invited", "request", "pending"].iter().any(|word| lower.contains(word)) {
         k.c.warning.icon
-    } else if ["member", "active", "joined"].iter().any(|word| lower.contains(word)) {
-        k.c.success.icon
     } else {
+        // Being a member is the rule, so it stays quiet.
         k.c.text_muted
     };
     let label = if status.is_empty() { "\u{2014}".to_owned() } else { record::status_label(status) };
     text(label).font(k.ty.small).color(tone).truncate()
 }
 
-fn actions_cell(s: &State, k: &Kit, entry: &Value) -> El {
+pub(super) fn actions_cell(s: &State, k: &Kit, entry: &Value) -> El {
     let moderate = &s.features.groups.moderate;
     let user = record::user_id(entry);
-    let mut out = row().w_full().gap(4.0).justify_end().items_center();
+    let mut out = row().gap(4.0).justify_end().items_center();
     if !user.is_empty() && moderate.busy_row == user {
         return out.child(Spinner::new().build(k));
     }
@@ -53,14 +51,15 @@ fn actions_cell(s: &State, k: &Kit, entry: &Value) -> El {
             continue;
         }
         let target = entry.clone();
-        let variant = if action.danger() { ButtonVariant::Danger } else { ButtonVariant::Neutral };
-        out = out.child(button(
-            k,
-            &format!("{action:?}-{user}"),
-            &i18n::display(action.label_key()),
-            variant,
-            move |s, _| actions::ask(s, action, &target),
-        ));
+        let (key, label) = (format!("{action:?}-{user}"), i18n::display(action.label_key()));
+        out = out.child(match action.icon() {
+            Some(icon) => crate::ui::icon_button(k, key, icon, &label, false, move |s, _| {
+                actions::ask(s, action, &target);
+            }),
+            None => button(k, &key, &label, ButtonVariant::Neutral, move |s, _| {
+                actions::ask(s, action, &target);
+            }),
+        });
     }
     out
 }
@@ -101,16 +100,18 @@ pub fn cell(s: &State, k: &Kit, entry: &Value, column: &str) -> El {
         "status" => status_cell(k, record::status(entry)),
         "date" => {
             let date = record::date(entry);
-            let shown = if date.is_empty() { "\u{2014}".to_owned() } else { day_over_time(moderate, when(date)) };
-            text(shown).font(k.ty.small).color(k.c.text_faint).wrap().max_lines(2).w_full()
+            let shown = if date.is_empty() { "\u{2014}".to_owned() } else { day_over_time(moderate, date) };
+            text(shown).font(crate::ui::small_print(k)).color(k.c.text_faint).wrap().max_lines(2).w_full()
         }
-        _ => actions_cell(s, k, entry),
+        _ => actions_cell(s, k, entry).w_full(),
     }
 }
 
 /// The time goes under the day where both do not fit, so neither is broken in half.
-pub(super) fn day_over_time(moderate: &Moderate, date: String) -> String {
-    if moderate.size.0 >= 1200.0 { date } else { date.replacen(' ', "\n", 1) }
+pub(super) fn day_over_time(moderate: &Moderate, date: &str) -> String {
+    // The buttons of a join request take more of the row.
+    let room = if moderate.tab == Tab::Requests { 1150.0 } else { 1000.0 };
+    moment::written(date, if moderate.size.0 >= room { moment::recent } else { moment::stacked })
 }
 
 /// Too narrow for pictures beside the names.

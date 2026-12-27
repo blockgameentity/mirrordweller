@@ -1,6 +1,6 @@
 {
     "empty_state": {
-        "dashboard_title": "打造你的儀表板",
+        "dashboard_title": "打造你的儀錶板",
         "dashboard_description": "把常看的頁面加進來，之後就能在同一處快速查看重要資訊。",
         "theme_catalog_title": "目前沒有可用主題",
         "theme_catalog_description": "主題目錄可用後，社群主題會顯示在這裡。",
@@ -378,7 +378,7 @@
             "reset": "重設",
             "back": "返回",
             "view_details": "查看詳細資訊",
-            "view_profile": "查看個人資料",
+            "view_profile": "檢視個人資料",
             "configure": "設定",
             "refresh": "重新整理",
             "close": "關閉",
@@ -680,7 +680,7 @@
         "edit_dashboard": "編輯儀錶板",
         "delete_dashboard": "刪除儀錶板",
         "custom_nav": {
-            "dialog_description": "拖曳可排序，把項目拖進資料夾即可分組。隱藏的項目會進入“已隱藏”清單，隨時可以放回來。儀表板的變更會立即生效。",
+            "dialog_description": "拖曳可排序，把項目拖進資料夾即可分組。隱藏的項目會進入“已隱藏”清單，隨時可以放回來。儀錶板的變更會立即生效。",
             "visible_items": "選單中",
             "hidden_empty": "沒有隱藏的項目",
             "folder_item_count": "{count} 項",
@@ -761,17 +761,17 @@
             "game_log": "遊戲紀錄",
             "game_log_table_page": "你的完整遊戲紀錄。",
             "current_players": "房間用戶列表",
-            "current_instance_player_page": "目前房間用戶頁面。",
+            "current_instance_player_page": "你目前所在房間中的玩家。",
             "search": "搜尋",
             "search_worlds_and_groups": "搜尋世界和群組。",
             "favorite_friends": "收藏好友",
-            "favorite_friends_page": "收藏好友頁面",
+            "favorite_friends_page": "你收藏的好友。",
             "favorite_worlds": "收藏世界",
             "favorite_worlds_page": "你收藏的世界。",
             "favorite_avatars": "收藏角色",
             "favorite_avatars_page": "你收藏的角色。",
             "friend_history": "好友紀錄",
-            "friend_history_table_page": "好友列表的變動紀錄。",
+            "friend_history_table_page": "你的好友列表變動紀錄。",
             "friends": "好友",
             "friend_management_page": "管理你的好友列表。",
             "moderation": "用戶管理",
@@ -1226,7 +1226,7 @@
                 "types": "類型",
                 "restore_preset": "還原範本",
                 "restore_preset_title": "要還原預設動態欄位嗎？",
-                "restore_preset_description": "這會還原範本分欄：Favorites、Location、Profile、Presence。",
+                "restore_preset_description": "這會還原範本分欄：收藏、位置、個人檔案、線上狀態。",
                 "restore_preset_confirm": "還原範本",
                 "empty_title": "這一欄還沒有內容",
                 "empty_description": "符合這一欄好友範圍與類型的動態會顯示在這裡。"
@@ -1568,8 +1568,8 @@
                 "failed_to_search_worlds": "搜尋世界失敗",
                 "failed_to_search_groups": "搜尋群組失敗",
                 "failed_to_search_avatars": "搜尋角色失敗",
-                "avatar_provider_blocked": "角色資料庫提供方的伺服器端攔截了這次請求（HTTP {{status}}），請稍後再試或更換提供方",
-                "avatar_search_http_error": "搜尋角色失敗（HTTP {{status}}）",
+                "avatar_provider_blocked": "角色資料庫提供方的伺服器端攔截了這次請求（HTTP {status}），請稍後再試或更換提供方",
+                "avatar_search_http_error": "搜尋角色失敗（HTTP {status}）",
                 "failed_to_save_avatar_provider": "儲存角色資料庫提供方失敗",
                 "failed_to_load_hot_worlds": "載入熱門世界失敗"
             }
@@ -2615,7 +2615,7 @@
             "sections": "分區",
             "chatbox": {
                 "title": "Chatbox",
-                "description": "在遊戲內的 Chatbox 顯示時間、正在播放和自訂文字，也能直接輸入或翻譯後送出。",
+                "description": "在遊戲內的 Chatbox 顯示時間、正在播放和自訂文字，也能直接輸入或翻譯後送出",
                 "save_failed": "Chatbox 設定儲存失敗。",
                 "load_failed": "Chatbox 設定載入失敗。",
                 "enabled": "送到 VRChat",
@@ -2888,7 +2888,9 @@
                     "vr_device_status": "VR 裝置狀態",
                     "battery_percentage": "顯示電量百分比",
                     "show_seconds": "顯示秒數",
-                    "wrist_feed_notifications": "手腕疊加通知篩選器"
+                    "wrist_feed_notifications": "手腕疊加通知篩選器",
+                    "backend": "疊加層後端",
+                    "backend_auto": "自動"
                 },
                 "test_mode": {
                     "header": "疊加介面測試",
@@ -2900,7 +2902,7 @@
             "interface": {
                 "navigation": {
                     "header": "導覽",
-                    "show_new_dashboard_button": "顯示新儀表板按鈕",
+                    "show_new_dashboard_button": "顯示新儀錶板按鈕",
                     "show_group_instance_cards": "顯示群組房間卡片",
                     "show_group_instance_cards_description": "將你的群組目前開放的房間以卡片形式顯示在導覽側邊欄中。"
                 },
@@ -2994,7 +2996,7 @@
                 },
                 "favorites": {
                     "header": "收藏分組篩選",
-                    "header_tooltip": "選擇哪些收藏分組要視為 VIP，以便在動態、遊戲紀錄、通知與 VR 嵌入介面中進行篩選",
+                    "header_tooltip": "選擇哪些收藏分組要視為 VIP，以便在動態、遊戲紀錄、通知與 VR 嵌入介面中進行篩選。",
                     "group_placeholder": "選擇群組"
                 },
                 "logging": {
@@ -3125,9 +3127,9 @@
                 "user_dialog": {
                     "header": "用戶資訊",
                     "vrchat_notes": "VRChat 備註",
-                    "vrchat_notes_description": "顯示儲存在 VRChat 中的備註",
+                    "vrchat_notes_description": "顯示儲存在 VRChat 中的備註。",
                     "vrcx_memos": "本機備註",
-                    "vrcx_memos_description": "顯示儲存在 Mirrordweller 的本機備註",
+                    "vrcx_memos_description": "顯示儲存在 Mirrordweller 的本機備註。",
                     "recent_action_cooldown": "顯示近期操作圖示",
                     "recent_action_cooldown_description": "在近期的邀請與請求操作上顯示時鐘圖示。"
                 },
@@ -3318,7 +3320,7 @@
                     "show_images": "顯示世界圖片",
                     "show_current_platform": "顯示目前平台",
                     "world_integration": "顯示正在播放",
-                    "world_integration_tooltip": "在 Discord 狀態中顯示正在播放的影片與進度。支援 Popcorn Palace、PyPyDance、VRDancing、LS Media，以及播放器支援 ProTV 播放資訊的世界",
+                    "world_integration_tooltip": "在 Discord 狀態中顯示正在播放的影片與進度。支援 Popcorn Palace、PyPyDance、VRDancing、LS Media，以及播放器支援 ProTV 播放資訊的世界。",
                     "display_world_name_as_discord_status": "將世界名稱顯示為 Discord 狀態"
                 },
                 "rpc": {
@@ -3389,7 +3391,7 @@
                             "status_account_mismatch_skipped": "其他帳號的記錄檔 · 已略過",
                             "status_live_file": "VRChat 正在寫入 · 請關閉遊戲後重試",
                             "status_unreadable": "無法讀取此檔案",
-                            "inserted": "已補錄 {{count}} 筆紀錄",
+                            "inserted": "已補錄 {count} 筆紀錄",
                             "nothing_new": "紀錄皆已存在，無需補錄",
                             "unverified_warning": "部分記錄檔未包含登入帳號資訊。若確認由本人帳號產生，請勾選下方選項一併補錄；若無法確認，請勿勾選，混入其他帳號的紀錄將導致歷史資料錯亂。",
                             "confirm_unverified": "我確認這些記錄檔由本人帳號產生",
@@ -3411,7 +3413,7 @@
                     "vrc_registry_backup": "VRC 註冊表備份",
                     "relaunch_vrchat": {
                         "header": "VRChat 崩潰後自動重啟",
-                        "description": "自動重新加入 VRChat 崩潰前所在的房間"
+                        "description": "自動重新加入 VRChat 崩潰前所在的房間。"
                     },
                     "vrchat_quit_fix": {
                         "header": "VRChat 關閉修正",
@@ -3463,10 +3465,10 @@
                     "screenshot_helper": {
                         "header": "螢幕截圖助理",
                         "description": "將世界與房間資訊以 PNG 後設資料的形式寫入 VRChat 螢幕截圖。",
-                        "description_tooltip": "不幸的是，Windows 沒有本身支援查看 PNG 圖片的文字塊（很少有程式支援），但你可以使用命令列工具如 exiftool、PNG 文字塊檢查器或十六進位編輯器來查看",
+                        "description_tooltip": "不幸的是，Windows 沒有本身支援查看 PNG 圖片的文字塊（很少有程式支援），但你可以使用命令列工具如 exiftool、PNG 文字塊檢查器或十六進位編輯器來查看。",
                         "enable": "啟用螢幕截圖詳細資料",
                         "modify_filename": "修改檔案名稱",
-                        "modify_filename_tooltip": "在拍攝遊戲截圖時，除了在照片的檔案元資料中儲存世界 ID 外，還會將世界 ID 加入到截圖的檔案名稱中",
+                        "modify_filename_tooltip": "在拍攝遊戲截圖時，除了在照片的檔案元資料中儲存世界 ID 外，還會將世界 ID 加入到截圖的檔案名稱中。",
                         "copy_to_clipboard": "複製到剪貼簿"
                     },
                     "data_directory": {
@@ -3624,11 +3626,11 @@
                 "favorites": "收藏",
                 "notifications": "通知",
                 "panel_not_configured": "未設定面板",
-                "sign_in_before_the_dashboard_can_query_feed_rows": "請登入以查看此儀表板上的動態",
+                "sign_in_before_the_dashboard_can_query_feed_rows": "請登入以查看此儀錶板上的動態",
                 "recent_rows": "最近行",
                 "type_column_enabled": "類型列已啟用",
                 "favorite": "收藏",
-                "sign_in_before_the_dashboard_can_query_game_log_rows": "請登入以查看此儀表板上的遊戲日誌活動",
+                "sign_in_before_the_dashboard_can_query_game_log_rows": "請登入以查看此儀錶板上的遊戲日誌活動",
                 "detail_expanded": "詳細資訊已展開",
                 "instance_widget_idle": "沒有房間資料",
                 "all": "所有",
@@ -3653,14 +3655,14 @@
                 "instance_widget_failed": "房間小工具失敗",
                 "current_players_are_not_available_yet": "目前用戶暫無法使用",
                 "changes_not_saved_after_reset": "儀錶板已重設，本次變更未儲存，請重試",
-                "dashboard_not_found": "此儀表板已不存在",
+                "dashboard_not_found": "此儀錶板已不存在",
                 "create_produced_invalid_config": "儀錶板設定無效，無法建立",
                 "update_produced_invalid_config": "儀錶板設定無效，無法儲存"
             },
             "empty": {
                 "no_feed_rows": "沒有動態項目",
                 "no_game_log_rows": "沒有遊戲紀錄項目",
-                "that_dashboard_no_longer_exists_in_the_stored_config": "此儀表板已不存在",
+                "that_dashboard_no_longer_exists_in_the_stored_config": "此儀錶板已不存在",
                 "no_dashboard_definitions_are_stored_yet": "你還沒有建立任何儀錶板"
             },
             "action": {
@@ -3690,7 +3692,7 @@
             },
             "modal": {
                 "delete_dashboard": "刪除儀錶板？",
-                "this_removes_the_dashboard_definition_from_the_s": "此儀表板將從導覽選單中移除"
+                "this_removes_the_dashboard_definition_from_the_s": "此儀錶板將永久刪除。"
             },
             "dynamic": {
                 "widget_value": "小工具 · {value}",
@@ -3993,8 +3995,8 @@
                 "override_disabled": "自訂 CSS 已停用。",
                 "override_cleared": "自訂 CSS 已清除。",
                 "disable_failed": "更新社群主題設定失敗。",
-                "update_available": "主題“{{name}}”有新版本",
-                "theme_updated": "社群主題已更新至 {{version}}。",
+                "update_available": "主題“{name}”有新版本",
+                "theme_updated": "社群主題已更新至 {version}。",
                 "update_failed": "更新社群主題失敗。"
             },
             "confirm": {
@@ -4008,8 +4010,8 @@
             "header": "主題",
             "settings": {
                 "header": "主題",
-                "description": "管理主題來源、背景圖片、社群主題、強調色和自訂 CSS。",
-                "current_source": "目前來源"
+                "description": "管理背景圖片、社群主題、強調色和自訂 CSS。",
+                "current_source": "目前主題"
             },
             "summary": {
                 "header": "目前主題",
@@ -4026,7 +4028,7 @@
                 "custom": "自訂",
                 "hex_label": "十六進位色碼",
                 "override_theme": "覆寫主題強調色",
-                "provided_by_theme": "由社群主題「{{name}}」提供",
+                "provided_by_theme": "由社群主題「{name}」提供",
                 "override_hint": "可能與主題配色不協調"
             },
             "custom_css": {
@@ -4419,7 +4421,7 @@
                 "notes_memo": "備註與本機備註",
                 "activity_summary": "活動摘要",
                 "launch_invite_tooltip": "啟動 / 邀請",
-                "self_invite_tooltip": "自我邀請",
+                "self_invite_tooltip": "邀請自己",
                 "refresh_instance_info": "重新整理房間資訊",
                 "instance_creator": "房間建立者",
                 "note": "備註",
@@ -4913,7 +4915,7 @@
                 "user_id": "用戶 ID",
                 "strict": "嚴格",
                 "location": "位置",
-                "self_invite": "自我邀請",
+                "self_invite": "邀請自己",
                 "the_instance_was_created_but_vrchat_did_not_return_a_launch_location": "房間已建立，但 VRChat 未傳回啟動位置",
                 "youtube_preview_must_be_a_video_id_or_valid_url": "YouTube 預覽必須是影片 ID 或有效 URL",
                 "recommended_capacity": "建議人數",
@@ -5551,7 +5553,7 @@
             "group_access_type": "群組開放權限",
             "group_access_type_members": "成員",
             "group_access_type_plus": "群組+",
-            "group_access_type_public": "公開",
+            "group_access_type_public": "群組公開",
             "minimum_avatar_performance": "角色性能評級限制",
             "minimum_avatar_performance_none": "無限制",
             "minimum_avatar_performance_poor": "差",
@@ -5638,9 +5640,9 @@
             "more_copy_options": "更多複製選項",
             "invite": "邀請",
             "open_ingame": "於遊戲中開啟",
-            "self_invite": "自我邀請",
+            "self_invite": "邀請自己",
             "label": {
-                "self_invite": "自我邀請"
+                "self_invite": "邀請自己"
             },
             "subtitle_fallback": "VRChat 房間",
             "avatar_switch": {
@@ -5677,9 +5679,9 @@
             "save": "儲存"
         },
         "invite": {
-            "add_self": "新增自己",
-            "add_friends_in_instance": "新增房間內的好友",
-            "add_favorite_friends": "新增收藏的好友",
+            "add_self": "自己",
+            "add_friends_in_instance": "房間內的好友",
+            "add_favorite_friends": "收藏的好友",
             "invite": "邀請",
             "error": {
                 "cannot_invite_location_is_not_a_concrete_instance": "無法邀請：你目前不在可加入的房間"
@@ -5700,7 +5702,7 @@
             "invite": "邀請"
         },
         "invite_message": {
-            "header": "傳送邀請的訊息",
+            "header": "傳送附訊息的邀請",
             "clear_selected_image": "清除選擇的圖片",
             "error": {
                 "message_required": "訊息不能為空。",
@@ -5727,7 +5729,7 @@
             }
         },
         "invite_request_message": {
-            "header": "傳送邀請請求的訊息"
+            "header": "傳送附訊息的邀請請求"
         },
         "invite_response_message": {
             "header": "傳送邀請回覆的訊息"
@@ -5774,11 +5776,11 @@
         },
         "note_export": {
             "header": "備註匯出",
-            "description1": "此程序會將你所有的 Mirrordweller 本機備註匯出，並匯入至 VRChat 備註中",
-            "description2": "請注意以下限制：",
-            "description3": "- API 端點有速率限制，請求之間需要長時間延遲",
+            "description1": "將你在 Mirrordweller 中的所有本機備註複製到 VRChat 備註。",
+            "description2": "匯出前請注意：",
+            "description3": "- VRChat 限制了備註的更新速度，因此匯出可能需要一些時間。",
             "description4": "- 每則備註最多 256 個字元",
-            "description5": "- 含有髒話的內容將被過濾（禁止不雅用語）",
+            "description5": "- 會套用髒話過濾器。",
             "description6": "- 不支援換行（將以空格取代）",
             "description7": "- 這將覆蓋這些用戶現有的 VRChat 備註",
             "description8": "- 在這裡進行的任何編輯都不會影響 Mirrordweller 本機備註，但匯出後會影響 VRChat 備註。",
@@ -6094,11 +6096,11 @@
         },
         "tts_notifications": {
             "title": "TTS 通知篩選器",
-            "description": "選擇要用文字轉語音朗讀哪些執行階段通知。上方的 TTS 播放條件仍會套用。"
+            "description": "選擇要用文字轉語音朗讀哪些通知。上方的 TTS 播放條件仍會套用。"
         },
         "hmd_notifications": {
             "title": "頭顯通知篩選器",
-            "description": "選擇要在頭顯中顯示哪些執行時通知。"
+            "description": "選擇要在頭顯中顯示哪些通知。"
         },
         "desktop_notifications": {
             "title": "桌面通知篩選器",
@@ -6110,7 +6112,7 @@
         },
         "webhook_notifications": {
             "title": "Webhook 通知篩選器",
-            "description": "選擇要傳送至已設定 Webhook 的執行階段通知。"
+            "description": "選擇要傳送至已設定 Webhook 的通知。"
         },
         "wrist_feed_notifications": {
             "title": "手腕疊加通知篩選器",
@@ -6215,8 +6217,8 @@
             "header": "過去的房間",
             "info": "過去的房間資訊",
             "search_placeholder": "搜尋",
-            "table_view": "表格檢視",
-            "chart_view": "圖表檢視",
+            "table_view": "玩家",
+            "chart_view": "時間軸",
             "empty": {
                 "no_player_detail_rows": "沒有用戶詳細資訊行",
                 "there_are_no_timeline_rows_for_this_instance": "這個房間沒有時間軸紀錄",
@@ -6241,7 +6243,7 @@
             "label": {
                 "showing_recent_only": "僅顯示最近 {count} 次造訪 — 開啟完整歷史",
                 "search_limited_to_recent": "僅搜尋最近 {count} 次造訪 — 在完整歷史中搜尋",
-                "players_count": "{count} 名用戶",
+                "players_count": "{count} 名玩家",
                 "recorded_instance_visits": "筆房間造訪紀錄",
                 "recorded_instance_visits_count": "{count} 筆房間造訪紀錄",
                 "rows": "每頁列數",
@@ -6256,7 +6258,7 @@
             }
         },
         "group_member_moderation": {
-            "filter_type": "過濾類型",
+            "filter_type": "依類型篩選",
             "members": "成員",
             "bans": "封鎖",
             "invites": "邀請",
@@ -6438,9 +6440,9 @@
             "today": "今天",
             "previous_month": "上個月",
             "next_month": "下個月",
-            "list_view": "清單檢視",
-            "calendar_view": "行事曆檢視",
-            "timeline_view": "時間軸檢視",
+            "list_view": "清單",
+            "calendar_view": "月",
+            "timeline_view": "時間軸",
             "discover_view": "探索",
             "discover": {
                 "live": "進行中",
@@ -6638,7 +6640,7 @@
                 "instance_queuing_enabled": "房間排隊已啟用",
                 "disabled_content": "已停用內容",
                 "instance_closed": "房間已關閉",
-                "self_invite": "自我邀請"
+                "self_invite": "邀請自己"
             },
             "action": {
                 "close_instance": "關閉房間",
@@ -7180,9 +7182,9 @@
             "instance_name": "房間名稱",
             "instance_creator": "房間建立者",
             "avatars": "角色",
-            "time": "時間",
+            "time": "停留時間",
             "action": "動作",
-            "joined": "已加入",
+            "joined": "加入",
             "left": "離開"
         },
         "label": {

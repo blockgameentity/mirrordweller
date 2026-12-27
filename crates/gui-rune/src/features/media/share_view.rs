@@ -105,7 +105,7 @@ pub fn buttons(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
             if target.quick { "\u{2605} " } else { "" },
             target.name
         );
-        menu = menu.item(MenuItem::new(label).disabled(target.invalid).on_select(
+        menu = menu.item(MenuItem::new(label).icon(&icons::SEND).disabled(target.invalid).on_select(
             move |s: &mut State| {
                 let paths = s.features.media.library.selected.clone();
                 open(s, paths, Some(id.clone()));
@@ -116,7 +116,7 @@ pub fn buttons(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
         menu = menu.separator();
     }
     menu = menu.item(
-        MenuItem::new(display("view.tools.screenshot_share.manage")).on_select(share_manage::open),
+        MenuItem::new(display("view.tools.screenshot_share.manage")).icon(&icons::SETTINGS).on_select(share_manage::open),
     );
     let out = vec![send.build(k).key("media-send"), menu.build(k, layer)];
     out
@@ -146,8 +146,8 @@ fn preview(k: &Kit, at: usize, message: &ScreenshotShareMessage) -> El {
         }
         for field in &embed.fields {
             card = card.child(
-                text(format!("{}: {}", field.name, field.value))
-                    .font(k.ty.small)
+                text(crate::i18n::labelled(&field.name, &field.value))
+                    .font(crate::ui::small_print(k))
                     .color(k.c.text_base)
                     .wrap(),
             );
@@ -203,6 +203,9 @@ fn send_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, send: &Send) {
     const TARGET: &str = "share-target";
     let target_label = display("view.tools.screenshot_share.dialog.target");
     let picker = Select::new(TARGET, &names)
+        .match_trigger_width()
+        .menu_min_width(crate::ui::kit::menu_width(&names))
+        .appearance(rune_kit::SelectAppearance::Field)
         .label(target_label.clone())
         .width(260.0)
         .current(current)
@@ -282,7 +285,8 @@ fn send_dialog(s: &State, k: &Kit, layer: &mut Vec<El>, send: &Send) {
         .child(
             col()
                 .key("dialog-body")
-                .px(20.0)
+                .px(16.0)
+                .pt(2.0)
                 .pb(20.0)
                 .w_full()
                 .gap(8.0)

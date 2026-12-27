@@ -49,6 +49,11 @@ pub(super) fn wants_answer(kind: &str) -> bool {
     matches!(kind, "friendRequest" | "invite" | "requestInvite" | "group.invite")
 }
 
+/// Whether time runs out on it: what needs an answer, or a place held in a queue.
+pub(super) fn runs_out(kind: &str) -> bool {
+    wants_answer(kind) || kind == "group.queueReady"
+}
+
 fn text(value: &Value) -> String {
     match value {
         Value::String(text) => text.trim().to_owned(),
@@ -64,6 +69,13 @@ pub(super) struct Response {
     pub data: Value,
     pub text: String,
     pub icon: String,
+}
+
+impl Response {
+    pub fn replies_to_boop(&self) -> bool {
+        let kind = self.kind.to_lowercase();
+        kind == "reply" || kind == "boop" || self.icon == "reply"
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -165,6 +177,12 @@ impl<'a> Note<'a> {
             "senderDisplayName", "details.senderDisplayName", "data.senderDisplayName",
             "senderUsername", "senderUserId",
         ])
+    }
+
+    /// Who it is from, else what it is: a closed instance has no sender.
+    pub fn title(self) -> String {
+        let sender = self.sender_name();
+        if sender.is_empty() { super::ops::type_label(&self.kind()) } else { sender }
     }
 
     pub fn group_id(self) -> String {

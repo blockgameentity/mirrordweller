@@ -24,6 +24,7 @@ fn person(s: &State, k: &Kit, login: &str, avatar: &str, url: String) -> El {
     };
     row()
         .key(format!("about-person-{login}"))
+        .w(144.0)
         .role("button")
         .label(login.to_owned())
         .gap(6.0)
@@ -34,7 +35,7 @@ fn person(s: &State, k: &Kit, login: &str, avatar: &str, url: String) -> El {
         .hover_fill(k.c.hover)
         .on_press_tx(move |s: &mut State, tx| about::open_profile(s, tx, &url))
         .child(face)
-        .child(text(login.to_owned()).font(k.ty.ui).color(k.c.text_base))
+        .child(text(login.to_owned()).font(k.ty.ui).color(k.c.text_base).truncate())
 }
 
 fn page(s: &State, k: &Kit) -> Vec<El> {
@@ -52,10 +53,10 @@ fn page(s: &State, k: &Kit) -> Vec<El> {
         common::heading(k, words("view.about.contributors")),
     ];
     match &data.contributors {
-        None => body.push(common::note(k, words("common.loading"))),
+        None => body.push(common::loading(k)),
         Some(Err(())) => body.push(common::note(k, words("view.about.contributors_error"))),
         Some(Ok(people)) => body.push(
-            row().w_full().gap(4.0).flex_wrap().children(people.iter().map(|one| {
+            row().key("about-people").w_full().gap(4.0).flex_wrap().children(people.iter().map(|one| {
                 person(
                     s,
                     k,
@@ -71,16 +72,24 @@ fn page(s: &State, k: &Kit) -> Vec<El> {
     body.push(
         row()
             .w_full()
-            .gap(8.0)
+            .gap(16.0)
             .flex_wrap()
             .children(SUPPORT.map(|(key, label, url)| common::link(k, key, label, url))),
     );
-    body.push(common::link(
+    let license = common::link(
         k,
         "about-license",
         &words("view.about.license_line"),
         "https://github.com/blockgameentity/mirrordweller/blob/master/LICENSE",
-    ));
+    );
+    let notices = crate::ui::text_link(
+        k,
+        "about-licences",
+        &words("app_menu.open_source_licenses"),
+        about::show_licences,
+    );
+    body.push(crate::ui::divider(k));
+    body.push(row().w_full().gap(16.0).flex_wrap().child(license).child(notices));
     body
 }
 
@@ -91,7 +100,7 @@ fn licences(s: &State, k: &Kit) -> Vec<El> {
         Some(Err(())) => return vec![common::note(k, words("dialog.open_source.unavailable"))],
         Some(Ok(manifest)) => manifest,
     };
-    let search = TextInput::new(&data.search)
+    let search = TextInput::new(&data.search).leading_icon(&crate::ui::icons::SEARCH)
         .label(words("dialog.open_source.search_placeholder"))
         .placeholder(words("dialog.open_source.search_placeholder"))
         .width(None)
@@ -123,11 +132,13 @@ fn licences(s: &State, k: &Kit) -> Vec<El> {
             .on_press(move |s: &mut State| {
                 s.features.maintenance.about.selected = pick.clone();
             })
-            .child(text(str_at(entry, "name")).font(k.ty.ui).color(k.c.text_base).grow(1.0))
+            .child(text(str_at(entry, "name")).font(k.ty.ui).color(k.c.text_base).truncate().grow(1.0))
             .child(
                 text(format!("{version} · {}", str_at(entry, "license")))
                     .font(k.ty.ui)
-                    .color(k.c.text_muted),
+                    .color(k.c.text_muted)
+                    .truncate()
+                    .shrink(),
             );
         if data.selected == id {
             line = line.fill(k.c.layer_01);
@@ -140,15 +151,17 @@ fn licences(s: &State, k: &Kit) -> Vec<El> {
         body.push(common::note(k, words("dialog.open_source.select_package")));
         return body;
     };
+    let mut links = row().w_full().gap(16.0).flex_wrap();
     for (key, label) in [
         ("projectUrl", "dialog.open_source.open_project"),
         ("licenseUrl", "dialog.open_source.open_license_url"),
     ] {
         let url = str_at(entry, key);
         if !url.is_empty() {
-            body.push(common::link(k, key, &words(label), url));
+            links = links.child(common::link(k, key, &words(label), url));
         }
     }
+    body.push(links);
     let notice = about::notice_text(manifest, entry);
     body.push(common::note(
         k,
@@ -178,14 +191,7 @@ pub(super) fn dialog(s: &State, k: &Kit, layer: &mut Vec<El>) {
         );
         (words("dialog.open_source.header"), licences(s, k), vec![back])
     } else {
-        let open = button(
-            k,
-            "about-licences",
-            &words("app_menu.open_source_licenses"),
-            ButtonVariant::Outline,
-            about::show_licences,
-        );
-        (words("app_menu.about"), page(s, k), vec![open])
+        (words("app_menu.about"), page(s, k), Vec::new())
     };
     Frame {
         name: "notices",

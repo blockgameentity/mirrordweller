@@ -20,20 +20,20 @@ use crate::ui::{self, icons};
 pub(super) const SPLIT: f32 = 640.0;
 /// The list beside the details: wider where the window has room to spare.
 pub(super) fn list_width(page: f32) -> f32 {
-    if page >= 760.0 { 360.0 } else { 320.0 }
+    if page >= 1500.0 {
+        460.0
+    } else if page >= 760.0 {
+        360.0
+    } else {
+        320.0
+    }
 }
 
 pub fn actions(s: &State, k: &Kit) -> Vec<El> {
     let page = &s.features.worlds.visited;
     let busy = page.load == Load::Loading || page.day.load == Load::Loading;
     vec![
-        Button::new(i18n::display("common.actions.refresh"))
-            .icon(&icons::REFRESH_CW)
-            .variant(ButtonVariant::Neutral)
-            .disabled(busy || page.target(s.store.me()).is_empty())
-            .on_press(super::refresh)
-            .build(k)
-            .key("visited-refresh"),
+        ui::refresh_button(k, "visited-refresh", busy || page.target(s.store.me()).is_empty(), |s, _| super::refresh(s)),
     ]
 }
 
@@ -204,25 +204,30 @@ fn bar(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         ));
     }
     if page.day_mode {
-        items.extend(day_view::controls(s, k, layer));
+        items.push(day_view::controls(s, k, layer));
         items.push(spacer());
     } else {
         items.push(spacer());
         let hint = i18n::display("dialog.previous_instances.search_placeholder");
         let hint_width = hint.chars().count() as f32 * 6.5 + 48.0;
-        items.push(
-            TextInput::new(&page.search)
+        let search = TextInput::new(&page.search)
                 .placeholder(hint.clone())
                 .label(hint)
                 .leading_icon(&icons::SEARCH)
                 .clear_when_filled(&page.search.text)
-                .width(Some(hint_width.max(200.0)))
+                .width(None)
                 .on_edit(|s: &mut State| -> &mut TextEdit { &mut s.features.worlds.visited.search })
                 .build(k)
-                .key("visited-search"),
-        );
-        items.push(dates_button(s, k, layer));
-        items.push(sort_menu(s, k, layer));
+                .key("visited-search");
+        let tools = [dates_button(s, k, layer), sort_menu(s, k, layer)];
+        // A line of its own on a phone, where the chips leave it no room.
+        if ui::phone() {
+            items.extend(tools);
+            items.push(search.w_full());
+        } else {
+            items.push(ui::search_box(search, hint_width.max(200.0)));
+            items.extend(tools);
+        }
     }
     ui::filter_bar(items)
 }
@@ -232,24 +237,22 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let bar = bar(s, k, layer);
     // The list has the whole page until there is a visit to show beside it.
     let split = page.width >= SPLIT && page.details.is_some();
-    let body = if split {
-        row()
-            .w_full()
-            .h_full()
-            .items_stretch()
-            .child(list::build(s, k, list_width(page.width)).w(list_width(page.width)))
-            .child(visit::build(s, k, layer, PLACE).grow(1.0).w(0.0))
-    } else if page.details.is_some() {
-        visit::build(s, k, layer, PLACE)
+    let detail = page.details.is_some().then(|| visit::build(s, k, layer, PLACE));
+    // The list is the same element either way, so opening a visit does not move it.
+    let list = |width: f32| list::build(s, k, width).key("visited-side");
+    let (list, beside, over) = if split {
+        (list(list_width(page.width)).w(list_width(page.width)), detail, None)
     } else {
-        list::build(s, k, page.width)
+        (list(page.width).grow(1.0).w(0.0), None, detail)
     };
+    let beside = beside.map(|detail| detail.key("visited-detail").grow(1.0).w(0.0));
+    let body = ui::stacked("visited-body", row().items_stretch().child(list).children(beside), over);
     let mut content = col().w_full().h_full().min_h(0.0);
     if page.day_mode {
-        content = content.child(day_view::chart(s, k, layer));
+        content = content.child(day_view::chart(s, k, layer).key("visited-chart"));
     }
     content = content.child(body.w_full().grow(1.0).min_h(0.0));
-    content = content.children(visit::actions::menu(s, k, layer));
+    content = content.children(super::row_menu::build(s, k, layer));
     let content = content.on_layout_tx(|s: &mut State, rect, _tx: &mut Tx| {
         s.features.worlds.visited.width = rect[2];
     });

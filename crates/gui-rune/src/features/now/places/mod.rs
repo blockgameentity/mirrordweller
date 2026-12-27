@@ -1,7 +1,9 @@
 //! "Friends by place": the route's state and what it reads from the app.
 
 pub mod menu;
+mod cache;
 mod card;
+mod favorites;
 mod group_rooms;
 mod people;
 pub mod model;
@@ -35,6 +37,8 @@ pub struct State {
 pub enum Target {
     Friend(String),
     Instance(String),
+    /// Somebody in my instance, friend or not.
+    Player { id: String, name: String },
 }
 
 fn mine(s: &App) -> String {
@@ -59,32 +63,24 @@ pub fn here(s: &App) -> String {
 
 fn person(s: &App, friend: &Friend, with_me: bool) -> Person {
     let now = &s.features.now;
-    let extra = now.live.presence.get(&friend.id);
     let text = |key: &str| {
         friend.extra.get(key).and_then(serde_json::Value::as_str).unwrap_or_default().to_owned()
     };
-    let pending_offline = extra.is_some_and(|extra| extra.pending_offline);
     let bucket = match friend.presence {
         Presence::InGame(_) => Bucket::Online,
         Presence::Website => Bucket::Active,
-        Presence::Offline if pending_offline => Bucket::Online,
         Presence::Offline => Bucket::Offline,
     };
-    let heading = extra.map(|extra| extra.traveling_to.as_str()).filter(|to| is_real_instance(to));
-    let traveling = !with_me
-        && (heading.is_some() || friend.presence == Presence::InGame(Place::Traveling));
+    let traveling = !with_me && friend.presence == Presence::InGame(Place::Traveling);
     let spot = if with_me {
         Spot::At(mine(s))
-    } else if let Some(to) = heading {
-        Spot::At(to.to_owned())
     } else {
         match &friend.presence {
             Presence::InGame(Place::Instance(tag)) => Spot::At(tag.clone()),
             Presence::InGame(Place::Private) => Spot::Private,
-            Presence::InGame(Place::Traveling) => Spot::Traveling,
-            _ => extra
-                .filter(|extra| pending_offline && is_real_instance(&extra.place))
-                .map_or(Spot::Nowhere, |extra| Spot::At(extra.place.clone())),
+            Presence::InGame(Place::Traveling) if friend.heading.is_empty() => Spot::Traveling,
+            Presence::InGame(Place::Traveling) => Spot::At(friend.heading.clone()),
+            _ => Spot::Nowhere,
         }
     };
     let at_spot = |location: &str| matches!(&spot, Spot::At(at) if at == location);
@@ -122,9 +118,9 @@ fn person(s: &App, friend: &Friend, with_me: bool) -> Person {
         bucket,
         spot,
         traveling,
-        pending_offline,
+        pending_offline: friend.leaving,
         with_me,
-        online_since: extra.and_then(|extra| extra.online_since),
+        online_since: friend.online_since,
         last_login: text("last_login"),
         last_activity: text("last_activity"),
         last_seen: now.info.last_seen.get(&friend.id).cloned().unwrap_or_default(),
@@ -206,16 +202,12 @@ pub fn wanted(s: &mut App) {
         .roster
         .friends
         .values()
-        .filter_map(|friend| friend.instance().map(str::to_owned))
-        .chain(
-            s.features
-                .now
-                .live
-                .presence
-                .values()
-                .flat_map(|extra| [extra.place.clone(), extra.traveling_to.clone()]),
-        )
+        .map(|friend| match &friend.presence {
+            Presence::InGame(Place::Instance(tag)) => tag,
+            _ => &friend.heading,
+        })
         .filter(|location| is_real_instance(location))
+        .cloned()
         .collect();
     let here = here(s);
     if !here.is_empty() {
@@ -226,6 +218,5 @@ pub fn wanted(s: &mut App) {
     info::want_worlds(s, places.iter().map(String::as_str));
     info::want_instances(s, places.iter().map(String::as_str));
     super::groups::want(s, places.iter().map(String::as_str));
-    super::arrivals::load(s);
     super::decorations::want(s);
 }

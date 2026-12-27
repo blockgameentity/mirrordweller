@@ -14,6 +14,10 @@ const LINE: f32 = 8.0;
 /// Percent one arrow press moves a line.
 const STEP: f32 = 2.0;
 const MIN_HEIGHT: f32 = 180.0;
+/// Below this width the two panels of a row stand one over the other.
+pub(super) const BESIDE: f32 = 640.0;
+/// How tall each panel is then: the page scrolls.
+const ALONE: f32 = 320.0;
 
 pub fn grid(s: &State, k: &Kit, layer: &mut Vec<El>, board: &Board) -> El {
     if board.rows.is_empty() {
@@ -36,9 +40,12 @@ pub fn grid(s: &State, k: &Kit, layer: &mut Vec<El>, board: &Board) -> El {
     let shares = sizes.row_shares(count);
     let measured = if slice.area[1] > 0.0 { slice.area[1] } else { 640.0 };
     let free = (measured - LINE * (count - 1) as f32 - 12.0).max(0.0);
+    let narrow = super::room(s) < BESIDE;
     let mut rows = Vec::new();
     for (at, entry) in board.rows.iter().enumerate() {
-        let height = (free * shares[at] / 100.0).max(MIN_HEIGHT);
+        let vertical = entry.vertical || narrow;
+        let least = if narrow { ALONE * entry.panels.len() as f32 } else { MIN_HEIGHT };
+        let height = (free * shares[at] / 100.0).max(least);
         let key = entry.key();
         let mut panels = Vec::new();
         for (index, value) in entry.panels.iter().enumerate() {
@@ -51,12 +58,12 @@ pub fn grid(s: &State, k: &Kit, layer: &mut Vec<El>, board: &Board) -> El {
                 100.0 - sizes.first_share(&key)
             };
             if index == 1 {
-                panels.push(split_line(&board.id, &key, entry.vertical, height));
+                panels.push(split_line(&board.id, &key, vertical, height));
             }
             let drawn = drawn.grow(share).min_w(0.0).min_h(0.0);
-            panels.push(if entry.vertical { drawn.h(0.0).w_full() } else { drawn.w(0.0).h_full() });
+            panels.push(if vertical { drawn.h(0.0).w_full() } else { drawn.w(0.0).h_full() });
         }
-        let line = if entry.vertical { col() } else { row() };
+        let line = if vertical { col() } else { row() };
         rows.push(
             line.key(format!("dashboard-row-{at}"))
                 .w_full()

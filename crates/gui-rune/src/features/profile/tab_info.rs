@@ -1,7 +1,7 @@
 //! The info tab: your notes on them, their bio, their profile and what this
 //! machine has seen of them. Who they are is in `tab_details`.
 
-use rune::{El, Tx, row, text};
+use rune::{El, Tx, col, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use serde_json::Value;
 
@@ -38,11 +38,11 @@ pub(super) fn stat(
     line(k, key, label, &shown, text(shown.clone()).wrap(), press)
 }
 
-fn line(k: &Kit, key: &str, label: &str, shown: &str, value: El, press: Option<Press>) -> Option<El> {
+pub(super) fn line(k: &Kit, key: &str, label: &str, shown: &str, value: El, press: Option<Press>) -> Option<El> {
     if shown.trim().is_empty() {
         return None;
     }
-    let named = if label.is_empty() { shown.to_owned() } else { format!("{label}: {shown}") };
+    let named = if label.is_empty() { shown.to_owned() } else { i18n::labelled(label, shown) };
     // Beside its label a value takes one line instead of two.
     let mut block = row()
         .key(format!("stat-{key}"))
@@ -105,13 +105,12 @@ fn notes(s: &State, k: &Kit) -> Option<El> {
 fn bio(s: &State, k: &Kit) -> Option<El> {
     let user = &s.features.profile.user;
     let source = plain_symbols(field(user, "bio"));
-    let me = is_me(s);
     let links: Vec<&str> = array(user, "bioLinks")
         .iter()
         .filter_map(Value::as_str)
         .filter(|link| !link.is_empty())
         .collect();
-    if source.is_empty() && links.is_empty() && !me {
+    if source.is_empty() && links.is_empty() {
         return None;
     }
     let key = format!("bio:{}", s.features.profile.id);
@@ -119,36 +118,13 @@ fn bio(s: &State, k: &Kit) -> Option<El> {
     let mut parts = Vec::new();
     let shown = translated.clone().unwrap_or_else(|| source.clone());
     if !shown.is_empty() {
-        parts.push(text(shown).font(k.ty.ui).color(k.c.text_base).px(12.0).wrap());
+        let words = text(shown).font(k.ty.ui).color(k.c.text_base).wrap();
+        let words = crate::features::translate::translatable(s, k, "bio-translate", &key, &source, words);
+        parts.push(words.px(12.0));
     }
     let status = crate::features::translate::translation_status(s, k, &key);
     parts.extend(status.map(|line| line.px(12.0)));
     parts.extend((!links.is_empty()).then(|| super::links::buttons(k, &links)));
-    let mut actions = row().w_full().px(12.0).gap(6.0).flex_wrap();
-    if !source.is_empty() {
-        let (key, source) = (key.clone(), source.clone());
-        actions = actions.child(
-            Button::new(i18n::display("translation.translate"))
-                .variant(ButtonVariant::Neutral)
-                .control_size(ControlSize::Small)
-                .on_press_tx(move |s: &mut State, tx| {
-                    crate::features::translate::translate(s, key.clone(), source.clone(), tx);
-                })
-                .build(k)
-                .key("bio-translate"),
-        );
-    }
-    if me {
-        actions = actions.child(
-            Button::new(i18n::display("dialog.user.actions.edit_profile"))
-                .variant(ButtonVariant::Neutral)
-                .control_size(ControlSize::Small)
-                .on_press(|s: &mut State| s.ui.open = Some("selfprofile".to_owned()))
-                .build(k)
-                .key("bio-edit"),
-        );
-    }
-    parts.push(actions);
     Some(section(k, &i18n::display("dialog.user.info.bio"), parts))
 }
 
@@ -215,10 +191,10 @@ fn profile(s: &State, k: &Kit) -> El {
     let mut parts = Vec::new();
     if me {
         let avatar = field(&p.user, "currentAvatar").to_owned();
-        let name = field(&p.user, "currentAvatarName").to_owned();
+        let name = p.worn_name.clone();
         if !avatar.is_empty() {
             let label = i18n::display("dialog.user.info.avatar_info");
-            let shown = if name.is_empty() { avatar.clone() } else { name.clone() };
+            let shown = if name.is_empty() { i18n::display("dialog.user.info.unknown_avatar") } else { name.clone() };
             parts.extend(stat(
                 k,
                 "avatar",
@@ -276,20 +252,6 @@ fn go_tab(tab: Tab) -> Option<Press> {
     Some(Box::new(move |s: &mut State, tx: &mut Tx| lists::choose(s, tab, tx)))
 }
 
-/// A credit balance as VRChat writes it: thousands grouped, then "V".
-pub(super) fn amount(value: i64) -> String {
-    let digits = value.unsigned_abs().to_string();
-    let mut grouped = String::new();
-    for (index, digit) in digits.chars().enumerate() {
-        if index > 0 && (digits.len() - index).is_multiple_of(3) {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    let sign = if value < 0 { "-" } else { "" };
-    format!("{sign}{grouped}V")
-}
-
 fn activity(s: &State, k: &Kit) -> Option<El> {
     let p = &s.features.profile;
     let me = is_me(s);
@@ -315,7 +277,7 @@ fn activity(s: &State, k: &Kit) -> Option<El> {
                 super::load::credits(s);
                 crate::features::tooldialogs::open(s, "purchase-history", tx);
             });
-            parts.extend(stat(k, "credits", &label, &amount(credits), Some(open)));
+            parts.extend(stat(k, "credits", &label, &i18n::credits(credits), Some(open)));
         }
     } else {
         let label = i18n::display("dialog.user.info.join_count");
@@ -344,7 +306,7 @@ fn activity(s: &State, k: &Kit) -> Option<El> {
                 .iter()
                 .map(|(kind, at)| {
                     let kind = i18n::display(&format!("view.friend_log.filters.{kind}"));
-                    format!("{kind}: {}", date_time(at))
+                    i18n::labelled(&kind, date_time(at))
                 })
                 .collect();
             let label = i18n::display("dialog.user.info.relationship_history");
@@ -364,7 +326,13 @@ pub(super) fn build(s: &State, k: &Kit, wide: bool) -> El {
         (8.0, Some(tab_details::identity(s, k))),
         (4.0, Some(tab_details::badges(s, k))),
     ];
-    let blocks = blocks.into_iter().filter_map(|(tall, block)| Some((tall, block?))).collect();
+    // Named, for one that comes in late takes no other's place.
+    let blocks = blocks
+        .into_iter()
+        .enumerate()
+        .filter_map(|(at, (tall, block))| Some((tall, block?.key(format!("info-{at}")))))
+        .collect();
     let width = if wide { crate::shell::detail_width(s) } else { 0.0 };
-    crate::ui::flow::columns(width, 480.0, blocks)
+    // The rows have room around them for the pointer; the words line up with the page.
+    col().w_full().child(col().mx(-12.0).child(crate::ui::flow::columns(width, 480.0, blocks)))
 }

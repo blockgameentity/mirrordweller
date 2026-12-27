@@ -243,7 +243,7 @@ pub fn land_results(s: &mut State, tab: Tab, seq: u64, result: Result<Vec<Value>
             } else {
                 results.load = Load::Failed(error.clone());
             }
-            s.ui.toasts.error(format!("{}: {error}", i18n::display(failure(tab))));
+            s.ui.toasts.error(i18n::labelled(i18n::display(failure(tab)), &error));
         }
     }
 }

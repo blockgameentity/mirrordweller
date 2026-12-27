@@ -9,6 +9,8 @@ use super::icons;
 use super::overlay::{Item, Tone};
 use crate::state::State;
 
+pub const WIDTH: f32 = 320.0;
+
 pub fn build(item: &Item, k: &Kit) -> El {
     let id = item.id;
     let (glyph, color) = match item.tone {
@@ -48,7 +50,7 @@ pub fn build(item: &Item, k: &Kit) -> El {
         .key(format!("toast-{id}"))
         .role("status")
         .label(item.title.clone())
-        .w(320.0)
+        .w(WIDTH)
         .padding(12.0)
         .gap(12.0)
         .radius(8.0)

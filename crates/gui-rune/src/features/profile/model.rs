@@ -39,6 +39,9 @@ pub struct Slice {
     /// The home world asked about, and its name once known.
     pub(super) home_world: String,
     pub(super) home_name: String,
+    /// The avatar you wear that was asked about, and its name once known.
+    pub(super) worn_avatar: String,
+    pub(super) worn_name: String,
     /// The open submenu of the "More" menu.
     pub(super) submenu: Option<&'static str>,
     pub(super) prefs: Prefs,
@@ -54,8 +57,6 @@ pub struct Slice {
     pub(super) modal: Option<Modal>,
     /// The friend-list revision the live parts were last asked for at.
     pub(super) seen_rev: u64,
-    /// How wide the tab line was laid out last.
-    pub(super) strip_width: f32,
     /// What the profile picture is, when it is an avatar's.
     pub(super) avatar_info: Value,
     /// One change to the account at a time.
@@ -235,20 +236,13 @@ pub fn previous_names(current: &str, sources: &[&[(String, String)]]) -> Vec<(St
 
 pub use crate::i18n::duration::text as duration;
 
-/// An ISO timestamp as `2025-03-04 12:30` in local time.
+/// An ISO timestamp as `4 Mar 2025, 12:30` in local time.
 #[must_use]
 pub fn date_time(iso: &str) -> String {
-    stamp(iso, "%Y-%m-%d %H:%M")
+    crate::i18n::moment::written(iso, crate::i18n::moment::full)
 }
 
 #[must_use]
 pub fn date(iso: &str) -> String {
-    stamp(iso, "%Y-%m-%d")
-}
-
-fn stamp(iso: &str, format: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(iso.trim()).map_or_else(
-        |_| iso.to_owned(),
-        |time| time.with_timezone(&chrono::Local).format(format).to_string(),
-    )
+    crate::i18n::moment::written_day(iso)
 }

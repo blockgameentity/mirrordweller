@@ -35,16 +35,13 @@ fn entry_of(sh: &Shell, parsed: &ParsedLocation) -> Vec<String> {
         return Vec::new();
     }
     let mut parts = vec![access_of(parsed)];
-    if !parsed.region.is_empty() {
-        parts.push(parsed.region.to_ascii_uppercase());
-    }
     if sh.prefs.show_instance_id && !parsed.instance_name.is_empty() {
         parts.push(format!("#{}", parsed.instance_name));
     }
     parts
 }
 
-/// Who may enter, the region and, when wanted, the instance's own name.
+/// Who may enter and, when wanted, the instance's own name.
 #[must_use]
 pub fn entry(sh: &Shell, tag: &str) -> Vec<String> {
     let parsed = parse_location(tag);
@@ -52,10 +49,11 @@ pub fn entry(sh: &Shell, tag: &str) -> Vec<String> {
 }
 
 /// A resolved real VRChat world instance split into its world name and
-/// secondary instance details (`Friends+ · USW · 12/32`).
+/// secondary instance details (`Friends+ · 12/32`). Its region is drawn as a flag.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorldPlace {
     pub name: String,
+    pub region: String,
     pub meta: String,
 }
 
@@ -121,7 +119,8 @@ fn world_place_of(s: &State, sh: &Shell, tag: &str, parsed: &ParsedLocation) -> 
     if parsed.strict {
         meta_parts.push(i18n::t("ui.shell.invite_locked", "Invite locked"));
     }
-    Some(WorldPlace { name, meta: meta_parts.join(" · ") })
+    let region = crate::location::resolve_region(parsed).to_owned();
+    Some(WorldPlace { name, region, meta: meta_parts.join(" · ") })
 }
 
 /// Splits a real instance tag into its world name and secondary metadata.
@@ -194,6 +193,12 @@ pub fn place(s: &State, sh: &Shell, tag: &str) -> String {
     world_place_of(s, sh, tag, &parsed).map_or_else(String::new, |world| world.summary())
 }
 
+/// The region of `tag`, for its flag, unless what the instance is stays hidden.
+#[must_use]
+pub fn region(s: &State, sh: &Shell, tag: &str) -> String {
+    world_place(s, sh, tag).map_or_else(String::new, |world| world.region)
+}
+
 /// The line for someone travelling to `destination`.
 #[must_use]
 pub fn traveling(s: &State, sh: &Shell, destination: &str) -> String {
@@ -231,7 +236,7 @@ mod tests {
         match place_info(&s, &sh, real, "", true, false) {
             PlaceInfo::World(world) => {
                 assert!(!world.name.is_empty());
-                assert!(world.meta.contains("EU"));
+                assert_eq!(world.region, "eu");
             }
             other => panic!("expected World, got {other:?}"),
         }

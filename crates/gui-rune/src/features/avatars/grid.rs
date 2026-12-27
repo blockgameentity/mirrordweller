@@ -13,13 +13,14 @@ use crate::ui::icons;
 
 /// The name, the facts and the buttons under a picture.
 const WORDS: f32 = 82.0;
-const SIDE: f32 = 20.0;
 
 /// How many cards fit `width`, and how wide and tall each is.
 #[must_use]
 pub fn fit(width: f32, density: Density) -> (usize, f32, f32) {
     let (narrowest, gap) = density.card();
-    let room = if width > 0.0 { width - SIDE * 2.0 } else { 600.0 };
+    // Two beside each other on a phone.
+    let narrowest = if crate::ui::phone() { narrowest.min(150.0) } else { narrowest };
+    let room = if width > 0.0 { width - crate::ui::edge() * 2.0 } else { 600.0 };
     let columns = (((room + gap) / (narrowest + gap)).floor() as usize).max(1);
     let card = ((room - gap * (columns - 1) as f32) / columns as f32).max(80.0).floor();
     (columns, card, (card * 0.75).round() + WORDS)
@@ -36,7 +37,7 @@ pub fn view(s: &State, k: &Kit) -> El {
         col()
             .key("my-avatars-grid-rows")
             .w_full()
-            .px(SIDE)
+            .px(crate::ui::edge())
             .growth(GrowthSpec::default())
             .focus_group().virtual_overscan(crate::ui::AHEAD, crate::ui::REFILL).virtual_rows(
                 count,
@@ -46,7 +47,7 @@ pub fn view(s: &State, k: &Kit) -> El {
                     let first = slice.shown.get(i * columns).and_then(|at| slice.rows.get(*at));
                     first.map_or_else(String::new, |it| format!("cards-{}", it.id)).into()
                 },
-                move |s: &State, i| {
+                crate::ui::roomed(move |s: &State, i| {
                     let slice = &s.features.avatars;
                     let cards = slice
                         .shown
@@ -56,7 +57,7 @@ pub fn view(s: &State, k: &Kit) -> El {
                         .filter_map(|at| slice.rows.get(*at))
                         .map(|it| card(s, &kit, it, width, height));
                     row().w_full().h(height).gap(gap).children(cards)
-                },
+                }),
             ),
     )
 }

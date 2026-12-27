@@ -5,9 +5,8 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use rune::{Align, El, Side, SurfaceFit, col, el, text};
-use rune_kit::{Kit, popover};
+use rune_kit::Kit;
 use vrcx_0_runtime_host_desktop::local_data::WorldGetInput;
-
 
 use super::model::{World, answer};
 use crate::entitydialog::Kind;
@@ -22,6 +21,8 @@ const WIDTH: f32 = 256.0;
 pub struct Cards {
     /// The element the pointer is on, or was last on, and its world.
     anchor: Option<(String, String)>,
+    /// What the card stands beside.
+    beside: String,
     open: bool,
     seq: u64,
     /// `None` while asked for, or when VRChat would not say.
@@ -31,12 +32,24 @@ pub struct Cards {
 /// `trigger`, keyed `key` (unique on screen), showing the world's card on hover.
 #[must_use]
 pub fn hover_card(trigger: El, key: &str, world_id: &str) -> El {
+    hover_card_beside(trigger, key, world_id, key)
+}
+
+/// [`hover_card`] for a name inside a card, keyed `beside`: next to all of it, so its
+/// buttons and the people on it stay in reach.
+#[must_use]
+pub fn hover_card_beside(trigger: El, key: &str, world_id: &str, beside: &str) -> El {
     let trigger = trigger.key(key.to_owned());
     if !world_id.starts_with("wrld_") {
         return trigger;
     }
-    let (key, world) = (key.to_owned(), world_id.to_owned());
-    trigger.on_hover_change(move |s: &mut State, over, _| change(s, &key, &world, over))
+    let (key, world, beside) = (key.to_owned(), world_id.to_owned(), beside.to_owned());
+    trigger.on_hover_change(move |s: &mut State, over, _| {
+        change(s, &key, &world, over);
+        if over {
+            s.features.worldview.hover.beside.clone_from(&beside);
+        }
+    })
 }
 
 /// What the card was about has been opened: the card would only cover it.
@@ -114,8 +127,7 @@ fn card(s: &State, k: &Kit, id: &str) -> El {
     let url = world.map(|w| if w.thumbnail_url.is_empty() { &w.image_url } else { &w.thumbnail_url });
     let picture = match url.and_then(|url| s.ui.images.get(&s.backend, url, WIDTH)) {
         Some(pixels) => base.child(el().w(WIDTH).h(height).pixels_fit(&pixels, SurfaceFit::Fill)),
-        None => base.child(rune::icon(&crate::ui::icons::IMAGE, 24.0).color(k.c.icon_faint)
-),
+        None => base.child(rune::icon(&crate::ui::icons::IMAGE, 24.0).color(k.c.icon_faint)),
     };
     let name = world.map(|w| w.name.clone()).filter(|name| !name.is_empty());
     let name = name.unwrap_or_else(|| i18n::display("dashboard.widget.unknown_world"));
@@ -128,8 +140,8 @@ fn card(s: &State, k: &Kit, id: &str) -> El {
         if !world.author_name.is_empty() {
             words = words.child(text(world.author_name.clone()).font(k.ty.small).color(k.c.text_muted));
         }
-        if !world.description.is_empty() {
-            let text = text(world.description.clone()).font(k.ty.small).color(k.c.text_muted);
+        if world.says_more() {
+            let text = text(crate::ui::plain_line(&world.description)).font(k.ty.small).color(k.c.text_muted);
             words = words.child(text.wrap().max_lines(3).w_full());
         }
     }
@@ -142,19 +154,22 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
         return;
     };
     let name = cards.worlds.get(&id).and_then(Option::as_ref).map(|w| w.name.clone()).unwrap_or_default();
-    let (anchor, world) = (key.clone(), id.clone());
-    let surface = popover::raised(k, card(s, k, &id), k.radius.lg)
+    let (anchor, world) = (key, id.clone());
+    let surface = crate::ui::floating(k, card(s, k, &id), k.radius.lg)
         .on_hover_change(move |s: &mut State, over, _| change(s, &anchor, &world, over))
         .on_press_tx(move |s: &mut State, tx| {
             s.features.worldview.hover.open = false;
             crate::shell::inspect(s, Kind::World, &id, &name, tx);
         });
-    layer.push(surface.anchored_fit(key, Side::Right, Align::Start, 6.0));
+    // A phone has no room beside a name, only under it.
+    let side = if crate::ui::phone() { Side::Bottom } else { Side::Right };
+    layer.push(surface.anchored_fit(cards.beside.clone(), side, Align::Start, 6.0));
 }
 
 #[cfg(test)]
 pub fn sample(s: &mut State, key: &str, id: &str) {
     let cards = &mut s.features.worldview.hover;
     cards.anchor = Some((key.into(), id.into()));
+    cards.beside = key.into();
     cards.open = true;
 }

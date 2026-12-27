@@ -4,7 +4,7 @@ use rune::{El, Tx, col, row, text};
 use rune_kit::Kit;
 use vrcx_0_host_desktop::auto_launch::{AppLauncherEntry, AppLauncherEntryKind, AppLauncherScope};
 
-use super::frame::{self, note, words};
+use super::frame::{self, words};
 use super::launcher::{self, Launcher};
 use crate::state::State;
 
@@ -71,17 +71,11 @@ fn item(k: &Kit, data: &Launcher, entry: &AppLauncherEntry) -> El {
                         .truncate(),
                 ),
         );
-    line = if selected { line.fill(k.c.surface_raised) } else { line.hover_fill(k.c.hover) };
+    line = if selected { line.fill(k.c.hover) } else { line.hover_fill(k.c.hover) };
     line
 }
 
 pub(super) fn list(k: &Kit, data: &Launcher) -> El {
-    let mut list = col().w_full().gap(2.0);
-    if data.snapshot.entries.is_empty() {
-        list = list
-            .child(text(words("empty_state.app_launcher_title")).font(k.ty.ui_medium).color(k.c.text_base))
-            .child(note(k, words("empty_state.app_launcher_description")));
-    }
-    list.children(data.snapshot.entries.iter().map(|entry| item(k, data, entry)))
+    col().w_full().gap(2.0).children(data.snapshot.entries.iter().map(|entry| item(k, data, entry)))
 }
 

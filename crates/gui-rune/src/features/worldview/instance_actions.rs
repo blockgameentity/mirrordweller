@@ -53,10 +53,7 @@ pub fn rename(s: &mut State, location: String, name: &str) {
                 s.ui.toasts.success(i18n::display("component.instance_action_bar.rename.renamed"));
                 super::instance_data::detail(s, location);
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("component.instance_action_bar.rename.failed")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("component.instance_action_bar.rename.failed"), &error)),
         },
     );
 }
@@ -77,10 +74,7 @@ pub fn link_event(s: &mut State, location: String, event: Option<String>) {
                 s.ui.toasts.success(i18n::display(done));
                 super::instance_data::detail(s, location);
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("component.instance_action_bar.calendar_link.failed")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("component.instance_action_bar.calendar_link.failed"), &error)),
         },
     );
 }
@@ -101,10 +95,7 @@ pub fn ask_close(s: &mut State, location: String) {
                         super::instance_data::detail(s, again);
                         super::load::refresh(s);
                     }
-                    Err(error) => s.ui.toasts.error(format!(
-                        "{}: {error}",
-                        i18n::display("component.instance_action_bar.toast.failed_to_close_instance")
-                    )),
+                    Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("component.instance_action_bar.toast.failed_to_close_instance"), &error)),
                 },
             );
         },

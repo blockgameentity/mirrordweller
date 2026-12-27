@@ -119,6 +119,27 @@ pub fn record(s: &mut State, entry: HistoryEntry) {
     );
 }
 
+/// The same for something opened outside the panel, unless the user keeps no history of
+/// what they view. The panel reads the file each time it opens.
+pub fn seen(s: &State, entry: HistoryEntry) {
+    let Some(account) = account_key(s) else { return };
+    s.backend.blocking(
+        "quick_search_history_seen",
+        move |host| {
+            let kept = host.local_data().browse_history_retention_days_get();
+            if kept.map_err(|error| error.to_string())? < 0 {
+                return Ok(());
+            }
+            cache_dir().map_or(Ok(()), |dir| record_in(&dir.join(FILE), &account, entry))
+        },
+        |_, result: Result<(), String>, _| {
+            if let Err(error) = result {
+                tracing::warn!(%error, "could not save the quick search history");
+            }
+        },
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

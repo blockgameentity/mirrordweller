@@ -6,6 +6,7 @@ use rune_kit::{Kit, Toast};
 use super::{backup, changelog, datadir, restore, updater};
 use super::common::{self, words, with};
 use crate::state::State;
+use crate::ui::icons;
 
 pub(super) const ROLLBACK: &str = "rollback";
 pub(super) const CLEANUP: &str = "cleanup";
@@ -65,8 +66,15 @@ fn dismiss(s: &mut State, id: &'static str) {
 
 fn card(k: &Kit, notice: &Notice) -> El {
     let id = notice.id();
+    let picture = match notice {
+        Notice::Rollback => &icons::HISTORY,
+        Notice::Cleanup { .. } => &icons::FOLDER,
+        Notice::Changelog { .. } => &icons::SPARKLES,
+        Notice::Update { .. } => &icons::DOWNLOAD,
+    };
     let toast = |title: String| {
         Toast::new(format!("maintenance-notice:{id}"), title)
+            .icon(k, picture)
             .on_close(move |s: &mut State| dismiss(s, id))
     };
     let toast = match notice {
@@ -75,7 +83,7 @@ fn card(k: &Kit, notice: &Notice) -> El {
             .action(k, &words("profile_backup.clear_rollback"), true, |s: &mut State, _tx| {
                 backup::ask_clear_rollback(s);
             })
-            .action(k, &words("profile_backup.header"), false, |s: &mut State, _tx| {
+            .action(k, &words("profile_backup.header"), true, |s: &mut State, _tx| {
                 restore::open_backup(s);
             }),
         Notice::Cleanup { old, bytes } => {

@@ -40,14 +40,15 @@ fn session(store: &mut Store, payload: &Value) {
         return;
     }
     let Some(session) = payload.get("session").filter(|session| session.is_object()) else {
-        *store = Store { connection: std::mem::take(&mut store.connection), ..Store::default() };
+        let (connection, roster) = (std::mem::take(&mut store.connection), store.roster.emptied());
+        *store = Store { connection, roster, ..Store::default() };
         store.connection.realtime = false;
         return;
     };
     let user_id = text(session, "userId");
     if store.me() != user_id {
         // Another account's friends and favourites must not show for a moment.
-        store.roster = Default::default();
+        store.roster = store.roster.emptied();
         store.favorites = Default::default();
     }
     store.session = Some(Session {
@@ -113,7 +114,7 @@ fn phase(store: &mut Store, payload: &Value) {
     let snapshot = payload.pointer("/friendBaseline/snapshot").filter(|v| v.is_object());
     if let Some(snapshot) = snapshot.filter(|_| baseline > store.roster.baseline) {
         let presence = snapshot.get("presenceById");
-        store.roster.friends = snapshot
+        let friends = snapshot
             .get("friendsById")
             .and_then(Value::as_object)
             .into_iter()
@@ -123,9 +124,7 @@ fn phase(store: &mut Store, payload: &Value) {
                 (id.clone(), Friend::from_values(id, record, entry))
             })
             .collect();
-        store.roster.baseline = baseline;
-        store.roster.load = Load::Ready;
-        store.roster.touch();
+        store.roster.replace(baseline, friends);
     }
     let snapshot = payload.pointer("/favoritesBaseline/snapshot").filter(|v| v.is_object());
     if let Some(snapshot) = snapshot.filter(|_| store.favorites.run_id != run_id) {
@@ -154,7 +153,9 @@ fn step(load: &mut Load, step: Option<&Value>) {
 }
 
 fn friends(store: &mut Store, payload: &Value) {
-    if number(payload, "baselineRevision") < store.roster.baseline.1 {
+    // `baselineRevision` counts the lists of one connection, not those of the run
+    // `Roster::baseline` counts: the two cannot be compared.
+    if !store.roster.hears(number(payload, "generation")) {
         return;
     }
     for patch in payload.get("patches").and_then(Value::as_array).into_iter().flatten() {

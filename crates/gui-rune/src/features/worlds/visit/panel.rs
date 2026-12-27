@@ -7,7 +7,7 @@ use super::super::util;
 use super::{Details, Place, actions, load, table, timeline};
 use crate::entitydialog::Kind;
 use crate::i18n;
-use crate::location::{parse_location, resolve_region};
+use crate::location::parse_location;
 use crate::state::State;
 use crate::ui::{self, icons};
 
@@ -24,9 +24,9 @@ pub(crate) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place) -> El
         ));
     };
     let mut content = col().h_full().min_h(0.0).px(16.0).pb(8.0).gap(10.0);
-    content = content.child(head(s, k, layer, place, details)).child(facts(s, k, place, details));
+    content = content.child(head(s, k, layer, place, details)).child(facts(s, k, place, details).key("visit-facts"));
     if !details.avatars.is_empty() {
-        content = content.child(avatars(s, k, place, details));
+        content = content.child(avatars(s, k, place, details).key("visit-avatars"));
     }
     let tabs = SegmentedControl::new(
         &[
@@ -35,6 +35,7 @@ pub(crate) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place) -> El
         ],
         Some(usize::from(details.timeline)),
     )
+    .fit()
     .label(i18n::display("dialog.previous_instances.info"))
     .on_pick(move |s: &mut State, at, _tx| {
         if let Some(details) = (place.get_mut)(s) {
@@ -42,10 +43,13 @@ pub(crate) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place) -> El
         }
     })
     .build(k);
-    let count = i18n::display("dialog.previous_instances.label.players_count")
-        .replace("{count}", &details.players.len().to_string());
+    let count = i18n::display_with(
+        "dialog.previous_instances.label.players_count",
+        &[("count", &details.players.len().to_string())],
+    );
     content = content.child(
         row()
+            .key("visit-tabs")
             .w_full()
             .items_center()
             .child(tabs)
@@ -56,9 +60,9 @@ pub(crate) fn build(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place) -> El
     let body = match waiting {
         Some(waiting) => waiting,
         None if details.timeline => timeline::timeline(s, k, place, details),
-        None => table::players(k, place, details),
+        None => table::players(s, k, place, details),
     };
-    content.child(body.w_full().grow(1.0).min_h(0.0))
+    content.child(col().key("visit-body").w_full().grow(1.0).min_h(0.0).child(body.w_full().grow(1.0).min_h(0.0)))
 }
 
 /// Opens a profile, after whatever holds the panel has made room for it.
@@ -72,23 +76,6 @@ pub(super) fn open(
 ) {
     (place.leave)(s);
     crate::shell::inspect(s, kind, id, title, tx);
-}
-
-fn title(details: &Details) -> String {
-    let visit = &details.visit;
-    let parsed = parse_location(&visit.location);
-    let mut parts = vec![details.world()];
-    if !parsed.instance_name.is_empty() {
-        parts.push(format!("#{}", parsed.instance_name));
-    }
-    let region = resolve_region(&parsed).to_uppercase();
-    if !region.is_empty() {
-        parts.push(region);
-    }
-    if !visit.group_name.is_empty() {
-        parts.push(format!("({})", visit.group_name));
-    }
-    parts.join(" \u{b7} ")
 }
 
 fn head(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place, details: &Details) -> El {
@@ -107,26 +94,33 @@ fn head(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place, details: &Details
                 .build(k)
                 .key("visit-back"),
         );
-    if !details.thumbnail.is_empty() {
+    // A phone needs the room for the name and the number of the instance.
+    if !details.thumbnail.is_empty() && !ui::phone() {
         head = head.child(util::picture(s, k, &details.thumbnail, (64.0, 48.0), 6.0, &icons::GLOBE));
     }
     let world = parse_location(&visit.location).world_id;
     let name = details.world();
-    let title = title(details);
-    let mut heading =
-        text(title.clone()).font(k.ty.ui_medium).color(k.c.text_base).grow(1.0).w(0.0).truncate();
+    let mut heading = text(name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate();
     if !world.is_empty() {
         let open_as = name.clone();
         heading = heading
             .key("visit-world")
             .role("button")
-            .label(title.clone())
-            .help(title)
+            .label(name.clone())
+            .help(name.clone())
             .on_press_tx(move |s: &mut State, tx| {
                 open(s, tx, place, Kind::World, &world, &open_as);
             });
     }
-    head = head.child(heading);
+    let room = text(visit.room()).font(k.ty.small).color(k.c.text_muted).shrink().min_w(0.0).truncate();
+    let room = row()
+        .w_full()
+        .gap(6.0)
+        .items_center()
+        .children(crate::ui::location_flag(k, &visit.location))
+        .child(room)
+        .children(crate::ui::age_mark_at(k, &visit.location, "visit"));
+    head = head.child(col().grow(1.0).w(0.0).gap(2.0).items_start().child(heading).child(room));
     let copy = i18n::display("dialog.previous_instances.action.copy_world_name");
     head = head.child(
         IconButton::new(&icons::COPY)
@@ -163,8 +157,7 @@ fn head(s: &State, k: &Kit, layer: &mut Vec<El>, place: Place, details: &Details
     let location = visit.location.clone();
     let button = IconButton::new(&icons::ELLIPSIS)
         .variant(IconButtonVariant::GhostMuted)
-        .label(more.clone())
-        .help(more)
+        .label(more)
         .on_press_tx(move |s: &mut State, _tx| {
             actions::ensure(s, &location);
             s.ui.toggle(MENU);
@@ -192,21 +185,21 @@ fn facts(s: &State, k: &Kit, place: Place, details: &Details) -> El {
             };
             let kind = if group { Kind::Group } else { Kind::User };
             let title = name.clone();
-            Button::new(name)
-                .variant(ButtonVariant::Neutral)
-                .on_press_tx(move |s: &mut State, tx| open(s, tx, place, kind, &id, &title))
-                .build(k)
-                .key("visit-creator")
+            // As tall as the facts beside it.
+            row().h(20.0).items_center().child(ui::text_link(k, "visit-creator", &name, move |s, tx| {
+                open(s, tx, place, kind, &id, &title);
+            }))
         }
         None => text("\u{2014}".to_owned()).font(k.ty.ui).color(k.c.text_muted),
     };
     row()
         .w_full()
-        .gap(20.0)
+        .gap(if ui::phone() { 12.0 } else { 20.0 })
         .items_center()
+        .flex_wrap()
         .child(ui::stat(
             k,
-            &util::stamp(visit.joined_ms(), "%Y-%m-%d %H:%M"),
+            &util::written(visit.joined_ms(), crate::i18n::moment::recent),
             &i18n::display("table.previous_instances.date"),
         ))
         .child(ui::stat(k, &util::length(visit.time), &i18n::display("table.previous_instances.time")))
@@ -227,16 +220,12 @@ fn avatars(s: &State, k: &Kit, place: Place, details: &Details) -> El {
             .color(k.c.text_muted),
     );
     for (i, worn) in details.avatars.iter().enumerate() {
-        let name = if worn.name.is_empty() { worn.avatar_id.clone() } else { worn.name.clone() };
-        let url = if worn.thumbnail_image_url.is_empty() {
-            &worn.image_url
-        } else {
-            &worn.thumbnail_image_url
-        };
+        let name = load::avatar_name(worn);
+        let url = load::picture_of(worn);
         let help = format!(
             "{name} \u{b7} {} \u{2013} {}",
-            util::stamp(worn.started_at_ms, "%H:%M"),
-            util::stamp(worn.ended_at_ms, "%H:%M")
+            util::clock(worn.started_at_ms),
+            util::clock(worn.ended_at_ms)
         );
         let (id, title) = (worn.avatar_id.clone(), name.clone());
         strip = strip.child(
@@ -248,7 +237,7 @@ fn avatars(s: &State, k: &Kit, place: Place, details: &Details) -> El {
                 .on_press_tx(move |s: &mut State, tx| {
                     open(s, tx, place, Kind::Avatar, &id, &title);
                 })
-                .child(util::picture(s, k, url, (28.0, 28.0), 14.0, &icons::USER)),
+                .child(util::picture(s, k, url, (28.0, 28.0), 14.0, &icons::PERSON_STANDING)),
         );
     }
     strip

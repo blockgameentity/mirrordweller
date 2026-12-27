@@ -5,7 +5,7 @@ use serde_json::{Map, Value, json};
 /// Sizes VRChat accepts for screenshots; no width means its own default.
 pub(super) const SCREENSHOT: [(&str, Option<(u32, u32)>); 4] = [
     ("1280x720 (720p)", Some((1280, 720))),
-    ("1920x1080 (1080p Default)", None),
+    ("1920x1080 (1080p)", None),
     ("2560x1440 (1440p)", Some((2560, 1440))),
     ("3840x2160 (4K)", Some((3840, 2160))),
 ];

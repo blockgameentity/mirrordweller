@@ -20,6 +20,10 @@ enum PlaceKind {
 
 pub struct Place {
     words: String,
+    region: String,
+    /// How it is entered and how full it is; a group's name says the first.
+    meta: String,
+    summary: String,
     world: String,
     kind: PlaceKind,
     group: Option<(String, String)>,
@@ -29,12 +33,12 @@ pub struct Place {
 pub fn of(s: &State, sh: &Shell, location: &str, destination: &str) -> Option<Place> {
     let traveling = location == "traveling";
     let tag = if traveling { destination } else { location };
-    let words = if traveling {
+    let summary = if traveling {
         super::text::traveling(s, sh, destination)
     } else {
         super::text::place(s, sh, location)
     };
-    if words.is_empty() {
+    if summary.is_empty() {
         return None;
     }
     let real = is_real_instance(tag);
@@ -51,11 +55,12 @@ pub fn of(s: &State, sh: &Shell, location: &str, destination: &str) -> Option<Pl
         Some((id, name))
     });
     let world = if real { parsed.world_id } else { String::new() };
-    Some(Place { words, world, kind, group })
+    let (words, region, meta) = super::text::world_place(s, sh, tag)
+        .map_or_else(|| (summary.clone(), String::new(), String::new()), |it| (it.name, it.region, it.meta));
+    Some(Place { words, region, meta, summary, world, kind, group })
 }
 
-fn link(k: &Kit, key: &'static str, words: String, kind: Entity, id: String) -> El {
-    let line = text(words.clone()).font(k.ty.small).color(k.c.text_faint).truncate();
+fn link(k: &Kit, key: &'static str, line: El, words: String, kind: Entity, id: String) -> El {
     if id.is_empty() {
         return line.key(key);
     }
@@ -82,10 +87,17 @@ pub fn line(k: &Kit, place: Place) -> El {
         PlaceKind::Traveling => icon(&icons::ARROW_RIGHT, 11.0).color(k.c.text_accent),
         PlaceKind::Locked => icon(&icons::LOCK, 10.0).color(k.c.icon_faint),
     };
-    let at = link(k, "self-world", place.words, Entity::World, place.world);
-    let group = place
-        .group
-        .map(|(id, name)| link(k, "self-group", name, Entity::Group, id).shrink());
+    // Drawn as the friends' lines below it are.
+    let named = !place.world.is_empty();
+    let (font, color) = if named { (k.ty.small_medium, k.c.text_base) } else { (k.ty.small, k.c.text_faint) };
+    let least = (place.words.chars().count() as f32 * 5.5).min(130.0);
+    let world = text(place.words).font(font).color(color).truncate();
+    let at = link(k, "self-world", world, place.summary, Entity::World, place.world).shrink().min_w(least);
+    let faint = |words: String| text(words).font(k.ty.small).color(k.c.text_faint).truncate();
+    let rest = match place.group {
+        Some((id, name)) => Some(link(k, "self-group", faint(name.clone()), name, Entity::Group, id)),
+        None => (!place.meta.is_empty()).then(|| faint(place.meta)),
+    };
     row()
         .key("self-place")
         .label(label)
@@ -93,6 +105,8 @@ pub fn line(k: &Kit, place: Place) -> El {
         .gap(4.0)
         .items_center()
         .child(badge)
-        .child(at.shrink())
-        .children(group)
+        .child(at)
+        .children(crate::ui::region_flag(k, &place.region))
+        .children(rest.is_some().then(|| faint("\u{b7}".into())))
+        .children(rest.map(|rest| rest.shrink().min_w(0.0)))
 }

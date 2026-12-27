@@ -125,7 +125,8 @@ mod tests {
         let mut s = State::default();
         fill(&mut s);
         let joinable = s.store.roster.friends.values().filter(|f| f.instance().is_some());
-        assert_eq!(joinable.count(), 5);
+        // Tavi is just leaving, so there is nobody to join there.
+        assert_eq!(joinable.count(), 4);
         assert_eq!(s.store.roster.by_instance().len(), 2);
     }
 

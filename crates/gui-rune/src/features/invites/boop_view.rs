@@ -12,8 +12,10 @@ use super::boop::{self, Boop, Choice, Source};
 
 type Reload = fn(&mut State);
 
-const COLUMNS: usize = 6;
-const TILE: f32 = 88.0;
+/// How many emojis stand in a line, and how tall one is. They share the width.
+fn tiles_across() -> (usize, f32) {
+    if crate::ui::phone() { (4, 76.0) } else { (6, 88.0) }
+}
 
 pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     let Some(state) = &s.features.invites.boop else { return };
@@ -39,7 +41,13 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
             }
         })
         .build(k);
-    let mut head = row().w_full().gap(8.0).items_center().child(tabs).child(spacer());
+    let mut head = row().w_full().gap(8.0).items_center();
+    head = if crate::ui::phone() {
+        // Wider than a phone in a long language, where they slide sideways.
+        head.child(crate::ui::sliding(tabs).grow(1.0).w(0.0))
+    } else {
+        head.child(tabs).child(spacer())
+    };
     let refresh: Option<(Reload, &Load)> = match state.source {
         Source::Custom => Some((boop::load_custom, &state.custom.load)),
         Source::Inventory => Some((boop::load_inventory, &state.inventory.load)),
@@ -48,6 +56,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
     if let Some((reload, load)) = refresh {
         head = head.child(
             IconButton::new(&icons::REFRESH_CW)
+                .variant(rune_kit::IconButtonVariant::GhostMuted)
                 .label(i18n::display("common.actions.refresh"))
                 .help(i18n::display("common.actions.refresh"))
                 .disabled(*load == Load::Loading || state.sending)
@@ -59,7 +68,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) {
 
     let mut content = col().w_full().gap(8.0).child(head).child(grid(s, k, state));
     if !state.error.is_empty() {
-        content = content.child(text(state.error.clone()).font(k.ty.small).color(k.c.danger.fg).wrap());
+        content = content.child(text(state.error.clone()).font(crate::ui::small_print(k)).color(k.c.danger.fg).wrap());
     }
     let mut footer = row().w_full().gap(8.0).items_center().child(
         Button::new(i18n::display("dialog.boop_dialog.emoji_manager"))
@@ -144,10 +153,15 @@ fn grid(s: &State, k: &Kit, state: &Boop) -> El {
     }
     tiles.extend(items.iter().map(Some));
     let mut body = col().w_full().gap(6.0);
-    for line in tiles.chunks(COLUMNS) {
+    let (across, tall) = tiles_across();
+    for line in tiles.chunks(across) {
         let mut row_el = row().w_full().gap(6.0);
         for choice in line {
-            row_el = row_el.child(tile(s, k, state, *choice));
+            row_el = row_el.child(tile(s, k, state, *choice).grow(1.0).w(0.0).h(tall));
+        }
+        // The last line keeps to the columns.
+        for _ in line.len()..across {
+            row_el = row_el.child(el().grow(1.0).w(0.0));
         }
         body = body.child(row_el);
     }
@@ -167,7 +181,10 @@ fn tile(s: &State, k: &Kit, state: &Boop, choice: Option<&Choice>) -> El {
     };
     let picture = match choice {
         None => rune::icon(&icons::BAN, 28.0).color(k.c.icon_faint),
-        Some(choice) => match s.ui.images.get(&s.backend, &choice.image_url, 64.0) {
+        Some(choice) => match s.ui.images.get(&s.backend, &choice.image_url, if choice.sheet.is_some() { 512.0 } else { 64.0 }) {
+            Some(pixels) if choice.sheet.is_some() => {
+                el().children(choice.sheet.map(|sheet| crate::features::gallery::sprite::view(&pixels, sheet, 56.0)))
+            }
             Some(pixels) => el().size(56.0, 56.0).pixels_fit(&pixels, SurfaceFit::Fit),
             None => rune::icon(&icons::IMAGE, 28.0).color(k.c.icon_faint),
         },
@@ -180,7 +197,6 @@ fn tile(s: &State, k: &Kit, state: &Boop, choice: Option<&Choice>) -> El {
         .label(name.clone())
         .help(name)
         .checked(selected)
-        .size(TILE, TILE)
         .center()
         .radius(8.0)
         .border(1.0, if selected { k.c.border_focus } else { k.c.border_muted })
@@ -199,7 +215,7 @@ fn tile(s: &State, k: &Kit, state: &Boop, choice: Option<&Choice>) -> El {
         })
         .child(picture);
     if selected {
-        tile = tile.fill(k.c.surface_raised);
+        tile = tile.fill(k.c.hover);
     }
     tile
 }

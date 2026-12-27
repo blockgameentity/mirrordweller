@@ -71,16 +71,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind) -> El {
             page.clear_selection();
             true
         });
-    let page = frame(&format!("favorites-{}", kind.key()), Some(bar::toolbar(s, k, layer, kind)), body);
-    if crate::shell::page_width(s) > 2240.0 {
-        return col()
-            .w_full()
-            .h_full()
-            .min_h(0.0)
-            .items_center()
-            .child(page.max_w(2200.0));
-    }
-    page
+    frame(&format!("favorites-{}", kind.key()), Some(bar::toolbar(s, k, layer, kind)), body)
 }
 
 /// The spinner or the failure, while there is no group at all to show.
@@ -128,10 +119,10 @@ fn picker(s: &State, k: &Kit, layer: &mut Vec<El>, kind: Kind, label: String) ->
     }
     menu = menu
         .separator()
-        .item(MenuItem::new(i18n::display("view.favorite.worlds.new_group")).on_select_tx(
+        .item(MenuItem::new(i18n::display("view.favorite.worlds.new_group")).icon(&icons::PLUS).on_select_tx(
             move |s: &mut State, _| groups::start_naming(s, kind, Src::Local, None),
         ))
-        .item(MenuItem::new(i18n::display("common.actions.refresh")).on_select_tx(
+        .item(MenuItem::new(i18n::display("common.actions.refresh")).icon(&icons::REFRESH_CW).on_select_tx(
             move |s: &mut State, _| {
                 s.ui.open = None;
                 groups::refresh(s, kind);
@@ -166,7 +157,7 @@ fn header(
             |group| format!("{}  {}", group.label, group.counted()),
         )
     };
-    let mut head = row().w_full().h(36.0).px(8.0).gap(8.0).items_center();
+    let mut head = row().w_full().h(if narrow { 44.0 } else { 36.0 }).px(if narrow { crate::ui::edge() } else { 8.0 }).gap(8.0).items_center();
     if narrow && !searching {
         head = head.child(picker(s, k, layer, kind, title)).child(el().grow(1.0));
     } else {
@@ -209,9 +200,10 @@ fn main(
     let ordering = page.ordering && order::allowed(s, kind);
     let mut main = col().grow(1.0).h_full().min_w(0.0).min_h(0.0).pr(4.0);
     if kind == Kind::World && !s.features.favorites.prefs.coachmark_seen {
-        main = main.child(coachmark(k));
+        let edge = if narrow { crate::ui::edge() } else { 8.0 };
+        main = main.child(col().key("coachmark-room").w_full().px(edge).pb(6.0).child(coachmark(k)));
     }
-    main = main.child(header(s, k, layer, kind, shown.len(), narrow));
+    main = main.child(header(s, k, layer, kind, shown.len(), narrow).key("favorites-head"));
     if !ordering && !page.selected.is_empty() {
         main = main.child(bar::selection(s, k, layer, kind, &shown));
     }
@@ -220,7 +212,7 @@ fn main(
         return main.child(order::view(s, k, kind, &shown)).child(menu);
     }
     if shown.is_empty() {
-        return main.child(nothing(s, k, kind));
+        return main.child(nothing(s, k, kind).key("favorites-none"));
     }
     let searching = page.query().is_some();
     let headed = by_state(s, kind);
@@ -313,7 +305,7 @@ fn coachmark(k: &Kit) -> El {
                 .grow(1.0)
                 .min_w(0.0)
                 .child(text(words("title")).font(k.ty.ui_medium).color(k.c.text_base))
-                .child(text(words("description")).font(k.ty.small).color(k.c.text_muted).wrap()),
+                .child(text(words("description")).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()),
         )
         .child(
             Button::new(words("dismiss"))

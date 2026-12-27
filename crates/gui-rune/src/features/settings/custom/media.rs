@@ -8,7 +8,7 @@ use crate::features::settings::{rows, save};
 use crate::i18n;
 use crate::settingsmanifest::Entry;
 use crate::state::State;
-use crate::ui::{self, Confirm};
+use crate::ui::Confirm;
 
 const FOLDER: &str = "userGeneratedContentPath";
 
@@ -136,25 +136,22 @@ pub fn row(s: &State, k: &Kit, entry: &Entry) -> Option<El> {
 /// The user content folder, which has buttons and no single setting.
 #[must_use]
 pub fn folder_card(s: &State, k: &Kit) -> El {
-    let mut buttons = rune::row()
-        .w_full()
-        .px(12.0)
-        .py(6.0)
-        .gap(8.0)
-        .flex_wrap()
-        .child(rows::button(k, "ugc-open", &words("user_content.folder"), open_folder))
-        .child(rows::button(k, "ugc-set", &words("user_content.set_folder"), choose_folder));
+    let mut buttons = vec![
+        rows::button(k, "ugc-open", &words("user_content.folder"), open_folder),
+        rows::button(k, "ugc-set", &words("user_content.set_folder"), choose_folder),
+    ];
     let folder = s.features.settings.prefs.str(FOLDER);
-    let mut children = vec![rows::note(k, &words("user_content.description")).px(12.0)];
     if !folder.is_empty() {
-        buttons = buttons.child(rows::button(
+        buttons.push(rows::button(
             k,
             "ugc-reset",
             &words("user_content.reset_override"),
             |s, _tx| save::save(s, FOLDER, String::new()),
         ));
-        children.push(rows::note(k, &folder).px(12.0));
     }
-    children.push(buttons);
-    ui::section(k, &words("user_content.header"), children)
+    let title = words("user_content.header");
+    let what = words("user_content.description");
+    let (label, detail) = if folder.is_empty() { (what, None) } else { (folder, Some(what)) };
+    let line = rows::line(k, s, "media.user-content.folder", &label, detail.as_deref(), rows::controls(buttons));
+    rows::card(k, &title, vec![line])
 }

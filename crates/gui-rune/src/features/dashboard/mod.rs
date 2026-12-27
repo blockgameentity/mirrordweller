@@ -8,7 +8,9 @@ mod grid;
 mod instance;
 mod lists;
 mod model;
+mod names;
 mod panel;
+mod picker;
 mod place;
 mod roster;
 mod storage;
@@ -41,6 +43,8 @@ pub struct Slice {
     /// The dashboard on screen.
     current: String,
     draft: Option<storage::Draft>,
+    /// Editing was asked for before the dashboards were read.
+    edit_when_read: bool,
     /// The panel the selector is choosing for.
     picker: Option<Address>,
     /// The widget whose settings are open.
@@ -68,7 +72,7 @@ pub static FEATURE: Feature = Feature {
 };
 
 fn overlays(s: &State, k: &rune_kit::Kit, layer: &mut Vec<rune::El>) {
-    editor::overlays(s, k, layer);
+    picker::overlay(s, k, layer);
     place::overlay(s, k, layer);
 }
 
@@ -84,6 +88,11 @@ pub fn select(s: &mut State, id: &str, tx: &mut Tx) {
     settle(s, tx);
 }
 
+/// Starts editing the dashboard on screen.
+pub fn edit(s: &mut State) {
+    storage::edit(s);
+}
+
 /// The dashboard on screen: the draft while editing.
 fn shown(s: &State) -> Option<&model::Board> {
     let slice = &s.features.dashboard;
@@ -91,6 +100,31 @@ fn shown(s: &State) -> Option<&model::Board> {
         Some(draft) => Some(&draft.board),
         None => slice.boards.iter().find(|board| board.id == slice.current),
     }
+}
+
+/// The width the rows share: the page's own until they were measured.
+fn room(s: &State) -> f32 {
+    let measured = s.features.dashboard.area[0];
+    if measured > 0.0 { measured } else { crate::shell::page_width(s) }
+}
+
+/// How wide the panel at `at` is drawn.
+fn panel_width(s: &State, at: Address) -> f32 {
+    let slice = &s.features.dashboard;
+    let whole = room(s);
+    let narrow = whole < grid::BESIDE;
+    // Less the space at its sides, and the settings beside the rows while editing.
+    let whole = match slice.draft.is_some() {
+        true if whole >= editor::WIDE => whole - editor::SIDE - 40.0,
+        true => whole - 40.0,
+        false => whole - 24.0,
+    };
+    let Some(row) = shown(s).and_then(|board| board.rows.get(at.0)) else { return whole };
+    if row.panels.len() < 2 || row.vertical || narrow {
+        return whole;
+    }
+    let first = slice.sizes.get(&slice.current).map_or(50.0, |sizes| sizes.first_share(&row.key()));
+    (whole - 8.0) * if at.1 == 0 { first } else { 100.0 - first } / 100.0
 }
 
 /// After anything changed what is shown: loads what it now needs.

@@ -148,13 +148,10 @@ pub fn ask_delete(s: &mut State, key: &str, tx: &mut Tx) {
     let owner = s.store.me().to_owned();
     s.ui.confirm = Some(
         crate::ui::Confirm::new(
-            i18n::display("common.actions.confirm"),
-            format!(
-                "{}: {}",
-                super::page::type_label(&row.moderation_type),
-                super::page::target_name(&row)
+            i18n::t("ui.people.moderation_remove", "Remove this moderation?"),
+            i18n::labelled(super::page::type_label(&row.moderation_type), super::page::target_name(&row)
             ),
-            i18n::display("common.actions.delete"),
+            i18n::display("common.actions.remove"),
             move |s: &mut State, _tx| {
                 if s.store.me() == owner {
                     delete(s, row.clone());

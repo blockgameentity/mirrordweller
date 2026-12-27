@@ -17,6 +17,7 @@ use crate::state::State;
 use crate::ui::{self, icons};
 
 const GROUPS: &str = "favorite-import-group";
+const ABOUT: &str = "description.paste_exported_ids_process_the_list_then_import_to_a_vrchat_or_local_favorite_group";
 /// From this width the box sits beside the table.
 const BESIDE: f32 = 720.0;
 const ROW: f32 = 52.0;
@@ -45,7 +46,7 @@ fn kinds(state: &Import, k: &Kit) -> El {
             move |s, _tx| set_kind(s, kind),
         )
     });
-    ui::filter_bar(chips).flex_wrap()
+    ui::chip_bar("import-kinds", chips)
 }
 
 fn source(state: &Import, k: &Kit, beside: bool) -> El {
@@ -73,7 +74,7 @@ fn source(state: &Import, k: &Kit, beside: bool) -> El {
         .items_center()
         .child(
             text(if busy { String::new() } else { count })
-                .font(k.ty.small)
+                .font(crate::ui::small_print(k))
                 .color(k.c.text_muted)
                 .grow(1.0)
                 .wrap(),
@@ -151,7 +152,7 @@ fn source(state: &Import, k: &Kit, beside: bool) -> El {
                         .scroll(rune::ScrollSpec::default())
                         .child(
                             text(state.errors.trim_end().to_owned())
-                                .font(k.ty.small)
+                                .font(crate::ui::small_print(k))
                                 .color(k.c.danger.fg)
                                 .wrap()
                                 .w_full(),
@@ -224,17 +225,8 @@ fn found(s: &State, k: &Kit, kind: Kind, item: &Row) -> El {
 
 fn table(state: &Import, k: &Kit) -> El {
     if state.rows.is_empty() {
-        return col()
-            .key("import-empty")
-            .w_full()
-            .h_full()
-            .center()
-            .child(
-                text(word(&format!("empty.{}", state.kind.key())))
-                    .font(k.ty.ui)
-                    .color(k.c.text_muted)
-                    .wrap(),
-            );
+        let title = word(&format!("empty.{}", state.kind.key()));
+        return ui::empty(k, &icons::DOWNLOAD, &title, &word(ABOUT), None);
     }
     let kit = k.clone();
     let kind = state.kind;
@@ -266,14 +258,26 @@ fn group_menu(s: &State, state: &Import, k: &Kit, layer: &mut Vec<El>) -> El {
             .find(|group| group.name == state.remote_group)
             .map(|group| group.display_name.clone())
     };
-    let trigger = small(
-        chosen.unwrap_or_else(|| word("label.select_group")),
-        ButtonVariant::Neutral,
-    )
-    .icon(&icons::CHEVRON_DOWN)
-    .on_press(|s: &mut State| s.ui.toggle(GROUPS))
-    .build(k)
-    .key(GROUPS);
+    let color = if chosen.is_some() { k.c.text_base } else { k.c.text_muted };
+    let shown = chosen.unwrap_or_else(|| word("label.select_group"));
+    // Drawn as the other drop-downs; those have no groups that are full.
+    let trigger = row()
+        .key(GROUPS)
+        .role("combobox")
+        .label(shown.clone())
+        .w(200.0)
+        .h(28.0)
+        .pl(8.0)
+        .pr(6.0)
+        .gap(8.0)
+        .items_center()
+        .radius(k.radius.md)
+        .fill(k.c.bg_base)
+        .border(1.0, k.c.border_base)
+        .hover_fill(k.c.hover)
+        .on_press(|s: &mut State| s.ui.toggle(GROUPS))
+        .child(text(shown).font(k.ty.ui_compact).color(color).truncate().grow(1.0).w(0.0))
+        .child(icon(&icons::CHEVRON_DOWN, 14.0).color(k.c.icon_muted));
     let mut menu = Menu::new("favorite-import-group-menu")
         .trigger(trigger)
         .open(open)
@@ -344,7 +348,7 @@ fn footer(s: &State, state: &Import, k: &Kit, layer: &mut Vec<El>) -> El {
     row()
         .key("import-footer")
         .w_full()
-        .px(20.0)
+        .px(crate::ui::edge())
         .py(10.0)
         .gap(8.0)
         .items_center()
@@ -360,16 +364,6 @@ fn footer(s: &State, state: &Import, k: &Kit, layer: &mut Vec<El>) -> El {
 pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let state = &s.features.tools.import;
     let beside = state.width >= BESIDE;
-    let about = text(word(
-        "description.paste_exported_ids_process_the_list_then_import_to_a_vrchat_or_local_favorite_group",
-    ))
-    .key("import-about")
-    .font(k.ty.small)
-    .color(k.c.text_muted)
-    .wrap()
-    .w_full()
-    .px(20.0)
-    .pb(8.0);
     let list = col()
         .key("import-table")
         .radius(8.0)
@@ -391,8 +385,7 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .h_full()
         .min_h(0.0)
         .on_layout(|s: &mut State, rect| s.features.tools.import.width = rect[2])
-        .child(about)
-        .child(body.key("import-body").w_full().px(20.0).gap(12.0).grow(1.0).min_h(0.0))
+        .child(body.key("import-body").w_full().px(crate::ui::edge()).gap(12.0).grow(1.0).min_h(0.0))
         .child(footer(s, state, k, layer));
     ui::page("favorite-import", Some(kinds(state, k)), content)
 }

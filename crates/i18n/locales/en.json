@@ -35,33 +35,34 @@
             "trust_level": "{name}'s trust rank is now {trustLevel}",
             "display_name": "{name} changed their name to {displayName}",
             "bio": "{name} updated their bio",
-            "avatar_change": "{name} switched to {avatar}"
+            "avatar_change": "{name} switched to {avatar}",
+            "boop": "{name} booped you"
         },
         "invite": "Invite to {location} {message}",
         "request_invite": "Invite request {message}",
         "invite_response": "Invite reply {message}",
         "request_invite_response": "Invite request reply {message}",
         "friend_request": "Friend request",
-        "group_announcement_title": "Group Announcement",
-        "group_event_created_title": "Group Event Created",
-        "group_event_starting_title": "Group Event Starting",
-        "group_informative_title": "Group Informative",
-        "group_invite_title": "Group Invite",
-        "group_join_request_title": "Group Join Request",
-        "group_transfer_request_title": "Group Transfer Request",
+        "group_announcement_title": "Group announcement",
+        "group_event_created_title": "Group event created",
+        "group_event_starting_title": "Group event starting",
+        "group_informative_title": "Group informative",
+        "group_invite_title": "Group invite",
+        "group_join_request_title": "Group join request",
+        "group_transfer_request_title": "Group transfer request",
         "group_left": "You're no longer in this group",
         "group_member_updated": "Your membership in this group was updated",
         "group_member_roles": "Your roles are now {roles}",
         "group_role_updated": "The {role} role was changed",
-        "group_queue_ready_title": "Instance Queue Ready",
+        "group_queue_ready_title": "Instance queue ready",
         "group_instance_opened": "Created a new instance",
         "group_instance_opened_location": "Created a new instance {location}",
         "group_instances_opened": "Created {count} new instances",
-        "instance_closed_title": "Instance Closed",
+        "instance_closed_title": "Instance closed",
         "instance_closed_location": "{location} closed",
         "event_title": "Event",
-        "external_title": "External App",
-        "video_play_title": "Video Play",
+        "external_title": "External app",
+        "video_play_title": "Video play",
         "tracker_title": "Tracker",
         "tracker_disconnected": "disconnected",
         "tracker_disconnected_battery": "disconnected · last battery {percent}%",
@@ -69,7 +70,8 @@
         "blocked_player_joined": "Blocked user has joined",
         "blocked_player_left": "Blocked user has left",
         "muted_player_joined": "Muted user has joined",
-        "muted_player_left": "Muted user has left"
+        "muted_player_left": "Muted user has left",
+        "boop": "Booped you"
     },
     "status_bar": {
         "instance_queue_ready_to_join": "Instance ready to join {location}"
@@ -124,7 +126,7 @@
                 "rpc": {
                     "desktop": "Desktop",
                     "vr": "VR",
-                    "private_world": "Private World"
+                    "private_world": "Private world"
                 }
             }
         },
@@ -137,38 +139,38 @@
         }
     },
     "desktop_widget": {
-        "title": "Desktop Overlay",
+        "title": "Desktop overlay",
         "menu": {
-            "pin": "Always on Top",
-            "click_through": "Click-Through",
+            "pin": "Always on top",
+            "click_through": "Click-through",
             "close": "Close"
         },
         "tray": {
-            "turn_on": "Turn On",
-            "show": "Bring to Front"
+            "turn_on": "Turn on",
+            "show": "Bring to front"
         }
     },
     "nativeShell": {
         "tray": {
             "open": "Open Mirrordweller",
-            "backgroundMode": "Background Mode",
+            "backgroundMode": "Background mode",
             "lock": "Lock",
             "doNotDisturb": "Do Not Disturb",
             "doNotDisturbOneHour": "1 hour",
             "doNotDisturbThreeHours": "3 hours",
             "doNotDisturbUntilStopped": "Until turned off",
             "doNotDisturbTurnOff": "Turn off",
-            "gameIsolation": "Game Isolation",
+            "gameIsolation": "Game isolation",
             "rebuildUi": "Reload UI",
-            "sidebarMode": "Sidebar Mode",
-            "disableTheme": "Disable Theme",
+            "sidebarMode": "Sidebar mode",
+            "disableTheme": "Disable theme",
             "exit": "Exit",
             "realtimeReconnecting": "Realtime connection lost, reconnecting"
         },
         "notification": {
             "backgroundModeStarted": {
-                "title": "Background Mode started",
-                "body": "Mirrordweller is running in Background Mode."
+                "title": "Background mode started",
+                "body": "Mirrordweller is running in background mode."
             },
             "authFailure": {
                 "title": "VRChat sign-in expired",
@@ -179,28 +181,28 @@
             "app": {
                 "about": "About Mirrordweller",
                 "settings": "Settings",
-                "checkUpdates": "Check for Updates",
+                "checkUpdates": "Check for updates",
                 "restart": "Restart Mirrordweller",
-                "startBackgroundMode": "Switch to Background Mode",
-                "logout": "Sign Out",
+                "startBackgroundMode": "Switch to background mode",
+                "logout": "Sign out",
                 "quit": "Quit Mirrordweller"
             },
             "view": {
                 "title": "View",
-                "notificationCenter": "Notification Center",
-                "quickSearch": "Quick Search",
-                "directAccess": "Direct Access",
-                "toggleNav": "Toggle Navigation",
-                "toggleFriendsSidebar": "Toggle Friends Sidebar",
-                "customNav": "Customize Navigation",
+                "notificationCenter": "Notification center",
+                "quickSearch": "Quick search",
+                "directAccess": "Direct access",
+                "toggleNav": "Toggle navigation",
+                "toggleFriendsSidebar": "Toggle friends sidebar",
+                "customNav": "Customize navigation",
                 "themes": "Theme",
-                "zoomIn": "Zoom In",
-                "zoomOut": "Zoom Out",
-                "resetZoom": "Reset Zoom"
+                "zoomIn": "Zoom in",
+                "zoomOut": "Zoom out",
+                "resetZoom": "Reset zoom"
             },
             "tools": {
                 "title": "Tools",
-                "allTools": "All Tools"
+                "allTools": "All tools"
             },
             "edit": {
                 "title": "Edit",
@@ -209,19 +211,19 @@
                 "cut": "Cut",
                 "copy": "Copy",
                 "paste": "Paste",
-                "selectAll": "Select All"
+                "selectAll": "Select all"
             },
             "window": {
                 "title": "Window",
                 "minimize": "Minimize",
                 "maximize": "Maximize",
-                "close": "Close Window"
+                "close": "Close window"
             },
             "help": {
                 "title": "Help",
                 "changelog": "Changelog",
-                "keyboardShortcuts": "Keyboard Shortcuts",
-                "reportIssue": "Report Issue on GitHub",
+                "keyboardShortcuts": "Keyboard shortcuts",
+                "reportIssue": "Report issue on GitHub",
                 "openDevtools": "Open DevTools",
                 "supportVrcx": "Support VRCX-0"
             }

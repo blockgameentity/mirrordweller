@@ -1,14 +1,13 @@
 use std::{borrow::Cow, collections::BTreeMap, sync::OnceLock};
 
+use super::locale::OverlayLocale;
 use crate::ActivityText;
 use vrcx_0_contracts::activity::ActivityKind;
 use vrcx_0_core::location::{
     access_type_label, format_display_location_with_labels_and_instance, parse_location,
     DisplayLocationLabels, ParsedLocation,
 };
-use vrcx_0_i18n::{
-    collapse_whitespace, interpolate, resolve_locale, LocalizedCatalog, OverlayMessageKey,
-};
+use vrcx_0_i18n::{collapse_whitespace, interpolate, LocalizedCatalog, OverlayMessageKey};
 
 const ACCESS_LABEL_KEYS: [OverlayMessageKey; 8] = [
     OverlayMessageKey::OverlayAccessPublic,
@@ -30,39 +29,6 @@ const STATUS_LABEL_KEYS: &[(&[&str], OverlayMessageKey)] = &[
     (&["ask me", "askme"], OverlayMessageKey::OverlayStatusAskMe),
     (&["busy"], OverlayMessageKey::OverlayStatusBusy),
 ];
-const EN_LOCALE: &str = "en";
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum OverlayLocale {
-    #[default]
-    En,
-    ZhCn,
-    ZhTw,
-    Ja,
-    Ko,
-}
-
-impl OverlayLocale {
-    pub fn from_config(value: &str) -> Self {
-        match resolve_locale(value, ["en", "zh-CN", "zh-TW", "ja", "ko"], EN_LOCALE).as_str() {
-            "zh-CN" => Self::ZhCn,
-            "zh-TW" => Self::ZhTw,
-            "ja" => Self::Ja,
-            "ko" => Self::Ko,
-            _ => Self::En,
-        }
-    }
-
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::En => EN_LOCALE,
-            Self::ZhCn => "zh-CN",
-            Self::ZhTw => "zh-TW",
-            Self::Ja => "ja",
-            Self::Ko => "ko",
-        }
-    }
-}
 
 pub struct OverlayLocalizer {
     locale: OverlayLocale,
@@ -259,20 +225,9 @@ struct LocalizedAccessLabels {
 }
 
 fn overlay_locale_catalog(locale: OverlayLocale) -> &'static OverlayLocaleCatalog {
-    static EN: OnceLock<OverlayLocaleCatalog> = OnceLock::new();
-    static ZH_CN: OnceLock<OverlayLocaleCatalog> = OnceLock::new();
-    static ZH_TW: OnceLock<OverlayLocaleCatalog> = OnceLock::new();
-    static JA: OnceLock<OverlayLocaleCatalog> = OnceLock::new();
-    static KO: OnceLock<OverlayLocaleCatalog> = OnceLock::new();
-
-    let catalog = match locale {
-        OverlayLocale::En => &EN,
-        OverlayLocale::ZhCn => &ZH_CN,
-        OverlayLocale::ZhTw => &ZH_TW,
-        OverlayLocale::Ja => &JA,
-        OverlayLocale::Ko => &KO,
-    };
-    catalog.get_or_init(|| OverlayLocaleCatalog {
+    static CATALOGS: [OnceLock<OverlayLocaleCatalog>; OverlayLocale::ALL.len()] =
+        [const { OnceLock::new() }; OverlayLocale::ALL.len()];
+    CATALOGS[locale as usize].get_or_init(|| OverlayLocaleCatalog {
         catalog: LocalizedCatalog::new(locale.as_str()),
         access_labels: OnceLock::new(),
     })
@@ -354,6 +309,7 @@ fn sentence_key(key: OverlayMessageKey) -> Option<OverlayMessageKey> {
         Key::NotificationsDisplayName => Key::NotificationsSentenceDisplayName,
         Key::NotificationsBio => Key::NotificationsSentenceBio,
         Key::NotificationsAvatarChange => Key::NotificationsSentenceAvatarChange,
+        Key::NotificationsBoop => Key::NotificationsSentenceBoop,
         _ => return None,
     })
 }
@@ -376,17 +332,6 @@ fn should_localize_location_param(value: &str, location: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn config_locale_uses_shared_language_normalization() {
-        assert_eq!(OverlayLocale::from_config("zh-Hant"), OverlayLocale::ZhTw);
-        assert_eq!(OverlayLocale::from_config("zh_HK"), OverlayLocale::ZhTw);
-        assert_eq!(OverlayLocale::from_config("zh-MO"), OverlayLocale::ZhTw);
-        assert_eq!(OverlayLocale::from_config("zh-Hans"), OverlayLocale::ZhCn);
-        assert_eq!(OverlayLocale::from_config("ja-JP"), OverlayLocale::Ja);
-        assert_eq!(OverlayLocale::from_config("ko-KR"), OverlayLocale::Ko);
-        assert_eq!(OverlayLocale::from_config("de-DE"), OverlayLocale::En);
-    }
 
     #[test]
     fn unknown_status_value_is_left_untouched() {

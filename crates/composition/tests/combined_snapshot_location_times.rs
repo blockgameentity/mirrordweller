@@ -58,7 +58,7 @@ async fn a_window_opened_later_still_gets_how_long_friends_have_been_in_their_in
             "usr_friend".to_string(),
             FriendPlace::Present {
                 location: "wrld_1:10129~hidden(usr_host)~region(jp)".into(),
-                since_ms: 1_700_000_000_000,
+                since_ms: Some(1_700_000_000_000),
             },
         )]));
 

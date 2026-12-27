@@ -6,7 +6,7 @@ use super::{Tab, load, record};
 use crate::features::groups::host::{self, group_call, str_of};
 use crate::i18n;
 use crate::state::State;
-use crate::ui::Confirm;
+use crate::ui::{Confirm, icons};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RowAction {
@@ -49,6 +49,18 @@ impl RowAction {
     #[must_use]
     pub fn danger(self) -> bool {
         matches!(self, Self::Kick | Self::Ban | Self::Block)
+    }
+
+    /// What the action looks like in a row. An answer somebody waits for is a word instead:
+    /// one word a row is easy to read, two red ones in every row are not.
+    #[must_use]
+    pub fn icon(self) -> Option<&'static rune::Icon> {
+        match self {
+            Self::Kick => Some(&icons::USER_MINUS),
+            Self::Ban | Self::Block => Some(&icons::BAN),
+            Self::DeleteInvite | Self::Reject => Some(&icons::X),
+            Self::Accept | Self::Unban | Self::Unblock => None,
+        }
     }
 
     /// The permission the action needs.
@@ -106,10 +118,7 @@ fn run(s: &mut State, action: RowAction, user: String) {
                     &[("value", &verb)],
                 ));
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display_with("dialog.group.toast.value_failed", &[("value", &verb)])
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display_with("dialog.group.toast.value_failed", &[("value", &verb)]), &error)),
         }
     };
     match action {
@@ -254,7 +263,7 @@ fn finished(s: &mut State, tab: Tab, verb: &str, result: Result<Value, String>) 
                     .iter()
                     .find(|row| record::user_id(row) == user)
                     .map_or_else(|| user.to_owned(), record::label);
-                s.ui.toasts.error(format!("{name}: {}", str_of(item, "message")));
+                s.ui.toasts.error(i18n::labelled(&name, str_of(item, "message")));
             }
             let count = output["succeeded"].as_u64().unwrap_or(0);
             if count > 0 {
@@ -264,10 +273,7 @@ fn finished(s: &mut State, tab: Tab, verb: &str, result: Result<Value, String>) 
                 ));
             }
         }
-        Err(error) => s.ui.toasts.error(format!(
-            "{}: {error}",
-            i18n::display_with("dialog.group.toast.value_failed", &[("value", verb)])
-        )),
+        Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display_with("dialog.group.toast.value_failed", &[("value", verb)]), &error)),
     }
     moderate.tables[tab as usize].selected.clear();
     load::tab(s, tab);

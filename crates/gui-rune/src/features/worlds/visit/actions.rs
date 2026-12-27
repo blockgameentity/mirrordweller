@@ -3,8 +3,8 @@
 
 use std::collections::HashMap;
 
-use rune::{El, PointerPress, Tx, el};
-use rune_kit::{Kit, MenuItem, context_menu};
+use rune::Tx;
+use rune_kit::MenuItem;
 use serde_json::{Value, json};
 use vrcx_0_application::game::{InstanceLaunchInput, InstanceLaunchMode, InstanceLaunchOutcome};
 
@@ -14,6 +14,7 @@ use crate::features::invites::{field, vrchat_json};
 use crate::i18n;
 use crate::location::parse_location;
 use crate::state::State;
+use crate::ui::icons;
 
 /// What this module remembers, kept in the feature's slice.
 #[derive(Debug, Clone, Default)]
@@ -23,8 +24,6 @@ pub(crate) struct Room {
     /// The user's permissions in a group; `None` while asked.
     pub groups: HashMap<String, Option<Vec<String>>>,
     pub dialog: Option<dialogs::Dialog>,
-    /// The row menu: whose room, and where it was asked for.
-    pub menu: Option<(String, PointerPress)>,
 }
 
 /// The permissions of `myMember`, direct or through a role.
@@ -134,29 +133,29 @@ pub(crate) fn items(s: &State, location: &str) -> Vec<MenuItem> {
     if !parsed.is_real_instance || parsed.instance_id.is_empty() {
         return items;
     }
-    let entry = |key: &str, run: fn(&mut State, &str, &mut Tx)| {
+    let entry = |key: &str, icon: &'static rune::Icon, run: fn(&mut State, &str, &mut Tx)| {
         let location = location.to_owned();
-        MenuItem::new(i18n::display(key)).on_select_tx(move |s: &mut State, tx| {
+        MenuItem::new(i18n::display(key)).icon(icon).on_select_tx(move |s: &mut State, tx| {
             s.ui.open = None;
-            s.features.worlds.room.menu = None;
+            s.features.worlds.visited.menu = None;
             run(s, &location, tx);
         })
     };
     if s.store.connection.game_running {
-        items.push(entry("dialog.launch.open_ingame", |s, l, _| {
+        items.push(entry("dialog.launch.open_ingame", &icons::GAMEPAD2, |s, l, _| {
             join(s, l, InstanceLaunchMode::OpenOnly);
         }));
     }
-    items.push(entry("dialog.launch.self_invite", |s, l, _| {
+    items.push(entry("dialog.launch.self_invite", &icons::LOG_IN, |s, l, _| {
         join(s, l, InstanceLaunchMode::SelfInviteOnly);
     }));
     if may_rename(s, location) {
-        items.push(entry("component.instance_action_bar.rename.header", |s, l, _| {
+        items.push(entry("component.instance_action_bar.rename.header", &icons::PENCIL, |s, l, _| {
             dialogs::rename(s, l);
         }));
     }
     if may_link_event(s, location) {
-        items.push(entry("component.instance_action_bar.calendar_link.header", |s, l, _| {
+        items.push(entry("component.instance_action_bar.calendar_link.header", &icons::CALENDAR, |s, l, _| {
             dialogs::calendar(s, l);
         }));
     }
@@ -192,25 +191,4 @@ pub(super) fn find_user(s: &mut State, place: Place, name: String) {
             Err(error) => s.ui.toasts.error(error),
         },
     );
-}
-
-/// Offers the room's menu where the pointer is.
-pub(crate) fn open_menu(s: &mut State, tx: &mut Tx, location: &str) {
-    let at = tx.press_point().map_or(PointerPress { x: 240.0, y: 160.0 }, |point| PointerPress {
-        x: point.window_x,
-        y: point.window_y,
-    });
-    ensure(s, location);
-    s.features.worlds.room.menu = Some((location.to_owned(), at));
-}
-
-/// The open row menu's anchor, to place in the page.
-pub(crate) fn menu(s: &State, k: &Kit, layer: &mut Vec<El>) -> Option<El> {
-    let (location, at) = s.features.worlds.room.menu.as_ref()?;
-    let mut menu = context_menu("visit-row-menu", el().key("visit-row-anchor").size(0.0, 0.0), Some(*at))
-        .on_close(|s: &mut State| s.features.worlds.room.menu = None);
-    for item in items(s, location) {
-        menu = menu.item(item);
-    }
-    Some(menu.build(k, layer))
 }

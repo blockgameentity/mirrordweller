@@ -137,15 +137,16 @@ pub(super) fn language_code(value: &str) -> &'static str {
     find(&base).unwrap_or("en")
 }
 
-pub(super) fn set_language(s: &mut State, code: &'static str) {
+pub(super) fn set_language(s: &mut State, code: &str) {
     auto::cancel_countdown(s);
     i18n::set_language(code);
+    let code = code.to_owned();
     s.backend.blocking(
         "app_config_set_values",
         move |host| {
             host.config_set_values(vec![ConfigWriteEntry {
                 key: LANGUAGE_KEY.to_owned(),
-                value: code.to_owned(),
+                value: code,
             }])
         },
         |s, result, _tx| {

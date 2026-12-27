@@ -7,6 +7,7 @@ use super::model::Segment;
 use crate::features::now::parts::icon_button;
 use crate::features::now::prefs::{self, Density};
 use crate::i18n;
+use crate::section::Section;
 use crate::state::State;
 use crate::ui::{self, icons};
 
@@ -17,24 +18,19 @@ const ONE_LINE: f32 = 960.0;
 
 /// What is shown and how, on as few lines as fit.
 pub fn bar(s: &State, k: &Kit, layer: &mut Vec<El>, width: f32, counts: [usize; 6]) -> El {
-    let phone = crate::shell::is_phone(s);
     let narrow = width < 520.0;
-    let chips = chips(s, k, narrow, counts);
+    let chips = chips(s, k, counts);
     if width >= ONE_LINE {
+        let chips = chips.map(|chips| row().key("now-segments").gap(6.0).items_center().children(chips));
         return view_bar(s, k, layer, chips, false);
     }
-    let px = if phone { 12.0 } else { 20.0 };
-    let below = chips.map(|chips| chips.w_full().px(px).pb(8.0));
+    let below = chips.map(|chips| ui::chip_bar("now-segments", chips));
     col().w_full().child(view_bar(s, k, layer, None, narrow)).children(below)
 }
 
 fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>, chips: Option<El>, narrow: bool) -> El {
-    let phone = crate::shell::is_phone(s);
     let worlds = s.features.now.prefs.worlds_view;
-    let views = [
-        i18n::display("view.friends_locations.view_people"),
-        i18n::display("view.friends_locations.view_worlds"),
-    ];
+    let views = [i18n::display("side_panel.friends"), Section::Worlds.label()];
     let view = SegmentedControl::new(&views, Some(usize::from(worlds)))
         .label(i18n::display("view.feed.toolbar.view_label"))
         .fit()
@@ -45,6 +41,7 @@ fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>, chips: Option<El>, narrow: 
         .build(k)
         .key("now-view");
     let search = TextInput::new(&s.features.now.places.search)
+        .leading_icon(&icons::SEARCH)
         .placeholder(i18n::display("view.friends_locations.search_placeholder"))
         .label(i18n::display("view.friends_locations.search_placeholder"))
         .width(None)
@@ -52,16 +49,10 @@ fn view_bar(s: &State, k: &Kit, layer: &mut Vec<El>, chips: Option<El>, narrow: 
         .build(k)
         .key("now-search");
     if narrow {
-        let mut bar = ui::filter_bar([
-            view,
-            col().grow(1.0).w(0.0).min_w(110.0).child(search),
-            options(s, k, layer),
-        ])
-        .flex_wrap();
-        if phone {
-            bar = bar.px(12.0).pb(8.0);
-        }
-        return bar;
+        // Where a longer language leaves the search too little, both go to the next line.
+        let rest = row().grow(1.0).w(0.0).min_w(150.0).gap(6.0).items_center();
+        let search = search.grow(1.0).w(0.0).min_w(0.0);
+        return ui::filter_bar([view, rest.child(search).child(options(s, k, layer))]).flex_wrap();
     }
     ui::filter_bar(
         std::iter::once(view)
@@ -129,7 +120,7 @@ fn segment_label(segment: Segment) -> String {
 }
 
 /// The segments with their counts; the worlds view has none.
-fn chips(s: &State, k: &Kit, wrap: bool, counts: [usize; 6]) -> Option<El> {
+fn chips(s: &State, k: &Kit, counts: [usize; 6]) -> Option<Vec<El>> {
     if s.features.now.prefs.worlds_view {
         return None;
     }
@@ -146,6 +137,5 @@ fn chips(s: &State, k: &Kit, wrap: bool, counts: [usize; 6]) -> Option<El> {
             .font(k.ty.small)
             .color(k.c.text_faint)
     });
-    let bar = row().key("now-segments").gap(6.0).items_center().children(chips).children(note);
-    Some(if wrap { bar.flex_wrap() } else { bar })
+    Some(chips.chain(note).collect())
 }

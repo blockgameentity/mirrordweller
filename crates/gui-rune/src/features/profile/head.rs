@@ -1,10 +1,10 @@
 //! The top of a profile: who, how they are, where they are and what to do.
 
-use rune::{El, SurfaceFit, col, el, row, text};
+use rune::{Align, El, SurfaceFit, col, el, row, text};
 use rune_kit::{Button, ButtonVariant, ControlSize, Kit};
 use serde_json::Value;
 
-use super::cleanup::{plain_symbols, printable};
+use super::cleanup::plain_symbols;
 use super::load::{is_friend, is_me};
 use super::model::{Trust, array, banner, first, picture, text as field};
 use super::actions::{self, Request};
@@ -35,7 +35,8 @@ pub(super) fn status(s: &State) -> String {
             _ => friend.status.clone(),
         };
     }
-    if field(&p.user, "state") == "offline" {
+    // VRChat calls every stranger offline, also one who stands beside me.
+    if field(&p.user, "state") == "offline" && !crate::features::now::with_me(s, &p.id) {
         return "offline".to_owned();
     }
     field(&p.user, "status").to_owned()
@@ -147,7 +148,11 @@ fn banner_block(s: &State, k: &Kit, height: f32) -> Option<El> {
     let base = el().key("banner").w_full().h(height).clip_rounded(10.0);
     let base = match (picture, colour) {
         (Some(pixels), _) => {
-            base.child(el().w_full().h(height).pixels_fit(&pixels, SurfaceFit::Fill))
+            // Of an avatar the frame crops the feet rather than the head.
+            let avatar = url == field(&p.user, "currentAvatarImageUrl");
+            let edge = if avatar { Align::Start } else { Align::Center };
+            let picture = el().w_full().h(height).pixels_fit(&pixels, SurfaceFit::Fill);
+            base.child(picture.surface_anchor(Align::Center, edge))
         }
         (None, Some(value)) => base.fill(crate::ui::kit::rgb(value)),
         (None, None) => base.fill(k.c.surface_raised),
@@ -164,13 +169,7 @@ fn tags(s: &State, k: &Kit) -> El {
     let p = &s.features.profile;
     let trust = Trust::of(&p.user);
     let tag = |label: String, color: rune::Color| {
-        row()
-            .h(20.0)
-            .px(8.0)
-            .items_center()
-            .radius(10.0)
-            .border(1.0, k.c.border_muted)
-            .child(text(label).font(k.ty.small).color(contrast::readable(s, k, color)))
+        crate::ui::detail::coloured_tag(k, &label, contrast::readable(s, k, color))
     };
     let mut tags = vec![tag(trust_label(trust.rank), trust_color(s, k, trust))];
     if trust.moderator {
@@ -216,7 +215,7 @@ fn online_for(s: &State) -> Option<String> {
     if !matches!(friend.presence, Presence::InGame(_)) {
         return None;
     }
-    let since = s.features.now.live.presence.get(id)?.online_since?;
+    let since = s.store.roster.friends.get(id)?.online_since?;
     let spent = chrono::Utc::now().timestamp_millis() - since;
     (spent > 0).then(|| {
         let duration = super::model::duration(spent);
@@ -283,7 +282,7 @@ pub(super) fn build(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .pixels_fit(&pixels, SurfaceFit::Fill)
     });
     let plated = nameplate.is_some();
-    let status_line = printable(field(&p.user, "statusDescription"));
+    let status_line = plain_symbols(field(&p.user, "statusDescription"));
     let identity = col()
         .grow(1.0)
         .w(0.0)

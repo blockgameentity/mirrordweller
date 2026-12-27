@@ -118,10 +118,7 @@ fn saved(s: &mut State, sequence: u64, result: Result<ChatboxConfig, String>) {
             chatbox.config = Some(config);
         }
         Ok(_) => {}
-        Err(error) => s.ui.toasts.error(format!(
-            "{}: {error}",
-            i18n::display("view.tools.chatbox.save_failed")
-        )),
+        Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("view.tools.chatbox.save_failed"), &error)),
     }
 }
 

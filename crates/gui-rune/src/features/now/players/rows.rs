@@ -59,6 +59,9 @@ fn row(s: &State, source: &Source) -> Row {
         let profile = players.profiles.get(id).and_then(Value::as_object);
         model::describe_from_sources(&mut row, friend, profile, id);
     }
+    if row.bio_links.is_empty() {
+        row.bio_links = players.links.get(id).cloned().unwrap_or_default();
+    }
     row
 }
 
@@ -74,6 +77,7 @@ struct AllCacheKey {
     roster_len: usize,
     favorites_rev: u64,
     profiles_len: usize,
+    links_len: usize,
     moderation_len: usize,
     my_name: String,
 }
@@ -114,6 +118,7 @@ pub fn all_rc(s: &State) -> Rc<Vec<Row>> {
                 && key.roster_len == s.store.roster.friends.len()
                 && key.favorites_rev == s.store.favorites.revision
                 && key.profiles_len == players.profiles.len()
+                && key.links_len == players.links.len()
                 && key.moderation_len == players.moderation.len()
                 && key.location == players.location
                 && key.me == me
@@ -140,6 +145,7 @@ pub fn all_rc(s: &State) -> Rc<Vec<Row>> {
                 roster_len: s.store.roster.friends.len(),
                 favorites_rev: s.store.favorites.revision,
                 profiles_len: players.profiles.len(),
+                links_len: players.links.len(),
                 moderation_len: players.moderation.len(),
                 my_name: my_name.to_owned(),
             },

@@ -61,6 +61,10 @@ pub fn demo(s: &mut State) {
         note("demo-boop", "boop", 130, (8, "Wren"), json!({
             "version": 2, "seen": true, "details": { "emojiId": "default_wave" },
         })),
+        note("demo-closed", "instance.closed", 150, (0, ""), json!({
+            "version": 2, "seen": true, "senderUserId": "", "data": { "worldId": PUG },
+            "expiresAt": "2020-01-01T00:00:00Z",
+        })),
         note("demo-response", "inviteResponse", 60 * 27, (1, "Kestrel"), json!({
             "seen": true, "details": { "responseMessage": "Sorry, heading to bed" },
         })),
@@ -87,5 +91,5 @@ pub fn demo_busy(s: &mut State) {
 /// A notification's picture, looked at.
 pub fn demo_picture(s: &mut State) {
     let url = "https://example.invalid/poster.png".to_owned();
-    s.features.inbox.preview = Some(("Friday movie night".to_owned(), url));
+    s.features.inbox.preview = Some(("Friday movie night".to_owned(), url, None));
 }

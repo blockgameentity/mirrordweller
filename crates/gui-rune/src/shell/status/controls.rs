@@ -49,7 +49,7 @@ pub(super) fn clocks(s: &State, k: &Kit, layer: &mut Vec<El>, narrow: bool) -> V
     (0..count)
         .map(|index| {
             let offset = offsets[index];
-            let time = (now + chrono::Duration::hours(offset)).format("%H:%M");
+            let time = crate::i18n::moment::clock(&(now + chrono::Duration::hours(offset)));
             let words = format!("{time} {}", offset_label(offset));
             let key = format!("shell-clock-{index}");
             let open = s.ui.is_open(&key);
@@ -159,7 +159,7 @@ fn do_not_disturb(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let active = mode != "off";
     let until = chrono::DateTime::parse_from_rfc3339(&ends)
         .ok()
-        .map(|at| at.with_timezone(&chrono::Local).format("%H:%M").to_string());
+        .map(|at| crate::i18n::moment::clock(&at.with_timezone(&chrono::Local)));
     let label = match until {
         Some(time) if active => {
             i18n::display_with("status_bar.do_not_disturb_until", &[("time", &time)])

@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::load::is_friend;
 use super::model::{array, date, date_time, first, flag, number, previous_names, text as field};
-use super::tab_info::{copyable, stat};
+use super::tab_info::{copyable, line, stat};
 use crate::i18n;
 use crate::state::State;
 use crate::ui::section;
@@ -18,18 +18,13 @@ pub(super) fn platform_name(user: &Value) -> String {
     crate::ui::people::platform_name(first(user, &["$platform", "last_platform", "platform"]))
 }
 
-/// The languages in their tags, by name where the app knows one.
+/// The languages in their tags.
 pub(super) fn languages(user: &Value) -> Vec<String> {
     array(user, "tags")
         .iter()
         .filter_map(Value::as_str)
         .filter_map(|tag| tag.strip_prefix("language_"))
-        .map(|code| {
-            crate::trust::LANGUAGE_NAMES
-                .iter()
-                .find(|(known, _)| *known == code)
-                .map_or_else(|| code.to_uppercase(), |(_, name)| (*name).to_owned())
-        })
+        .map(str::to_owned)
         .collect()
 }
 
@@ -102,7 +97,8 @@ pub(super) fn identity(s: &State, k: &Kit) -> El {
     let spoken = languages(user);
     if !spoken.is_empty() {
         let label = i18n::display("dialog.user.label.languages");
-        parts.extend(stat(k, "languages", &label, &spoken.join(" · "), None));
+        let names: Vec<String> = spoken.iter().map(|code| crate::ui::flags::language_words(code)).collect();
+        parts.extend(line(k, "languages", &label, &names.join(", "), crate::ui::language_flags(k, &spoken), None));
     }
     let mut marks = Vec::new();
     let platform = platform_name(user);
@@ -126,7 +122,7 @@ pub(super) fn identity(s: &State, k: &Kit) -> El {
     }
     if !marks.is_empty() {
         parts.push(row().w_full().px(12.0).py(4.0).child(
-            text(marks.join(" · ")).font(k.ty.small).color(k.c.text_muted).wrap(),
+            text(marks.join(" · ")).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap(),
         ));
     }
     section(k, &i18n::display("dialog.avatar.info.sections.details"), parts)
@@ -165,7 +161,7 @@ fn badge(s: &State, k: &Kit, index: usize, value: &Value) -> El {
                 .grow(1.0)
                 .w(0.0)
                 .child(text(name).font(k.ty.ui_medium).color(k.c.text_base).wrap())
-                .child(text(detail).font(k.ty.small).color(k.c.text_muted).wrap()),
+                .child(text(detail).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()),
         )
 }
 

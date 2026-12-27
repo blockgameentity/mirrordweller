@@ -105,13 +105,13 @@ fn owned(purchases: &[Value], me: &str) -> Vec<String> {
 }
 
 fn price(listing: &Value) -> String {
-    let price = listing["priceTokens"].as_u64().unwrap_or(0);
+    let price = listing["priceTokens"].as_i64().unwrap_or(0);
     if price == 0 {
         return i18n::display("economy.free");
     }
-    let mut label = format!("{price}V");
-    if let Some(plus) = listing["vrcPlusDiscountPrice"].as_u64().filter(|plus| *plus != price) {
-        let plus = i18n::display_with("economy.vrc_plus_price", &[("price", &format!("{plus}V"))]);
+    let mut label = i18n::credits(price);
+    if let Some(plus) = listing["vrcPlusDiscountPrice"].as_i64().filter(|plus| *plus != price) {
+        let plus = i18n::display_with("economy.vrc_plus_price", &[("price", &i18n::credits(plus))]);
         label = format!("{label} · {plus}");
     }
     label

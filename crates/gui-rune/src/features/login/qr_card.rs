@@ -16,10 +16,18 @@ fn centred(k: &Kit, value: String, strong: bool) -> El {
     } else {
         k.c.text_muted
     };
+    text(value).font(style).color(color).wrap().align(rune::Align::Center).w_full()
+}
+
+/// What to do, in order, beside its number.
+fn step(k: &Kit, number: usize, key: &str) -> El {
+    let words = |value: String| text(value).font(k.ty.ui).color(k.c.text_base).wrap();
     row()
         .w_full()
-        .justify_center()
-        .child(text(value).font(style).color(color).wrap())
+        .gap(8.0)
+        .items_start()
+        .child(words(format!("{number}.")).color(k.c.text_muted).w(14.0))
+        .child(words(i18n::display(key)).grow(1.0).w(0.0).min_w(0.0))
 }
 
 fn wide_button(
@@ -57,8 +65,11 @@ pub(super) fn qr(s: &State, k: &Kit) -> El {
                     .build(k)
                     .key("login-qr-back"),
             ),
-        )
-        .child(centred(k, i18n::display("view.login.qr.title"), true));
+        );
+    // What went wrong is a title of its own.
+    if !matches!(state, QrView::Expired | QrView::Failed(_)) {
+        body = body.child(centred(k, i18n::display("view.login.qr.title"), true));
+    }
     match state {
         QrView::Pending {
             url, expires_at, ..
@@ -66,16 +77,8 @@ pub(super) fn qr(s: &State, k: &Kit) -> El {
             let code = view(url, 200.0, i18n::display("device_login.qr_label"));
             body = body
                 .child(row().w_full().justify_center().children(code))
-                .child(centred(
-                    k,
-                    format!("1. {}", i18n::display("device_login.steps.scan")),
-                    false,
-                ))
-                .child(centred(
-                    k,
-                    format!("2. {}", i18n::display("device_login.steps.approve")),
-                    false,
-                ))
+                .child(step(k, 1, "device_login.steps.scan"))
+                .child(step(k, 2, "device_login.steps.approve"))
                 .child(
                     row()
                         .w_full()
@@ -85,9 +88,12 @@ pub(super) fn qr(s: &State, k: &Kit) -> El {
                         .child(
                             text(i18n::display("device_login.waiting"))
                                 .font(k.ty.ui)
-                                .color(k.c.text_base),
+                                .color(k.c.text_base)
+                                .wrap()
+                                .grow(1.0)
+                                .w(0.0)
+                                .min_w(0.0),
                         )
-                        .child(rune::spacer())
                         .child(
                             text(i18n::display_with(
                                 "device_login.expires_in",
@@ -102,18 +108,11 @@ pub(super) fn qr(s: &State, k: &Kit) -> El {
                 )
                 .child(
                     text(i18n::display("device_login.no_auto_relogin"))
-                        .font(k.ty.small)
+                        .font(crate::ui::small_print(k))
                         .color(k.c.text_muted)
                         .wrap()
                         .w_full(),
-                )
-                .child(wide_button(
-                    k,
-                    "login-qr-cancel",
-                    "common.actions.cancel",
-                    ButtonVariant::Neutral,
-                    session::cancel,
-                ));
+                );
         }
         QrView::Expired => {
             body = body
@@ -145,13 +144,6 @@ pub(super) fn qr(s: &State, k: &Kit) -> El {
                     "device_login.retry",
                     ButtonVariant::Contrast,
                     accounts::start_qr,
-                ))
-                .child(wide_button(
-                    k,
-                    "login-qr-password",
-                    "view.login.qr.use_password",
-                    ButtonVariant::Neutral,
-                    use_password,
                 ));
         }
         QrView::Starting | QrView::Closed => {

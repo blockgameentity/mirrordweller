@@ -203,19 +203,23 @@ fn advance(state: &OnlineState, place: &Place, now_ms: i64) -> OnlineState {
             next.travel_from = state.place.is_gps_endpoint().then(|| Stay {
                 place: state.place.clone(),
                 since_ms: state.since_ms,
+                arrival_seen: state.arrival_seen,
             });
             next.place = place.clone();
             next.since_ms = now_ms;
+            next.arrival_seen = true;
             return next;
         }
         _ => {}
     }
+    // A place learned late, not an arrival.
+    let seen = state.arrival_seen || state.place != Place::Unknown;
     let restored = next
         .travel_from
         .take()
         .filter(|stay| *place == stay.place)
-        .map(|stay| stay.since_ms);
+        .map(|stay| (stay.since_ms, stay.arrival_seen));
     next.place = place.clone();
-    next.since_ms = restored.unwrap_or(now_ms);
+    (next.since_ms, next.arrival_seen) = restored.unwrap_or((now_ms, seen));
     next
 }

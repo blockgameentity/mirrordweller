@@ -24,15 +24,7 @@ pub enum Part {
     Status(String),
 }
 
-pub fn status_name(status: &str) -> String {
-    match status {
-        "join me" => i18n::display("dialog.user.status.join_me"),
-        "active" => i18n::display("dialog.user.status.online"),
-        "ask me" => i18n::display("dialog.user.status.ask_me"),
-        "busy" => i18n::display("dialog.user.status.busy"),
-        _ => i18n::display("dialog.user.status.offline"),
-    }
-}
+pub use crate::ui::status_name;
 
 /// The world a row happened in, or what stands in for one.
 pub fn place(s: &State, row: &Row, location: &str) -> String {

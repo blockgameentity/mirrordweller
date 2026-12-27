@@ -1,12 +1,12 @@
 //! The desk: the groups on the left, the chosen group's tabs on the right.
 
-use rune::{El, FileDialogOptions, ScrollSpec, Tx, col, row, text};
-use rune_kit::{ButtonVariant, Kit};
+use rune::{El, FileDialogOptions, ScrollSpec, Tx, col, el, row, text};
+use rune_kit::Kit;
 use serde_json::Value;
 
 use super::{Tab, load, logs_view, table};
 use crate::features::groups::host::str_of;
-use crate::features::groups::widgets::{button, choices, icon_button, note, picture, words};
+use crate::features::groups::widgets::{choices, note, picture, words};
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
@@ -19,17 +19,28 @@ fn member_count(count: i64) -> String {
     )
 }
 
-/// Reads the groups, and the chosen group, again.
+/// Reads the groups, and the chosen group with its open tab, again. The other tabs are asked
+/// for when they are next opened.
 fn reload_all(s: &mut State) {
     load::groups(s);
-    if !s.features.groups.moderate.group_id.is_empty() {
-        load::profile(s);
+    let moderate = &mut s.features.groups.moderate;
+    if moderate.group_id.is_empty() {
+        return;
     }
+    let open = moderate.tab as usize;
+    for (at, table) in moderate.tables.iter_mut().enumerate() {
+        if at != open {
+            table.load = Load::Idle;
+        }
+    }
+    load::profile(s);
 }
 
-fn reload(k: &Kit) -> El {
-    let label = i18n::display("common.actions.refresh");
-    button(k, "moderation-groups-refresh", &label, ButtonVariant::Neutral, |s, _| reload_all(s))
+/// Beside the page's title.
+pub fn refresh(s: &State, k: &Kit) -> El {
+    let moderate = &s.features.groups.moderate;
+    let busy = moderate.groups_load == Load::Loading || moderate.profile_load == Load::Loading;
+    ui::refresh_button(k, "moderation-groups-refresh", busy, |s, _| reload_all(s))
 }
 
 fn degraded(k: &Kit) -> El {
@@ -62,7 +73,7 @@ fn rail(s: &State, k: &Kit) -> El {
                     load::choose(s, &id);
                 }
             })
-            .child(picture(s, k, &group.icon_url, 28.0, 7.0, &icons::USERS_ROUND))
+            .child(picture(s, k, &group.icon_url, 28.0, 7.0, &icons::BOXES))
             .child(words(k, &group.name, &count));
         if chosen {
             line = line.fill(k.c.surface_raised);
@@ -71,7 +82,7 @@ fn rail(s: &State, k: &Kit) -> El {
     }
     let mut out = col()
         .key("moderation-rail")
-        .w(220.0)
+        .w(super::RAIL)
         .shrink()
         .h_full()
         .px(8.0)
@@ -81,14 +92,8 @@ fn rail(s: &State, k: &Kit) -> El {
                 .w_full()
                 .pl(8.0)
                 .items_center()
-                .child(text(title).font(k.ty.small_medium).color(k.c.text_faint).truncate().grow(1.0).w(0.0))
-                .child(icon_button(
-                    k,
-                    "moderation-groups-refresh",
-                    &icons::REFRESH_CW,
-                    &i18n::display("common.actions.refresh"),
-                    |s, _| reload_all(s),
-                )),
+                .h(28.0)
+                .child(text(title).font(k.ty.small_medium).color(k.c.text_faint).truncate().grow(1.0).w(0.0)),
         );
     if moderate.degraded {
         out = out.child(degraded(k).px(8.0));
@@ -115,7 +120,7 @@ fn header(s: &State, k: &Kit) -> El {
         .px(16.0)
         .gap(10.0)
         .items_center()
-        .child(picture(s, k, icon_url, 36.0, 9.0, &icons::USERS_ROUND))
+        .child(picture(s, k, icon_url, 36.0, 9.0, &icons::BOXES))
         .child(words(k, &name, &detail))
 }
 
@@ -130,7 +135,7 @@ fn picker(s: &State, k: &Kit) -> El {
             load::choose(s, id);
         }
     });
-    let mut out = col().w_full().px(16.0).gap(6.0).child(chips.child(reload(k)).w_full());
+    let mut out = col().w_full().px(16.0).gap(6.0).child(chips.w_full());
     if moderate.degraded {
         out = out.child(degraded(k));
     }
@@ -161,8 +166,11 @@ fn desk(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         let detail = i18n::display("host.tools_dialogs.group_moderation.select_a_group_description");
         return ui::empty(k, &icons::SHIELD_USER, &title, &detail, None);
     }
-    if let Some(state) = ui::loading(k, &moderate.profile_load, |s, _| load::profile(s)) {
-        return state;
+    // Asked for again, what is known stays on screen.
+    if moderate.profile.is_null() || moderate.profile_load != Load::Loading {
+        if let Some(state) = ui::loading(k, &moderate.profile_load, |s, _| load::profile(s)) {
+            return state;
+        }
     }
     let out = col().w_full().gap(10.0).child(header(s, k));
     if !moderate.allows(moderate.tab) {
@@ -205,6 +213,7 @@ pub fn content(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         row()
             .items_start()
             .child(rail(s, k))
+            .child(el().w(1.0).h_full().fill(k.c.border_muted))
             .child(col().grow(1.0).w(0.0).h_full().child(desk(s, k, layer)))
     };
     page.w_full().h_full().min_h(0.0).on_layout(|s: &mut State, rect: [f32; 4]| {

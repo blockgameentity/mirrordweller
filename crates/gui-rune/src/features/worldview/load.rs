@@ -55,14 +55,12 @@ pub fn open(s: &mut State, entity: &str) {
         None => (entity.to_owned(), String::new()),
     };
     let tab = wv.tab;
-    let times = std::mem::take(&mut wv.rooms.times);
     let hover = std::mem::take(&mut wv.hover);
 
     let generation = wv.generation + 1;
     let mut kept = put_away(std::mem::take(wv));
     if let Some((slice, at, fresh)) = kept.take(entity) {
         *wv = super::Slice { generation, tab, hover, kept, read: Some(at), ..slice };
-        wv.rooms.times = times;
         super::shots::supported(s);
         if fresh {
             super::loaded(s, true);
@@ -84,7 +82,6 @@ pub fn open(s: &mut State, entity: &str) {
         hover,
         kept,
         read: Some(Instant::now()),
-        rooms: super::instance_data::Rooms { times, ..Default::default() },
         ..Default::default()
     };
     world(s, false);

@@ -1,6 +1,6 @@
 //! The banner, who the group is, what the user can do with it, and the tabs.
 
-use rune::{El, SurfaceFit, Tx, col, el, icon, row, text};
+use rune::{El, Tx, col, el, icon, row, text};
 use rune_kit::{Button, ButtonVariant, Kit};
 
 use super::model::{Standing, first, str_of, strings};
@@ -15,7 +15,10 @@ pub fn picture(s: &State, k: &Kit, url: &str, width: f32, height: f32) -> El {
     let block = el().h(height).radius(8.0);
     let block = if width > 0.0 { block.w(width) } else { block.w_full() };
     match s.ui.images.get(&s.backend, url, width.max(height).max(480.0)) {
-        Some(pixels) if !url.is_empty() => block.pixels_fit(&pixels, SurfaceFit::Fill),
+        Some(pixels) if !url.is_empty() => crate::ui::sign(k, block, &pixels),
+        _ if width == height => {
+            block.fill(k.c.surface_raised).center().child(icon(&icons::BOXES, width * 0.4).color(k.c.icon_faint))
+        }
         _ => block.fill(k.c.surface_raised),
     }
 }
@@ -72,7 +75,7 @@ fn role_of(group: &serde_json::Value, standing: &Standing) -> String {
 }
 
 fn line(k: &Kit, content: &str) -> El {
-    text(content.to_owned()).font(k.ty.small).color(k.c.text_muted).wrap()
+    text(content.to_owned()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap()
 }
 
 pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El {
@@ -108,21 +111,23 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El
 
     let languages = group["languages"].as_array().map(|_| strings(&group["languages"]));
     let languages = languages.unwrap_or_default();
-    let facts = [
-        code,
-        super::model::value_label("privacy", str_of(group, "privacy")),
-        i18n::plural("ui.groupview.members_count", group["memberCount"].as_u64().unwrap_or(0) as usize),
-        i18n::t("ui.groupview.online_count", "{count} online")
-            .replace("{count}", &group["onlineMemberCount"].as_u64().unwrap_or(0).to_string()),
+    let count = |key: &str| usize::try_from(group[key].as_u64().unwrap_or(0)).unwrap_or(0);
+    let kind = [code, super::model::value_label("privacy", str_of(group, "privacy"))];
+    let people = [
+        i18n::plural("ui.groupview.members_count", count("memberCount")),
+        i18n::t_count("ui.groupview.online_count", "{count} online", count("onlineMemberCount")),
     ];
+    // Side by side where there is room; what belongs together never parts in the middle.
+    let facts = row()
+        .w_full()
+        .flex_wrap()
+        .gaps(2.0, 12.0)
+        .child(line(k, &kind.join(" · ")))
+        .child(line(k, &people.join(" · ")));
     let join_state = str_of(group, "joinState");
     let mut own = vec![role_of(group, &standing)];
     if !join_state.is_empty() && join_state != "open" {
         own.push(super::model::value_label("join_state", join_state));
-    }
-    if !languages.is_empty() {
-        let names: Vec<String> = languages.iter().map(|code| crate::trust::language_display_name(code)).collect();
-        own.push(names.join(", "));
     }
 
     let mut who = col()
@@ -130,8 +135,16 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>, wide: bool, pad: f32) -> El
         .w(0.0)
         .gap(2.0)
         .child(title)
-        .child(line(k, &facts.join(" · ")))
-        .child(line(k, &own.join(" · ")));
+        .child(facts)
+        .child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .items_center()
+                .flex_wrap()
+                .child(line(k, &own.join(" · ")))
+                .children((!languages.is_empty()).then(|| crate::ui::language_flags(k, &languages))),
+        );
     if !gv.owner_name.is_empty() {
         let (owner, label) = (str_of(group, "ownerId").to_owned(), gv.owner_name.clone());
         who = who.child(
@@ -178,9 +191,9 @@ fn button(k: &Kit, key: &str, label: &str, variant: ButtonVariant, act: fn(&mut 
 
 fn buttons(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El {
     let group = &s.features.groupview.profile;
-    let mut bar = row().w_full().gap(6.0).flex_wrap().items_center();
+    let mut buttons = Vec::new();
     if standing.status == "requested" {
-        bar = bar.child(button(
+        buttons.push(button(
             k,
             "group-cancel-request",
             &i18n::display("dialog.group.actions.cancel_join_request_tooltip"),
@@ -188,7 +201,7 @@ fn buttons(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El {
             actions::cancel_request,
         ));
     } else if let Some((key, english)) = standing.join(group) {
-        bar = bar.child(button(k, "group-join", &i18n::t(key, english), ButtonVariant::Contrast, actions::join));
+        buttons.push(button(k, "group-join", &i18n::t(key, english), ButtonVariant::Contrast, actions::join));
     }
     if standing.member {
         let label = if standing.representing {
@@ -198,9 +211,14 @@ fn buttons(s: &State, k: &Kit, layer: &mut Vec<El>, standing: &Standing) -> El {
         };
         // VRChat does not let a private group be worn.
         if standing.representing || str_of(group, "privacy") != "private" {
-            bar = bar.child(button(k, "group-represent", &label, ButtonVariant::Neutral, actions::represent));
+            buttons.push(button(k, "group-represent", &label, ButtonVariant::Neutral, actions::represent));
         }
-        bar = bar.child(menu::settings(s, k, layer, standing));
     }
-    bar.child(menu::favorite(s, k, layer)).child(menu::more(s, k, layer, standing))
+    let mut icons = Vec::new();
+    if standing.member {
+        icons.push(menu::settings(s, k, layer, standing));
+    }
+    icons.push(menu::favorite(s, k, layer));
+    icons.push(menu::more(s, k, layer, standing));
+    crate::ui::action_bar("group-actions", buttons, icons)
 }

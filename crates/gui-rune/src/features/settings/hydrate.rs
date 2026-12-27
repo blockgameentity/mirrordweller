@@ -79,6 +79,10 @@ pub fn hydrate(s: &mut State) {
                     slice.custom.font.load = Load::Ready;
                 }
                 slice.load = Load::Ready;
+                // A zoom set since the rows were read is newer than them.
+                if s.zoom_early.is_some() || crate::shell::config_loaded(s) {
+                    s.features.settings.prefs.put("VRCX_ZoomLevel", s.zoom_level.to_string());
+                }
                 apply(s);
                 super::text::sync(s);
                 settle_table_density(s);
@@ -127,6 +131,7 @@ pub fn apply(s: &mut State) {
     let color = prefs.str("VRCX_themeColor");
     let zoom = crate::themes::clamp_zoom(prefs.int("VRCX_ZoomLevel"));
     let language = prefs.str("appLanguage");
+    crate::i18n::moment::set_style(prefs.bool("dtHour12"), prefs.bool("dtIsoFormat"));
     let collapsed = prefs.bool("navIsCollapsed");
     let side_panel = prefs.bool("rightSidebarOpen");
     let group_instances = prefs.bool("sidebarShowGroupInstances");
@@ -147,8 +152,7 @@ pub fn apply(s: &mut State) {
     if let Some(theme) = crate::features::themes::palette(s) {
         s.dark = theme.dark;
     }
-    s.zoom_level = zoom;
-    s.zoom = zoom as f32 / 100.0;
+    s.set_zoom(zoom);
     crate::i18n::set_language(&language);
     s.login_language = language;
     s.nav_collapsed = collapsed;

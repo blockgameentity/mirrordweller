@@ -11,11 +11,11 @@ use crate::entitydialog::Kind;
 use crate::features::now::info::{now_ms, world_name};
 use crate::features::now::parts::{icon_button, inspect, picture, press_at};
 use crate::features::now::{join, labels};
-use crate::features::worldview::hover_card;
+use crate::features::worldview::hover_card_beside;
 use crate::i18n;
 use crate::location::parse_location;
 use crate::state::{Route, State};
-use crate::ui::{self, icons, region_badge};
+use crate::ui::{self, icons, location_flag};
 
 /// With this few friends in a place, their status fits beside their names.
 const ROOMY: usize = 2;
@@ -85,7 +85,7 @@ pub fn instance(s: &State, k: &Kit, place: &Place, height: f32, across: usize) -
         .min_w(0.0)
         .gap(8.0)
         .items_center()
-        .children((!in_world).then(|| hover_card(world_link, &format!("{key}-world"), &parsed.world_id)))
+        .children((!in_world).then(|| hover_card_beside(world_link, &format!("{key}-world"), &parsed.world_id, &format!("{key}-card"))))
         // The button to my instance says it already, where there is little room.
         .children((here && in_world).then(|| {
             text(i18n::display("side_panel.you_are_here"))
@@ -93,15 +93,19 @@ pub fn instance(s: &State, k: &Kit, place: &Place, height: f32, across: usize) -
                 .color(k.c.text_accent)
         }));
     let facts = row().min_w(0.0).items_center();
-    // One line where rows are low, else as many as it takes: none is cut.
-    let facts = if small { facts.clip_rounded(0.0) } else { facts.flex_wrap() };
+    let card_width = width(s) / across.max(1) as f32;
+    let compact_phone = !dense && card_width > 0.0 && card_width < 460.0;
+    // One line where rows are low, else as many as it takes: none is cut. A card without
+    // friends has its buttons beside the facts, and a line to spare below them.
+    let facts = if small && !(compact_phone && friends.is_empty()) { facts.clip_rounded(0.0) } else { facts.flex_wrap() };
     let meta = facts
-        .gap(8.0)
+        .gaps(2.0, 8.0)
         .children(count)
-        .children(faint(k, labels::access(location)))
-        .children(region_badge(k, labels::region(location)))
+        .children(location_flag(k, location))
+        // The number says the least, so a group's name has its room on a low card.
+        .children(faint(k, if small && group.is_some() && open.is_none() { labels::kind(location) } else { labels::access(location) }))
         .children((labels::age_gated(location) || open.as_ref().is_some_and(|it| it.open.age_gated)).then(|| {
-            text("18+").font(k.ty.small_medium).color(k.c.warning.fg)
+            crate::ui::age_mark(k, format!("place-age-{location}"))
         }))
         .children(labels::visited(s, location, now_ms()).and_then(|ago| faint(k, ago)));
     // A group's own instance is about the group, so that has a line to itself.
@@ -114,7 +118,7 @@ pub fn instance(s: &State, k: &Kit, place: &Place, height: f32, across: usize) -
         .gap(2.0)
         .items_center()
         .flex_wrap()
-        .children(friends.iter().map(|friend| chip(s, k, location, friend, friends.len() <= ROOMY && room > 260.0).max_w(room)));
+        .children(friends.iter().map(|friend| chip(s, k, location, friend, friends.len() <= ROOMY && room > 260.0).max_w(room).shrink().min_w(0.0)));
     let menu_at = location.to_owned();
     let more = icon_button(
         k,
@@ -127,8 +131,6 @@ pub fn instance(s: &State, k: &Kit, place: &Place, height: f32, across: usize) -
         },
     );
     let buttons = row().gap(4.0).items_center().children(action(s, k, key, location, friends, here)).child(more);
-    let card_width = width(s) / across.max(1) as f32;
-    let compact_phone = !dense && card_width > 0.0 && card_width < 460.0;
     let known = s.features.now.info.world(&parsed.world_id).map_or("", |w| w.thumbnail.as_str());
     let url = open.as_ref().map_or(known, |it| it.open.picture.as_str());
     let secondary = location.to_owned();
@@ -137,13 +139,19 @@ pub fn instance(s: &State, k: &Kit, place: &Place, height: f32, across: usize) -
         let thumb_h = height.min(54.0);
         let thumb_w = (thumb_h * 4.0 / 3.0).round();
         let words = col().grow(1.0).w(0.0).min_w(0.0).gap(2.0).child(title).child(meta);
+        // Beside the last friends, so the buttons seldom cost a line.
+        let (beside, last) = if friends.is_empty() {
+            (Some(buttons), None)
+        } else {
+            (None, Some(row().w_full().gap(8.0).items_end().child(people.grow(1.0).w(0.0)).child(buttons)))
+        };
         let top = row()
             .w_full()
             .gap(10.0)
             .items_center()
             .children((!in_world).then(|| picture(s, k, url, thumb_w, thumb_h)))
-            .child(words);
-        let people_opt = (!friends.is_empty()).then_some(people);
+            .child(words)
+            .children(beside);
         return col()
             .key(format!("{key}-card"))
             .w_full()
@@ -160,8 +168,7 @@ pub fn instance(s: &State, k: &Kit, place: &Place, height: f32, across: usize) -
             })
             .child(top)
             .children(below)
-            .children(people_opt)
-            .child(row().w_full().justify_end().child(buttons));
+            .children(last);
     }
     // The buttons stand beside the title only, so the friends have the lines below.
     let body = if dense {

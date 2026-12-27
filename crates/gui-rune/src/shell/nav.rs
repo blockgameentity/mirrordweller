@@ -1,15 +1,19 @@
 //! The left navigation: the sections, what the user pinned, open group
 //! instances and Settings.
 
+mod bottom;
 pub(super) mod customize;
+mod menu;
 mod pinned;
 pub mod layout;
 
+pub(super) use bottom::{BOTTOM_BAR, bottom_bar};
 pub use customize::{Draft, overlay};
+pub(super) use menu::context_menu;
 pub(in crate::shell) use customize::{icon_menu, menu_button};
 
 use rune::{El, Icon, PointerPress, Tx, col, el, icon, row, spacer, text};
-use rune_kit::{Kit, Menu, MenuItem};
+use rune_kit::Kit;
 
 use self::pinned::{group_cards, pinned};
 use self::layout::{DASHBOARD_PREFIX, Dashboard, Layout, Leaf, pinned_tool};
@@ -262,84 +266,6 @@ pub(super) fn width(s: &State) -> f32 {
     }
 }
 
-/// Compact bottom navigation bar for phone-sized viewports.
-pub(super) fn bottom_bar(s: &State, k: &Kit) -> El {
-    let section_now = Section::of(s.route);
-    let page_active = !super::panel::visible(s);
-    let mut items = Vec::with_capacity(Section::ALL.len() + 1);
-    for section in Section::ALL {
-        let on = page_active && section_now == Some(section);
-        let dot = section.tabs().iter().any(|tab| {
-            crate::nav::DEFINITIONS
-                .iter()
-                .any(|d| d.route == Some(tab.route) && unseen(s, d.key))
-        });
-        items.push(
-            bottom_entry(k, section.key(), section.icon(), &section.label(), on, dot)
-                .on_press_tx(move |s: &mut State, tx| {
-                    let route = s.ui.last_in_section.get(&section).copied();
-                    super::go(s, route.unwrap_or(section.tabs()[0].route), tx);
-                }),
-        );
-    }
-    let settings_on = page_active && matches!(s.route, Route::Settings | Route::Themes);
-    items.push(
-        bottom_entry(
-            k,
-            "nav-settings",
-            &icons::SETTINGS,
-            &crate::i18n::display("common.settings"),
-            settings_on,
-            false,
-        )
-        .on_press_tx(|s: &mut State, tx| super::go(s, Route::Settings, tx)),
-    );
-    row()
-        .key("sidebar")
-        .role("navigation")
-        .w_full()
-        .h(44.0)
-        .px(4.0)
-        .gap(2.0)
-        .items_center()
-        .fill(k.c.bg_deep)
-        .border_sides([1.0, 0.0, 0.0, 0.0], k.c.border_muted)
-        .children(items)
-}
-
-fn bottom_entry(
-    k: &Kit,
-    key: &str,
-    glyph: &'static Icon,
-    label: &str,
-    on: bool,
-    dot: bool,
-) -> El {
-    let badge = dot.then(|| {
-        el().pin(Some(4.0), None, Some(6.0), None)
-            .size(6.0, 6.0)
-            .radius(3.0)
-            .fill(k.c.text_accent)
-    });
-    let mut item = col()
-        .key(key.to_owned())
-        .role("button")
-        .label(label.to_owned())
-        .help(label.to_owned())
-        .grow(1.0)
-        .w(0.0)
-        .h(36.0)
-        .center()
-        .radius(8.0)
-        .hover_fill(k.c.hover)
-        .child(icon(glyph, 18.0).color(if on { k.c.text_accent } else { k.c.icon_muted }))
-        .children(badge);
-    if on {
-        item = item.fill(k.c.surface_raised);
-    }
-    item
-}
-
 pub(super) fn build(s: &State, k: &Kit) -> El {
     let section_now = Section::of(s.route);
     let slim = is_slim(s);
@@ -440,46 +366,4 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
         .child(spacer().grow(0.0))
         .child(settings)
         .children(collapse)
-}
-
-/// The right-click menu of the sidebar, on a pin or on empty space.
-pub fn context_menu(s: &State, k: &Kit, layer: &mut Vec<El>, key: &str, at: PointerPress) {
-    let (layout, _) = current(s);
-    let pinned = layout.keys().contains(key);
-    let unseen_any = s.notification_unseen > 0 || !s.notified_keys.is_empty();
-    let key = key.to_owned();
-    super::dock::self_menu::at("shell-nav-menu", at, k, layer, |mut menu: Menu| {
-        menu = menu.item(
-            MenuItem::new(i18n::display("nav_menu.mark_all_read"))
-                .icon(&icons::CHECK_CHECK)
-                .disabled(!unseen_any)
-                .on_select_tx(super::topbar::mark_all_read),
-        );
-        if key.starts_with(DASHBOARD_PREFIX) {
-            let target = key.clone();
-            menu = menu.item(
-                MenuItem::new(i18n::display("nav_menu.edit_dashboard"))
-                    .icon(&icons::PENCIL)
-                    .on_select_tx(move |s: &mut State, tx| activate(s, &target, tx)),
-            );
-        }
-        if pinned {
-            let target = key.clone();
-            menu = menu.item(
-                MenuItem::new(i18n::display("nav_menu.custom_nav.unpin_from_nav"))
-                    .icon(&icons::PIN_OFF)
-                    .on_select(move |s: &mut State| {
-                        let (mut layout, _) = current(s);
-                        layout.hide(&target);
-                        save(s, &layout);
-                        s.ui.toasts.success(i18n::display("nav_menu.custom_nav.unpinned"));
-                    }),
-            );
-        }
-        menu.separator().item(
-            MenuItem::new(i18n::display("nav_menu.custom_nav.header"))
-                .icon(&icons::SLIDERS_HORIZONTAL)
-                .on_select(customize::open),
-        )
-    });
 }

@@ -38,9 +38,10 @@ pub fn of(friend: &Friend, sh: &Shell) -> Facts {
             kind = Kind::Online;
         }
     }
-    let since_ms = dwell.and_then(|(at, since, _)| {
-        (*at == location || location == "traveling").then_some(*since).flatten()
-    });
+    let since_ms = match dwell {
+        Some((_, since, _)) if location == "traveling" => *since,
+        _ => crate::shell::arrivals::since(sh, &friend.id, &location),
+    };
     Facts {
         id: friend.id.clone(),
         lower: friend.name.to_lowercase(),

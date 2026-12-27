@@ -157,10 +157,7 @@ fn save_name(s: &mut State) {
             Ok(_) => {
                 s.ui.toasts.success(i18n::display("component.instance_action_bar.rename.renamed"));
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("component.instance_action_bar.rename.failed")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("component.instance_action_bar.rename.failed"), &error)),
         },
     );
 }
@@ -179,10 +176,7 @@ fn link(s: &mut State, location: String, event: Option<String>) {
         },
         move |s, result: Result<Value, String>, _| match result {
             Ok(_) => s.ui.toasts.success(i18n::display(done)),
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("component.instance_action_bar.calendar_link.failed")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("component.instance_action_bar.calendar_link.failed"), &error)),
         },
     );
 }
@@ -219,7 +213,7 @@ fn rename_body(k: &Kit, name: &TextEdit) -> El {
         .gap(12.0)
         .child(
             text(i18n::display("component.instance_action_bar.rename.description"))
-                .font(k.ty.small)
+                .font(crate::ui::small_print(k))
                 .color(k.c.text_muted)
                 .wrap(),
         )
@@ -277,7 +271,7 @@ fn event_list(
         } else {
             i18n::display("component.instance_action_bar.calendar_link.assign")
         };
-        let starts = util::stamp(util::ms(&event.starts), "%Y-%m-%d %H:%M");
+        let starts = util::written(util::ms(&event.starts), crate::i18n::moment::recent);
         body = body.child(
             row()
                 .w_full()

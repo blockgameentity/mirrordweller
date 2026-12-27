@@ -49,7 +49,9 @@ fn items(rows: Vec<QuickSearchResult>, kind: Kind) -> Vec<Item> {
         .collect()
 }
 
-pub fn land(remote: &mut Remote, output: QuickSearchQueryOutput) {
+/// `kept` tells a favorite from a world that this computer merely knows: they arrive together.
+pub fn land(remote: &mut Remote, output: QuickSearchQueryOutput, kept: impl Fn(&str) -> bool) {
+    let (favorites, known) = output.favorite_worlds.into_iter().partition(|world| kept(&world.id));
     remote.problem = match output.status {
         QuickSearchQueryStatus::Partial => output.detail,
         QuickSearchQueryStatus::Ready => String::new(),
@@ -63,7 +65,8 @@ pub fn land(remote: &mut Remote, output: QuickSearchQueryOutput) {
         (Section::OwnAvatars, items(output.own_avatars, Kind::Avatar)),
         (Section::FavoriteAvatars, items(output.favorite_avatars, Kind::Avatar)),
         (Section::OwnWorlds, items(output.own_worlds, Kind::World)),
-        (Section::FavoriteWorlds, items(output.favorite_worlds, Kind::World)),
+        (Section::FavoriteWorlds, items(favorites, Kind::World)),
+        (Section::Worlds, items(known, Kind::World)),
         (Section::OwnGroups, items(output.own_groups, Kind::Group)),
         (Section::JoinedGroups, items(output.joined_groups, Kind::Group)),
     ];
@@ -98,13 +101,14 @@ pub fn ask(s: &mut State) {
                 .map_err(|error| error.to_string())
         },
         move |s, result, _tx| {
+            let favorites = &s.store.favorites;
             let remote = &mut s.features.command.remote;
             if latest.load(Ordering::SeqCst) != number {
                 return;
             }
             remote.loading = false;
             match result {
-                Ok(Some(output)) => land(remote, output),
+                Ok(Some(output)) => land(remote, output, |id| favorites.has_world(id)),
                 Ok(None) => return,
                 Err(error) => remote.problem = error,
             }

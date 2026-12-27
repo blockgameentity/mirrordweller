@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::{GroupRow, load};
 use crate::features::groups::host::{self, group_call};
-use crate::features::groups::widgets::counted;
+use crate::i18n::counted;
 use crate::i18n;
 use crate::state::State;
 use crate::ui::Confirm;
@@ -109,7 +109,7 @@ fn finished(s: &mut State, targets: &[GroupRow], done: Done, result: Result<Valu
                 if message.is_empty() {
                     message = i18n::display("view.my_groups.batch_item_failed");
                 }
-                s.ui.toasts.error(format!("{name}: {message}"));
+                s.ui.toasts.error(i18n::labelled(name, &message));
             }
             let count = output["succeeded"].as_u64().unwrap_or(0);
             if count > 0 {
@@ -118,10 +118,7 @@ fn finished(s: &mut State, targets: &[GroupRow], done: Done, result: Result<Valu
                 s.ui.toasts.success(counted(known, key, count, one, other));
             }
         }
-        Err(error) => s.ui.toasts.error(format!(
-            "{}: {error}",
-            i18n::display("view.my_groups.batch_failed")
-        )),
+        Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("view.my_groups.batch_failed"), &error)),
     }
     s.features.groups.mine.selected.clear();
     load::reload(s);
@@ -158,10 +155,7 @@ pub fn represent(s: &mut State, group_id: &str, on: bool) {
                 s.ui.toasts.success(i18n::display(key));
                 load::reload(s);
             }
-            Err(error) => s.ui.toasts.error(format!(
-                "{}: {error}",
-                i18n::display("dialog.group.toast.failed_to_update_group_representation")
-            )),
+            Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("dialog.group.toast.failed_to_update_group_representation"), &error)),
         }
     });
 }
@@ -220,10 +214,7 @@ fn answered(s: &mut State, group: GroupRow, answer: Answer, result: Result<Value
     let mine = &mut s.features.groups.mine;
     mine.busy_row.clear();
     if let Err(error) = result {
-        s.ui.toasts.error(format!(
-            "{}: {error}",
-            i18n::display("view.my_groups.membership_action_failed")
-        ));
+        s.ui.toasts.error(i18n::labelled(i18n::display("view.my_groups.membership_action_failed"), &error));
         return;
     }
     match answer {

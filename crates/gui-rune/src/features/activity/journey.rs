@@ -44,7 +44,7 @@ fn day(s: &State, k: &Kit, layer: &mut Vec<El>, key: &str, start: usize, end: us
         .flex_wrap()
         .border_sides([0.0, 0.0, 1.0, 0.0], k.c.border_muted)
         .child(
-            text(day_heading(key, slice.prefs.iso_dates))
+            text(day_heading(key))
                 .role("heading")
                 .font(k.ty.body_medium)
                 .color(k.c.text_base),
@@ -57,7 +57,7 @@ fn day(s: &State, k: &Kit, layer: &mut Vec<El>, key: &str, start: usize, end: us
 
 fn list(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let journey = &s.features.activity.journey;
-    let mut body = col().key("activity-journey").w_full().px(20.0).pb(20.0).gap(14.0);
+    let mut body = col().key("activity-journey").w_full().px(crate::ui::edge()).pb(20.0).gap(14.0);
     for (key, start, end) in journey_model::by_day(&journey.visits) {
         body = body.child(day(s, k, layer, &key, start, end));
     }

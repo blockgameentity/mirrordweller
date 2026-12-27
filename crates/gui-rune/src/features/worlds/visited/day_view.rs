@@ -20,7 +20,7 @@ use crate::ui::icons;
 const NAME: f32 = 150.0;
 const TIME: f32 = 70.0;
 
-pub fn controls(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
+pub fn controls(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let day = &s.features.worlds.visited.day;
     let selected = day.selected;
     let earlier = selected.and_then(|at| day.days.iter().copied().find(|d| *d < at));
@@ -42,7 +42,10 @@ pub fn controls(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     };
     let label = selected.map_or_else(
         || i18n::display("view.instance_history.label.date_range"),
-        |day| day.format("%Y-%m-%d (%a)").to_string(),
+        |day| {
+            let words = if crate::ui::phone() { i18n::dates::short_day(day) } else { i18n::dates::full(day) };
+            i18n::dates::capital(&words)
+        },
     );
     let trigger = Button::new(label)
         .icon(&icons::CALENDAR)
@@ -81,11 +84,14 @@ pub fn controls(s: &State, k: &Kit, layer: &mut Vec<El>) -> Vec<El> {
     } else {
         trigger
     };
-    vec![
-        step(&icons::CHEVRON_LEFT, "day-back", "view.charts.instance_activity.previous_day", earlier),
-        step(&icons::CHEVRON_RIGHT, "day-next", "view.charts.instance_activity.next_day", later),
-        date,
-    ]
+    // The arrows stand on either side of what they change.
+    row()
+        .key("visited-day-steps")
+        .gap(2.0)
+        .items_center()
+        .child(step(&icons::CHEVRON_LEFT, "day-back", "view.charts.instance_activity.previous_day", earlier))
+        .child(date)
+        .child(step(&icons::CHEVRON_RIGHT, "day-next", "view.charts.instance_activity.next_day", later))
 }
 
 fn settings(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
@@ -107,7 +113,7 @@ fn settings(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         .width(140.0)
         .label(i18n::display("view.charts.instance_activity.settings.bar_width"))
         .on_change(host::set_bar_width)
-        .build(k);
+        .build(&crate::ui::bright_knobs(k));
     let switch = |key: &'static str, label: &str, on: bool| {
         Switch::new(on)
             .label(i18n::display(label))
@@ -188,7 +194,7 @@ pub fn chart(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
                 .build(k)
                 .key("visited-collapse"),
         );
-    let mut body = col().w_full().px(20.0).pb(8.0).gap(4.0).child(head);
+    let mut body = col().w_full().px(crate::ui::edge()).pb(8.0).gap(4.0).child(head);
     let failed = match &day.days_load {
         Load::Failed(error) => Some(error.clone()),
         _ => match &day.load {
@@ -229,10 +235,9 @@ pub fn chart(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let track = (page.width - 40.0 - NAME - TIME - 16.0).max(120.0);
     let (from, to, tick) = day::axis(&bars, date);
     let span = (to - from).max(1) as f32;
-    let hour12 = s.features.worlds.prefs.hour12;
     let at = |ms: i64| ((ms - from) as f32 / span * track).clamp(0.0, track);
     let mut axis = el().w(track).h(16.0);
-    let room = if hour12 { 68.0 } else { 44.0 };
+    let room = if crate::i18n::moment::hour12() { 68.0 } else { 44.0 };
     let mut free = 0.0;
     let mut mark = from;
     while mark <= to {
@@ -242,7 +247,7 @@ pub fn chart(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         if left >= free {
             free = left + room;
             axis = axis.child(
-                text(util::clock(mark, hour12))
+                text(util::clock(mark))
                     .font(k.ty.small)
                     .color(k.c.text_faint)
                     .pin(Some(left), Some(0.0), None, None),
@@ -265,8 +270,8 @@ pub fn chart(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             "{name}\n#{} {}\n{} \u{2013} {}\n{}: {}",
             parsed.instance_name,
             crate::accesstype::name(&parsed.access_type_name),
-            util::clock_seconds(bar.joined_ms, hour12),
-            util::clock_seconds(bar.left_ms, hour12),
+            util::clock_seconds(bar.joined_ms),
+            util::clock_seconds(bar.left_ms),
             i18n::display("view.charts.instance_activity.online_time"),
             util::length(bar.shown_ms)
         );
@@ -303,10 +308,12 @@ pub fn chart(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         }
         list = list.child(line);
     }
-    let shown = (bars.len() as f32 * height).min(180.0);
+    // A busy day takes up to two fifths of the window; what is left fades out at the edge.
+    let most = (crate::shell::window_height(s) * 0.4).clamp(180.0, 480.0);
+    let shown = (bars.len() as f32 * height).min(most);
     body = body
         .child(row().gap(8.0).child(el().w(NAME)).child(axis))
-        .child(col().key("activity-chart").w_full().h(shown).scroll(ScrollSpec::default()).child(list));
+        .child(col().key("activity-chart").w_full().h(shown).scroll(ScrollSpec::default()).scroll_edge_fade(24.0).child(list));
     body
 }
 

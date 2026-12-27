@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::roles_model::{self, Form, Viewer};
-use super::{Tab, events, gallery, instances, instances_model, load, members, roles, store_tab, strip, visits};
+use super::{Tab, events, gallery, instances, instances_model, load, members, roles, store_tab, visits};
 use crate::entitydialog::Kind;
 use crate::state::State;
 
@@ -304,15 +304,6 @@ fn a_visit_is_marked_for_three_hours_but_not_while_there() {
     assert!(visits::badge(&visits, room, "", at("2026-05-01T16:00:00Z")).is_none());
     assert!(visits::badge(&visits, room, room, at("2026-05-01T12:40:00Z")).is_none());
     assert!(visits::badge(&visits, "wrld_a:2", "", at("2026-05-01T12:40:00Z")).is_none());
-}
-
-#[test]
-fn tabs_that_do_not_fit_make_way_for_more() {
-    let widths = [60.0; 4];
-    assert_eq!(strip::fitting(&widths, 50.0, 400.0), 4);
-    let shown = strip::fitting(&widths, 50.0, 200.0);
-    assert!(shown < 4);
-    assert!(shown as f32 * 60.0 + 50.0 <= 200.0);
 }
 
 #[test]

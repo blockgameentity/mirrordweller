@@ -14,6 +14,7 @@ use crate::ui::table_layout::menu as columns_menu;
 pub const STORAGE: &str = "vrcx-0:table:playerList";
 pub const ROLES: &str = "groupRoles";
 pub const MUTUALS: &str = "mutualFriends";
+pub const LINKS: &str = "bioLink";
 
 pub const COLUMNS: [&str; 12] = [
     "avatar", "timer", "displayName", "mutualFriends", "rank", "groupRoles", "status", "icon",

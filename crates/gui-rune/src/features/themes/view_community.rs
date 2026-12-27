@@ -73,24 +73,35 @@ fn browse(s: &State, k: &Kit) -> El {
         )
         .h(220.0);
     }
+    let width = card_width(s);
     row()
         .key("catalog")
         .w_full()
-        .gap(12.0)
+        .gaps(20.0, 12.0)
         .flex_wrap()
-        .items_start()
-        .children(slice.catalog.iter().map(|theme| card(s, k, theme)))
+        .items_stretch()
+        .children(slice.catalog.iter().map(|theme| card(s, k, theme, width)))
 }
 
-fn card(s: &State, k: &Kit, theme: &CommunityThemeManifest) -> El {
+/// The cards fill the page's column. On a phone one card is as wide as the page.
+fn card_width(s: &State) -> f32 {
+    let page = crate::shell::page_width(s);
+    if ui::phone() {
+        return page - 2.0 * ui::edge();
+    }
+    let room = ui::flow::column_width(page - 40.0, 720.0, 4);
+    let count = ((room + 12.0) / (CARD + 12.0)).floor().max(1.0);
+    ((room - 12.0 * (count - 1.0)) / count).floor()
+}
+
+fn card(s: &State, k: &Kit, theme: &CommunityThemeManifest, width: f32) -> El {
     let slice = &s.features.themes;
     let projection = slice.community.as_ref();
     let installed = projection.is_some_and(|c| c.installed_themes.iter().any(|t| t.theme_id == theme.id));
     let active = derive::active_theme(slice).is_some_and(|t| t.theme_id == theme.id);
     let update = projection.is_some_and(|c| c.updates.iter().any(|u| u.theme_id == theme.id));
-    let height = CARD * 9.0 / 16.0;
-    let frame = el().w(CARD).h(height).clip_rounded(8.0);
-    let picture = match s.ui.images.get(&s.backend, &theme.preview_url, CARD) {
+    let frame = el().w(width).h(width * 9.0 / 16.0).clip_rounded(8.0);
+    let picture = match s.ui.images.get(&s.backend, &theme.preview_url, width) {
         Some(pixels) => frame.pixels_fit(&pixels, SurfaceFit::Fill),
         None => frame.fill(k.c.surface_raised).center().child(icon(&icons::PALETTE, 28.0).color(k.c.icon_faint)),
     };
@@ -102,7 +113,7 @@ fn card(s: &State, k: &Kit, theme: &CommunityThemeManifest) -> El {
         None
     };
     let url = crate::themes::theme_author_url(theme.author.url.as_deref(), &theme.author.github);
-    let author = text(format!("{}: {}", display("view.community_themes.field.author"), theme.author.name))
+    let author = text(crate::i18n::labelled(display("view.community_themes.field.author"), &theme.author.name))
         .font(k.ty.small)
         .color(k.c.text_accent)
         .truncate();
@@ -129,24 +140,22 @@ fn card(s: &State, k: &Kit, theme: &CommunityThemeManifest) -> El {
                 .child(text(theme.name.clone()).font(k.ty.ui_medium).color(k.c.text_base).truncate().grow(1.0).min_w(0.0))
                 .children(status.map(|key| text(display(key)).font(k.ty.small_medium).color(k.c.text_accent))),
         )
-        .child(text(theme.description.clone()).font(k.ty.small).color(k.c.text_muted).wrap().max_lines(2))
+        .child(text(theme.description.clone()).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().max_lines(2))
         .child(author)
         .child(hint(k, &format!(
-            "{} {} · {}: {} · {}: {downloads}",
+            "{} {} · {}: {downloads}",
             display("view.community_themes.field.version"),
             theme.version,
-            display("view.community_themes.field.tested_with"),
-            theme.tested_with,
             display("view.community_themes.field.downloads"),
         )));
+    // Most themes were made for an older version: worth a word, not a warning.
+    facts = facts.child(hint(k, &if tested_with_older(&theme.tested_with, crate::VERSION) {
+        display_with("view.community_themes.status.tested_with_older", &[("version", &theme.tested_with)])
+    } else {
+        crate::i18n::labelled(display("view.community_themes.field.tested_with"), &theme.tested_with)
+    }));
     if !theme.tags.is_empty() {
         facts = facts.child(text(theme.tags.join(" · ")).font(k.ty.small).color(k.c.text_faint).truncate());
-    }
-    if tested_with_older(&theme.tested_with, crate::VERSION) {
-        facts = facts.child(warning(k, &display_with(
-            "view.community_themes.status.tested_with_older",
-            &[("version", &theme.tested_with)],
-        )));
     }
     let id = theme.id.clone();
     let action = if update {
@@ -172,11 +181,12 @@ fn card(s: &State, k: &Kit, theme: &CommunityThemeManifest) -> El {
     });
     col()
         .key(format!("theme:{}", theme.id))
-        .w(CARD)
+        .w(width)
         .gap(8.0)
         .items_start()
         .child(picture)
         .child(facts)
+        .child(rune::spacer())
         .children(action)
 }
 
@@ -197,7 +207,7 @@ fn installed(s: &State, k: &Kit) -> El {
     let rows = projection.installed_themes.iter().map(|theme| {
         let active = derive::active_theme(slice).is_some_and(|t| t.theme_id == theme.theme_id);
         let update = projection.updates.iter().find(|u| u.theme_id == theme.theme_id);
-        let mut version = format!("{}: {}", display("view.community_themes.field.version"), theme.version);
+        let mut version = crate::i18n::labelled(display("view.community_themes.field.version"), &theme.version);
         if let Some(update) = update {
             version = format!("{version} → {}", update.latest_version);
         }

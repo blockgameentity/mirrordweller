@@ -25,6 +25,14 @@ fn rows_are_newest_first_and_follow_the_type_filter() {
 }
 
 #[test]
+fn hiding_a_type_leaves_the_others_and_never_shows_all_again() {
+    let left = super::menu::without(&[], "mute");
+    assert_eq!(left.len(), crate::moderation::TYPES.len() - 1);
+    assert!(!left.iter().any(|kind| kind == "mute"));
+    assert!(super::menu::without(&["mute".to_owned()], "mute").is_empty());
+}
+
+#[test]
 fn the_moderation_table_gets_room_for_its_rows() {
     let mut s = signed_in(Route::Moderation);
     s.features.people.moderation.rows = data::rows(&json!({ "rows": [

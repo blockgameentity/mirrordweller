@@ -4,12 +4,12 @@ use rune::{El, TextEdit, col, row, text};
 use rune_kit::{Kit, TextArea};
 
 use super::model::{World, compact, duration};
-use super::widgets::{caption, date, date_time, fact, note, small, tag, meter};
+use super::widgets::{date, date_time, fact, note, small, meter};
 use super::{Tab, actions};
-use crate::entitydialog::Kind;
 use crate::i18n;
 use crate::state::State;
-use crate::ui::flow;
+use crate::ui::detail::{Guest, guest};
+use crate::ui::{flow, tag};
 
 fn memo_box(s: &mut State) -> &mut TextEdit {
     &mut s.features.worldview.personal.memo
@@ -20,7 +20,7 @@ fn section(k: &Kit, name: &str) -> El {
         .key(format!("world-info-{name}"))
         .w_full()
         .gap(4.0)
-        .child(caption(k, &i18n::display(&format!("dialog.world.info.sections.{name}"))))
+        .child(crate::ui::heading(k, &i18n::display(&format!("dialog.world.info.sections.{name}"))))
 }
 
 fn label(key: &str) -> String {
@@ -66,21 +66,19 @@ fn personal(s: &State, k: &Kit) -> El {
     let last = personal.visits.first().map_or_else(|| "—".into(), |visit| date_time(&visit.created_at));
     block = block
         .child(fact(k, &label("last_visited"), &last))
-        .child(fact(k, &label("visit_count"), &personal.visits.len().to_string()))
+        .child(fact(k, &label("visit_count"), &i18n::number(personal.visits.len())))
         .child(fact(k, &label("time_spent"), &duration(spent)))
         .child(row().child(small(k, "world-to-visits", i18n::display("dialog.previous_instances.header"), |s, _| {
             s.features.worldview.tab = Tab::Visits;
         })))
-        .child(fact(k, &label("friends_visited"), &personal.friend_count.to_string()));
+        .child(fact(k, &label("friends_visited"), &i18n::number(personal.friend_count)));
     if !personal.friends_last.is_empty() {
         block = block.child(fact(k, &label("friends_last_visited"), &date_time(&personal.friends_last)));
     }
     let mut friends = row().flex_wrap().gap(4.0).items_center();
     for friend in personal.friends.iter() {
-        let (id, name) = (friend.id.clone(), friend.name.clone());
-        friends = friends.child(small(k, format!("visitor-{id}"), name.clone(), move |s, tx| {
-            crate::shell::inspect(s, Kind::User, &id, &name, tx);
-        }));
+        let someone = Guest { id: friend.id.clone(), name: friend.name.clone(), ..Guest::default() };
+        friends = friends.child(guest(s, k, format!("visitor-{}", friend.id), &someone));
     }
     let more = personal.friend_count - personal.friends.len() as i64;
     if more > 0 && !personal.friends.is_empty() {
@@ -98,7 +96,7 @@ fn stats(k: &Kit, world: &World) -> El {
     );
     let mut favorites = compact(world.favorites);
     if world.visits > 0 && world.favorites > 0 {
-        favorites = format!("{favorites} ({:.1}%)", world.favorites as f64 / world.visits as f64 * 100.0);
+        favorites = format!("{favorites} ({}%)", i18n::decimal(world.favorites as f64 / world.visits as f64 * 100.0, 1));
     }
     let capacity = i18n::display_with(
         "dialog.world.info.capacity_value",

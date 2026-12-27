@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use rune::{Align, El, Side, col, row, text};
-use rune_kit::{Kit, popover};
+use rune_kit::Kit;
 use serde_json::{Value, json};
 
 use crate::entitydialog::Kind as Entity;
@@ -197,7 +197,7 @@ fn person_of(s: &State, id: &str, profile: &Value) -> Option<Friend> {
 }
 
 /// Where they are and for how long; a public world opens on click.
-fn place_line(k: &Kit, place: String, stay: Option<String>, location: String) -> Option<El> {
+fn place_line(k: &Kit, place: String, region: &str, stay: Option<String>, location: String) -> Option<El> {
     if place.is_empty() {
         return None;
     }
@@ -205,7 +205,8 @@ fn place_line(k: &Kit, place: String, stay: Option<String>, location: String) ->
         Some(stay) => format!("{place} · {stay}"),
         None => place,
     };
-    let line = text(words).font(k.ty.small).color(k.c.text_muted).wrap();
+    let line = text(words).font(crate::ui::small_print(k)).color(k.c.text_muted).wrap().grow(1.0).w(0.0);
+    let line = row().w_full().gap(6.0).children(crate::ui::region_flag(k, region)).child(line);
     let world = parse_location(&location).world_id;
     if !world.starts_with("wrld_") {
         return Some(line);
@@ -214,8 +215,8 @@ fn place_line(k: &Kit, place: String, stay: Option<String>, location: String) ->
         row()
             .key("hover-world")
             .role("button")
-            .label(i18n::display("user_hover_card.open_world"))
-            .help(i18n::display("user_hover_card.open_world"))
+            .label(i18n::t("ui.dock.view_world", "View world"))
+            .help(i18n::t("ui.dock.view_world", "View world"))
             .focusable(true)
             .w_full()
             .on_press_tx(move |s: &mut State, tx| {
@@ -227,14 +228,15 @@ fn place_line(k: &Kit, place: String, stay: Option<String>, location: String) ->
 }
 
 pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
-    let Some((hover, card, friend, (compact_place, location), since)) = slice::read(s, |sh| {
+    let Some((hover, card, friend, (compact_place, region, location), since)) = slice::read(s, |sh| {
         let hover = sh.hover.clone().filter(|h| h.open)?;
         let card = sh.profiles.get(&hover.id).cloned().unwrap_or_default();
         let friend = person_of(s, &hover.id, &card.profile)?;
         let facts = super::facts::of(&friend, sh);
         let place = super::text::place(s, sh, &facts.location);
+        let region = super::text::region(s, sh, &facts.location);
         let since = facts.since_ms;
-        Some((hover.clone(), card, friend, (place, facts.location.clone()), since))
+        Some((hover.clone(), card, friend, (place, region, facts.location.clone()), since))
     }) else {
         return;
     };
@@ -247,9 +249,9 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
             .to_owned()
     };
     let line = |value: String, color| {
-        (!value.is_empty()).then(|| text(value).font(k.ty.small).color(color).wrap())
+        (!value.is_empty()).then(|| text(value).font(crate::ui::small_print(k)).color(color).wrap())
     };
-    let joined = field("date_joined");
+    let joined = crate::i18n::moment::written_day(&field("date_joined"));
     let note = if card.memo.is_empty() { field("note") } else { card.memo.clone() };
     let standing = super::badges::Standing {
         myself: hover.id == s.store.me(),
@@ -285,6 +287,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                     col()
                         .grow(1.0)
                         .w(0.0)
+                        .gap(2.0)
                         .child(text(friend.name.clone()).font(k.ty.body_medium).color(k.c.text_base).truncate())
                         .children(line(field("pronouns"), k.c.text_faint))
                         .children(super::colour::rank_key(&friend).and_then(|key| {
@@ -293,7 +296,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
                 ),
         )
         .children(line(friend.status_text.clone(), k.c.text_base))
-        .children(place_line(k, compact_place, stay, location))
+        .children(place_line(k, compact_place, &region, stay, location))
         .children(super::badges::row_of(k, standing, &card.profile))
         .children(line(field("bio"), k.c.text_muted))
         .children(line(crate::ui::people::platform_name(&field("platform")), k.c.text_faint))
@@ -302,22 +305,23 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
             if joined.is_empty() {
                 joined
             } else {
-                format!("{}: {joined}", i18n::display("dialog.user.info.date_joined"))
+                i18n::labelled(i18n::display("dialog.user.info.date_joined"), &joined)
             },
             k.c.text_faint,
         ))
         .children((mutuals > 0).then(|| {
             let shown = card.mutuals.join(", ");
-            text(format!("{}: {shown}", i18n::display("dialog.user.mutual_friends.header")))
-                .font(k.ty.small)
+            text(i18n::labelled(i18n::display("dialog.user.mutual_friends.header"), &shown))
+                .font(crate::ui::small_print(k))
                 .color(k.c.text_muted)
                 .wrap()
         }));
     let (id, key) = (hover.id.clone(), hover.key.clone());
-    let surface = popover::raised(k, body, k.radius.lg)
+    let surface = crate::ui::floating(k, body, k.radius.lg)
         .on_hover_change(move |s: &mut State, over, _tx| change(s, &id, &key, over));
     let surface = crate::ui::motion::float(surface.key("hover-surface"));
-    layer.push(surface.anchored_fit(hover.key.clone(), Side::Left, Align::Start, 6.0));
+    let side = if crate::ui::phone() { Side::Bottom } else { Side::Left };
+    layer.push(surface.anchored_fit(hover.key.clone(), side, Align::Start, 6.0));
 }
 
 #[cfg(test)]

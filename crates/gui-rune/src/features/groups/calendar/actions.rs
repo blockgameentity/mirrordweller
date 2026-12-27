@@ -33,10 +33,7 @@ pub fn follow(s: &mut State, event: &Value, on: bool) {
                 Ok(_) => {
                     calendar.following.remove(&id);
                 }
-                Err(error) => s.ui.toasts.error(format!(
-                    "{}: {error}",
-                    i18n::display("host.tools_dialogs.toast.failed_to_update_group_event_follow_state")
-                )),
+                Err(error) => s.ui.toasts.error(i18n::labelled(i18n::display("host.tools_dialogs.toast.failed_to_update_group_event_follow_state"), &error)),
             }
         },
     );

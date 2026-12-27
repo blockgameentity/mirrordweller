@@ -125,10 +125,7 @@ pub fn value_label(kind: &str, value: &str) -> String {
 }
 
 pub fn date(text: &str) -> String {
-    chrono::DateTime::parse_from_rfc3339(text).map_or_else(
-        |_| text.to_owned(),
-        |at| at.with_timezone(&chrono::Local).format("%Y-%m-%d %H:%M").to_string(),
-    )
+    crate::i18n::moment::written(text, crate::i18n::moment::full)
 }
 
 /// The picture of a file answer: its newest version, else a plain address.

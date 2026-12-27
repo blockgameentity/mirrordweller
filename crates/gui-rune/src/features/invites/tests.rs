@@ -59,6 +59,8 @@ fn templates_are_read_in_any_shape_and_cool_down_for_an_hour() {
     let old = (now - Duration::hours(2)).to_rfc3339();
     assert_eq!(templates::cooldown(&old, now), None);
     assert_eq!(templates::cooldown("", now), None);
+    // As VRChat writes the templates everyone starts with.
+    assert_eq!(templates::cooldown("2017-02-01T21:59:00.000+0000", now), None);
 }
 
 #[test]

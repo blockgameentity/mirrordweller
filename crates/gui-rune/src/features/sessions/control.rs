@@ -22,6 +22,10 @@ pub fn open(s: &mut State, _tx: &mut Tx) {
         |s, result: Result<Prefs, String>, _tx| match result {
             Ok(prefs) => {
                 s.features.sessions.prefs = prefs;
+                // A phone has no room for the table's columns.
+                if crate::shell::is_phone(s) {
+                    s.features.sessions.prefs.view = View::Sessions;
+                }
                 s.features.sessions.load = Load::Ready;
                 reload(s);
             }

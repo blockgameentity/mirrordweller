@@ -42,7 +42,7 @@ fn sync_friend_snapshot_debounces_online_to_offline() -> Result<()> {
         initial_projection.payload["locationTimeSnapshot"][0]["location"],
         "wrld_old:123"
     );
-    assert!(initial_projection.payload["locationTimeSnapshot"][0]["sinceMs"].is_number());
+    assert!(initial_projection.payload["locationTimeSnapshot"][0]["sinceMs"].is_null());
 
     let mut refreshed_friends = HashMap::new();
     refreshed_friends.insert(

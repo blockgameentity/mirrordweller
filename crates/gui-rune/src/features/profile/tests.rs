@@ -100,7 +100,7 @@ fn the_group_dialog_opens_and_asks_who_you_can_invite_for() {
 fn text_from_vrchat_reads_as_typed() {
     assert_eq!(super::cleanup::plain_symbols("a＠b․com   hi  "), "a@b.com hi");
     let user = json!({ "tags": ["language_eng", "system_x"], "last_platform": "android" });
-    assert_eq!(tab_details::languages(&user), ["English"]);
+    assert_eq!(tab_details::languages(&user), ["eng"]);
     assert_eq!(tab_details::platform_name(&user), "Android");
     let entry = json!({ "type": "GPS", "worldName": "Home", "groupName": "Club" });
     let mut s = State::default();
@@ -119,6 +119,19 @@ fn a_friend_status_answer_lands_on_the_user() {
     let state = actions::request_state(&user);
     assert!(state.outgoing && !state.incoming);
     assert!(!Mods::default().block);
+}
+
+#[test]
+fn a_stranger_beside_me_is_not_offline() {
+    let mut s = State::default();
+    s.features.profile.id = "usr_a".into();
+    s.features.profile.user = json!({ "id": "usr_a", "state": "offline", "status": "join me" });
+    assert_eq!(super::head::status(&s), "offline");
+    let here = json!({ "currentLocationPlayers": [{ "userId": "usr_a", "displayName": "Ada" }] });
+    s.features.now.live.game_log(&here);
+    assert_eq!(super::head::status(&s), "offline", "the game is closed");
+    s.features.now.live.game_running = true;
+    assert_eq!(super::head::status(&s), "join me");
 }
 
 #[test]
@@ -143,8 +156,8 @@ fn head_text_reads_over_any_picture_in_both_themes() {
 
 #[test]
 fn links_are_named_after_their_service() {
-    assert_eq!(super::tab_info::amount(0), "0V");
-    assert_eq!(super::tab_info::amount(1_234_567), "1,234,567V");
+    assert_eq!(crate::i18n::credits(0), "0V");
+    assert_eq!(crate::i18n::credits(1_234_567), "1,234,567V");
     use super::links::service;
     assert_eq!(service("https://www.instagram.com/ann"), "Instagram");
     assert_eq!(service("https://discord.gg/x"), "Discord");
