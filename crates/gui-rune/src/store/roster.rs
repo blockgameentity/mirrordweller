@@ -178,6 +178,13 @@ impl Roster {
         self.revision = next_roster_rev();
     }
 
+    /// Whether the friends are here to be counted, or found to be missing. Until then a
+    /// number would say that there are none.
+    #[must_use]
+    pub fn known(&self) -> bool {
+        !self.friends.is_empty() || matches!(self.load, Load::Ready | Load::Failed(_))
+    }
+
     /// Friends in the game or on the website.
     #[must_use]
     pub fn online_count(&self) -> usize {

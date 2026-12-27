@@ -226,20 +226,8 @@ fn land(s: &mut State, value: Option<Value>) -> bool {
             }
         });
     }
+    let switched = settle_account(s);
     let account = s.store.me().to_owned();
-    let switched = slice::read(s, |sh| sh.account != account);
-    if switched {
-        slice::edit(s, |sh| sh.account = account.clone());
-        // What another account saw is not this one's.
-        s.features.profile.kept = Default::default();
-        s.features.worldview.kept = Default::default();
-        s.features.groupview.kept = Default::default();
-        s.features.avatarview.kept = Default::default();
-        if !account.is_empty() {
-            account_changed(s);
-            super::ahead::pages(s);
-        }
-    }
     config::persist_window(s);
     notices::isolation_account(s);
     // Other pages write config rows too; pick them up without a restart.
@@ -292,6 +280,26 @@ fn land(s: &mut State, value: Option<Value>) -> bool {
     switched
 }
 
+/// Lets go of what belonged to the account before this one; true when it changed. What
+/// arrives for the new account has to wait for this, or it is thrown out with the rest.
+pub(super) fn settle_account(s: &mut State) -> bool {
+    let account = s.store.me().to_owned();
+    if slice::read(s, |sh| sh.account == account) {
+        return false;
+    }
+    slice::edit(s, |sh| sh.account = account.clone());
+    // What another account saw is not this one's.
+    s.features.profile.kept = Default::default();
+    s.features.worldview.kept = Default::default();
+    s.features.groupview.kept = Default::default();
+    s.features.avatarview.kept = Default::default();
+    if !account.is_empty() {
+        account_changed(s);
+        super::ahead::pages(s);
+    }
+    true
+}
+
 /// The header links the group of the user's own instance by name.
 fn name_own_group(s: &mut State) {
     let Some(group) = slice::read(s, |sh| {
@@ -315,6 +323,12 @@ fn account_changed(s: &mut State) {
         sh.groups_loaded = false;
     });
     config::load(s);
+    // The regular looks count from here, so that nothing is asked for twice.
+    let now = now_ms();
+    slice::edit_ui(s, |sh| {
+        sh.due.insert("groups", now);
+        sh.due.insert("saved groups", now);
+    });
     dock::groups_data::refresh(s);
     dock::groups_data::load_saved(s);
     dock::places::load_last_seen(s);

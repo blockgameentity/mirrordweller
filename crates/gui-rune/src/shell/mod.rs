@@ -66,6 +66,11 @@ pub(crate) use dock::menus::friend as friend_menu;
 pub(crate) use dock::{can_self_invite, self_invite};
 pub(crate) use dock::groups_data::{GroupRoom, group_rooms};
 
+/// Whether the open instances of my groups were asked for and answered.
+pub fn groups_known(s: &State) -> bool {
+    slice::read(s, |sh| sh.groups_loaded || !sh.groups_error.is_empty())
+}
+
 /// Monotonic revision bumped whenever the shell slice changes.
 pub(crate) fn rev(s: &State) -> u64 {
     slice::read(s, |sh| sh.rev)

@@ -104,6 +104,7 @@ pub fn pushed(s: &mut State, payload: &Value) {
     if payload["userId"].as_str() != Some(s.store.me()) || !payload["instances"].is_array() {
         return;
     }
+    crate::shell::sync::settle_account(s);
     slice::edit(s, |sh| {
         sh.group_instances = read(&payload["instances"]);
         sh.groups_loaded = true;

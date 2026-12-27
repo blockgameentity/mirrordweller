@@ -51,3 +51,19 @@ fn a_busy_group_lists_every_instance_liveliest_first() {
     };
     assert_eq!(users(&rows(&sh)), [7, 6, 5, 4, 3, 2, 1, 0, 8], "the full one comes last");
 }
+
+#[test]
+fn a_list_that_comes_before_the_shell_saw_the_new_account_stays() {
+    let mut s = crate::state::State::default();
+    crate::demo::fill(&mut s);
+    let me = s.store.me().to_owned();
+    crate::shell::slice::edit(&mut s, |sh| sh.account = "usr_before".to_owned());
+    let payload = json!({
+        "userId": me, "status": "ready",
+        "instances": [{"groupId": "grp_a", "name": "Alpha", "userCount": 1}],
+    });
+    crate::shell::dock::groups_data::pushed(&mut s, &payload);
+    assert!(!crate::shell::sync::settle_account(&mut s), "the account was settled first");
+    let count = crate::shell::slice::read(&s, |sh| sh.group_instances.len());
+    assert_eq!(count, 1);
+}

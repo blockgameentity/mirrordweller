@@ -9,6 +9,7 @@ use crate::features::now::prefs::{self, Density};
 use crate::i18n;
 use crate::section::Section;
 use crate::state::State;
+use crate::store::Load;
 use crate::ui::{self, icons};
 
 const OPTIONS: &str = "now-options";
@@ -125,8 +126,19 @@ fn chips(s: &State, k: &Kit, counts: [usize; 6]) -> Option<Vec<El>> {
         return None;
     }
     let current = s.features.now.places.segment;
+    let roster = s.store.roster.known();
+    let favorites = matches!(s.store.favorites.load, Load::Ready | Load::Failed(_));
+    let groups = crate::shell::groups_known(s);
     let chips = Segment::ALL.into_iter().zip(counts).map(|(segment, count)| {
-        let label = format!("{} {count}", segment_label(segment));
+        let label = segment_label(segment);
+        // A nought is only told once it is known to be one.
+        let known = roster
+            && match segment {
+                Segment::Favorite => count > 0 || favorites,
+                Segment::Groups => count > 0 || groups,
+                _ => true,
+            };
+        let label = if known { format!("{label} {count}") } else { label };
         ui::chip(k, &format!("segment-{}", segment.key()), &label, current == segment, move |s, _| {
             s.features.now.places.segment = segment;
         })

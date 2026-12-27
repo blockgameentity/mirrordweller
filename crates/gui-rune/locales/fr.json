@@ -404,14 +404,14 @@
             "y": "a",
             "d": "j",
             "h": "h",
-            "m": "m",
+            "m": "min",
             "s": "s"
         },
         "time_units_short": {
             "y": "a",
             "d": "j",
             "h": "h",
-            "m": "m",
+            "m": "min",
             "s": "s"
         },
         "days": {
@@ -4225,8 +4225,8 @@
                 "screenshots": "Captures d'écran"
             },
             "previous": {
-                "summary": "{days} derniers jours : {hours} · jours joués : {activeDays}",
-                "none": "Aucune activité enregistrée dans les {days} derniers jours",
+                "summary": "{days} jours précédents : {hours} · jours joués : {activeDays}",
+                "none": "Aucune activité enregistrée dans les {days} jours précédents",
                 "more": "Plus que la période précédente",
                 "less": "Moins que la période précédente",
                 "same": "Identique à la période précédente"

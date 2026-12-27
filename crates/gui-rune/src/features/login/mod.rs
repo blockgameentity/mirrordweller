@@ -170,6 +170,9 @@ pub struct Prepared {
 pub struct Slice {
     pub snapshot: Option<SavedAuthSnapshot>,
     pub loading: bool,
+    /// The window is open but the settings are not read yet, so the page waits: a
+    /// form in the wrong language and size would flash by.
+    pub(crate) starting: bool,
     /// Bumped by every new sign-in action, so older answers are dropped.
     attempt: u64,
     pub step: Step,
@@ -188,6 +191,8 @@ pub struct Slice {
     auto_wanted: bool,
     /// The session being ended because VRChat rejected it.
     recovering: Option<u64>,
+    /// The automatic sign-in follows a session that was lost, so its success is news.
+    recovered: bool,
     pub settings: settings::Settings,
 }
 

@@ -54,7 +54,7 @@ pub fn select(s: &mut State, id: &str) {
 /// The number a tab wears: people online, instances open.
 fn count(s: &State, item: &TabItem) -> Option<usize> {
     match item {
-        TabItem::System { key: SystemTab::Friends, .. } => Some(s.store.roster.online_count()),
+        TabItem::System { key: SystemTab::Friends, .. } => s.store.roster.known().then(|| s.store.roster.online_count()),
         TabItem::System { key: SystemTab::Groups, .. } => {
             let open = slice::read(s, |sh| sh.group_instances.len());
             (open > 0).then_some(open)

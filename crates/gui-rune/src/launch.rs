@@ -121,6 +121,7 @@ pub fn run(scenes: Scenes) {
         let mut state = first_state();
         state.signed_in = false;
         state.route = Route::Login;
+        state.features.login.starting = failure.is_none();
         state.backend = backend;
         state.ui.images = crate::ui::Images::new(handle);
         if let Some(warning) = warning {
@@ -154,6 +155,7 @@ fn keep(runtime: Option<tokio::runtime::Runtime>, backend: &backend::Backend) {
 /// preferences, so the screen explaining it is in the user's language.
 fn boot(s: &mut State, tx: &mut Tx, usable: bool) {
     features::settings::hydrate(s);
+    s.features.login.starting = false;
     if usable {
         backend::start_services(&s.backend);
         features::login::start(s, tx);

@@ -175,15 +175,19 @@ pub(super) fn error_message(reason: &str, fallback: &str) -> String {
 
 fn succeeded(s: &mut State) {
     let flow = s.features.login.flow.clone();
+    let recovered = std::mem::take(&mut s.features.login.recovered);
     let message = match &flow {
-        Some(Flow::Saved { name, .. }) => i18n::display_with(
+        Some(Flow::Saved { name, .. }) => Some(i18n::display_with(
             "view.auth.dynamic.authenticated_and_prepared_the_session_for_value",
             &[("value", name)],
-        ),
-        Some(Flow::Auto { .. }) => i18n::display("message.auth.auto_login_success"),
-        _ => i18n::display("common.label.authenticated_and_prepared_the_session"),
+        )),
+        // At every start it would only say what the window shows.
+        Some(Flow::Auto { .. }) => recovered.then(|| i18n::display("message.auth.auto_login_success")),
+        _ => Some(i18n::display("common.label.authenticated_and_prepared_the_session")),
     };
-    s.ui.toasts.success(message);
+    if let Some(message) = message {
+        s.ui.toasts.success(message);
+    }
     let device = matches!(flow, Some(Flow::Device));
     finished(s);
     if device {

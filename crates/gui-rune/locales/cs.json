@@ -405,7 +405,7 @@
             "y": "r",
             "d": "d",
             "h": "h",
-            "m": "m",
+            "m": "min",
             "s": "s"
         },
         "time_units_short": {

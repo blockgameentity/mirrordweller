@@ -77,6 +77,9 @@ fn notice(
 
 pub(super) fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let login = &s.features.login;
+    if login.starting {
+        return col().key("login").w_full().h_full().center().child(Spinner::new().build(k));
+    }
     let mut body = col()
         .key("login-column")
         .w_full()

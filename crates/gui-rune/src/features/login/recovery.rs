@@ -46,6 +46,7 @@ pub fn auth_failed(s: &mut State, failure: &RuntimeVrchatAuthFailurePayload, _tx
                 Ok(Some(snapshot)) => {
                     idle(s);
                     accounts::apply(s, snapshot);
+                    s.features.login.recovered = true;
                     auto::attempt(s);
                 }
                 Err(error) => s.features.login.error = Some(error),
