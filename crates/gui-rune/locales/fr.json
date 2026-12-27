@@ -1614,7 +1614,6 @@
                 "vrchat_group": "Groupe VRChat",
                 "all_vrchat_favorites": "Tous les favoris VRChat",
                 "local_group": "Groupe local",
-                "item_s": "élément(s)",
                 "sort_favorites": "Trier les favoris",
                 "sort_by_date": "Trier par date",
                 "sort_by_players": "Trier par utilisateur",
@@ -1787,9 +1786,7 @@
                 "moderation_snapshot_failed_to_load": "Impossible de charger l'historique de modération"
             },
             "label": {
-                "moderation_row": "ligne de modération",
                 "back_to_top": "Retour en haut",
-                "moderation_rows": "lignes de modération",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "Élargissez les filtres de type ou la recherche pour afficher plus de résultats"
             },
             "empty": {
@@ -2410,7 +2407,7 @@
                 "favorited_toast": "Imprimé ajouté aux favoris",
                 "unfavorited_toast": "Imprimé retiré des favoris",
                 "favorite_limit_toast": "Vous pouvez ajouter jusqu'à {max} imprimé(s) en favori avec la limite de suppression automatique actuelle.",
-                "cleanup_deleted": "{count} ancien(s) imrpimé(s) supprimé(s) automatiquement. {remaining} imprimé(s) restant(s).",
+                "cleanup_deleted": "{count} ancien(s) imprimé(s) supprimé(s) automatiquement. {remaining} imprimé(s) restant(s).",
                 "warning": {
                     "too_many_favorites": "{favorites} imprimé(s) favori(s) dépassent la limite de {max} de {over}. La suppression automatique ne supprimera pas les imprimés favoris.",
                     "too_many_favorites_event": "La suppression automatique n'a pas pu redescendre sous la limite configurée car les imprimés favoris remplissent la liste. {remaining} imprimé(s) restant(s)."
@@ -5494,7 +5491,6 @@
                 "value_group_user": "Utilisateur du groupe {value} ?",
                 "value_completed": "{value} terminé",
                 "search_value": "Rechercher {value}",
-                "no_value": "Aucun {value}",
                 "value_copied": "{value} copié",
                 "delete_value": "Supprimer {value} ? Tout le monde perdra l'accès au groupe."
             },
@@ -7022,8 +7018,8 @@
     "notifications": {
         "has_joined": "a rejoint",
         "has_left": "est parti",
-        "joined_with_others": "et {count} autre(s) ont rejoint",
-        "left_with_others": "et {count} autre(s) sont parti(e)s",
+        "joined_with_others": "Arrivée avec {count} de plus",
+        "left_with_others": "Départ avec {count} de plus",
         "is_joining": "est en train de rejoindre",
         "gps": "est dans {location}",
         "online_location": "s'est connecté à {location}",

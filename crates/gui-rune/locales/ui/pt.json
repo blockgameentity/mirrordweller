@@ -302,6 +302,7 @@
     "ui.kit.spellcheck": "Verificação ortográfica",
     "ui.kit.spellcheck_languages": "Idiomas da verificação",
     "ui.kit.zoom_fit": "Ajustar à janela",
+    "ui.list.empty": "Esta lista está vazia",
     "ui.list.entries": "{count} entradas",
     "ui.login.cancelled": "O login foi cancelado.",
     "ui.login.open_link_failed": "Abra este endereço no navegador:",

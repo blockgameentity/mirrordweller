@@ -108,8 +108,6 @@ pub(crate) static ENTRIES: &[(&str, &str)] = &[
     ("view.moderation.filters.unmuteChat", "Unmute chat"),
     ("view.moderation.label.back_to_top", "Back to top"),
     ("view.moderation.label.broaden_the_type_filters_or_search_query_to_see_more_results", "Broaden the type filters or search query to see more results"),
-    ("view.moderation.label.moderation_row", "entry"),
-    ("view.moderation.label.moderation_rows", "entries"),
     ("view.moderation.loading.loading_the_moderation_snapshot", "Loading moderation history"),
     ("view.my_avatars.action.add", "Add"),
     ("view.my_avatars.action.add_local_tag", "Add local tag"),

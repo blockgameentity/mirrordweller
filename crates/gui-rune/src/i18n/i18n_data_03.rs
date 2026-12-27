@@ -196,7 +196,6 @@ pub(crate) static ENTRIES: &[(&str, &str)] = &[
     ("dialog.group.description.group_snapshot_unavailable_description", "Couldn't load group details"),
     ("dialog.group.dynamic.delete_value", "Delete {value}? Everyone loses access to the group."),
     ("dialog.group.dynamic.leave_value", "Leave {value}?"),
-    ("dialog.group.dynamic.no_value", "No {value}"),
     ("dialog.group.dynamic.search_value", "Search {value}"),
     ("dialog.group.dynamic.value_completed", "{value} completed"),
     ("dialog.group.dynamic.value_copied", "{value} copied"),

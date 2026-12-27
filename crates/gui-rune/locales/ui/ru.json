@@ -308,6 +308,7 @@
     "ui.kit.spellcheck": "Проверка орфографии",
     "ui.kit.spellcheck_languages": "Языки проверки орфографии",
     "ui.kit.zoom_fit": "По размеру окна",
+    "ui.list.empty": "Этот список пуст",
     "ui.list.entries": "Записей: {count}",
     "ui.login.cancelled": "Вход отменён.",
     "ui.login.open_link_failed": "Откройте этот адрес в браузере:",

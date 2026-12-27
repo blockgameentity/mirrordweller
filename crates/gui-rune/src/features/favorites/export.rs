@@ -210,7 +210,7 @@ pub fn overlay(s: &State, k: &Kit, layer: &mut Vec<El>) {
     );
     let items = chosen(s, export);
     let data = csv(export, &items);
-    let count = format!("{} {}", i18n::number(items.len()), i18n::display("view.favorite.label.item_s"));
+    let count = i18n::t_count("ui.list.entries", "{count} entries", items.len());
     let copied = data.clone();
     let preview = col()
         .key("export-preview")

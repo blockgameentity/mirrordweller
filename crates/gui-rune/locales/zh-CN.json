@@ -1619,7 +1619,6 @@
                 "vrchat_group": "VRChat 分组",
                 "all_vrchat_favorites": "所有 VRChat 收藏",
                 "local_group": "本地分组",
-                "item_s": "项",
                 "sort_favorites": "收藏排序",
                 "sort_by_date": "按日期排序",
                 "sort_by_players": "按玩家数量排序",
@@ -1789,9 +1788,7 @@
                 "moderation_snapshot_failed_to_load": "玩家管理记录加载失败"
             },
             "label": {
-                "moderation_row": "条记录",
                 "back_to_top": "回到顶部",
-                "moderation_rows": "条记录",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "放宽类型筛选或搜索词以查看更多结果"
             },
             "empty": {
@@ -5491,7 +5488,6 @@
                 "value_group_user": "{value}该群组成员？",
                 "value_completed": "{value} 已完成",
                 "search_value": "搜索 {value}",
-                "no_value": "没有{value}",
                 "value_copied": "已复制{value}",
                 "delete_value": "要删除 {value} 吗？删除后所有人都将无法再访问这个群组。"
             },

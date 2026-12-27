@@ -302,6 +302,7 @@
     "ui.kit.spellcheck": "Rechtschreibprüfung",
     "ui.kit.spellcheck_languages": "Sprachen der Rechtschreibprüfung",
     "ui.kit.zoom_fit": "Einpassen",
+    "ui.list.empty": "Diese Liste ist leer",
     "ui.list.entries": "{count} Einträge",
     "ui.login.cancelled": "Die Anmeldung wurde abgebrochen.",
     "ui.login.open_link_failed": "Öffne diese Adresse in deinem Browser:",

@@ -192,11 +192,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let body = if let Some(state) = ui::loading(k, &logs_state.load, |s, _| logs::load(s)) {
         state
     } else if rows.is_empty() {
-        let title = i18n::display_with(
-            "dialog.group.dynamic.no_value",
-            &[("value", &i18n::display("dialog.group_member_moderation.logs"))],
-        );
-        ui::empty(k, &icons::SHIELD_USER, &title, "", None)
+        ui::empty(k, &icons::SHIELD_USER, &super::table::nothing(&logs_state.search.text), "", None)
     } else if s.features.groups.moderate.listed() {
         super::phone::log(k, rows)
     } else {

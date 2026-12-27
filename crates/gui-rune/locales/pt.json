@@ -1620,7 +1620,6 @@
                 "vrchat_group": "Grupo do VRChat",
                 "all_vrchat_favorites": "Todos os favoritos do VRChat",
                 "local_group": "Grupo local",
-                "item_s": "item(ns)",
                 "sort_favorites": "Ordenar favoritos",
                 "sort_by_date": "Ordenar por data",
                 "sort_by_players": "Ordenar por jogadores",
@@ -1774,14 +1773,14 @@
         },
         "moderation": {
             "filters": {
-                "block": "Bloquear",
-                "unblock": "Desbloquear",
-                "mute": "Silenciar",
-                "unmute": "Dessilenciar",
+                "block": "Bloqueio",
+                "unblock": "Desbloqueio",
+                "mute": "Silenciado",
+                "unmute": "Silêncio removido",
                 "interactOn": "Interação ativada",
                 "interactOff": "Interação desativada",
-                "muteChat": "Silenciar chat",
-                "unmuteChat": "Remover silêncio do chat"
+                "muteChat": "Chat silenciado",
+                "unmuteChat": "Silêncio do chat removido"
             },
             "loading": {
                 "loading_the_moderation_snapshot": "Carregando o histórico de moderação"
@@ -1790,9 +1789,7 @@
                 "moderation_snapshot_failed_to_load": "Não foi possível carregar o histórico de moderação"
             },
             "label": {
-                "moderation_row": "registro de moderação",
                 "back_to_top": "Voltar ao topo",
-                "moderation_rows": "registros de moderação",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "Amplie os filtros de tipo ou a busca para ver mais resultados"
             },
             "empty": {
@@ -5493,7 +5490,6 @@
                 "value_group_user": "Usuário do grupo {value}?",
                 "value_completed": "{value} concluído",
                 "search_value": "Pesquisar {value}",
-                "no_value": "Nenhum {value}",
                 "value_copied": "{value} copiado",
                 "delete_value": "Excluir {value}? Ninguém mais terá acesso ao grupo."
             },

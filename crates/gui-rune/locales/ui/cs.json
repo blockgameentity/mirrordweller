@@ -308,6 +308,7 @@
     "ui.kit.spellcheck": "Kontrola pravopisu",
     "ui.kit.spellcheck_languages": "Jazyky kontroly pravopisu",
     "ui.kit.zoom_fit": "Přizpůsobit velikost",
+    "ui.list.empty": "Tento seznam je prázdný",
     "ui.list.entries": "Záznamů: {count}",
     "ui.login.cancelled": "Přihlašování bylo zrušeno.",
     "ui.login.open_link_failed": "Otevřete v prohlížeči tuto adresu:",

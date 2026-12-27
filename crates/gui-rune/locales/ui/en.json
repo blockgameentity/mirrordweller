@@ -302,6 +302,7 @@
     "ui.kit.spellcheck": "Spellcheck",
     "ui.kit.spellcheck_languages": "Spellcheck languages",
     "ui.kit.zoom_fit": "Zoom to fit",
+    "ui.list.empty": "This list is empty",
     "ui.list.entries": "{count} entries",
     "ui.login.cancelled": "The login session was cancelled.",
     "ui.login.open_link_failed": "Open this address in your browser:",

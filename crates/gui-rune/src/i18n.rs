@@ -24,6 +24,7 @@ mod i18n_data_16;
 mod i18n_data_17;
 
 mod count;
+mod endings;
 mod locale;
 
 pub mod ago;
@@ -179,6 +180,8 @@ pub fn t_count(key: &str, english: &str, count: usize) -> String {
     let mut template = t(key, english);
     if template == english {
         template = count::agree(&template, &[("count", &number)]);
+    } else {
+        template = endings::settle(&template, &[("count", &number)], language());
     }
     template.replace("{count}", &number)
 }
@@ -189,6 +192,8 @@ pub fn display_with(key: &str, values: &[(&str, &str)]) -> String {
     let mut template = display(key);
     if translate(key) == Some(template.as_str()) {
         template = count::agree(&template, values);
+    } else {
+        template = endings::settle(&template, values, language());
     }
     values.iter().fold(template, |text, (name, value)| {
         let slot = format!("{{{name}}}");

@@ -1556,7 +1556,6 @@
                 "vrchat_group": "VRChat 그룹",
                 "all_vrchat_favorites": "모든 VRChat 즐겨찾기",
                 "local_group": "로컬 그룹",
-                "item_s": "개",
                 "sort_favorites": "즐겨찾기 정렬",
                 "sort_by_date": "날짜순으로 정렬",
                 "sort_by_players": "플레이어 수순 정렬",
@@ -1714,7 +1713,7 @@
                 "unblock": "차단 해제",
                 "mute": "음소거",
                 "unmute": "음소거 해제",
-                "interactOn": "상호작용",
+                "interactOn": "상호작용 켜기",
                 "interactOff": "상호작용 끄기",
                 "muteChat": "채팅 음소거",
                 "unmuteChat": "채팅 음소거 해제"
@@ -1726,8 +1725,6 @@
                 "moderation_snapshot_failed_to_load": "관리 기록을 불러오지 못했습니다."
             },
             "label": {
-                "moderation_row": "항목",
-                "moderation_rows": "항목",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "더 많은 결과를 보려면 유형 필터 또는 검색어를 확장하세요.",
                 "back_to_top": "맨 위로"
             },
@@ -5423,7 +5420,6 @@
                 "value_group_user": "{value} 그룹 멤버?",
                 "value_completed": "{value} 완료됨",
                 "search_value": "{value} 검색",
-                "no_value": "{value} 없음",
                 "value_copied": "{value} 복사됨",
                 "delete_value": "{value} 그룹을 삭제할까요? 삭제하면 아무도 이 그룹에 접근할 수 없습니다."
             },

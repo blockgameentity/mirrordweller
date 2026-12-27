@@ -163,7 +163,10 @@ pub(super) fn item(s: &State, k: &Kit, layer: &mut Vec<El>, note: Note, now: i64
     });
     // On a phone the name needs the room, and a message with a title says what it is.
     if sent && (headline.is_empty() || !crate::ui::phone()) {
-        head = head.child(text(label.clone()).font(k.ty.small).color(k.c.text_faint));
+        head = head.child(
+            // Gives way long before the name does.
+            text(label.clone()).font(k.ty.small).color(k.c.text_faint).truncate().shrink_by(20.0),
+        );
     }
     let mut emoji = note.emoji_url();
     let item = emojis::item_id(note);

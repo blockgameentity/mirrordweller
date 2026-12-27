@@ -293,6 +293,13 @@ pub fn page(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     if wide {
         first.push(el().w(1.0).h(18.0).mx(6.0).fill(k.c.border_muted));
     }
-    let bar = ui::filter_bars(wide, first, items);
+    let bar = if ui::phone() {
+        col()
+            .w_full()
+            .child(ui::chip_bar("discover-tabs", first))
+            .child(ui::filter_bar(items).key("discover-options").flex_wrap())
+    } else {
+        ui::filter_bars(wide, first, items)
+    };
     ui::page("discover", Some(bar), frame)
 }

@@ -184,7 +184,9 @@ fn toolbar(s: &State, k: &Kit, layer: &mut Vec<El>, all: &[super::model::Row]) -
         .build(k)
         .key("players-search");
     let wide = crate::shell::page_width(s) >= ONE_LINE;
-    let mut second = vec![ui::search_box(search, 180.0)];
+    let search = ui::search_box(search, 180.0);
+    // Leaves room for the longest button, so that the bar stays one line.
+    let mut second = vec![if ui::phone() { search.min_w(90.0) } else { search }];
     second.extend(mutual_controls(s, k));
     second.extend((!ui::phone()).then(|| el().grow(1.0)));
     second.extend(groups::controls(s, k, layer));

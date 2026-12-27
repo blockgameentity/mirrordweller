@@ -1619,7 +1619,6 @@
                 "vrchat_group": "VRChat 群組",
                 "all_vrchat_favorites": "所有 VRChat 收藏",
                 "local_group": "本機群組",
-                "item_s": "項",
                 "sort_favorites": "收藏排序",
                 "sort_by_date": "按日期排序",
                 "sort_by_players": "按用戶數量排序",
@@ -1789,9 +1788,7 @@
                 "moderation_snapshot_failed_to_load": "無法載入管理紀錄"
             },
             "label": {
-                "moderation_row": "用戶管理紀錄",
                 "back_to_top": "回到頂部",
-                "moderation_rows": "用戶管理紀錄",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "放寬類型篩選或搜尋詞以查看更多結果"
             },
             "empty": {
@@ -5491,7 +5488,6 @@
                 "value_group_user": "{value} 群組用戶？",
                 "value_completed": "{value} 已完成",
                 "search_value": "搜尋 {value}",
-                "no_value": "沒有{value}",
                 "value_copied": "已複製{value}",
                 "delete_value": "要刪除 {value} 嗎？刪除後所有人都無法再存取這個群組。"
             },

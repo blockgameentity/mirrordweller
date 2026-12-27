@@ -1620,7 +1620,6 @@
                 "vrchat_group": "VRChat-Gruppe",
                 "all_vrchat_favorites": "Alle VRChat-Favoriten",
                 "local_group": "Lokale Gruppe",
-                "item_s": "Element(e)",
                 "sort_favorites": "Favoriten sortieren",
                 "sort_by_date": "Nach Datum sortieren",
                 "sort_by_players": "Nach Spielern sortieren",
@@ -1774,14 +1773,14 @@
         },
         "moderation": {
             "filters": {
-                "block": "Blockieren",
-                "unblock": "Blockierung aufheben",
-                "mute": "Stummschalten",
-                "unmute": "Stummschaltung aufheben",
+                "block": "Blockiert",
+                "unblock": "Blockierung aufgehoben",
+                "mute": "Stummgeschaltet",
+                "unmute": "Stummschaltung aufgehoben",
                 "interactOn": "Interaktion an",
                 "interactOff": "Interaktion aus",
-                "muteChat": "Chat stummschalten",
-                "unmuteChat": "Chat-Stummschaltung aufheben"
+                "muteChat": "Chat stummgeschaltet",
+                "unmuteChat": "Chat-Stummschaltung aufgehoben"
             },
             "loading": {
                 "loading_the_moderation_snapshot": "Moderationsverlauf wird geladen"
@@ -1790,9 +1789,7 @@
                 "moderation_snapshot_failed_to_load": "Moderationsverlauf konnte nicht geladen werden"
             },
             "label": {
-                "moderation_row": "Moderationseintrag",
                 "back_to_top": "Nach oben",
-                "moderation_rows": "Moderationseinträge",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "Erweitere die Typfilter oder die Suchanfrage, um mehr Ergebnisse zu sehen"
             },
             "empty": {
@@ -5493,7 +5490,6 @@
                 "value_group_user": "{value} Gruppennutzer?",
                 "value_completed": "{value} abgeschlossen",
                 "search_value": "{value} suchen",
-                "no_value": "Kein(e) {value}",
                 "value_copied": "{value} kopiert",
                 "delete_value": "{value} löschen? Danach hat niemand mehr Zugriff auf die Gruppe."
             },

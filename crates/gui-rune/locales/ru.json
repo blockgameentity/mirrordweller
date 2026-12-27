@@ -1644,7 +1644,6 @@
                 "vrchat_group": "Группа VRChat",
                 "all_vrchat_favorites": "Всё избранное VRChat",
                 "local_group": "Локальная группа",
-                "item_s": "элемент(ы)",
                 "sort_favorites": "Сортировать избранное",
                 "sort_by_date": "Сортировка по дате",
                 "sort_by_players": "Сортировка по числу игроков",
@@ -1798,14 +1797,14 @@
         },
         "moderation": {
             "filters": {
-                "block": "Заблокировать",
-                "unblock": "Разблокировать",
-                "mute": "Заглушить",
-                "unmute": "Включить звук",
-                "interactOn": "Включить взаимодействие",
-                "interactOff": "Отключить взаимодействие",
-                "muteChat": "Заглушить чатбокс",
-                "unmuteChat": "Включить чатбокс"
+                "block": "Блокировка",
+                "unblock": "Разблокировка",
+                "mute": "Звук отключён",
+                "unmute": "Звук включён",
+                "interactOn": "Взаимодействие включено",
+                "interactOff": "Взаимодействие отключено",
+                "muteChat": "Чатбокс отключён",
+                "unmuteChat": "Чатбокс включён"
             },
             "loading": {
                 "loading_the_moderation_snapshot": "Загрузка истории модерации"
@@ -1814,9 +1813,7 @@
                 "moderation_snapshot_failed_to_load": "Не удалось загрузить историю модерации"
             },
             "label": {
-                "moderation_row": "запись",
                 "back_to_top": "Наверх",
-                "moderation_rows": "записи",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "Смягчите фильтры типов или расширьте запрос, чтобы увидеть больше результатов"
             },
             "empty": {
@@ -5529,7 +5526,6 @@
                 "value_group_user": "{value} участника группы?",
                 "value_completed": "{value} завершено",
                 "search_value": "Поиск {value}",
-                "no_value": "Нет {value}",
                 "value_copied": "{value} скопировано",
                 "delete_value": "Удалить {value}? После этого доступ к группе пропадёт у всех."
             },

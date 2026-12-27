@@ -296,6 +296,7 @@
     "ui.kit.spellcheck": "スペルチェック",
     "ui.kit.spellcheck_languages": "スペルチェックの言語",
     "ui.kit.zoom_fit": "全体を表示",
+    "ui.list.empty": "この一覧は空です",
     "ui.list.entries": "{count} 件",
     "ui.login.cancelled": "ログインはキャンセルされました。",
     "ui.login.open_link_failed": "次のアドレスをブラウザーで開いてください：",

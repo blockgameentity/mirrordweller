@@ -175,11 +175,6 @@ fn empty(s: &State, k: &Kit) -> El {
 fn body(s: &State, k: &Kit) -> El {
     let moderation = &s.features.people.moderation;
     let count = moderation.shown.len();
-    let noun = if count == 1 {
-        i18n::display("view.moderation.label.moderation_row")
-    } else {
-        i18n::display("view.moderation.label.moderation_rows")
-    };
     let on_phone = ui::phone();
     let rows = if on_phone { phone::list(s, k) } else { table(s, k) };
     col()
@@ -194,7 +189,7 @@ fn body(s: &State, k: &Kit) -> El {
                 .w_full()
                 .px(crate::ui::edge())
                 .py(4.0)
-                .child(text(format!("{count} {noun}")).font(k.ty.small).color(k.c.text_faint)),
+                .child(text(i18n::t_count("ui.list.entries", "{count} entries", count)).font(k.ty.small).color(k.c.text_faint)),
         )
 }
 

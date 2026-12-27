@@ -2,8 +2,8 @@
     "notifications": {
         "has_joined": "a rejoint",
         "has_left": "est parti",
-        "joined_with_others": "et {count} autre(s) ont rejoint",
-        "left_with_others": "et {count} autre(s) sont parti(e)s",
+        "joined_with_others": "Arrivée avec {count} de plus",
+        "left_with_others": "Départ avec {count} de plus",
         "is_joining": "est en train de rejoindre",
         "gps": "est dans {location}",
         "online": "s'est connecté",

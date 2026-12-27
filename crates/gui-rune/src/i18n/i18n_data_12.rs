@@ -2,7 +2,6 @@
 
 pub(crate) static ENTRIES: &[(&str, &str)] = &[
     ("view.favorite.label.group_visibility_changed", "Group visibility changed"),
-    ("view.favorite.label.item_s", "item(s)"),
     ("view.favorite.label.local_favorite_added", "Local favorite added"),
     ("view.favorite.label.local_favorite_group_renamed", "Local favorite group renamed"),
     ("view.favorite.label.local_group", "Local group"),

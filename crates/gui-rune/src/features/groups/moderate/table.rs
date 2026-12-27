@@ -17,6 +17,16 @@ use crate::ui::{self, icons};
 
 const ROW: f32 = 44.0;
 
+/// Why a list has no rows, when `search` is what it was searched for.
+#[must_use]
+pub fn nothing(search: &str) -> String {
+    if search.trim().is_empty() {
+        i18n::t("ui.list.empty", "This list is empty")
+    } else {
+        i18n::display("common.no_matching_records")
+    }
+}
+
 /// The rows the filter leaves, in the chosen order.
 #[must_use]
 pub fn visible(moderate: &Moderate) -> Vec<&Value> {
@@ -273,11 +283,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let body = if let Some(state) = ui::loading(k, load_state, move |s, _| load::tab(s, tab)) {
         state
     } else if rows.is_empty() {
-        let title = i18n::display_with(
-            "dialog.group.dynamic.no_value",
-            &[("value", &i18n::display(tab.label_key()))],
-        );
-        ui::empty(k, &icons::USERS_ROUND, &title, "", None)
+        ui::empty(k, &icons::USERS_ROUND, &nothing(&moderate.table().filter.text), "", None)
     } else if moderate.listed() {
         super::phone::users(s, k, rows)
     } else {

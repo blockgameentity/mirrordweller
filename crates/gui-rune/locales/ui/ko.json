@@ -296,6 +296,7 @@
     "ui.kit.spellcheck": "맞춤법 검사",
     "ui.kit.spellcheck_languages": "맞춤법 검사 언어",
     "ui.kit.zoom_fit": "화면에 맞춤",
+    "ui.list.empty": "목록이 비어 있습니다",
     "ui.list.entries": "{count}개 항목",
     "ui.login.cancelled": "로그인이 취소되었습니다.",
     "ui.login.open_link_failed": "브라우저에서 다음 주소를 여세요:",

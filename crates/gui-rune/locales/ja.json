@@ -1619,7 +1619,6 @@
                 "vrchat_group": "VRChat グループ",
                 "all_vrchat_favorites": "すべての VRChat のお気に入り",
                 "local_group": "ローカルグループ",
-                "item_s": "件",
                 "sort_favorites": "お気に入りを並べ替え",
                 "sort_by_date": "日付で並べ替え",
                 "sort_by_players": "プレイヤー数で並べ替え",
@@ -1789,9 +1788,7 @@
                 "moderation_snapshot_failed_to_load": "モデレーション履歴を読み込めませんでした"
             },
             "label": {
-                "moderation_row": "モデレーション記録",
                 "back_to_top": "先頭に戻る",
-                "moderation_rows": "モデレーション記録",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "種類フィルターまたは検索条件を広げると、さらに結果を表示できます"
             },
             "empty": {
@@ -5491,7 +5488,6 @@
                 "value_group_user": "このユーザーを {value} しますか？",
                 "value_completed": "{value} が完了しました",
                 "search_value": "{value} を検索",
-                "no_value": "{value} はありません",
                 "value_copied": "{value} をコピーしました",
                 "delete_value": "{value} を削除しますか？削除すると誰もこのグループを利用できなくなります。"
             },

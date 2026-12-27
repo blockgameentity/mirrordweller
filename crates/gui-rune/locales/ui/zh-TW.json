@@ -296,6 +296,7 @@
     "ui.kit.spellcheck": "拼字檢查",
     "ui.kit.spellcheck_languages": "拼字檢查語言",
     "ui.kit.zoom_fit": "符合視窗",
+    "ui.list.empty": "此清單為空",
     "ui.list.entries": "{count} 筆",
     "ui.login.cancelled": "登入已取消。",
     "ui.login.open_link_failed": "請在瀏覽器中開啟此網址：",

@@ -296,6 +296,7 @@
     "ui.kit.spellcheck": "拼写检查",
     "ui.kit.spellcheck_languages": "拼写检查语言",
     "ui.kit.zoom_fit": "适应窗口",
+    "ui.list.empty": "此列表为空",
     "ui.list.entries": "{count} 条",
     "ui.login.cancelled": "登录已取消。",
     "ui.login.open_link_failed": "请在浏览器中打开此网址：",

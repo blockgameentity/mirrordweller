@@ -1620,7 +1620,6 @@
                 "vrchat_group": "Grupo de VRChat",
                 "all_vrchat_favorites": "Todos los favoritos de VRChat",
                 "local_group": "Grupo local",
-                "item_s": "elemento(s)",
                 "sort_favorites": "Ordenar favoritos",
                 "sort_by_date": "Ordenar por fecha",
                 "sort_by_players": "Ordenar por jugadores",
@@ -1775,14 +1774,14 @@
         },
         "moderation": {
             "filters": {
-                "block": "Bloquear",
-                "unblock": "Desbloquear",
-                "mute": "Silenciar",
-                "unmute": "Desilenciar",
+                "block": "Bloqueo",
+                "unblock": "Desbloqueo",
+                "mute": "Silencio",
+                "unmute": "Silencio retirado",
                 "interactOn": "Interacción activada",
                 "interactOff": "Interacción desactivada",
-                "muteChat": "Silenciar chat",
-                "unmuteChat": "Desilenciar chat"
+                "muteChat": "Chat silenciado",
+                "unmuteChat": "Silencio del chat retirado"
             },
             "loading": {
                 "loading_the_moderation_snapshot": "Cargando el historial de moderación"
@@ -1791,9 +1790,7 @@
                 "moderation_snapshot_failed_to_load": "No se pudo cargar el historial de moderación"
             },
             "label": {
-                "moderation_row": "entrada",
                 "back_to_top": "Volver arriba",
-                "moderation_rows": "entradas",
                 "broaden_the_type_filters_or_search_query_to_see_more_results": "Amplía los filtros de tipo o la búsqueda para ver más resultados"
             },
             "empty": {
@@ -2409,9 +2406,9 @@
                 "favorited_toast": "Print marcado como favorito",
                 "unfavorited_toast": "Print eliminado de favoritos",
                 "favorite_limit_toast": "Puedes marcar como favoritos hasta {max} print(s) con el límite de autoeliminación actual.",
-                "cleanup_deleted": "Se autoeliminaron {count} print(s) antiguos. Quedan {remaining} print(s).",
+                "cleanup_deleted": "Se autoeliminaron {count} print(s) antiguo(s). Quedan {remaining} print(s).",
                 "warning": {
-                    "too_many_favorites": "{favorites} print(s) favoritos superan el límite de {max} por {over}. La autoeliminación no eliminará los prints favoritos.",
+                    "too_many_favorites": "{favorites} print(s) favorito(s) superan el límite de {max} por {over}. La autoeliminación no eliminará los prints favoritos.",
                     "too_many_favorites_event": "La autoeliminación no pudo bajar del límite configurado porque los prints favoritos están llenando la lista. Quedan {remaining} print(s)."
                 }
             },
@@ -2432,8 +2429,8 @@
                 "export_zip": "Exportar ZIP",
                 "export_grouped": "Mantener la estructura de carpetas",
                 "export_flat": "Todo en una carpeta",
-                "favorited_toast": "{count} print(s) marcados como favoritos.",
-                "unfavorited_toast": "{count} print(s) eliminados de favoritos.",
+                "favorited_toast": "{count} print(s) marcado(s) como favorito(s).",
+                "unfavorited_toast": "{count} print(s) quitado(s) de favoritos.",
                 "favorite_skipped_toast": "No se pudieron marcar {count} print(s) como favoritos. El límite es {max}."
             },
             "screenshot_share": {
@@ -5493,7 +5490,6 @@
                 "value_group_user": "¿{value} miembro del grupo?",
                 "value_completed": "{value}: completado",
                 "search_value": "Buscar {value}",
-                "no_value": "No hay {value}",
                 "value_copied": "Copiado: {value}",
                 "delete_value": "¿Eliminar {value}? Nadie podrá volver a acceder al grupo."
             },
