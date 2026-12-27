@@ -73,7 +73,7 @@ pub fn build(s: &State, k: &Kit) -> El {
 fn foot(s: &State, k: &Kit) -> El {
     let total = s.features.sessions.rows.len();
     let summary = i18n::plural("view.game_log.label.showing_summary", total)
-        .replace("{shown}", &total.to_string())
+        .replace("{shown}", &i18n::number(total))
         .replace("<b>", "")
         .replace("</b>", "");
     row().key("sessions-table-foot").w_full().center().py(10.0).child(text(summary).font(k.ty.small).color(k.c.text_faint))

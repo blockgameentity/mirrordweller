@@ -36,7 +36,7 @@ mod tab_line;
 pub mod table_layout;
 
 pub use affinity::{Affinity, favorite_button, favorite_mark, gold};
-pub use blocks::{AHEAD, DIALOG_BODY, REFILL, TAB_PAD, chip, chip_with, dialog_body, empty, fact, filter_bar, filter_bars, heading, loading, page, rows, rows_versioned, section, stat, tab};
+pub use blocks::{AHEAD, DIALOG_BODY, REFILL, TAB_PAD, chip, chip_with, counted, dialog_body, empty, fact, filter_bar, filter_bars, heading, loading, page, rows, rows_versioned, section, stat, tab};
 pub use entries::{add_entry, entry};
 pub use floating::floating;
 pub use flow::{flow_versioned, ticks};

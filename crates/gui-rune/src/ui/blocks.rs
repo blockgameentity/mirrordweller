@@ -75,6 +75,16 @@ pub fn heading(k: &Kit, words: &str) -> El {
     text(words.to_owned()).font(k.ty.ui_medium).color(k.c.text_base).wrap().w_full()
 }
 
+/// The name of a part of a list, and how many are in it.
+#[must_use]
+pub fn counted(k: &Kit, title: &str, count: usize) -> El {
+    row()
+        .gap(6.0)
+        .items_center()
+        .child(text(title.to_owned()).font(k.ty.small_medium).color(k.c.text_muted))
+        .child(text(crate::i18n::number(count)).font(k.ty.small).color(k.c.text_faint))
+}
+
 /// The height of one line in a list of facts.
 const FACT_LINE: f32 = 18.0;
 

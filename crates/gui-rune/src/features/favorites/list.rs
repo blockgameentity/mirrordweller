@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use rune::{col, el, row, text, El, GrowthSpec};
+use rune::{col, el, row, El, GrowthSpec};
 
 use crate::ui::ScrollList as _;
 use super::cards;
@@ -74,9 +74,7 @@ fn heading(s: &State, rank: u8, count: usize) -> El {
         2 => i18n::t("ui.favorites.website", "On the website"),
         _ => i18n::display("dialog.user.status.offline"),
     };
-    row().w_full().h(28.0).px(8.0).items_end().pb(4.0).child(
-        text(format!("{words} \u{b7} {count}")).font(k.ty.small_medium).color(k.c.text_faint),
-    )
+    row().w_full().h(28.0).px(8.0).items_end().pb(4.0).child(crate::ui::counted(&k, &words, count))
 }
 
 /// Gives the closure the signature `virtual_rows` wants.

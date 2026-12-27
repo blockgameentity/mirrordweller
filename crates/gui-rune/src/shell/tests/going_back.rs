@@ -83,3 +83,18 @@ fn a_phone_says_whose_side_of_it_is_open() {
     assert!(window.find("friends-rows").is_none());
     assert_eq!(heading(&window), people);
 }
+
+#[test]
+fn only_what_takes_the_place_of_the_list_leads_back_to_it() {
+    let leads_back = |width: f32, wide: bool| {
+        let mut window = window_sized(width, 800.0, Route::Feed);
+        let id = window.state.store.roster.friends.keys().next().cloned().expect("a friend");
+        window.update(|s: &mut State, tx| crate::shell::inspect(s, Kind::User, &id, "Miru", tx));
+        window.update(|s: &mut State, _| s.ui.detail_wide = wide);
+        settle(&mut window, 4.0);
+        crate::shell::panel::friends_under(&window.state)
+    };
+    assert!(leads_back(1366.0, false));
+    assert!(!leads_back(1366.0, true));
+    assert!(!leads_back(1920.0, false));
+}

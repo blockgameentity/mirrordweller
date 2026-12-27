@@ -81,7 +81,12 @@ pub(super) fn among_friends(s: &State) -> bool {
 
 /// Whether closing what is open leaves the friends list in its place, not only the page.
 pub(super) fn friends_under(s: &State) -> bool {
-    if super::is_phone(s) || is_settings(s.visible_route()) { among_friends(s) } else { list_wanted(s) }
+    if super::is_phone(s) || s.window_sidebar_mode {
+        return among_friends(s);
+    }
+    // In a wide window they stand beside each other, and a full page covers only the page.
+    let in_place = !super::is_wide(s) && !super::full_page(s);
+    in_place && (is_settings(s.visible_route()) || list_wanted(s))
 }
 
 /// Whether the panel's button would close it. On a phone it first leads back to the list from

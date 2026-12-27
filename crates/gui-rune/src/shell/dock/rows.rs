@@ -57,10 +57,14 @@ fn section_title(key: &str) -> String {
 /// A heading that folds its rows away.
 pub fn header(k: &Kit, key: String, title: &str, count: Option<usize>, open: bool) -> El {
     let label = count.map_or_else(|| title.to_owned(), |n| format!("{title}  {n}"));
+    let words = count.map_or_else(
+        || text(title.to_owned()).font(k.ty.small_medium).color(k.c.text_muted),
+        |count| crate::ui::counted(k, title, count),
+    );
     row()
         .key(key)
         .role("button")
-        .label(label.clone())
+        .label(label)
         .expanded(open)
         .w_full()
         .h(30.0)
@@ -72,7 +76,7 @@ pub fn header(k: &Kit, key: String, title: &str, count: Option<usize>, open: boo
         .child(
             crate::ui::motion::chevron(open, 12.0, k.c.icon_faint),
         )
-        .child(text(label).font(k.ty.small_medium).color(k.c.text_faint))
+        .child(words)
 }
 
 fn context(s: &mut State, target: Target, at: PointerPress) {

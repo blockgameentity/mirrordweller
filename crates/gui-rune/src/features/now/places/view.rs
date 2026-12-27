@@ -175,8 +175,7 @@ fn heading(k: &Kit, key: &str, title: &str, count: usize, collapse: Option<bool>
         .children(collapse.map(|folded| {
             ui::motion::chevron(!folded, 14.0, k.c.icon_faint)
         }))
-        .child(text(title.to_owned()).font(k.ty.small_medium).color(k.c.text_muted))
-        .child(text(count.to_string()).font(k.ty.small).color(k.c.text_faint));
+        .child(ui::counted(k, title, count));
     if collapse.is_some() {
         let toggled = key.to_owned();
         head = head

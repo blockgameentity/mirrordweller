@@ -152,7 +152,7 @@ pub fn pictured_header(
         .on_press_tx(toggle)
         .child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint))
         .children(picture)
-        .child(text(format!("{title} · {count}")).font(k.ty.small_medium).color(k.c.text_muted))
+        .child(crate::ui::counted(k, title, count))
 }
 
 /// A column that scrolls when the window is short.

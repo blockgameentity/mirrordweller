@@ -171,7 +171,7 @@ fn head_line(k: &Kit, key: &str, title: &str, count: usize, open: bool, friends_
             }
         })
         .child(crate::ui::motion::chevron(open, 14.0, k.c.icon_faint))
-        .child(text(format!("{title} · {count}")).font(k.ty.small_medium).color(k.c.text_muted))
+        .child(crate::ui::counted(k, title, count))
 }
 
 fn footer(s: &State, k: &Kit) -> El {
