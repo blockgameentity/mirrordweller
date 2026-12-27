@@ -112,7 +112,7 @@ fn people(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let feed = &s.features.feed;
     let count = feed.scoped.len();
     let label = i18n::display("dialog.screenshot_metadata.people");
-    let trigger = Button::new(if count == 0 { label.clone() } else { format!("{label} · {count}") })
+    let trigger = Button::new(if count == 0 { label.clone() } else { format!("{label} ({count})") })
         .variant(ButtonVariant::Neutral)
         .icon(&icons::USERS)
         .on_press(|s: &mut State| s.ui.toggle("feed-people"))

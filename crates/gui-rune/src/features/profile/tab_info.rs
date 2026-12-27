@@ -118,7 +118,7 @@ fn bio(s: &State, k: &Kit) -> Option<El> {
     let mut parts = Vec::new();
     let shown = translated.clone().unwrap_or_else(|| source.clone());
     if !shown.is_empty() {
-        let words = text(shown).font(k.ty.ui).color(k.c.text_base).wrap_anywhere();
+        let words = text(crate::ui::tidy(&shown)).font(k.ty.ui).color(k.c.text_base).wrap_anywhere();
         let words = crate::features::translate::translatable(s, k, "bio-translate", &key, &source, words);
         parts.push(words.px(12.0));
     }

@@ -19,7 +19,7 @@ fn chips(s: &State, k: &Kit, current: &str) -> El {
     for it in gallery::galleries(&s.features.groupview.profile) {
         let id = str_of(it, "id").to_owned();
         let count = s.features.groupview.gallery.pictures.get(&id).map_or(0, |pictures| pictures.rows.len());
-        let label = format!("{} · {count}", str_of(it, "name"));
+        let label = format!("{} {}", str_of(it, "name"), i18n::number(count));
         let on = id == current;
         chips = chips.child(ui::chip(k, &format!("gallery-{id}"), &label, on, move |s, _| {
             s.features.groupview.gallery.selected = id.clone();

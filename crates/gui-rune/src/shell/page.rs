@@ -13,6 +13,8 @@ const TAB: f32 = 38.0;
 const PHONE_TAB: f32 = 40.0;
 /// The narrowest page whose title, tabs and buttons share a line.
 const ONE_LINE_HEAD: f32 = 900.0;
+/// What the buttons of a page take of that line at most, with a long word on one of them.
+const HEAD_BUTTONS: f32 = 300.0;
 /// The pages whose buttons are icons, and few: they stand beside the tabs on a phone. The others
 /// take a line of their own.
 const PHONE_BESIDE: [Route; 20] = [
@@ -53,7 +55,9 @@ pub(super) fn main_pane(s: &State, k: &Kit, layer: &mut Vec<El>, route: Route) -
     } else {
         let title = section.map_or_else(|| crate::section::page_label(route), Section::label);
         // With room for it, the tabs stand beside the title instead of under it.
-        head(k, title, tabs, actions, page_width(s) >= ONE_LINE_HEAD, under)
+        // The same for every page of a section, or the tabs would jump from one to the next.
+        let needed = section.map_or(0.0, |section| title_width(&title) + tabs_width(section) + HEAD_BUTTONS);
+        head(k, title, tabs, actions, page_width(s) >= needed.max(ONE_LINE_HEAD), under)
     };
     let page = page_of(s, k, layer, route).w_full().grow(1.0).min_h(0.0);
     let page = ui::motion::rise(
@@ -135,6 +139,16 @@ fn phone_head(k: &Kit, tabs: Option<(Section, El)>, actions: Vec<El>, beside: bo
 /// open moved as far as the one before it.
 fn sideways(section: Section, tabs: El) -> El {
     row().key(format!("tabs-line-{section:?}")).min_w(0.0).scroll_x().scroll_edge_fade(24.0).scroll_margin(32.0).child(tabs)
+}
+
+/// About how wide the title is, with the space around it.
+fn title_width(title: &str) -> f32 {
+    ui::kit::drawn_width(title) * 1.4 + 2.0 * ui::edge() + 32.0
+}
+
+/// About how wide the tabs of a section are beside each other.
+fn tabs_width(section: Section) -> f32 {
+    section.tabs().iter().map(|tab| ui::kit::drawn_width(&tab.label()) + 18.0).sum()
 }
 
 fn underlined(k: &Kit, line: El) -> El {

@@ -211,13 +211,11 @@ pub(super) fn groups(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
         col().w_full().children(sections.filter(|(.., rows)| !rows.is_empty()).map(
             |(title, total, rows)| {
                 let title = i18n::display(&format!("dialog.user.groups.{title}"));
-                let title = format!("{title} · {total}");
-                crate::ui::section(
-                    k,
-                    &title,
-                    [grid(s, rows.into_iter().map(|g| group_entry(s, k, g, me)).collect())],
-                )
-                .pb(8.0)
+                let count = text(i18n::number(total)).font(k.ty.small).color(k.c.text_faint);
+                let title = text(title).font(k.ty.ui_medium).color(k.c.text_base);
+                let head = row().px(12.0).pb(4.0).gap(6.0).items_center().child(title).child(count);
+                let groups = grid(s, rows.into_iter().map(|g| group_entry(s, k, g, me)).collect());
+                col().w_full().gap(4.0).pb(8.0).child(head).child(groups)
             },
         ))
     })

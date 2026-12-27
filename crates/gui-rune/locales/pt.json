@@ -1111,14 +1111,14 @@
             "login": "Entrar",
             "signingIn": "Entrando",
             "register": "Registrar",
-            "forgotPassword": "Esqueceu a Senha?",
+            "forgotPassword": "Esqueceu a senha?",
             "useOtherAccount": "Entrar com outra conta",
             "backToSavedAccounts": "Voltar às contas salvas",
             "proxy_settings": "Configurações de proxy",
             "proxy_description": "Defina o servidor proxy usado antes do login. Suporta 127.0.0.1:7890, http://127.0.0.1:7890 e socks5://127.0.0.1:7890.",
             "more_options": "Mais opções",
             "field": {
-                "username": "Usuário ou E-mail",
+                "username": "Usuário ou e-mail",
                 "password": "Senha",
                 "saveCredentials": "Salvar credenciais",
                 "saveCredentialsHint": "Entra novamente de forma automática se a sessão cair"

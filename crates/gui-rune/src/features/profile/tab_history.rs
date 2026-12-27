@@ -343,7 +343,7 @@ pub(super) fn json(s: &State, k: &Kit) -> El {
     let lines = json_lines(&p.user, &p.json_search.text);
     let shown = (p.json_page + 1) * JSON_LINES;
     let parts = lines.chunks(JSON_LINES).take(p.json_page + 1).enumerate().map(|(at, part)| {
-        text(part.join("\n")).font(crate::ui::small_print(k)).color(k.c.text_base).wrap_anywhere().key(format!("json-{at}"))
+        text(part.join("\n")).font(k.ty.mono).color(k.c.text_muted).wrap_anywhere().key(format!("json-{at}"))
     });
     let more = (lines.len() > shown)
         .then(|| crate::ui::more(k, "json-more", shown, None, |s: &mut State, _| s.features.profile.json_page += 1));
