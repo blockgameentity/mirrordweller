@@ -7277,7 +7277,7 @@
         "servers_ok": "VRChat サーバーは正常に動作しています",
         "view_status": "稼働状況を確認",
         "proxy": "プロキシ",
-        "realtime_connection": "リアルタイム",
+        "realtime_connection": "リアルタイム更新",
         "ws_connected": "接続済み",
         "ws_disconnected": "未接続",
         "realtime_connecting": "接続中",

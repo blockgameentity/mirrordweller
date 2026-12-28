@@ -44,3 +44,11 @@ fn every_sign_language_is_told_from_the_spoken_one() {
         assert_eq!(languages::is_signed(code), named_so, "{code} {name}");
     }
 }
+
+#[test]
+fn every_flag_sits_at_the_top_of_a_square() {
+    // Centred by the renderer instead, it would start on half a pixel at 125%.
+    for (code, icon) in art::FLAGS {
+        assert_eq!(icon.view_box(), Some([0.0, 0.0, 640.0, 640.0]), "{code}");
+    }
+}

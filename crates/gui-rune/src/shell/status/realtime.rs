@@ -1,4 +1,4 @@
-//! The realtime connection's segment: connected, or how long until it tries again.
+//! The segment of the live updates (VRChat's WebSocket): connected, or how long until it tries again.
 
 use rune::El;
 use rune_kit::Kit;
@@ -53,7 +53,10 @@ pub fn build(s: &State, k: &Kit) -> El {
     } else {
         "status_bar.ws_disconnected"
     });
-    let mut detail = vec![format!("WebSocket {socket}")];
+    let mut detail = vec![
+        i18n::t("ui.shell.live_updates_about", "Changes to your friends arrive as they happen"),
+        format!("WebSocket {socket}"),
+    ];
     detail.extend(next);
     if lost && !since.is_empty() {
         detail.push(i18n::display_with(

@@ -7277,7 +7277,7 @@
         "servers_ok": "VRChat 伺服器運作正常",
         "view_status": "檢視狀態",
         "proxy": "代理",
-        "realtime_connection": "即時連線",
+        "realtime_connection": "即時更新",
         "ws_connected": "已連線",
         "ws_disconnected": "未連線",
         "realtime_connecting": "連線中",

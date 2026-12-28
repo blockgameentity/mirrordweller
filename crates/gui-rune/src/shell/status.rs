@@ -63,7 +63,8 @@ fn servers(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     };
     let name = i18n::display("status_bar.servers");
     let (broken, regions) = if issue { outage::split(&link.summary) } else { (String::new(), Vec::new()) };
-    let words = if broken.is_empty() { name.clone() } else { broken.clone() };
+    // Named after whose trouble it is, or it reads like a second "live updates".
+    let words = if broken.is_empty() { name.clone() } else { i18n::labelled(&name, &broken) };
     let flags = regions.iter().filter_map(|region| crate::ui::region_flag(k, region));
     let trigger = pressable(k, segment(k, "status-servers", Some(color), words).children(flags))
         .on_press_tx(|s: &mut State, tx| {
@@ -98,6 +99,10 @@ fn servers(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
             .w(240.0)
             .gap(6.0)
             .child(text(summary).font(k.ty.ui).color(k.c.text_base).wrap())
+            .children(broken.contains("Realtime Networking").then(|| line(
+                i18n::t("ui.shell.realtime_networking_about", "VRChat's servers for movement and voices in instances"),
+                k.c.text_muted,
+            )))
             .children(regions.iter().map(|region| {
                 row()
                     .gap(6.0)

@@ -7256,7 +7256,7 @@
         "servers_ok": "VRChat-Server sind betriebsbereit",
         "view_status": "Status anzeigen",
         "proxy": "Proxy",
-        "realtime_connection": "Echtzeit",
+        "realtime_connection": "Live-Aktualisierung",
         "ws_connected": "Verbunden",
         "ws_disconnected": "Getrennt",
         "realtime_connecting": "Verbindet",

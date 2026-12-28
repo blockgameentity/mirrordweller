@@ -7,7 +7,7 @@ mod picker;
 #[cfg(test)]
 mod tests;
 
-use rune::{El, Icon, col, el, icon, row, text};
+use rune::{Color, El, Icon, col, el, icon, row, text};
 use rune_kit::Kit;
 
 pub use languages::language_name;
@@ -36,12 +36,14 @@ pub fn region_picture(k: &Kit, region: &str) -> Option<El> {
 }
 
 fn picture(k: &Kit, flag: &'static Icon) -> El {
-    // The edge keeps a white flag apart from a white page.
-    el().size(WIDTH, HEIGHT)
-        .center()
-        .clip_rounded(2.0)
-        .child(icon(flag, WIDTH))
-        .child(el().absolute(0.0, 0.0).size(WIDTH, HEIGHT).radius(2.0).border(1.0, k.c.border_muted))
+    // The files are cut square with the flag at the top, not in the middle: the renderer makes
+    // squares, and centred in one a flag starts on half a pixel at 125% and smears.
+    let flag = el().size(WIDTH, HEIGHT).clip_rounded(2.0).child(icon(flag, WIDTH).absolute(0.0, 0.0));
+    if k.dark {
+        return flag;
+    }
+    // Keeps a white flag apart from a white page, without hiding what is under it.
+    flag.child(el().absolute(0.0, 0.0).size(WIDTH, HEIGHT).radius(2.0).border(1.0, Color::BLACK.alpha(0.12)))
 }
 
 /// What no flag stands for keeps its code.

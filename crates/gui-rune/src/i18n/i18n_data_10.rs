@@ -202,7 +202,7 @@ pub(crate) static ENTRIES: &[(&str, &str)] = &[
     ("status_bar.proxy_enabled_server", "Proxy enabled: {proxy}"),
     ("status_bar.proxy_network_issue", "Proxy enabled, network request failed"),
     ("status_bar.realtime_connecting", "Connecting"),
-    ("status_bar.realtime_connection", "Realtime"),
+    ("status_bar.realtime_connection", "Live updates"),
     ("status_bar.realtime_disconnected_since", "Disconnected since {time}"),
     ("status_bar.realtime_last_connected", "Last connected: {time}"),
     ("status_bar.realtime_reason", "Reason: {reason}"),

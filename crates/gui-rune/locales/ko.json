@@ -7214,7 +7214,7 @@
         "servers_ok": "VRChat 서버가 작동 중입니다.",
         "view_status": "서버 상태 보기",
         "proxy": "프록시",
-        "realtime_connection": "실시간",
+        "realtime_connection": "실시간 업데이트",
         "ws_connected": "연결됨",
         "ws_disconnected": "연결이 끊김",
         "realtime_connecting": "연결 중",
