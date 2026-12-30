@@ -1,6 +1,6 @@
 use std::path::Path;
 #[cfg(target_os = "linux")]
-use std::process::Command;
+use std::sync::Mutex;
 #[cfg(windows)]
 use std::time::Duration;
 
@@ -172,26 +172,42 @@ fn set_windows_file_drop_list(path: &Path) -> Result<(), Error> {
     Ok(())
 }
 
+/// Under X11 a copied picture is served by the program that copied it, so the handle has to
+/// outlive the copy.
 #[cfg(target_os = "linux")]
-fn copy_image_with_xclip(path: &Path) -> Result<(), Error> {
-    let output = Command::new("xclip")
-        .args(["-selection", "clipboard", "-t", "image/png", "-i"])
-        .arg(path)
-        .output()
-        .map_err(|e| Error::Custom(format!("run xclip: {e}")))?;
+static LINUX_CLIPBOARD: Mutex<Option<arboard::Clipboard>> = Mutex::new(None);
 
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
-        let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
-        return Err(Error::Custom(format!(
-            "xclip failed with status {}{}{}",
-            output.status,
-            if stderr.is_empty() { "" } else { ": " },
-            if stderr.is_empty() { stdout } else { stderr }
-        )));
-    }
+#[cfg(target_os = "linux")]
+fn decode_image(path: &Path) -> Result<arboard::ImageData<'static>, Error> {
+    let image = image::ImageReader::open(path)
+        .and_then(|reader| reader.with_guessed_format())
+        .map_err(|e| Error::Custom(format!("read image {}: {e}", path.display())))?
+        .decode()
+        .map_err(|e| Error::Custom(format!("decode image {}: {e}", path.display())))?
+        .into_rgba8();
+    Ok(arboard::ImageData {
+        width: image.width() as usize,
+        height: image.height() as usize,
+        bytes: image.into_raw().into(),
+    })
+}
 
-    Ok(())
+/// Speaks to the Wayland or X11 session directly, without a helper program.
+#[cfg(target_os = "linux")]
+fn set_linux_image(path: &Path) -> Result<(), Error> {
+    let image = decode_image(path)?;
+    let mut held = LINUX_CLIPBOARD
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let clipboard = match held.as_mut() {
+        Some(clipboard) => clipboard,
+        None => held.insert(
+            arboard::Clipboard::new().map_err(|e| Error::Custom(format!("clipboard: {e}")))?,
+        ),
+    };
+    clipboard
+        .set_image(image)
+        .map_err(|e| Error::Custom(format!("copy image to clipboard: {e}")))
 }
 
 pub fn copy_image_to_clipboard(path: &str) -> Result<(), Error> {
@@ -206,7 +222,7 @@ pub fn copy_image_to_clipboard(path: &str) -> Result<(), Error> {
 
     #[cfg(target_os = "linux")]
     {
-        copy_image_with_xclip(path)?;
+        set_linux_image(path)?;
         Ok(())
     }
 
@@ -225,6 +241,24 @@ mod tests {
         assert!(is_supported_image_path(Path::new("VRChat_2026-05-08.png")));
         assert!(is_supported_image_path(Path::new("VRChat_2026-05-08.JPG")));
         assert!(!is_supported_image_path(Path::new("VRChat_2026-05-08.txt")));
+    }
+
+    /// Replaces the clipboard of the session it runs in.
+    #[test]
+    #[ignore = "needs a graphical session"]
+    #[cfg(target_os = "linux")]
+    fn copied_image_lands_on_the_session_clipboard() {
+        let path = std::env::temp_dir().join(format!("clipboard-copy-{}.png", std::process::id()));
+        let pixels = image::RgbaImage::from_pixel(3, 2, image::Rgba([255, 0, 0, 255]));
+        pixels.save(&path).unwrap();
+
+        let copied = copy_image_to_clipboard(&path.to_string_lossy());
+        let _ = std::fs::remove_file(&path);
+        copied.unwrap();
+
+        let image = arboard::Clipboard::new().unwrap().get_image().unwrap();
+        assert_eq!((image.width, image.height), (3, 2));
+        assert_eq!(image.bytes.as_ref(), pixels.as_raw().as_slice());
     }
 
     #[test]
