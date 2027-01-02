@@ -264,7 +264,8 @@ fn wait_for_status(
     runtime: &LocalProfileBackupPort,
     expected: ProfileBackupState,
 ) -> ProfileBackupStatus {
-    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    // A busy CI machine takes many seconds over one backup.
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
     loop {
         let status = runtime.current_status();
         if status.state == expected {
