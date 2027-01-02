@@ -59,7 +59,7 @@ pub fn demo(s: &mut State) {
                 { "type": "delete", "data": "", "text": "Decline", "icon": "cancel" }],
         })),
         note("demo-boop", "boop", 130, (8, "Wren"), json!({
-            "version": 2, "seen": true, "details": { "emojiId": "default_wave" },
+            "version": 2, "seen": true, "details": { "emojiId": "default_hand_wave" },
         })),
         note("demo-closed", "instance.closed", 150, (0, ""), json!({
             "version": 2, "seen": true, "senderUserId": "", "data": { "worldId": PUG },

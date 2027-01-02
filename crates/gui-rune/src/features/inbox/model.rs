@@ -2,6 +2,8 @@
 
 use serde_json::Value;
 
+use vrcx_0_core::vrchat_emojis::default_emoji_image_url;
+
 use crate::notifications::{self as rules, SeenLike};
 use crate::vrchatendpoint::convert_file_url_to_image_url;
 
@@ -237,7 +239,12 @@ impl<'a> Note<'a> {
         let message = self.str("message");
         let body = if kind == "boop" {
             let emoji = self.emoji_id();
-            rules::boop_body(&message, Some(emoji.as_str()).filter(|e| e.starts_with("default_")))
+            let said = rules::boop_body(&message, Some(emoji.as_str()).filter(|e| e.starts_with("default_")));
+            match emoji.strip_prefix("default_") {
+                // One VRChat added since has no picture here, so its name stands in.
+                Some(name) if said.is_empty() && self.emoji_url().is_empty() => name.replace('_', " "),
+                _ => said,
+            }
         } else {
             message
         };
@@ -254,7 +261,7 @@ impl<'a> Note<'a> {
     pub fn emoji_url(self) -> String {
         let id = self.emoji_id();
         if id.starts_with("default_") {
-            rules::default_emoji_preview_url(&id)
+            default_emoji_image_url(&id)
         } else if id.is_empty() {
             String::new()
         } else {

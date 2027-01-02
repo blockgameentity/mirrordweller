@@ -152,3 +152,17 @@ fn an_invite_is_asked_about_before_it_is_sent() {
     assert!(s.ui.confirm.is_some());
     assert!(!s.backend.calls().contains(&"app__notification_request_invite_accept"));
 }
+
+#[test]
+fn a_boop_shows_its_emoji_or_says_its_name() {
+    let boop = |emoji: &str, said: &str| {
+        json!({ "type": "boop", "version": 2, "message": said, "imageUrl": emoji,
+            "details": { "emojiId": emoji } })
+    };
+    let known = boop("default_in_love", "Ami Booped You! in_love");
+    assert_eq!(Note(&known).emoji_url(), "https://wiki-files.vrchat.com/Inlove.webp");
+    assert_eq!(Note(&known).body(), "");
+    let new = boop("default_some_new_one", "Ami Booped You! some_new_one");
+    assert_eq!(Note(&new).emoji_url(), "");
+    assert_eq!(Note(&new).body(), "some new one");
+}

@@ -7,7 +7,7 @@ use vrcx_0_application::media::InventoryItemsCollectInput;
 use vrcx_0_application::social::{
     NotificationActionStatus, NotificationBoopReplyInput, NotificationTarget,
 };
-use vrcx_0_core::OwnerId;
+use vrcx_0_core::{OwnerId, vrchat_emojis};
 use vrcx_0_contracts::vrchat_requests::{MediaFileListParams, MediaFileTag};
 
 use crate::backend::Host;
@@ -15,7 +15,6 @@ use crate::features::gallery::sprite::Sheet;
 use crate::i18n;
 use crate::state::State;
 use crate::store::Load;
-use crate::vrchatemojis;
 
 use super::{common, config};
 
@@ -89,30 +88,15 @@ pub(super) struct Boop {
     pub error: String,
 }
 
-fn default_id(name: &str) -> String {
-    format!("default_{}", name.replace(' ', "_").to_lowercase())
-}
-
 /// VRChat's built-in set.
 pub(super) fn defaults() -> Vec<Choice> {
-    // The shared catalogue lacks these two, which React offers.
-    let missing = [
-        ("Can't see", "Accessibility_Blind.webp"),
-        ("No Headphones", "Accessibility_Deafened.webp"),
-    ];
-    let mut names: Vec<(&str, &str)> = Vec::new();
-    for entry in vrchatemojis::catalog().into_iter().chain(missing) {
-        if !names.iter().any(|(name, _)| *name == entry.0) {
-            names.push(entry);
-        }
-    }
-    names
-        .into_iter()
+    vrchat_emojis::DEFAULT_EMOJI_CATALOG
+        .iter()
         .map(|(name, file)| Choice {
             kind: Kind::Default,
-            id: default_id(name),
-            image_url: format!("https://wiki-files.vrchat.com/{file}"),
-            name: name.to_owned(),
+            id: vrchat_emojis::default_emoji_id(name),
+            image_url: vrchat_emojis::emoji_file_url(file),
+            name: (*name).to_owned(),
             sheet: None,
         })
         .collect()

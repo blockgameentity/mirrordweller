@@ -26,69 +26,6 @@ impl Expanded {
 
 }
 
-/// The emoji catalog: `name` and `previewFile` for every default emoji.
-pub static DEFAULT_EMOJI_CATALOG: [(&str, &str); 40] = [
-    ("Angry", "Angry.webp"),
-    ("Blushing", "Blush.webp"),
-    ("Crying", "Crying.webp"),
-    ("Frown", "Frown.webp"),
-    ("Hand Wave", "Handwave.webp"),
-    ("Hang Ten", "Summer_Hangten.webp"),
-    ("In Love", "Inlove.webp"),
-    ("Jack O Lantern", "Fall_Jackolantern.webp"),
-    ("Kiss", "Kiss.webp"),
-    ("Laugh", "Laugh.webp"),
-    ("Skull", "Fall_Skull.webp"),
-    ("Smile", "Smile.webp"),
-    ("Spooky Ghost", "Fall_Ghost.webp"),
-    ("Stoic", "Stoic.webp"),
-    ("Sunglasses", "Sunglasses.webp"),
-    ("Thinking", "Thinking.webp"),
-    ("Thumbs Down", "Dislike.webp"),
-    ("Thumbs Up", "Like.webp"),
-    ("Tongue Out", "Tongue.webp"),
-    ("Wow", "Wow.webp"),
-    ("Arrow Point", "Accessibility_Arrow.webp"),
-    ("Can't see", "Accessibility_Blind.webp"),
-    ("Hourglass", "Accessibility_Hourglass.webp"),
-    ("Keyboard", "Accessibility_Keyboard.webp"),
-    ("No Headphones", "Accessibility_Deafened.webp"),
-    ("No Mic", "Accessibility_Muted.webp"),
-    ("Portal", "Accessibility_Portal.webp"),
-    ("Shush", "Accessibility_Shush.webp"),
-    ("Bats", "Fall_Bat.webp"),
-    ("Cloud", "Cloud.webp"),
-    ("Fire", "Fire.webp"),
-    ("Snow Fall", "Winter_Snowflake.webp"),
-    ("Snowball", "Snowball_-_emoji_animation_type.gif"),
-    ("Stop", "Stop.webp"),
-    ("Zzz", "ZZZZ.webp"),
-    ("Anger", "Anger.webp"),
-    ("Balloon", "Balloon.webp"),
-    ("Confetti", "Confetti.webp"),
-    ("Ouch", "Ouch.webp"),
-    ("Sparkles", "Sparkles.webp"),
-];
-
-/// `defaultEmojiId`: `default_` plus the lowercased, underscored name.
-#[must_use]
-pub fn default_emoji_id(name: &str) -> String {
-    format!("default_{}", name.replace(' ', "_").to_lowercase())
-}
-
-/// `defaultEmojiPreviewUrl`: the wiki file, or empty for an unknown id.
-#[must_use]
-pub fn default_emoji_preview_url(emoji_id: &str) -> String {
-    let key = emoji_id.trim();
-    DEFAULT_EMOJI_CATALOG
-        .iter()
-        .chain(crate::vrchatemojis::DEFAULT_EMOJI_CATALOG)
-        .find(|(name, _)| default_emoji_id(name) == key)
-        .map_or_else(String::new, |(_, preview)| {
-            format!("https://wiki-files.vrchat.com/{preview}")
-        })
-}
-
 /// The fields `isNotificationExpired` and `isUnseenNotification` read.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SeenLike {

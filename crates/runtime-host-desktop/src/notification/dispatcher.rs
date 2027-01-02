@@ -4,25 +4,23 @@ use std::sync::Arc;
 
 use tokio::sync::mpsc;
 use vrcx_0_application_activity::notification::{
-    render_delivery,
-    NotificationResolver, OverlayLocale, RenderedNotification,
+    render_delivery, NotificationResolver, OverlayLocale, RenderedNotification,
 };
 use vrcx_0_application_activity::{ActivityDelivery, ActivitySink, ActivitySnapshot};
 use vrcx_0_application_core::{ImageCache, RuntimeAuthScope, TaskSupervisor};
 use vrcx_0_host_desktop::tts::TtsEngine;
 use vrcx_0_persistence::DatabaseService;
 
+use super::desktop::{send_desktop_notification, DesktopNotificationAction, DesktopNotifier};
 use super::first_send::{
     resolve_group_name_with_budget, resolve_local_image_with_budget, resolve_world_name_with_budget,
 };
-use super::desktop::{send_desktop_notification, DesktopNotificationAction, DesktopNotifier};
 use super::overlay_transport::OverlayNotificationTransport;
 use super::policy::LocalNotificationPolicy;
 use super::tts::{notification_tts_memo_actor_user_id, send_tts_notification};
 use super::{NotificationDeliveryPlan, NotificationDeliveryPreferences};
 use vrcx_0_contracts::activity::ActivityKind;
 use vrcx_0_core::OwnerId;
-
 
 pub struct NotificationDispatcher {
     auth_scope: RuntimeAuthScope,
@@ -375,7 +373,12 @@ fn image_actor_user_id<'a>(
         .then_some(actor_user_id)
 }
 
+/// The face of who it is from, or what a boop came with: the name already says who sent that.
 fn friend_actor_image(resolver: &NotificationResolver, job: &NotificationJob) -> Option<String> {
+    let content = &job.delivery.entry.content;
+    if job.delivery.entry.kind == ActivityKind::Boop && !content.image_url.trim().is_empty() {
+        return Some(content.image_url.trim().to_string());
+    }
     let actor_user_id = image_actor_user_id(&job.delivery, &job.current_user_id)?;
     resolver.friend_image(&job.endpoint, actor_user_id)
 }

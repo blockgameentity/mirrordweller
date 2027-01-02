@@ -5,6 +5,7 @@ use vrcx_0_contracts::activity::{
 use vrcx_0_contracts::feed_live::FeedLiveEntry;
 use vrcx_0_core::json::JsonExt;
 use vrcx_0_core::text::first_non_empty_owned;
+use vrcx_0_core::vrchat_emojis::{default_emoji_image_url, is_default_emoji_id};
 
 use super::RealtimeInstanceQueueProjection;
 
@@ -208,6 +209,15 @@ fn notification_created_at(notification: &Value) -> String {
     ])
 }
 
+/// A boop names a built-in emoji by its id, which nothing outside the inbox can draw.
+fn notification_picture(image: String) -> String {
+    if is_default_emoji_id(&image) {
+        default_emoji_image_url(&image)
+    } else {
+        image
+    }
+}
+
 fn notification_facts(notification: &Value) -> ActivityFacts {
     ActivityFacts {
         location: first_non_empty_owned([
@@ -246,7 +256,7 @@ fn notification_facts(notification: &Value) -> ActivityFacts {
             notification.trimmed_field("avatarName").unwrap_or_default(),
             notification.trimmed_field("name").unwrap_or_default(),
         ]),
-        image_url: first_non_empty_owned([
+        image_url: notification_picture(first_non_empty_owned([
             notification
                 .trimmed_field("thumbnailImageUrl")
                 .unwrap_or_default(),
@@ -261,7 +271,7 @@ fn notification_facts(notification: &Value) -> ActivityFacts {
             notification
                 .trimmed_field("thumbnailUrl")
                 .unwrap_or_default(),
-        ]),
+        ])),
         message_key: nested_str(notification, &["details", "messageKey"]).to_string(),
         message_params: notification
             .get("details")

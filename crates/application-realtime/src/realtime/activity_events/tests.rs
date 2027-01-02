@@ -136,3 +136,23 @@ fn friend_feed_entries_keep_their_kind_specific_facts() {
     .expect("joining event");
     assert!(joining.in_current_instance);
 }
+
+#[test]
+fn a_boop_carries_a_picture_that_can_be_fetched() {
+    let picture = |image: &str| {
+        let boop = json!({
+            "id": "not_1", "type": "boop", "senderUserId": "usr_1", "senderUsername": "Ami",
+            "message": "Ami Booped You! crying", "imageUrl": image,
+        });
+        let event = notification_activity_event(&boop).expect("a boop is an activity");
+        event.facts.image_url
+    };
+    assert_eq!(
+        picture("default_crying"),
+        "https://wiki-files.vrchat.com/Crying.webp"
+    );
+    // An unknown one leaves room for the sender's face.
+    assert_eq!(picture("default_some_new_one"), "");
+    let own = "https://api.vrchat.cloud/api/1/file/file_1a94f9fe/1";
+    assert_eq!(picture(own), own);
+}

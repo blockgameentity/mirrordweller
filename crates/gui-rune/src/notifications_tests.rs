@@ -135,18 +135,6 @@ fn expanded_groups_toggle_off_and_on() {
 }
 
 #[test]
-fn default_emoji_ids_round_trip_through_the_catalog() {
-    assert_eq!(default_emoji_id("Hand Wave"), "default_hand_wave");
-    assert_eq!(default_emoji_id("Can't see"), "default_can't_see");
-    assert_eq!(
-        default_emoji_preview_url("default_hand_wave"),
-        "https://wiki-files.vrchat.com/Handwave.webp"
-    );
-    assert_eq!(default_emoji_preview_url("default_some_new_one"), "");
-    assert_eq!(DEFAULT_EMOJI_CATALOG.len(), 40);
-}
-
-#[test]
 fn expiry_prefers_the_stored_answer() {
     let now = 1_700_000_000_000;
     assert!(!is_expired(&SeenLike::default(), now));

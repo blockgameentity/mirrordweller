@@ -1,10 +1,9 @@
-//! VRChat's default emoji set, ported 1:1 from
-//! `src/shared/constants/vrchatDefaultEmojis.ts`.
-//!
-//! Each entry is the emoji's display name and the preview file VRChat serves
-//! from its own CDN, which is what the picker shows before a user emoji loads.
+//! VRChat's built-in emoji. VRChat names one by id only ("default_hand_wave"), so its picture
+//! comes from the files of VRChat's wiki.
 
-/// `defaultEmojiCatalog`: name and preview file, in the source's order.
+use crate::vrchat_endpoints::VRCHAT_WIKI_FILES_HOST;
+
+/// Each emoji's name and picture file.
 pub const DEFAULT_EMOJI_CATALOG: &[(&str, &str)] = &[
     ("Angry", "Angry.webp"),
     ("Blushing", "Blush.webp"),
@@ -27,8 +26,10 @@ pub const DEFAULT_EMOJI_CATALOG: &[(&str, &str)] = &[
     ("Tongue Out", "Tongue.webp"),
     ("Wow", "Wow.webp"),
     ("Arrow Point", "Accessibility_Arrow.webp"),
+    ("Can't see", "Accessibility_Blind.webp"),
     ("Hourglass", "Accessibility_Hourglass.webp"),
     ("Keyboard", "Accessibility_Keyboard.webp"),
+    ("No Headphones", "Accessibility_Deafened.webp"),
     ("No Mic", "Accessibility_Muted.webp"),
     ("Portal", "Accessibility_Portal.webp"),
     ("Shush", "Accessibility_Shush.webp"),
@@ -36,6 +37,7 @@ pub const DEFAULT_EMOJI_CATALOG: &[(&str, &str)] = &[
     ("Cloud", "Cloud.webp"),
     ("Fire", "Fire.webp"),
     ("Snow Fall", "Winter_Snowflake.webp"),
+    ("Snowball", "Snowball_-_emoji_animation_type.gif"),
     ("Splash", "Summer_Splash.webp"),
     ("Web", "Fall_Web.webp"),
     ("Beer", "Beer.webp"),
@@ -70,10 +72,30 @@ pub const DEFAULT_EMOJI_CATALOG: &[(&str, &str)] = &[
     ("Zzz", "ZZZZ.webp"),
 ];
 
-/// The catalog as `{name, file}` pairs, for a caller that wants ownership.
+/// `default_` plus the lowercased, underscored name.
 #[must_use]
-pub fn catalog() -> Vec<(&'static str, &'static str)> {
-    DEFAULT_EMOJI_CATALOG.to_vec()
+pub fn default_emoji_id(name: &str) -> String {
+    format!("default_{}", name.replace(' ', "_").to_lowercase())
+}
+
+#[must_use]
+pub fn is_default_emoji_id(value: &str) -> bool {
+    value.trim().starts_with("default_")
+}
+
+#[must_use]
+pub fn emoji_file_url(file: &str) -> String {
+    format!("https://{VRCHAT_WIKI_FILES_HOST}/{file}")
+}
+
+/// The picture of a built-in emoji, or nothing for an id that is not known yet.
+#[must_use]
+pub fn default_emoji_image_url(emoji_id: &str) -> String {
+    let key = emoji_id.trim();
+    DEFAULT_EMOJI_CATALOG
+        .iter()
+        .find(|(name, _)| default_emoji_id(name) == key)
+        .map_or_else(String::new, |(_, file)| emoji_file_url(file))
 }
 
 #[cfg(test)]
@@ -81,8 +103,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_catalog_is_non_empty_and_looked_up_by_name() {
-        assert!(DEFAULT_EMOJI_CATALOG.len() > 40);
-        assert_eq!(catalog().len(), DEFAULT_EMOJI_CATALOG.len());
+    fn a_built_in_emoji_has_a_picture_and_an_unknown_one_has_none() {
+        assert_eq!(default_emoji_id("Hand Wave"), "default_hand_wave");
+        assert_eq!(default_emoji_id("Can't see"), "default_can't_see");
+        assert_eq!(
+            default_emoji_image_url(" default_in_love "),
+            "https://wiki-files.vrchat.com/Inlove.webp"
+        );
+        assert_eq!(
+            default_emoji_image_url("default_confetti"),
+            "https://wiki-files.vrchat.com/Winter_ConfettiPopper.webp"
+        );
+        assert_eq!(default_emoji_image_url("default_some_new_one"), "");
+    }
+
+    #[test]
+    fn every_emoji_is_listed_once() {
+        let ids: std::collections::BTreeSet<_> = DEFAULT_EMOJI_CATALOG
+            .iter()
+            .map(|(name, _)| default_emoji_id(name))
+            .collect();
+        assert_eq!(ids.len(), DEFAULT_EMOJI_CATALOG.len());
     }
 }

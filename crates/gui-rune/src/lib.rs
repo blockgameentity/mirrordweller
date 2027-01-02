@@ -67,7 +67,6 @@ pub mod emojianimations;
 pub mod links;
 pub mod percent;
 pub mod profilebackgrounds;
-pub mod vrchatemojis;
 pub mod vrchatendpoint;
 pub mod vrchatids;
 pub mod vrcxdeeplinks;
