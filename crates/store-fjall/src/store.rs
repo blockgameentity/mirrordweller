@@ -25,6 +25,8 @@ use crate::partition::Partition;
 const NEXT_LIVE_SEQ_META_KEY: &str = "next_live_seq";
 /// Manifest filename inside a `.tar.zst` backup archive.
 pub const ARCHIVE_MANIFEST_NAME: &str = "manifest.json";
+/// What Fjall calls the file that keeps a second process out.
+const LOCK_FILE: &str = "lock";
 /// Format version for backup archives.
 pub const ARCHIVE_MANIFEST_VERSION: u32 = 1;
 
@@ -685,10 +687,14 @@ impl FjallStore {
                 .strip_prefix(&self.path)
                 .map_err(|e| StoreError::Archive(e.to_string()))?;
             let rel_str = path_to_forward_slashes(rel)?;
-            let mut f = std::fs::File::open(abs)?;
+            // The open database holds its lock file, which Windows then lets nobody read. It is
+            // empty, but a database without one does not open.
+            let buf = if rel_str == LOCK_FILE {
+                Vec::new()
+            } else {
+                std::fs::read(abs)?
+            };
             let mut hasher = Sha256::new();
-            let mut buf = Vec::new();
-            f.read_to_end(&mut buf)?;
             hasher.update(&buf);
             let sha256 = hex_lower(&hasher.finalize());
             let bytes = buf.len() as u64;
@@ -1046,6 +1052,11 @@ mod tests {
             let manifest = store.export_archive(&archive_path).expect("export");
             assert_eq!(manifest.version, ARCHIVE_MANIFEST_VERSION);
             assert!(!manifest.contents.is_empty());
+            let lock = manifest
+                .contents
+                .iter()
+                .find(|entry| entry.path == LOCK_FILE);
+            assert_eq!(lock.map(|entry| entry.bytes), Some(0));
         }
 
         let restored_manifest =
