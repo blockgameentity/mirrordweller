@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="images/brand/VRCX-0.png" alt="" width="96">
+<img src="images/brand/mirrordweller.svg" alt="" width="96">
 
 # Mirrordweller
 

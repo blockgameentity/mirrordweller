@@ -18,6 +18,7 @@ pub mod icons;
 pub mod image;
 pub mod kit;
 mod lines;
+pub mod logo;
 pub mod measure;
 mod more;
 pub mod motion;

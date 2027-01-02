@@ -1,6 +1,6 @@
 <div align="center">
 
-# <img src="images/brand/VRCX-0.png" alt="Mirrordweller Logo" width="25"> Mirrordweller
+# <img src="images/brand/mirrordweller.svg" alt="Mirrordweller Logo" width="25"> Mirrordweller
 
 ### 친구는 앱이 지켜볼게요. 당신은 거울을 보세요.
 

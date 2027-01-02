@@ -42,7 +42,7 @@ share=$appdir/usr/share
 install -Dm755 "${CARGO_TARGET_DIR:-target}/$target/release/mirrordweller" "$appdir/usr/bin/mirrordweller"
 install -Dm644 "packaging/linux/$id.desktop" "$share/applications/$id.desktop"
 install -Dm644 packaging/linux/com.vrcx_0.app.metainfo.xml "$share/metainfo/com.vrcx_0.app.metainfo.xml"
-install -Dm644 images/brand/VRCX-0.svg "$share/icons/hicolor/scalable/apps/$id.svg"
+install -Dm644 images/brand/mirrordweller.svg "$share/icons/hicolor/scalable/apps/$id.svg"
 install -Dm644 "$icons/icon.png" "$share/icons/hicolor/512x512/apps/$id.png"
 # The About page looks for the notices here.
 cargo run --locked -p mirrordweller-licenses -- --app "$share/mirrordweller/licenses" --target "$target"

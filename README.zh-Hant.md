@@ -1,6 +1,6 @@
 <div align="center">
 
-# <img src="images/brand/VRCX-0.png" alt="Mirrordweller Logo" width="25"> Mirrordweller
+# <img src="images/brand/mirrordweller.svg" alt="Mirrordweller Logo" width="25"> Mirrordweller
 
 ### 它看好友，你看鏡子。
 

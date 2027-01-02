@@ -9,7 +9,7 @@ use rune_kit::{IconButton, IconButtonVariant, Kit, MenuItem};
 use super::{panel, slice};
 use crate::i18n;
 use crate::state::{Route, State};
-use crate::ui::icons;
+use crate::ui::{icons, logo};
 
 pub(super) use seen::mark_all_read;
 pub(super) use shortcuts::overlay as shortcuts_overlay;
@@ -57,7 +57,8 @@ pub(super) fn build(s: &State, k: &Kit) -> El {
     } else {
         460.0
     };
-    bar.child(text(crate::TITLE).font(k.ty.ui_medium).color(k.c.text_base))
+    bar.child(icon(&logo::MARK, 20.0).color(k.c.text_base))
+        .child(text(crate::TITLE).font(k.ty.ui_medium).color(k.c.text_base))
         .children(crate::release::build_label().map(|label| {
             text(label.to_owned()).font(k.ty.small).color(k.c.text_faint)
         }))
