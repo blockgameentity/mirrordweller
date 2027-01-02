@@ -18,22 +18,37 @@ inputs:
         required: false
         default: 'false'
 
+# The repository lets only GitHub's own actions run, so rustup is asked directly.
 runs:
     using: composite
     steps:
-        - uses: dtolnay/rust-toolchain@stable
-          if: inputs.components == ''
-        - uses: dtolnay/rust-toolchain@stable
-          if: inputs.components != ''
-          with:
-              components: ${{ inputs.components }}
-        - if: inputs.target != ''
-          env:
+        - env:
+              # The compiler the lints were last settled with; flake.lock has the same one.
+              RUST_VERSION: 1.100.1
+              COMPONENTS: ${{ inputs.components }}
               RUST_TARGET: ${{ inputs.target }}
-          run: rustup target add "$RUST_TARGET"
+          run: |
+              set -euo pipefail
+              rustup toolchain install "$RUST_VERSION" --profile minimal --no-self-update \
+                  ${COMPONENTS:+--component "$COMPONENTS"} ${RUST_TARGET:+--target "$RUST_TARGET"}
+              rustup default "$RUST_VERSION"
           shell: bash
-        - uses: Swatinem/rust-cache@v2
+        # What was downloaded; the build itself is too large to keep.
+        - if: inputs.save-cache == 'true'
+          uses: actions/cache@v6
           with:
-              workspaces: . -> target
-              shared-key: ${{ inputs.cache-key }}
-              save-if: ${{ inputs.save-cache == 'true' }}
+              path: |
+                  ~/.cargo/registry/index
+                  ~/.cargo/registry/cache
+                  ~/.cargo/git/db
+              key: ${{ inputs.cache-key }}-${{ hashFiles('Cargo.lock') }}
+              restore-keys: ${{ inputs.cache-key }}-
+        - if: inputs.save-cache != 'true'
+          uses: actions/cache/restore@v6
+          with:
+              path: |
+                  ~/.cargo/registry/index
+                  ~/.cargo/registry/cache
+                  ~/.cargo/git/db
+              key: ${{ inputs.cache-key }}-${{ hashFiles('Cargo.lock') }}
+              restore-keys: ${{ inputs.cache-key }}-

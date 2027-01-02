@@ -19,6 +19,12 @@ concurrency:
 permissions:
     contents: read
 
+env:
+    CARGO_TERM_COLOR: always
+    CARGO_INCREMENTAL: '0'
+    # A hosted runner has no room for debug information.
+    CARGO_PROFILE_DEV_DEBUG: '0'
+
 jobs:
     changes:
         name: Detect Changes
@@ -29,20 +35,32 @@ jobs:
             rust: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.rust }}
         steps:
             - uses: actions/checkout@v7
-            - uses: dorny/paths-filter@v4
+              with:
+                  # Two for the merge commit of a pull request and its base.
+                  fetch-depth: 2
+            - name: Look for changes to the Rust code
               if: github.event_name != 'workflow_dispatch'
               id: filter
-              with:
-                  filters: |
-                      rust:
-                        - '.cargo/**'
-                        - '.github/actions/setup-linux/**'
-                        - '.github/actions/setup-rust/**'
-                        - '.github/workflows/ci.yml'
-                        - 'Cargo.lock'
-                        - 'Cargo.toml'
-                        - 'crates/**'
-                        - 'deny.toml'
+              env:
+                  PUSHED_ONTO: ${{ github.event.before }}
+              run: |
+                  set -euo pipefail
+                  base=HEAD^1
+                  if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+                      base=$PUSHED_ONTO
+                      # A rewritten or new branch has nothing to compare with: check everything.
+                      if ! git fetch -q --depth=1 origin "$base"; then
+                          echo "rust=true" >> "$GITHUB_OUTPUT"
+                          exit 0
+                      fi
+                  fi
+                  # The README and its like are not built.
+                  if git diff --quiet "$base" HEAD -- .cargo .github/actions .github/workflows/ci.yml \
+                      Cargo.lock Cargo.toml crates deny.toml; then
+                      echo "rust=false" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "rust=true" >> "$GITHUB_OUTPUT"
+                  fi
 
     rust-checks:
         name: Rust Checks
@@ -55,11 +73,20 @@ jobs:
             - uses: ./.github/actions/setup-linux
             - uses: ./.github/actions/setup-rust
               with:
+                  components: rustfmt,clippy
                   cache-key: ci-linux-clippy
                   save-cache: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' }}
-            - run: cargo fmt --all -- --check
+            # The interface is laid out by hand, more densely than rustfmt would.
+            - name: Check the formatting
+              run: |
+                  cargo metadata --no-deps --format-version 1 |
+                      jq -r '.packages[].name | select(. != "mirrordweller") | "-p", .' |
+                      xargs cargo fmt --check
             - run: cargo clippy --workspace --all-targets --no-deps --locked -- -D warnings
-            - uses: taiki-e/install-action@cargo-deny
+            - uses: ./.github/actions/install-tool
+              with:
+                  url: https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.3/cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+                  sha256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
             - run: cargo deny check
 
     app-build:
@@ -119,7 +146,10 @@ jobs:
                   components: llvm-tools-preview
                   cache-key: ci-linux-coverage
                   save-cache: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' }}
-            - uses: taiki-e/install-action@cargo-llvm-cov
+            - uses: ./.github/actions/install-tool
+              with:
+                  url: https://github.com/taiki-e/cargo-llvm-cov/releases/download/v0.9.4/cargo-llvm-cov-x86_64-unknown-linux-musl.tar.gz
+                  sha256: bbb821cd0a04d712d80a667724b86139373fdf534e51cdbf158ece6d90613267
             - name: Generate coverage report
               run: cargo llvm-cov --workspace --locked --json --summary-only > rust-coverage-summary.json
             - uses: actions/upload-artifact@v7

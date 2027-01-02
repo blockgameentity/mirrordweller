@@ -1,0 +1,25 @@
+name: Install Tool
+description: Put a released cargo tool on the path, once its checksum is right.
+
+inputs:
+    url:
+        description: The .tar.gz of the release.
+        required: true
+    sha256:
+        description: The checksum of that archive.
+        required: true
+
+runs:
+    using: composite
+    steps:
+        - env:
+              URL: ${{ inputs.url }}
+              SHA256: ${{ inputs.sha256 }}
+          run: |
+              set -euo pipefail
+              work=$(mktemp -d)
+              curl -sSfL --retry 3 -o "$work/tool.tar.gz" "$URL"
+              echo "$SHA256  $work/tool.tar.gz" | sha256sum -c -
+              tar -xzf "$work/tool.tar.gz" -C "$work"
+              find "$work" -type f -name 'cargo-*' -perm -u+x -exec install -m 755 {} "$HOME/.cargo/bin/" \;
+          shell: bash
