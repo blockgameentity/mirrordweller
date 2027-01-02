@@ -18,10 +18,10 @@
       "versions": [
         {
           "version": "2.35.0",
-          "buildVersion": "3",
-          "date": "2027-01-02T10:50:52Z",
-          "downloadURL": "https://github.com/blockgameentity/mirrordweller/releases/download/nightly-20270102-e1c2222/mirrordweller-2.35.0-ios-unsigned.ipa",
-          "size": 33605137,
+          "buildVersion": "4",
+          "date": "2027-01-02T15:18:24Z",
+          "downloadURL": "https://github.com/blockgameentity/mirrordweller/releases/download/nightly-20270102-e4dedcd/mirrordweller-2.35.0-ios-unsigned.ipa",
+          "size": 33612125,
           "minOSVersion": "15.0",
           "localizedDescription": "Nightly build."
         }
