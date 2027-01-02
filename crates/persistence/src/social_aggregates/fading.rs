@@ -39,7 +39,11 @@ pub fn get_fading_friends(
         });
     }
 
-    leaves.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.seq.cmp(&b.seq)));
+    leaves.sort_by(|a, b| {
+        a.created_at
+            .cmp(&b.created_at)
+            .then_with(|| a.seq.cmp(&b.seq))
+    });
 
     let mut grouped: BTreeMap<String, FadingAccumulator> = BTreeMap::new();
     for leave in leaves {
@@ -57,7 +61,9 @@ pub fn get_fading_friends(
                 user_id: leave.user_id.clone(),
                 ..FadingAccumulator::default()
             });
-        entry.latest_name.observe(&leave.display_name, &leave.created_at);
+        entry
+            .latest_name
+            .observe(&leave.display_name, &leave.created_at);
         let is_recent = leave.created_at >= input.pivot;
         if is_recent {
             entry.recent_millis += leave.time_ms.max(0);

@@ -36,8 +36,10 @@ struct CacheKey {
     lang: &'static str,
 }
 
+type Cached = (u64, Option<(CacheKey, Rc<Listed>)>);
+
 thread_local! {
-    static CACHE: RefCell<(u64, Option<(CacheKey, Rc<Listed>)>)> = const { RefCell::new((0, None)) };
+    static CACHE: RefCell<Cached> = const { RefCell::new((0, None)) };
 }
 
 fn session_fingerprint(s: &State) -> u64 {

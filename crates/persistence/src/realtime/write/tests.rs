@@ -13,9 +13,9 @@ use crate::game_log::{GameLogLocationEntry, GameLogLocationTimeUpdate};
 
 use super::super::normalize_user_table_prefix;
 use super::{
-    write_realtime_batch, AvatarTimeSpentUpsert, FriendLogDelete,
-    FriendLogUpsert, NotificationExpiration, NotificationV2Update, RealtimePersistenceBatch,
-    SelfProfileField, SelfProfileObservation,
+    write_realtime_batch, AvatarTimeSpentUpsert, FriendLogDelete, FriendLogUpsert,
+    NotificationExpiration, NotificationV2Update, RealtimePersistenceBatch, SelfProfileField,
+    SelfProfileObservation,
 };
 use crate::ownership::OwnerId;
 use vrcx_0_contracts::feed_live::FeedLiveEntry;
@@ -52,8 +52,12 @@ fn friend_current_count(db: &DatabaseService, owner: &str) -> usize {
 }
 
 fn friend_history_count(db: &DatabaseService, owner: &str) -> usize {
-    db.with_store(|store| Ok(FriendsRepo::new(store).query_history(owner, &[], "", 1000)?.len()))
-        .unwrap()
+    db.with_store(|store| {
+        Ok(FriendsRepo::new(store)
+            .query_history(owner, &[], "", 1000)?
+            .len())
+    })
+    .unwrap()
 }
 
 fn feed_rows(db: &DatabaseService, owner: &str, kind: FeedKind) -> Vec<FeedRecord> {
@@ -227,7 +231,10 @@ fn friends_added_in_one_batch_get_numbers_of_their_own() -> Result<(), crate::Er
         },
     )?;
     let number = |id: &str| friend_current(&db, "usr_self", id).unwrap().friend_number;
-    assert_eq!([number("usr_a"), number("usr_b"), number("usr_c")], [1, 2, 3]);
+    assert_eq!(
+        [number("usr_a"), number("usr_b"), number("usr_c")],
+        [1, 2, 3]
+    );
     Ok(())
 }
 
@@ -390,7 +397,10 @@ fn friend_and_unfriend_feed_markers_are_skipped_not_persisted_as_feed_rows(
             ..RealtimePersistenceBatch::default()
         },
     )?;
-    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "Friend").len(), 1);
+    assert_eq!(
+        friend_history(&db, "usr_self", "usr_friend", "Friend").len(),
+        1
+    );
 
     write_realtime_batch(
         &db,
@@ -405,7 +415,10 @@ fn friend_and_unfriend_feed_markers_are_skipped_not_persisted_as_feed_rows(
         },
     )?;
     assert!(friend_current(&db, "usr_self", "usr_friend").is_none());
-    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "Unfriend").len(), 1);
+    assert_eq!(
+        friend_history(&db, "usr_self", "usr_friend", "Unfriend").len(),
+        1
+    );
     Ok(())
 }
 
@@ -429,7 +442,10 @@ fn force_history_false_skips_friend_history_on_update() -> Result<(), crate::Err
     write_realtime_batch(&db, &OwnerId::new("usr_self"), &upsert("Friend"))?;
     write_realtime_batch(&db, &OwnerId::new("usr_self"), &upsert("Friend Renamed"))?;
 
-    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "Friend").len(), 1);
+    assert_eq!(
+        friend_history(&db, "usr_self", "usr_friend", "Friend").len(),
+        1
+    );
     Ok(())
 }
 
@@ -531,8 +547,14 @@ fn simultaneous_name_and_trust_change_writes_both_histories() -> Result<(), crat
         &batch("New Name", "Trusted User", "2026-05-15T00:00:01Z"),
     )?;
 
-    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "DisplayName").len(), 1);
-    assert_eq!(friend_history(&db, "usr_self", "usr_friend", "TrustLevel").len(), 1);
+    assert_eq!(
+        friend_history(&db, "usr_self", "usr_friend", "DisplayName").len(),
+        1
+    );
+    assert_eq!(
+        friend_history(&db, "usr_self", "usr_friend", "TrustLevel").len(),
+        1
+    );
     Ok(())
 }
 
@@ -1042,9 +1064,24 @@ fn self_profile_observations_log_only_values_that_differ_from_the_latest_row() {
     assert_eq!(
         self_profile_log_rows(&db),
         vec![
-            ("2026-05-15T00:00:00Z".into(), "status".into(), "join me".into(), "".into()),
-            ("2026-05-15T00:00:00Z".into(), "bio".into(), "old bio".into(), "".into()),
-            ("2026-05-17T00:00:00Z".into(), "bio".into(), "new bio".into(), "old bio".into()),
+            (
+                "2026-05-15T00:00:00Z".into(),
+                "status".into(),
+                "join me".into(),
+                "".into()
+            ),
+            (
+                "2026-05-15T00:00:00Z".into(),
+                "bio".into(),
+                "old bio".into(),
+                "".into()
+            ),
+            (
+                "2026-05-17T00:00:00Z".into(),
+                "bio".into(),
+                "new bio".into(),
+                "old bio".into()
+            ),
         ]
     );
 }

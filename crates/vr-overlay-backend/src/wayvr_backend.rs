@@ -26,8 +26,7 @@ use super::types::{
     VrDeviceStatus,
 };
 use super::wayvr_ipc::{
-    probe_socket, WayVrIpcClient, WlxHand, WlxPositioning, WlxWindowStateField,
-    WlxWindowStateValue,
+    probe_socket, WayVrIpcClient, WlxHand, WlxPositioning, WlxWindowStateField, WlxWindowStateValue,
 };
 
 const INPUT_POLL_INTERVAL: Duration = Duration::from_millis(250);
@@ -40,10 +39,12 @@ pub fn discover_wayvr_wayland_socket() -> Result<PathBuf, String> {
     let disp_file = runtime_dir.join("wayvr.disp");
     let raw = std::fs::read_to_string(&disp_file)
         .map_err(|error| format!("failed to read {}: {error}", disp_file.display()))?;
-    let index: u32 = raw
-        .trim()
-        .parse()
-        .map_err(|error| format!("invalid display index '{}' in wayvr.disp: {error}", raw.trim()))?;
+    let index: u32 = raw.trim().parse().map_err(|error| {
+        format!(
+            "invalid display index '{}' in wayvr.disp: {error}",
+            raw.trim()
+        )
+    })?;
     let sock_path = runtime_dir.join(format!("wayland-{index}"));
     if !sock_path.exists() {
         return Err(format!(
@@ -149,9 +150,7 @@ impl Dispatch<xdg_surface::XdgSurface, String> for WaylandState {
     ) {
         if let xdg_surface::Event::Configure { serial } = event {
             xdg_surface.ack_configure(serial);
-            state
-                .configured_surfaces
-                .insert(surface_key.clone(), true);
+            state.configured_surfaces.insert(surface_key.clone(), true);
         }
     }
 }
@@ -209,10 +208,11 @@ impl WayVrVulkan {
         })?;
         let wayland_surface_ext = ash::khr::wayland_surface::Instance::new(&entry, &instance);
 
-        let physical_devices = unsafe { instance.enumerate_physical_devices() }.map_err(|error| {
-            unsafe { instance.destroy_instance(None) };
-            BackendStartError::transient(format!("vkEnumeratePhysicalDevices failed: {error}"))
-        })?;
+        let physical_devices =
+            unsafe { instance.enumerate_physical_devices() }.map_err(|error| {
+                unsafe { instance.destroy_instance(None) };
+                BackendStartError::transient(format!("vkEnumeratePhysicalDevices failed: {error}"))
+            })?;
         let physical_device = physical_devices.into_iter().next().ok_or_else(|| {
             unsafe { instance.destroy_instance(None) };
             BackendStartError::permanent("no Vulkan physical device available")
@@ -307,7 +307,8 @@ impl Drop for WayVrVulkan {
         }
         drop(self.renderer.take());
         unsafe {
-            self.device.destroy_semaphore(self.render_finished_semaphore, None);
+            self.device
+                .destroy_semaphore(self.render_finished_semaphore, None);
             self.device.destroy_semaphore(self.acquire_semaphore, None);
             self.device.destroy_device(None);
             self.instance.destroy_instance(None);
@@ -396,7 +397,10 @@ impl WayVrOverlayBackend {
             WlxWindowStateField::Positioning,
             WlxWindowStateValue::Positioning(positioning),
         );
-        if matches!(surface.config.placement, OverlayPlacement::HeadLocked { .. }) {
+        if matches!(
+            surface.config.placement,
+            OverlayPlacement::HeadLocked { .. }
+        ) {
             let _ = ipc.set_window_state(
                 &name,
                 WlxWindowStateField::AlignToHmd,
@@ -553,7 +557,9 @@ impl OverlayBackend for WayVrOverlayBackend {
         let _registry = wl_conn.display().get_registry(&qh, ());
         let mut wl_state = WaylandState::default();
         wl_queue.roundtrip(&mut wl_state).map_err(|error| {
-            BackendStartError::transient(format!("WayVR Wayland registry roundtrip failed: {error}"))
+            BackendStartError::transient(format!(
+                "WayVR Wayland registry roundtrip failed: {error}"
+            ))
         })?;
         if wl_state.compositor.is_none() || wl_state.wm_base.is_none() {
             return Err(BackendStartError::permanent(
@@ -636,7 +642,9 @@ impl OverlayBackend for WayVrOverlayBackend {
         .unwrap_or_default();
         let format = formats
             .iter()
-            .find(|f| f.format == vk::Format::B8G8R8A8_UNORM || f.format == vk::Format::R8G8B8A8_UNORM)
+            .find(|f| {
+                f.format == vk::Format::B8G8R8A8_UNORM || f.format == vk::Format::R8G8B8A8_UNORM
+            })
             .or_else(|| formats.first())
             .map(|f| f.format)
             .unwrap_or(vk::Format::B8G8R8A8_UNORM);
@@ -708,7 +716,9 @@ impl OverlayBackend for WayVrOverlayBackend {
 
     fn unregister_surface(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String> {
         if let Some(surface) = self.surfaces.remove(surface_id) {
-            if let (Some(ipc), Some(name)) = (self.ipc.as_mut(), surface.ipc_overlay_handle.as_deref()) {
+            if let (Some(ipc), Some(name)) =
+                (self.ipc.as_mut(), surface.ipc_overlay_handle.as_deref())
+            {
                 let _ = ipc.set_overlay_visible(name, false);
             }
             self.destroy_surface_vk(&surface);

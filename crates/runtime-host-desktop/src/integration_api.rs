@@ -335,7 +335,10 @@ fn enrich_room_snapshot(
         .iter()
         .map(|member| {
             let profile = cached_profiles.get(&member.user_id);
-            let local_memo = local_memos.get(&member.user_id).map(String::as_str).unwrap_or("");
+            let local_memo = local_memos
+                .get(&member.user_id)
+                .map(String::as_str)
+                .unwrap_or("");
             let note = if local_memo.is_empty() {
                 remote_notes
                     .get(&member.user_id)

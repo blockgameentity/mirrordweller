@@ -126,10 +126,12 @@ pub fn latest_pill(k: &Kit, stream: &Stream, column: Option<String>, list_key: S
 const ROW_MIN: f32 = 720.0;
 
 type FeedLayout = (Rc<Vec<Entry>>, Rc<Vec<flow::Line>>);
+/// The layout drawn last, and the revision, rows and columns it was made for.
+type CachedLayout = Option<((u64, usize, usize), FeedLayout)>;
 
 fn layout_cached(stream: &Stream, columns: usize) -> FeedLayout {
     thread_local! {
-        static CACHE: std::cell::RefCell<Option<((u64, usize, usize), FeedLayout)>> =
+        static CACHE: std::cell::RefCell<CachedLayout> =
             const { std::cell::RefCell::new(None) };
     }
     let key = (stream.revision, stream.rows.len(), columns);

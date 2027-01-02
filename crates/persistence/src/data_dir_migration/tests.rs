@@ -143,7 +143,7 @@ fn frozen_database_copies_verifies_and_installs_without_shm() -> Result<()> {
     fs::create_dir(&target)?;
     let db_path = source.join("VRCX-0.sqlite3");
     let db = DatabaseService::new(&db_path)?;
-    crate::config::set_string(&db, "migration_item".into(), "copied".into())?;
+    crate::config::set_string(&db, "migration_item", "copied")?;
     let frozen = db.freeze_for_migration()?;
     fs::write(source.join("VRCX-0.sqlite3-shm"), b"must not copy")?;
     let source_hash = hash_file_with_progress(&frozen.db_path, |_, _| {})?;
@@ -177,7 +177,7 @@ fn copy_detects_target_tampering_and_abort_reopens_source_database() -> Result<(
     fs::create_dir(&source)?;
     fs::create_dir(&target)?;
     let db = DatabaseService::new(&source.join("VRCX-0.sqlite3"))?;
-    crate::config::set_string(&db, "migration_item".into(), "initial".into())?;
+    crate::config::set_string(&db, "migration_item", "initial")?;
     let frozen = db.freeze_for_migration()?;
 
     let result = copy_frozen_database_to_staging_with_verification_hook(
@@ -194,7 +194,7 @@ fn copy_detects_target_tampering_and_abort_reopens_source_database() -> Result<(
     assert!(result.is_err());
     db.reopen_after_migration_abort()?;
     assert!(db.is_main_mode());
-    crate::config::set_string(&db, "migration_item".into(), "writable-again".into())?;
+    crate::config::set_string(&db, "migration_item", "writable-again")?;
     Ok(())
 }
 

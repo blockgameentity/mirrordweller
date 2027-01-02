@@ -10,9 +10,7 @@ use vrcx_0_store_fjall::{
 };
 
 use crate::common::normalize_text;
-use crate::game_log::store_helpers::{
-    remove_record_in_batch, scan_all_primary_owners, scan_kind,
-};
+use crate::game_log::store_helpers::{remove_record_in_batch, scan_all_primary_owners, scan_kind};
 use crate::game_log::{claim_legacy_ownership, ensure_game_log_tables};
 use crate::ownership::OwnerId;
 use crate::realtime::normalize_user_table_prefix;
@@ -186,8 +184,8 @@ fn run_database_maintenance_task(
                 let mut changed = false;
                 for owner in owners {
                     let prefix = tagged_ts_prefix(FRIEND_TAG_HISTORY, &owner);
-                    for (key, rec) in
-                        store.scan_prefix_typed::<FriendLogEventRecord>(Partition::Friends, prefix)?
+                    for (key, rec) in store
+                        .scan_prefix_typed::<FriendLogEventRecord>(Partition::Friends, prefix)?
                     {
                         let is_legend_flip = rec.event_type == "TrustLevel"
                             && rec.created_at.as_str() > "2022-05-04T01:00:00.000Z"
@@ -262,9 +260,11 @@ fn run_database_maintenance_task(
                 let mut batch = store.batch();
                 let mut changed = false;
                 for owner in owners {
-                    let prefix = secondary_ts_prefix(tags::IDX_KIND, &owner, FeedKind::Gps.as_str());
+                    let prefix =
+                        secondary_ts_prefix(tags::IDX_KIND, &owner, FeedKind::Gps.as_str());
                     for (idx_key, _) in store.scan_prefix_raw(Partition::Feed, prefix)? {
-                        let Some((ts, seq)) = vrcx_0_store_fjall::keys::decode_ts_key_tail(&idx_key)
+                        let Some((ts, seq)) =
+                            vrcx_0_store_fjall::keys::decode_ts_key_tail(&idx_key)
                         else {
                             continue;
                         };
@@ -338,8 +338,8 @@ fn run_database_maintenance_task(
                 let mut changed = false;
                 for owner in owners {
                     let prefix = tagged_ts_prefix(FRIEND_TAG_HISTORY, &owner);
-                    for (key, mut rec) in
-                        store.scan_prefix_typed::<FriendLogEventRecord>(Partition::Friends, prefix)?
+                    for (key, mut rec) in store
+                        .scan_prefix_typed::<FriendLogEventRecord>(Partition::Friends, prefix)?
                     {
                         if rec.event_type == "CancelFriendRequst" {
                             rec.event_type = "CancelFriendRequest".to_owned();
@@ -359,7 +359,7 @@ fn run_database_maintenance_task(
                 let owners = scan_all_primary_owners(store)?;
                 let owner_refs: Vec<&str> = owners.iter().map(String::as_str).collect();
                 let mut rows = scan_kind(store, &owner_refs, GameLogKind::JoinLeave, None)?;
-                rows.sort_by(|a, b| a.1.seq.cmp(&b.1.seq));
+                rows.sort_by_key(|a| a.1.seq);
 
                 let mut existing = HashSet::<(String, String, String)>::new();
                 for (_, rec) in &rows {
@@ -406,7 +406,8 @@ fn run_database_maintenance_task(
             db.with_store(|store| {
                 let owners = scan_owners_by_tag(store, Partition::Notifications, tags::IDX_FILE)?;
                 for owner in owners {
-                    let prefix = vrcx_0_store_fjall::keys::tagged_entity_prefix(tags::IDX_FILE, &owner);
+                    let prefix =
+                        vrcx_0_store_fjall::keys::tagged_entity_prefix(tags::IDX_FILE, &owner);
                     let mut batch = store.batch();
                     let mut changed = false;
                     for (id_key, mut rec) in store

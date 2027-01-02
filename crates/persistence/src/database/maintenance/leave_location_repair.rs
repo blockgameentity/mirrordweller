@@ -52,9 +52,7 @@ pub(super) fn repair_empty_leave_locations(db: &DatabaseService) -> Result<(), E
 
                 let Some((_, started)) = all_locations
                     .iter()
-                    .filter(|(loc_owner, loc)| {
-                        in_scope(loc_owner) && loc.created_at <= joined_at
-                    })
+                    .filter(|(loc_owner, loc)| in_scope(loc_owner) && loc.created_at <= joined_at)
                     .max_by(|a, b| {
                         a.1.created_at
                             .cmp(&b.1.created_at)

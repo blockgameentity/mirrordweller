@@ -7,7 +7,9 @@ use crate::game_log::{
     GameLogVisitSpan,
 };
 use crate::Error;
-use vrcx_0_store_fjall::{GameLogKind, GameLogQuery as StoreGameLogQuery, GameLogRecord, GameLogRepo};
+use vrcx_0_store_fjall::{
+    GameLogKind, GameLogQuery as StoreGameLogQuery, GameLogRecord, GameLogRepo,
+};
 
 use super::super::tables::ensure_game_log_tables;
 use super::super::types::{

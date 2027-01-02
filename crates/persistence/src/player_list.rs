@@ -72,7 +72,11 @@ pub fn instance_activity_rows_get(
                 }
             }
         }
-        rows.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.seq.cmp(&b.seq)));
+        rows.sort_by(|a, b| {
+            a.created_at
+                .cmp(&b.created_at)
+                .then_with(|| a.seq.cmp(&b.seq))
+        });
         Ok(rows
             .into_iter()
             .map(|rec| InstanceActivityRowOutput {

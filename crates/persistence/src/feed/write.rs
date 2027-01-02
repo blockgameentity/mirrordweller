@@ -1,7 +1,5 @@
 use vrcx_0_contracts::feed_live::FeedLiveEntry;
-use vrcx_0_store_fjall::keys::{
-    parse_iso_to_ms, secondary_ts_key, tagged_ts_range, tags,
-};
+use vrcx_0_store_fjall::keys::{parse_iso_to_ms, secondary_ts_key, tagged_ts_range, tags};
 use vrcx_0_store_fjall::{FeedKind, FeedRecord, FeedRepo, FjallStore, Partition, WriteBatch};
 
 use crate::common::normalize_text;
@@ -40,7 +38,13 @@ pub fn feed_avatar_purge(
             if !rec.user_id.trim().is_empty() {
                 batch.delete(
                     Partition::Feed,
-                    secondary_ts_key(tags::IDX_USER, &owner, &rec.user_id, rec.created_at_ms, rec.seq),
+                    secondary_ts_key(
+                        tags::IDX_USER,
+                        &owner,
+                        &rec.user_id,
+                        rec.created_at_ms,
+                        rec.seq,
+                    ),
                 )?;
             }
             batch.delete(

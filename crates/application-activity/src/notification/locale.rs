@@ -36,7 +36,10 @@ impl OverlayLocale {
 
     pub fn from_config(value: &str) -> Self {
         let code = resolve_locale(value, Self::ALL.map(Self::as_str), EN_LOCALE);
-        Self::ALL.into_iter().find(|locale| locale.as_str() == code).unwrap_or_default()
+        Self::ALL
+            .into_iter()
+            .find(|locale| locale.as_str() == code)
+            .unwrap_or_default()
     }
 
     pub fn as_str(self) -> &'static str {

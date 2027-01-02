@@ -139,7 +139,11 @@ impl<'a> NotificationsRepo<'a> {
         let id_bytes = record.id.as_bytes();
         let ts = record.created_at_ms;
         let seq = record.seq;
-        batch.put_typed(Partition::Notifications, Self::id_key(owner, &record.id), record)?;
+        batch.put_typed(
+            Partition::Notifications,
+            Self::id_key(owner, &record.id),
+            record,
+        )?;
         batch.put_bytes(
             Partition::Notifications,
             tagged_ts_key(tags::PRIMARY, owner, ts, seq),
@@ -268,8 +272,7 @@ impl<'a> NotificationsRepo<'a> {
         let needle = query.search.trim().to_lowercase();
 
         let id_rows = if query.unseen_only {
-            let range =
-                tagged_ts_range(tags::IDX_SEEN, owner, query.from_ts_ms, query.to_ts_ms);
+            let range = tagged_ts_range(tags::IDX_SEEN, owner, query.from_ts_ms, query.to_ts_ms);
             self.store
                 .scan_range_raw(Partition::Notifications, range, None)?
         } else if type_set.len() == 1 {

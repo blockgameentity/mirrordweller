@@ -24,9 +24,9 @@ pub use background_capabilities::{
     presence_automation_rules_get, presence_automation_rules_set,
     run_background_presence_automation, BackgroundDiscordActivityPayload,
     BackgroundDiscordPresenceCommand, BackgroundDiscordPresenceState,
-    BackgroundPresenceAutomationResult, BackgroundPresenceAutomationState,
-    BackgroundPresenceFacts, BackgroundPresenceFactsInput, DiscordPresenceLabels,
-    PresenceAutomationRuleKind, PresencePlayer,
+    BackgroundPresenceAutomationResult, BackgroundPresenceAutomationState, BackgroundPresenceFacts,
+    BackgroundPresenceFactsInput, DiscordPresenceLabels, PresenceAutomationRuleKind,
+    PresencePlayer,
 };
 pub use game_client::{
     DebugLoggingOutcome, DebugLoggingOutcomeKind, GameClientActions, GameClientCacheActions,

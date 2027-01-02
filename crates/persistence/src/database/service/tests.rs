@@ -32,9 +32,7 @@ fn put_config(db: &DatabaseService, key: &str, value: &str) -> Result<(), Error>
 }
 
 fn get_config(db: &DatabaseService, key: &str) -> Result<String, Error> {
-    db.with_store(|store| {
-        Ok(vrcx_0_store_fjall::ConfigRepo::new(store).get_string(key, "")?)
-    })
+    db.with_store(|store| Ok(vrcx_0_store_fjall::ConfigRepo::new(store).get_string(key, "")?))
 }
 
 #[test]
@@ -282,7 +280,7 @@ fn fresh_database_archives_the_main_database_and_failed_work_copy() -> Result<()
     assert!(recovery_dir.join("db-upgrade").is_dir());
     assert!(db.get_failed_upgrade()?.is_none());
     assert_eq!(get_config(&db, "recovery_item")?, "");
-    let archived = vrcx_0_store_fjall::FjallStore::open(&recovery_dir.join("VRCX-0.fjall"))?;
+    let archived = vrcx_0_store_fjall::FjallStore::open(recovery_dir.join("VRCX-0.fjall"))?;
     assert_eq!(
         vrcx_0_store_fjall::ConfigRepo::new(&archived).get_string("recovery_item", "")?,
         "original"

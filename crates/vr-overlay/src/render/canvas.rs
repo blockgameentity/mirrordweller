@@ -323,9 +323,7 @@ impl TextEngine {
             HAlign::Center => Alignment::Center,
             HAlign::Right => Alignment::End,
         };
-        let max_advance_px = if style.wrap {
-            Some((rect.w * scale).max(1.0))
-        } else if style.h_align != HAlign::Left {
+        let max_advance_px = if style.wrap || style.h_align != HAlign::Left {
             Some((rect.w * scale).max(1.0))
         } else {
             None
@@ -357,7 +355,12 @@ impl TextEngine {
             .map(|line| line.metrics().line_height)
             .sum();
 
-        let origin_x_px = if !style.wrap && max_advance_px.is_none() || (!style.wrap && layout.len() == 1 && style.h_align != HAlign::Left && layout.layout_max_advance().is_infinite()) {
+        let origin_x_px = if !style.wrap && max_advance_px.is_none()
+            || (!style.wrap
+                && layout.len() == 1
+                && style.h_align != HAlign::Left
+                && layout.layout_max_advance().is_infinite())
+        {
             let text_w_px = layout.full_width();
             match style.h_align {
                 HAlign::Left => rect.x * scale,
@@ -501,7 +504,7 @@ impl TextEngine {
                         Content::SubpixelMask => {
                             // Fallback: average RGB subpixel coverage.
                             let mut alpha_buf = Vec::with_capacity((gw * gh) as usize);
-                            for chunk in image.data.chunks_exact(4) {
+                            for chunk in image.data.as_chunks::<4>().0 {
                                 let avg = ((u16::from(chunk[0])
                                     + u16::from(chunk[1])
                                     + u16::from(chunk[2]))
@@ -509,16 +512,8 @@ impl TextEngine {
                                 alpha_buf.push(avg);
                             }
                             blit_alpha_mask(
-                                data,
-                                pm_width,
-                                pm_height,
-                                clip,
-                                dst_x0,
-                                dst_y0,
-                                gw,
-                                gh,
-                                &alpha_buf,
-                                color,
+                                data, pm_width, pm_height, clip, dst_x0, dst_y0, gw, gh,
+                                &alpha_buf, color,
                             );
                         }
                     }
@@ -526,6 +521,7 @@ impl TextEngine {
             }
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn emit_text_quads(
         &mut self,
         out: &mut Vec<DrawQuad>,
@@ -735,11 +731,12 @@ impl TextEngine {
                                 ),
                                 Content::SubpixelMask => {
                                     let mut alpha_buf = Vec::with_capacity((gw * gh) as usize);
-                                    for chunk in image.data.chunks_exact(4) {
+                                    for chunk in image.data.as_chunks::<4>().0 {
                                         let avg = ((u16::from(chunk[0])
                                             + u16::from(chunk[1])
                                             + u16::from(chunk[2]))
-                                            / 3) as u8;
+                                            / 3)
+                                            as u8;
                                         alpha_buf.push(avg);
                                     }
                                     self.atlas.insert_alpha(
@@ -962,7 +959,13 @@ pub(super) fn fill_rounded_rect(
         return;
     };
     let paint = skia_paint(color);
-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), mask);
+    pixmap.fill_path(
+        &path,
+        &paint,
+        FillRule::Winding,
+        Transform::identity(),
+        mask,
+    );
 }
 
 pub(super) fn stroke_rounded_rect_inset(
@@ -1125,6 +1128,7 @@ pub(super) fn push_avatar_placeholder_quads(
     ));
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_avatar_bitmap(
     pixmap: &mut Pixmap,
     x: f32,
@@ -1148,7 +1152,13 @@ pub(super) fn draw_avatar_bitmap(
     };
     // Convert straight RGBA to premultiplied RGBA for tiny-skia.
     let dst = src_pm.data_mut();
-    for (s, d) in avatar.rgba.chunks_exact(4).zip(dst.chunks_exact_mut(4)) {
+    for (s, d) in avatar
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(dst.as_chunks_mut::<4>().0)
+    {
         let a = u32::from(s[3]);
         d[0] = ((u32::from(s[0]) * a + 127) / 255) as u8;
         d[1] = ((u32::from(s[1]) * a + 127) / 255) as u8;
@@ -1176,15 +1186,17 @@ pub(super) fn draw_avatar_bitmap(
         let Some(rect) = Rect::from_xywh(x * scale, y * scale, dst_size_px, dst_size_px) else {
             return false;
         };
-        let mut paint = Paint::default();
-        paint.shader = Pattern::new(
-            src_pm.as_ref(),
-            SpreadMode::Pad,
-            FilterQuality::Bilinear,
-            opacity.clamp(0.0, 1.0),
-            transform,
-        );
-        paint.anti_alias = true;
+        let paint = Paint {
+            shader: Pattern::new(
+                src_pm.as_ref(),
+                SpreadMode::Pad,
+                FilterQuality::Bilinear,
+                opacity.clamp(0.0, 1.0),
+                transform,
+            ),
+            anti_alias: true,
+            ..Paint::default()
+        };
         pixmap.fill_rect(rect, &paint, Transform::identity(), Some(clip_mask));
     } else {
         let paint = PixmapPaint {
@@ -1231,7 +1243,13 @@ pub(super) fn draw_favorite_star(
         return;
     };
     let paint = skia_paint(color);
-    pixmap.fill_path(&path, &paint, FillRule::Winding, Transform::identity(), None);
+    pixmap.fill_path(
+        &path,
+        &paint,
+        FillRule::Winding,
+        Transform::identity(),
+        None,
+    );
     let stroke = Stroke {
         width: 2.5 * s,
         line_cap: LineCap::Round,

@@ -70,12 +70,8 @@ pub(crate) fn owner_id_get_or_insert(
             .map(i64::from_be_bytes)
             .unwrap_or(1);
         let mut batch = store.batch();
-        batch.put_bytes(Partition::Meta, key.into_bytes(), &next.to_be_bytes())?;
-        batch.put_bytes(
-            Partition::Meta,
-            NEXT_OWNER_ID_KEY.to_vec(),
-            &(next + 1).to_be_bytes(),
-        )?;
+        batch.put_bytes(Partition::Meta, key.into_bytes(), next.to_be_bytes())?;
+        batch.put_bytes(Partition::Meta, NEXT_OWNER_ID_KEY, (next + 1).to_be_bytes())?;
         batch.commit()?;
         Ok(OwnerRowId(next))
     })

@@ -25,8 +25,8 @@ pub use activity::{
 pub use cache_entities::{
     AvatarHistoryRecord, AvatarTagRecord, AvatarWearLogRecord, AvatarsRepo, BrowseHistoryKind,
     BrowseHistoryRecord, BrowseHistoryRepo, CacheEntityRecord, FriendCurrentRecord,
-    FriendLogEventRecord, FriendsRepo, MutualGraphMetaRecord, MutualGraphRepo,
-    MutualGraphSnapshot, ProfileBioRecord, ProfileBioRepo, WorldsRepo,
+    FriendLogEventRecord, FriendsRepo, MutualGraphMetaRecord, MutualGraphRepo, MutualGraphSnapshot,
+    ProfileBioRecord, ProfileBioRepo, WorldsRepo,
 };
 pub use config::{ConfigEntry, ConfigRepo};
 pub use cookies::{CookieRecord, CookiesRepo, DEFAULT_COOKIE_KEY};

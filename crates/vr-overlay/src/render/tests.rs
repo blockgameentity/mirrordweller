@@ -1,8 +1,8 @@
-use super::*;
 use super::wrist::{
     fit_wrist_device_items, wrist_device_item, wrist_device_tokens, wrist_feed_item,
     wrist_muted_text,
 };
+use super::*;
 use crate::{
     AvatarBitmap, DeviceChip, DeviceRole, DeviceStatus, FeedAccent, FeedKind, FeedLine,
     FeedRelation, FeedSeverity, FeedStatusDot, MainSurfaceModel, OverlayFooter, OverlayNowPlaying,
@@ -602,10 +602,7 @@ fn wrist_feed_item_uses_feed_type_accents_and_keeps_severity_precedence() {
 
     row.accent = FeedAccent::Location;
     let location = wrist_feed_item(&row, true);
-    assert_eq!(
-        location.accent_color,
-        crate::Color::rgba(14, 165, 233, 255)
-    );
+    assert_eq!(location.accent_color, crate::Color::rgba(14, 165, 233, 255));
 
     row.severity = FeedSeverity::Warning;
     let warning = wrist_feed_item(&row, true);
@@ -840,7 +837,11 @@ fn wrist_and_hmd_scene_builders_emit_normalized_uvs_and_valid_images() {
     for quad in &hmd_scene.quads {
         if matches!(quad.kind, QuadKind::GlyphAlpha | QuadKind::GlyphColor) {
             for uv in quad.uv {
-                assert!((0.0..=1.0).contains(&uv), "hmd glyph UV out of [0, 1]: {:?}", quad.uv);
+                assert!(
+                    (0.0..=1.0).contains(&uv),
+                    "hmd glyph UV out of [0, 1]: {:?}",
+                    quad.uv
+                );
             }
         }
         if quad.kind == QuadKind::Image {
@@ -853,4 +854,3 @@ fn wrist_and_hmd_scene_builders_emit_normalized_uvs_and_valid_images() {
     let empty_scene = build_hmd_scene(&empty_model).expect("build empty hmd scene");
     assert!(empty_scene.is_empty());
 }
-

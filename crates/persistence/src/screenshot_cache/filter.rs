@@ -41,7 +41,11 @@ fn extract_players(metadata_json: Option<&str>) -> (Vec<(String, String)>, Optio
             list.iter()
                 .filter_map(|p| {
                     let obj = p.as_object()?;
-                    let id = obj.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
+                    let id = obj
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_owned();
                     let name = obj
                         .get("displayName")
                         .and_then(Value::as_str)
@@ -187,13 +191,15 @@ impl MetadataCacheDb {
                 {
                     continue;
                 }
-                let entry = agg.entry(player_id.clone()).or_insert_with(|| ScreenshotFacet {
-                    id: player_id,
-                    name: display_name.clone(),
-                    count: 0,
-                    last_captured_at_ms: rec.captured_at_ms,
-                    cover_path: rec.path.clone(),
-                });
+                let entry = agg
+                    .entry(player_id.clone())
+                    .or_insert_with(|| ScreenshotFacet {
+                        id: player_id,
+                        name: display_name.clone(),
+                        count: 0,
+                        last_captured_at_ms: rec.captured_at_ms,
+                        cover_path: rec.path.clone(),
+                    });
                 entry.count += 1;
                 if rec.captured_at_ms > entry.last_captured_at_ms {
                     entry.last_captured_at_ms = rec.captured_at_ms;
@@ -236,13 +242,15 @@ impl MetadataCacheDb {
                 continue;
             }
             let world_name = rec.world_name.clone().unwrap_or_default();
-            let entry = agg.entry(world_id.to_owned()).or_insert_with(|| ScreenshotFacet {
-                id: world_id.to_owned(),
-                name: world_name.clone(),
-                count: 0,
-                last_captured_at_ms: rec.captured_at_ms,
-                cover_path: rec.path.clone(),
-            });
+            let entry = agg
+                .entry(world_id.to_owned())
+                .or_insert_with(|| ScreenshotFacet {
+                    id: world_id.to_owned(),
+                    name: world_name.clone(),
+                    count: 0,
+                    last_captured_at_ms: rec.captured_at_ms,
+                    cover_path: rec.path.clone(),
+                });
             entry.count += 1;
             if rec.captured_at_ms > entry.last_captured_at_ms {
                 entry.last_captured_at_ms = rec.captured_at_ms;

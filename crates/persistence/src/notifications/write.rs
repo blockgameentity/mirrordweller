@@ -181,7 +181,11 @@ pub fn notification_add_v2(
         sender_username: opt_str_or_empty(&notification, &["senderUsername", "sender_username"]),
         data_json: object_field_json(&notification, "data", Value::Object(Default::default())),
         responses_json: object_field_json(&notification, "responses", Value::Array(Vec::new())),
-        details_json: object_field_json(&notification, "details", Value::Object(Default::default())),
+        details_json: object_field_json(
+            &notification,
+            "details",
+            Value::Object(Default::default()),
+        ),
         ..NotificationRecord::default()
     };
 
@@ -464,8 +468,7 @@ pub(crate) fn upsert_notification_v2(
         .map(|r| r.seq)
         .filter(|&s| s != 0)
         .unwrap_or(store.next_live_seq()?);
-    let seen =
-        bool_field(notification.get("seen")) || existing.as_ref().is_some_and(|r| r.seen);
+    let seen = bool_field(notification.get("seen")) || existing.as_ref().is_some_and(|r| r.seen);
     if let Some(prev) = &existing {
         NotificationsRepo::remove_indexes(batch, owner, prev)?;
     }
@@ -566,7 +569,10 @@ pub(crate) fn update_notification_v2(
         ("senderUsername", &mut rec.sender_username),
     ] {
         if let Some(value) = updates.get(json_key) {
-            *target = value.as_str().map(ToOwned::to_owned).unwrap_or_else(|| value.to_string());
+            *target = value
+                .as_str()
+                .map(ToOwned::to_owned)
+                .unwrap_or_else(|| value.to_string());
         }
     }
     rec.created_at_ms = parse_iso_to_ms(&rec.created_at);

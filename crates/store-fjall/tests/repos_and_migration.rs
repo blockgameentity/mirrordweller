@@ -685,9 +685,7 @@ fn end_to_end_vrcx0_sqlite_migration_populates_typed_repos() {
     // Verify every migrated record through typed repositories!
     let owner = "usr_me-01";
     assert_eq!(
-        ConfigRepo::new(&store)
-            .get_string("themeMode", "")
-            .unwrap(),
+        ConfigRepo::new(&store).get_string("themeMode", "").unwrap(),
         "dark"
     );
     assert_eq!(
@@ -695,11 +693,19 @@ fn end_to_end_vrcx0_sqlite_migration_populates_typed_repos() {
         Some("auth=secret")
     );
     assert_eq!(
-        WorldsRepo::new(&store).get("wrld_abc").unwrap().unwrap().name,
+        WorldsRepo::new(&store)
+            .get("wrld_abc")
+            .unwrap()
+            .unwrap()
+            .name,
         "Dreamscape"
     );
     assert_eq!(
-        AvatarsRepo::new(&store).get("avtr_xyz").unwrap().unwrap().name,
+        AvatarsRepo::new(&store)
+            .get("avtr_xyz")
+            .unwrap()
+            .unwrap()
+            .name,
         "Kitsune"
     );
     assert_eq!(
@@ -730,13 +736,7 @@ fn end_to_end_vrcx0_sqlite_migration_populates_typed_repos() {
             .note,
         "Likes tea"
     );
-    assert_eq!(
-        FavoritesRepo::new(&store)
-            .list_items(1)
-            .unwrap()
-            .len(),
-        1
-    );
+    assert_eq!(FavoritesRepo::new(&store).list_items(1).unwrap().len(), 1);
     assert_eq!(
         BrowseHistoryRepo::new(&store)
             .query(owner, Some(BrowseHistoryKind::World), "", 10)
@@ -748,13 +748,12 @@ fn end_to_end_vrcx0_sqlite_migration_populates_typed_repos() {
         ScreenshotFavoritesRepo::new(&store).list().unwrap().len(),
         1
     );
-    assert_eq!(
+    assert!(
         LocalModerationRepo::new(&store)
             .get(owner, "usr_bad")
             .unwrap()
             .unwrap()
-            .block,
-        true
+            .block
     );
     assert_eq!(
         ProfileBioRepo::new(&store)
@@ -769,7 +768,10 @@ fn end_to_end_vrcx0_sqlite_migration_populates_typed_repos() {
         vec!["usr_f2"]
     );
     assert_eq!(FeedRepo::new(&store).count(owner).unwrap(), 1);
-    assert_eq!(NotificationsRepo::new(&store).count_unseen(owner).unwrap(), 1);
+    assert_eq!(
+        NotificationsRepo::new(&store).count_unseen(owner).unwrap(),
+        1
+    );
     assert_eq!(GameLogRepo::new(&store).count(owner).unwrap(), 2);
 
     // Secondary rollups & world friend visits work immediately post-migration!

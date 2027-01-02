@@ -172,9 +172,8 @@ pub fn game_log_query(
                 let include_extra = mode != RowQueryMode::ByLocation;
                 let filters = normalized_list(mode.filters(&query));
                 let flags = game_log_filter_flags(&filters, include_extra);
-                let vip_set: HashSet<String> = normalized_list(mode.vip_list(&query))
-                    .into_iter()
-                    .collect();
+                let vip_set: HashSet<String> =
+                    normalized_list(mode.vip_list(&query)).into_iter().collect();
                 let (requested_entries, requested_rows) = mode.limits(&query);
                 let max_entries = non_negative_limit(requested_entries, 500);
                 let max_rows = non_negative_limit(requested_rows, max_entries).min(max_entries);
@@ -184,7 +183,9 @@ pub fn game_log_query(
                 let vip_ok = |uid: &str| vip_set.is_empty() || vip_set.contains(uid);
                 let mut collected: Vec<GameLogRecord> = Vec::new();
 
-                let mut push_kind = |kind: GameLogKind, pred: &dyn Fn(&GameLogRecord) -> bool| -> Result<(), Error> {
+                let mut push_kind = |kind: GameLogKind,
+                                     pred: &dyn Fn(&GameLogRecord) -> bool|
+                 -> Result<(), Error> {
                     let mut list: Vec<_> = scan_kind(store, &owners, kind, None)?
                         .into_iter()
                         .map(|(_, r)| r)
@@ -205,7 +206,9 @@ pub fn game_log_query(
                         let instance_id = instance_id.trim();
                         let current_user_id = current_user_id.trim();
                         if flags.location {
-                            push_kind(GameLogKind::Location, &|r| location_matches(&r.location, instance_id))?;
+                            push_kind(GameLogKind::Location, &|r| {
+                                location_matches(&r.location, instance_id)
+                            })?;
                         }
                         if flags.onplayerjoined || flags.onplayerleft {
                             push_kind(GameLogKind::JoinLeave, &|r| {
@@ -392,7 +395,10 @@ pub fn game_log_query(
                 rows.sort_by(record_sort_id_desc);
                 Ok(GameLogQueryOutput::LastGroupVisit(
                     GameLogLastGroupVisitOutput {
-                        created_at: rows.first().map(|r| r.created_at.clone()).unwrap_or_default(),
+                        created_at: rows
+                            .first()
+                            .map(|r| r.created_at.clone())
+                            .unwrap_or_default(),
                     },
                 ))
             }
@@ -485,7 +491,7 @@ pub fn game_log_query(
                 let last_seen = matching
                     .iter()
                     .take(count)
-                    .last()
+                    .next_back()
                     .map(|r| r.created_at.clone())
                     .unwrap_or_default();
                 let time_spent: i64 = matching
@@ -512,10 +518,12 @@ pub fn game_log_query(
                 }
                 let mut previous_display_names: Vec<GameLogPreviousDisplayNameOutput> = prev_map
                     .into_iter()
-                    .map(|(display_name, created_at)| GameLogPreviousDisplayNameOutput {
-                        display_name,
-                        created_at,
-                    })
+                    .map(
+                        |(display_name, created_at)| GameLogPreviousDisplayNameOutput {
+                            display_name,
+                            created_at,
+                        },
+                    )
                     .collect();
                 previous_display_names.sort_by(|a, b| b.created_at.cmp(&a.created_at));
                 Ok(GameLogQueryOutput::UserStats(GameLogUserStatsOutput {
@@ -592,14 +600,20 @@ pub fn game_log_query(
                     }
                 }
                 dates.sort();
-                Ok(GameLogQueryOutput::LastDate(dates.pop().unwrap_or_default()))
+                Ok(GameLogQueryOutput::LastDate(
+                    dates.pop().unwrap_or_default(),
+                ))
             }
             GameLogQuery::PlayersFromInstanceRows { location } => {
-                let mut rows: Vec<_> =
-                    scan_location(store, &owners, location.trim(), Some(GameLogKind::JoinLeave))?
-                        .into_iter()
-                        .map(|(_, r)| r)
-                        .collect();
+                let mut rows: Vec<_> = scan_location(
+                    store,
+                    &owners,
+                    location.trim(),
+                    Some(GameLogKind::JoinLeave),
+                )?
+                .into_iter()
+                .map(|(_, r)| r)
+                .collect();
                 rows.sort_by(record_sort_id_asc);
                 Ok(GameLogQueryOutput::PlayersFromInstanceRows(
                     rows.into_iter()
@@ -622,15 +636,17 @@ pub fn game_log_query(
                     .filter(|r| r.created_at.as_str() <= created_at)
                     .collect();
                 rows.sort_by(|a, b| b.created_at.cmp(&a.created_at));
-                Ok(GameLogQueryOutput::LocationBeforeOrAt(rows.into_iter().next().map(|r| {
-                    GameLogLocationBeforeOutput {
-                        created_at: r.created_at,
-                        location: r.location,
-                        world_id: r.world_id,
-                        world_name: r.world_name,
-                        group_name: r.group_name,
-                    }
-                })))
+                Ok(GameLogQueryOutput::LocationBeforeOrAt(
+                    rows.into_iter()
+                        .next()
+                        .map(|r| GameLogLocationBeforeOutput {
+                            created_at: r.created_at,
+                            location: r.location,
+                            world_id: r.world_id,
+                            world_name: r.world_name,
+                            group_name: r.group_name,
+                        }),
+                ))
             }
             GameLogQuery::JoinLeaveRange {
                 location,
@@ -662,12 +678,16 @@ pub fn game_log_query(
                 ))
             }
             GameLogQuery::PlayerDetailFromInstance { location } => {
-                let mut rows: Vec<_> =
-                    scan_location(store, &owners, location.trim(), Some(GameLogKind::JoinLeave))?
-                        .into_iter()
-                        .map(|(_, r)| r)
-                        .filter(|r| r.event_type == "OnPlayerLeft")
-                        .collect();
+                let mut rows: Vec<_> = scan_location(
+                    store,
+                    &owners,
+                    location.trim(),
+                    Some(GameLogKind::JoinLeave),
+                )?
+                .into_iter()
+                .map(|(_, r)| r)
+                .filter(|r| r.event_type == "OnPlayerLeft")
+                .collect();
                 rows.sort_by(record_sort_created_asc);
                 Ok(GameLogQueryOutput::PlayerDetailFromInstance(
                     rows.into_iter()
@@ -796,7 +816,10 @@ pub fn game_log_query(
                         .collect();
                 rows.sort_by(record_sort_id_desc);
                 Ok(GameLogQueryOutput::WorldNameByWorldId(
-                    rows.into_iter().next().map(|r| r.world_name).unwrap_or_default(),
+                    rows.into_iter()
+                        .next()
+                        .map(|r| r.world_name)
+                        .unwrap_or_default(),
                 ))
             }
             GameLogQuery::UserIdFromDisplayName { display_name } => {
@@ -808,7 +831,10 @@ pub fn game_log_query(
                     .collect();
                 rows.sort_by(record_sort_id_desc);
                 Ok(GameLogQueryOutput::UserIdFromDisplayName(
-                    rows.into_iter().next().map(|r| r.user_id).unwrap_or_default(),
+                    rows.into_iter()
+                        .next()
+                        .map(|r| r.user_id)
+                        .unwrap_or_default(),
                 ))
             }
         }

@@ -201,9 +201,7 @@ impl HeartRateRuntime {
             }
             if !config.enabled {
                 let watching = self.watching.load(Ordering::Acquire);
-                let probe_requested = self
-                    .adapter_probe_requested
-                    .swap(false, Ordering::AcqRel);
+                let probe_requested = self.adapter_probe_requested.swap(false, Ordering::AcqRel);
                 if watching || probe_requested {
                     let available = heart_rate_bluetooth_available().await;
                     self.update(|state| state.bluetooth_available = available);
@@ -395,7 +393,8 @@ impl HeartRateRuntime {
                     self.send_beat(&mut sender, false);
                 }
             }
-            if (!enabled || !sending || reading.is_none()) && !owes_reset && beat_release.is_none() {
+            if (!enabled || !sending || reading.is_none()) && !owes_reset && beat_release.is_none()
+            {
                 tokio::select! {
                     () = stop.cancelled() => break,
                     () = self.output_wake.notified() => {

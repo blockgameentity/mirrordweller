@@ -210,22 +210,22 @@ impl<'a> GameLogRepo<'a> {
         batch.put_typed(Partition::GameLog, pk, record)?;
 
         let kk = secondary_ts_key(tags::IDX_KIND, owner, kind.as_str(), ts, seq);
-        batch.put_bytes(Partition::GameLog, kk, &[])?;
+        batch.put_bytes(Partition::GameLog, kk, [])?;
 
         if !record.location.trim().is_empty() {
             let lk = secondary_ts_key(tags::IDX_LOCATION, owner, &record.location, ts, seq);
-            batch.put_bytes(Partition::GameLog, lk, &[])?;
+            batch.put_bytes(Partition::GameLog, lk, [])?;
         }
 
         let wid = record.effective_world_id();
         if !wid.is_empty() {
             let wk = secondary_ts_key(tags::IDX_WORLD, owner, wid, ts, seq);
-            batch.put_bytes(Partition::GameLog, wk, &[])?;
+            batch.put_bytes(Partition::GameLog, wk, [])?;
         }
 
         if !record.user_id.trim().is_empty() {
             let uk = secondary_ts_key(tags::IDX_USER, owner, &record.user_id, ts, seq);
-            batch.put_bytes(Partition::GameLog, uk, &[])?;
+            batch.put_bytes(Partition::GameLog, uk, [])?;
         }
 
         if kind == GameLogKind::JoinLeave && record.event_type == "OnPlayerLeft" {
@@ -251,64 +251,64 @@ impl<'a> GameLogRepo<'a> {
         let kind_set: BTreeSet<GameLogKind> = query.kinds.iter().copied().collect();
         let needle = query.search.trim().to_lowercase();
 
-        let candidates: Vec<(u64, u64, Option<GameLogRecord>)> =
-            if let Some(loc) = query.location.as_deref().filter(|s| !s.trim().is_empty()) {
-                let range = secondary_ts_range(
-                    tags::IDX_LOCATION,
-                    owner,
-                    loc,
-                    query.from_ts_ms,
-                    query.to_ts_ms,
-                );
-                self.store
-                    .scan_range_raw(Partition::GameLog, range, None)?
-                    .into_iter()
-                    .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
-                    .collect()
-            } else if let Some(uid) = query.user_id.as_deref().filter(|s| !s.trim().is_empty()) {
-                let range =
-                    secondary_ts_range(tags::IDX_USER, owner, uid, query.from_ts_ms, query.to_ts_ms);
-                self.store
-                    .scan_range_raw(Partition::GameLog, range, None)?
-                    .into_iter()
-                    .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
-                    .collect()
-            } else if let Some(wid) = query.world_id.as_deref().filter(|s| !s.trim().is_empty()) {
-                let range = secondary_ts_range(
-                    tags::IDX_WORLD,
-                    owner,
-                    wid,
-                    query.from_ts_ms,
-                    query.to_ts_ms,
-                );
-                self.store
-                    .scan_range_raw(Partition::GameLog, range, None)?
-                    .into_iter()
-                    .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
-                    .collect()
-            } else if kind_set.len() == 1 {
-                let only_kind = *kind_set.iter().next().unwrap();
-                let range = secondary_ts_range(
-                    tags::IDX_KIND,
-                    owner,
-                    only_kind.as_str(),
-                    query.from_ts_ms,
-                    query.to_ts_ms,
-                );
-                self.store
-                    .scan_range_raw(Partition::GameLog, range, None)?
-                    .into_iter()
-                    .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
-                    .collect()
-            } else {
-                let range =
-                    tagged_ts_range(tags::PRIMARY, owner, query.from_ts_ms, query.to_ts_ms);
-                self.store
-                    .scan_range_typed::<GameLogRecord, _, _>(Partition::GameLog, range, None)?
-                    .into_iter()
-                    .map(|(_, rec)| (rec.created_at_ms, rec.seq, Some(rec)))
-                    .collect()
-            };
+        let candidates: Vec<(u64, u64, Option<GameLogRecord>)> = if let Some(loc) =
+            query.location.as_deref().filter(|s| !s.trim().is_empty())
+        {
+            let range = secondary_ts_range(
+                tags::IDX_LOCATION,
+                owner,
+                loc,
+                query.from_ts_ms,
+                query.to_ts_ms,
+            );
+            self.store
+                .scan_range_raw(Partition::GameLog, range, None)?
+                .into_iter()
+                .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
+                .collect()
+        } else if let Some(uid) = query.user_id.as_deref().filter(|s| !s.trim().is_empty()) {
+            let range =
+                secondary_ts_range(tags::IDX_USER, owner, uid, query.from_ts_ms, query.to_ts_ms);
+            self.store
+                .scan_range_raw(Partition::GameLog, range, None)?
+                .into_iter()
+                .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
+                .collect()
+        } else if let Some(wid) = query.world_id.as_deref().filter(|s| !s.trim().is_empty()) {
+            let range = secondary_ts_range(
+                tags::IDX_WORLD,
+                owner,
+                wid,
+                query.from_ts_ms,
+                query.to_ts_ms,
+            );
+            self.store
+                .scan_range_raw(Partition::GameLog, range, None)?
+                .into_iter()
+                .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
+                .collect()
+        } else if kind_set.len() == 1 {
+            let only_kind = *kind_set.iter().next().unwrap();
+            let range = secondary_ts_range(
+                tags::IDX_KIND,
+                owner,
+                only_kind.as_str(),
+                query.from_ts_ms,
+                query.to_ts_ms,
+            );
+            self.store
+                .scan_range_raw(Partition::GameLog, range, None)?
+                .into_iter()
+                .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
+                .collect()
+        } else {
+            let range = tagged_ts_range(tags::PRIMARY, owner, query.from_ts_ms, query.to_ts_ms);
+            self.store
+                .scan_range_typed::<GameLogRecord, _, _>(Partition::GameLog, range, None)?
+                .into_iter()
+                .map(|(_, rec)| (rec.created_at_ms, rec.seq, Some(rec)))
+                .collect()
+        };
 
         let mut out = Vec::new();
         for (ts, seq, preloaded) in candidates {
@@ -404,9 +404,14 @@ impl<'a> GameLogRepo<'a> {
             },
         )?;
         // Sort ascending chronologically for session boundary detection.
-        events.sort_by(|a, b| a.created_at_ms.cmp(&b.created_at_ms).then_with(|| a.seq.cmp(&b.seq)));
+        events.sort_by(|a, b| {
+            a.created_at_ms
+                .cmp(&b.created_at_ms)
+                .then_with(|| a.seq.cmp(&b.seq))
+        });
 
-        let mut loc_meta_cache = std::collections::HashMap::<String, Option<(String, String)>>::new();
+        let mut loc_meta_cache =
+            std::collections::HashMap::<String, Option<(String, String)>>::new();
         let mut scoped = Vec::new();
         for ev in events {
             let meta = match loc_meta_cache.get(&ev.location) {
@@ -473,9 +478,11 @@ impl<'a> GameLogRepo<'a> {
         to_ts_ms: Option<u64>,
     ) -> Result<Vec<CopresenceLeaveEntry>> {
         let range = tagged_ts_range(ROLLUP_TAG_LEAVE, owner, from_ts_ms, to_ts_ms);
-        let rows = self
-            .store
-            .scan_range_typed::<CopresenceLeaveEntry, _, _>(Partition::Rollups, range, None)?;
+        let rows = self.store.scan_range_typed::<CopresenceLeaveEntry, _, _>(
+            Partition::Rollups,
+            range,
+            None,
+        )?;
         Ok(rows.into_iter().map(|(_, v)| v).collect())
     }
 

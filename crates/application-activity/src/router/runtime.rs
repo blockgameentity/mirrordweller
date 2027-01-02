@@ -386,7 +386,8 @@ impl ActivityRouter {
             let mut deliveries = Vec::new();
             let mut wrist_dirty = false;
             for event in events {
-                if let Some((entry, wrist_updated, delivery)) = Self::ingest_locked(&mut state, event)
+                if let Some((entry, wrist_updated, delivery)) =
+                    Self::ingest_locked(&mut state, event)
                 {
                     wrist_dirty |= wrist_updated;
                     if let Some(delivery) = delivery {
@@ -481,11 +482,7 @@ impl ActivityRouter {
                 &definition,
             );
         let vr_suppressed = vr
-            && suppresses_current_instance_gps(
-                state,
-                &event,
-                NotificationSurface::ExternalOverlay,
-            );
+            && suppresses_current_instance_gps(state, &event, NotificationSurface::ExternalOverlay);
         if vr_suppressed {
             vr = false;
         }

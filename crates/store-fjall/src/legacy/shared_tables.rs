@@ -23,7 +23,14 @@ use rusqlite::Row;
 
 /// Writes the row if its table is one of the shared ones, and says whether it was.
 pub(super) fn import_shared(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) -> Result<bool> {
-    let SourceRow { store, owners, cols, row, rowid, lower } = *source;
+    let SourceRow {
+        store,
+        owners,
+        cols,
+        row,
+        rowid,
+        lower,
+    } = *source;
     let fav_repo = FavoritesRepo::new(store);
     let cookies_repo = CookiesRepo::new(store);
 
@@ -167,8 +174,7 @@ pub(super) fn import_shared(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) 
         return Ok(true);
     }
     if lower == "vrcx0_favorite_group" {
-        let kind =
-            FavoriteKind::parse(&cols.text(row, "kind")).unwrap_or(FavoriteKind::Friend);
+        let kind = FavoriteKind::parse(&cols.text(row, "kind")).unwrap_or(FavoriteKind::Friend);
         let owner_scope = owners
             .owner_for_row_id(cols.i64(row, "owner_id"))
             .to_owned();
@@ -239,19 +245,22 @@ pub(super) fn import_shared(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) 
 
 /// Writes the row if its table is part of the game log, and says whether it was.
 pub(super) fn import_game_log(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) -> Result<bool> {
-    let SourceRow { store, owners, cols, row, rowid, lower } = *source;
+    let SourceRow {
+        store,
+        owners,
+        cols,
+        row,
+        rowid,
+        lower,
+    } = *source;
     let gamelog_repo = GameLogRepo::new(store);
 
     if let Some((kind, tag)) = match lower {
         "gamelog_location" => Some((GameLogKind::Location, table_tag::GL_LOCATION)),
         "gamelog_join_leave" => Some((GameLogKind::JoinLeave, table_tag::GL_JOIN_LEAVE)),
-        "gamelog_portal_spawn" => {
-            Some((GameLogKind::PortalSpawn, table_tag::GL_PORTAL_SPAWN))
-        }
+        "gamelog_portal_spawn" => Some((GameLogKind::PortalSpawn, table_tag::GL_PORTAL_SPAWN)),
         "gamelog_video_play" => Some((GameLogKind::VideoPlay, table_tag::GL_VIDEO_PLAY)),
-        "gamelog_resource_load" => {
-            Some((GameLogKind::ResourceLoad, table_tag::GL_RESOURCE_LOAD))
-        }
+        "gamelog_resource_load" => Some((GameLogKind::ResourceLoad, table_tag::GL_RESOURCE_LOAD)),
         "gamelog_event" => Some((GameLogKind::Event, table_tag::GL_EVENT)),
         "gamelog_external" => Some((GameLogKind::External, table_tag::GL_EXTERNAL)),
         _ => None,

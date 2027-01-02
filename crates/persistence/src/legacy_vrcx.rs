@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use vrcx_0_store_fjall::{has_sqlite_table, read_sqlite_config_value};
 pub use vrcx_0_contracts::{LegacyVrcxDiscovery, LegacyVrcxMigrationStatus, LegacyVrcxSource};
+use vrcx_0_store_fjall::{has_sqlite_table, read_sqlite_config_value};
 
 // Highest upstream VRCX schema generation VRCX-0 knows how to import directly.
 // This is intentionally separate from VRCX-0's own schema generation (see

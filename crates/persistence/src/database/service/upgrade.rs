@@ -8,7 +8,9 @@ use vrcx_0_store_fjall::FjallStore;
 
 use crate::Error;
 
-use super::{open_fjall_store, DatabaseMode, DatabaseService, DatabaseUpgradeStatus, UpgradeSession};
+use super::{
+    open_fjall_store, DatabaseMode, DatabaseService, DatabaseUpgradeStatus, UpgradeSession,
+};
 
 impl DatabaseService {
     #[cfg(test)]
@@ -278,7 +280,8 @@ impl DatabaseService {
             }
             Err(error) => {
                 if moved_upgrade && archived_upgrade_dir.exists() {
-                    if let Err(rename_error) = fs::rename(&archived_upgrade_dir, &self.upgrade_dir) {
+                    if let Err(rename_error) = fs::rename(&archived_upgrade_dir, &self.upgrade_dir)
+                    {
                         tracing::warn!(error = %rename_error, "failed to restore upgrade directory after fresh-database failure");
                     }
                 }
@@ -325,8 +328,9 @@ impl DatabaseService {
     }
 
     fn work_db_path(&self, from_version: i64, to_version: i64) -> PathBuf {
-        self.upgrade_dir
-            .join(format!("VRCX-0-upgrade-{from_version}-to-{to_version}.fjall"))
+        self.upgrade_dir.join(format!(
+            "VRCX-0-upgrade-{from_version}-to-{to_version}.fjall"
+        ))
     }
 
     pub(super) fn active_status_path(&self) -> PathBuf {

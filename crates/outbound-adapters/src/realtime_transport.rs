@@ -156,9 +156,11 @@ async fn fetch_auth_token(
         .fetch_realtime_auth_token(&session.endpoint)
         .await?;
     if let Some(pooled_status) = fetch.rejected_pooled_status {
-        trail(trail_db_path, "authTokenPooledRejected", || {
-            serde_json::json!({ "pooledStatus": pooled_status })
-        });
+        trail(
+            trail_db_path,
+            "authTokenPooledRejected",
+            || serde_json::json!({ "pooledStatus": pooled_status }),
+        );
     }
     auth_token_from_response(fetch.response.status, &fetch.response.data)
         .map_err(RealtimeConnectionError::from)
@@ -233,8 +235,8 @@ async fn run_realtime_transport_inner(
     };
     let trail_db_path = deps.database_path.clone();
     let diagnostics_web = Arc::clone(&deps.web);
-    let cookie_diagnostics = crate::realtime_lifecycle_log::is_enabled()
-        .then(|| diagnostics_web.cookie_diagnostics());
+    let cookie_diagnostics =
+        crate::realtime_lifecycle_log::is_enabled().then(|| diagnostics_web.cookie_diagnostics());
     trail(&trail_db_path, "connecting", || {
         serde_json::json!({
             "generation": generation,

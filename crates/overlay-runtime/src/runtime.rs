@@ -470,9 +470,7 @@ impl VrOverlayRuntime {
         if previous_game_running && !game_running {
             self.avatar_bitmap_cache.clear();
         }
-        let previous_steamvr_running = self
-            .steamvr_running
-            .swap(steamvr_running, Ordering::AcqRel);
+        let previous_steamvr_running = self.steamvr_running.swap(steamvr_running, Ordering::AcqRel);
         self.reconcile(true, false);
         if previous_steamvr_running != steamvr_running || previous_game_running != game_running {
             self.refresh_wake.notify();

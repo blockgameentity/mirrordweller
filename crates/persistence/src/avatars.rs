@@ -213,7 +213,7 @@ pub fn avatar_usage_ranking(
             .into_iter()
             .filter(|h| h.time_ms > 0)
             .collect();
-        history.sort_by(|a, b| b.time_ms.cmp(&a.time_ms));
+        history.sort_by_key(|a| std::cmp::Reverse(a.time_ms));
         history.truncate(max);
 
         let mut out = Vec::with_capacity(history.len());
@@ -560,14 +560,15 @@ pub fn avatar_tags_patch(
                         })?;
                     }
                 }
-                Some(previous_color) if nullish_color(previous_color) != nullish_color(color) => {
-                    if existing_map.contains_key(tag) {
-                        repo.set_tag(&AvatarTagRecord {
-                            avatar_id: avatar_id.clone(),
-                            tag: tag.clone(),
-                            color: value_to_opt_color(color),
-                        })?;
-                    }
+                Some(previous_color)
+                    if nullish_color(previous_color) != nullish_color(color)
+                        && existing_map.contains_key(tag) =>
+                {
+                    repo.set_tag(&AvatarTagRecord {
+                        avatar_id: avatar_id.clone(),
+                        tag: tag.clone(),
+                        color: value_to_opt_color(color),
+                    })?;
                 }
                 _ => {}
             }
@@ -584,9 +585,7 @@ pub(crate) fn normalize_avatar_tag_entry(entry: AvatarTagInput) -> Option<(Strin
     Some((tag, entry.color))
 }
 
-pub(crate) fn normalize_avatar_tag_map(
-    entries: Vec<AvatarTagInput>,
-) -> BTreeMap<String, Value> {
+pub(crate) fn normalize_avatar_tag_map(entries: Vec<AvatarTagInput>) -> BTreeMap<String, Value> {
     entries
         .into_iter()
         .filter_map(normalize_avatar_tag_entry)

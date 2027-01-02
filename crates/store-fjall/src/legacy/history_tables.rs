@@ -10,7 +10,14 @@ use crate::store::{Result, WriteBatch};
 
 /// Writes the row if its table is one user's feed, and says whether it was.
 pub(super) fn import_feed(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) -> Result<bool> {
-    let SourceRow { store, owners, cols, row, rowid, lower } = *source;
+    let SourceRow {
+        store,
+        owners,
+        cols,
+        row,
+        rowid,
+        lower,
+    } = *source;
     let feed_repo = FeedRepo::new(store);
 
     if let Some(prefix) = split_prefixed(lower, "_feed_gps") {
@@ -138,8 +145,18 @@ pub(super) fn import_feed(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) ->
 }
 
 /// Writes the row if its table is one user's friend log or notifications, and says whether it was.
-pub(super) fn import_friends_and_notifications(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) -> Result<bool> {
-    let SourceRow { store, owners, cols, row, rowid, lower } = *source;
+pub(super) fn import_friends_and_notifications(
+    source: &SourceRow<'_>,
+    batch: &mut WriteBatch<'_>,
+) -> Result<bool> {
+    let SourceRow {
+        store,
+        owners,
+        cols,
+        row,
+        rowid,
+        lower,
+    } = *source;
     let notif_repo = NotificationsRepo::new(store);
     let friends_repo = FriendsRepo::new(store);
 

@@ -2,9 +2,7 @@ use chrono::DateTime;
 use vrcx_0_store_fjall::{GameLogKind, GameLogRecord, GameLogRepo};
 
 use crate::game_log::ensure_game_log_tables;
-use crate::game_log::store_helpers::{
-    remove_record_in_batch, scan_all_primary_owners, scan_kind,
-};
+use crate::game_log::store_helpers::{remove_record_in_batch, scan_all_primary_owners, scan_kind};
 use crate::Error;
 
 use super::super::DatabaseService;
@@ -24,7 +22,11 @@ pub(super) fn repair_zero_copresence_durations(db: &DatabaseService) -> Result<(
             .filter(|(_, rec)| rec.event_type == "OnPlayerJoined")
             .map(|(_, rec)| rec)
             .collect();
-        joins.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.seq.cmp(&a.seq)));
+        joins.sort_by(|a, b| {
+            b.created_at
+                .cmp(&a.created_at)
+                .then_with(|| b.seq.cmp(&a.seq))
+        });
 
         let zero_leaves: Vec<(String, GameLogRecord)> = all_rows
             .iter()

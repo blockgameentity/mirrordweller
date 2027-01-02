@@ -198,10 +198,7 @@ pub fn build_wrist_scene(model: &WristSurfaceModel) -> Result<OverlayScene, Stri
         .map(|row| wrist_feed_item(row, model.dark_background))
         .collect();
 
-    let now_playing = model
-        .now_playing
-        .as_ref()
-        .filter(|np| !np.title.is_empty());
+    let now_playing = model.now_playing.as_ref().filter(|np| !np.title.is_empty());
 
     let (now_playing_height, now_playing_title_h, now_playing_truncated, ellipsis_w) =
         if let Some(np) = now_playing {
@@ -211,8 +208,7 @@ pub fn build_wrist_scene(model: &WristSurfaceModel) -> Result<OverlayScene, Stri
                 let title_w = (width - 36.0 - ell_slot).max(16.0);
                 let (title_h, truncated) =
                     text.measure_wrapped_clamped(&np.title, 14.0, 400.0, title_w, 2, 1.0);
-                let total_h =
-                    NOW_PLAYING_PADDING * 2.0 + title_h + 6.0 + NOW_PLAYING_METER_HEIGHT;
+                let total_h = NOW_PLAYING_PADDING * 2.0 + title_h + 6.0 + NOW_PLAYING_METER_HEIGHT;
                 (total_h, title_h, truncated, ell_slot)
             })
         } else {
@@ -360,17 +356,10 @@ pub fn build_wrist_scene(model: &WristSurfaceModel) -> Result<OverlayScene, Stri
                 let mut time_style = TextStyle::regular(13.0, quiet_color);
                 time_style.v_align = VAlign::Center;
                 let time_rect = RectF::new(row_x + 11.0, row_y, 42.0, 37.0);
-                let time_clip =
-                    SceneRect::new(time_rect.x, time_rect.y, time_rect.w, time_rect.h)
-                        .intersect(panel_rect);
+                let time_clip = SceneRect::new(time_rect.x, time_rect.y, time_rect.w, time_rect.h)
+                    .intersect(panel_rect);
                 text.emit_text_quads(
-                    &mut quads,
-                    &line.time,
-                    time_rect,
-                    time_style,
-                    1.0,
-                    time_clip,
-                    0.0,
+                    &mut quads, &line.time, time_rect, time_style, 1.0, time_clip, 0.0,
                 );
 
                 let content_x = row_x + 62.0;
@@ -445,8 +434,12 @@ pub fn build_wrist_scene(model: &WristSurfaceModel) -> Result<OverlayScene, Stri
             ));
             with_text_engine(|text| {
                 let title_w = (width - 36.0 - ellipsis_w).max(16.0);
-                let title_rect =
-                    RectF::new(18.0, np_y + NOW_PLAYING_PADDING, title_w, now_playing_title_h);
+                let title_rect = RectF::new(
+                    18.0,
+                    np_y + NOW_PLAYING_PADDING,
+                    title_w,
+                    now_playing_title_h,
+                );
                 let title_clip =
                     SceneRect::new(title_rect.x, title_rect.y, title_rect.w, title_rect.h)
                         .intersect(panel_rect);
@@ -568,9 +561,8 @@ pub fn build_wrist_scene(model: &WristSurfaceModel) -> Result<OverlayScene, Stri
             );
 
             let right_rect = RectF::new(width - 114.0, footer_y, 96.0, 17.0);
-            let right_clip =
-                SceneRect::new(right_rect.x, right_rect.y, right_rect.w, right_rect.h)
-                    .intersect(panel_rect);
+            let right_clip = SceneRect::new(right_rect.x, right_rect.y, right_rect.w, right_rect.h)
+                .intersect(panel_rect);
             let mut right_style = TextStyle::regular(12.0, muted_color);
             right_style.h_align = HAlign::Right;
             text.emit_text_quads(

@@ -23,7 +23,6 @@ fn add_friend(db: &DatabaseService, user_id: &str, display_name: &str) {
                 display_name: display_name.into(),
                 trust_level: "trusted".into(),
                 friend_number: 1,
-                ..FriendCurrentRecord::default()
             },
         )?;
         Ok(())

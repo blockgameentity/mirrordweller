@@ -85,7 +85,7 @@ pub(in crate::state) async fn run_background_presence_tick(
                     result.patch.clone().into_value(),
                 )
         });
-        if !background_capability_session_matches(context.session_slot, &session_identity) {
+        if !background_capability_session_matches(context.session_slot, session_identity) {
             tracing::warn!("ignored stale background presence automation user update");
         } else if !accepted {
             tracing::warn!("ignored background presence automation update rejected by realtime");

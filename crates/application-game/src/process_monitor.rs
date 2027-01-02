@@ -175,12 +175,11 @@ impl ProcessMonitor {
                     first_poll = false;
                 }
 
-                let poll_interval =
-                    if game_found || steamvr_found || consecutive_game_misses > 0 {
-                        ACTIVE_POLL_INTERVAL
-                    } else {
-                        IDLE_POLL_INTERVAL
-                    };
+                let poll_interval = if game_found || steamvr_found || consecutive_game_misses > 0 {
+                    ACTIVE_POLL_INTERVAL
+                } else {
+                    IDLE_POLL_INTERVAL
+                };
                 shared.wait_for_next_poll(poll_interval, generation);
             }
 

@@ -279,7 +279,8 @@ fn thread_loop(inner: Arc<Inner>, log_dir: PathBuf, generation: u64) {
         let keepalive_active =
             keep_polling_until.is_some_and(|deadline| Instant::now() <= deadline);
 
-        let should_poll = active && (poll_without_process_monitor || game_running || keepalive_active);
+        let should_poll =
+            active && (poll_without_process_monitor || game_running || keepalive_active);
 
         let saw_new_data = if should_poll {
             let saw = update(&inner, &log_dir, &mut reader, &mut contexts, &mut first_run);

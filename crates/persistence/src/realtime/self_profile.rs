@@ -1,4 +1,6 @@
-use vrcx_0_store_fjall::keys::{parse_iso_to_ms, secondary_ts_prefix, tagged_ts_key, tags, decode_ts_key_tail};
+use vrcx_0_store_fjall::keys::{
+    decode_ts_key_tail, parse_iso_to_ms, secondary_ts_prefix, tagged_ts_key, tags,
+};
 use vrcx_0_store_fjall::repos::{FeedKind, FeedRecord, FeedRepo};
 use vrcx_0_store_fjall::{FjallStore, Partition, WriteBatch};
 

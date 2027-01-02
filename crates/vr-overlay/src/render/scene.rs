@@ -5,8 +5,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use tiny_skia::{
-    FillRule, FilterQuality, Mask, Paint, Pattern, Pixmap, PixmapPaint, Rect, SpreadMode,
-    Transform,
+    FillRule, FilterQuality, Mask, Paint, Pattern, Pixmap, PixmapPaint, Rect, SpreadMode, Transform,
 };
 
 use crate::{AvatarBitmap, Color, OverlaySize, RgbaFrame};
@@ -370,7 +369,8 @@ impl ShelfPacker {
                 return Some(pos);
             }
             if self.cursor_x > ATLAS_PADDING
-                && self.cursor_y + self.row_height + ATLAS_PADDING + h + ATLAS_PADDING <= self.height
+                && self.cursor_y + self.row_height + ATLAS_PADDING + h + ATLAS_PADDING
+                    <= self.height
                 && ATLAS_PADDING + w + ATLAS_PADDING <= self.width
             {
                 self.cursor_x = ATLAS_PADDING;
@@ -510,7 +510,11 @@ impl GlyphAtlas {
         if let Some(existing) = self.entries.get(&key).copied() {
             return Some(existing);
         }
-        if data.len() != (width as usize).saturating_mul(height as usize).saturating_mul(4) {
+        if data.len()
+            != (width as usize)
+                .saturating_mul(height as usize)
+                .saturating_mul(4)
+        {
             return None;
         }
         let (x, y) = match self.color_packer.allocate(width, height) {
@@ -736,7 +740,13 @@ fn rasterize_image_quad(pixmap: &mut Pixmap, quad: &DrawQuad, avatar: &AvatarBit
         return;
     };
     let dst = src_pm.data_mut();
-    for (s, d) in avatar.rgba.chunks_exact(4).zip(dst.chunks_exact_mut(4)) {
+    for (s, d) in avatar
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(dst.as_chunks_mut::<4>().0)
+    {
         let a = u32::from(s[3]);
         d[0] = ((u32::from(s[0]) * a + 127) / 255) as u8;
         d[1] = ((u32::from(s[1]) * a + 127) / 255) as u8;
@@ -751,7 +761,8 @@ fn rasterize_image_quad(pixmap: &mut Pixmap, quad: &DrawQuad, avatar: &AvatarBit
     }
     let sx = dw / avatar.width as f32;
     let sy = dh / avatar.height as f32;
-    let transform = Transform::from_scale(sx, sy).post_translate(quad.rect.x * scale, quad.rect.y * scale);
+    let transform =
+        Transform::from_scale(sx, sy).post_translate(quad.rect.x * scale, quad.rect.y * scale);
     let opacity = f32::from(quad.color.a) / 255.0;
 
     let mut mask = if quad.radius > 0.01 {
@@ -787,15 +798,17 @@ fn rasterize_image_quad(pixmap: &mut Pixmap, quad: &DrawQuad, avatar: &AvatarBit
         let Some(rect) = Rect::from_xywh(quad.rect.x * scale, quad.rect.y * scale, dw, dh) else {
             return;
         };
-        let mut paint = Paint::default();
-        paint.shader = Pattern::new(
-            src_pm.as_ref(),
-            SpreadMode::Pad,
-            FilterQuality::Bilinear,
-            opacity,
-            transform,
-        );
-        paint.anti_alias = true;
+        let paint = Paint {
+            shader: Pattern::new(
+                src_pm.as_ref(),
+                SpreadMode::Pad,
+                FilterQuality::Bilinear,
+                opacity,
+                transform,
+            ),
+            anti_alias: true,
+            ..Paint::default()
+        };
         pixmap.fill_rect(rect, &paint, Transform::identity(), Some(clip_mask));
     } else {
         let paint = PixmapPaint {

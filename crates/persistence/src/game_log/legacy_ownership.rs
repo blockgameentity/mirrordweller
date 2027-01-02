@@ -1,13 +1,13 @@
 use std::collections::HashSet;
 
-use vrcx_0_store_fjall::keys::{GLOBAL_SCOPE, tags};
+use vrcx_0_store_fjall::keys::{tags, GLOBAL_SCOPE};
 use vrcx_0_store_fjall::repos::{FeedKind, GameLogRepo};
 use vrcx_0_store_fjall::Partition;
 
 use crate::common::normalize_text;
 use crate::config;
-use crate::ownership::OwnerId;
 use crate::database::DatabaseService;
+use crate::ownership::OwnerId;
 use crate::Error;
 
 use super::store_helpers::{remove_record_in_batch, scan_all_primary};

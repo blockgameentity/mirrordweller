@@ -101,8 +101,8 @@ pub fn backup_sqlite_to_path(
             .map_err(|e| StoreError::Sqlite(e.to_string()))?;
         let mut destination =
             Connection::open(dest_path).map_err(|e| StoreError::Sqlite(e.to_string()))?;
-        let backup =
-            Backup::new(&source_snapshot, &mut destination).map_err(|e| StoreError::Sqlite(e.to_string()))?;
+        let backup = Backup::new(&source_snapshot, &mut destination)
+            .map_err(|e| StoreError::Sqlite(e.to_string()))?;
         let mut last_progress = None;
         let mut last_progress_at = Instant::now();
 

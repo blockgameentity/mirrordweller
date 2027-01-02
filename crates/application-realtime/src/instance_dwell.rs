@@ -33,7 +33,9 @@ pub enum FriendPlace {
         destination: String,
         since_ms: Option<i64>,
     },
-    Elsewhere { location: String },
+    Elsewhere {
+        location: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,11 +96,9 @@ fn normalized(value: &str) -> &str {
 
 fn observed_entry(place: &FriendPlace) -> FriendLocationEntry {
     let (location, since_ms, phase) = match place {
-        FriendPlace::Present { location, since_ms } => (
-            location.as_str(),
-            *since_ms,
-            FriendLocationPhase::Present,
-        ),
+        FriendPlace::Present { location, since_ms } => {
+            (location.as_str(), *since_ms, FriendLocationPhase::Present)
+        }
         FriendPlace::Traveling {
             destination,
             since_ms,

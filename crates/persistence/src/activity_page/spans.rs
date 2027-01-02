@@ -128,7 +128,11 @@ fn read_open_instance_span(
             .into_iter()
             .filter(|r| r.location == location)
             .collect();
-        matches.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.seq.cmp(&a.seq)));
+        matches.sort_by(|a, b| {
+            b.created_at
+                .cmp(&a.created_at)
+                .then_with(|| b.seq.cmp(&a.seq))
+        });
         let Some(rec) = matches.first() else {
             return Ok(None);
         };
@@ -283,7 +287,8 @@ fn read_unclosed_rows(
 ) -> Result<Vec<SourceRow>, Error> {
     let owners = owners_for(owner_user_id);
     let to_iso = activity_iso_from_ms(to_ms);
-    let from_iso = from_ms.map(|f| activity_iso_from_ms(f.saturating_sub(UNCLOSED_STAY_LOOKBACK_MS)));
+    let from_iso =
+        from_ms.map(|f| activity_iso_from_ms(f.saturating_sub(UNCLOSED_STAY_LOOKBACK_MS)));
     db.with_store(|store| {
         let stays = read_unclosed_stays(
             store,
@@ -342,7 +347,11 @@ fn read_closed_rows(
                 start_ms <= to_ms
             })
             .collect();
-        rows.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.seq.cmp(&b.seq)));
+        rows.sort_by(|a, b| {
+            a.created_at
+                .cmp(&b.created_at)
+                .then_with(|| a.seq.cmp(&b.seq))
+        });
         Ok(rows
             .into_iter()
             .map(|jl| {

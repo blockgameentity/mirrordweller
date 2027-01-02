@@ -1,5 +1,7 @@
 use vrcx_0_contracts::activity_page::{ActivityPageView, CachedActivityPage as CachedPage};
-use vrcx_0_store_fjall::keys::{decode_ts_key_tail, secondary_ts_prefix, tagged_ts_key, tagged_ts_prefix, tags};
+use vrcx_0_store_fjall::keys::{
+    decode_ts_key_tail, secondary_ts_prefix, tagged_ts_key, tagged_ts_prefix, tags,
+};
 use vrcx_0_store_fjall::repos::{
     ActivityPageCacheRecord, ActivityRepo, FriendLogEventRecord, GameLogKind, GameLogRecord,
 };

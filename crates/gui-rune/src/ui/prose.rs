@@ -118,7 +118,7 @@ pub(super) fn news_words(words: &str) -> String {
 pub(super) fn sentence(words: &str) -> String {
     let words = words.trim();
     match words.chars().next_back() {
-        Some(last) if matches!(last, '\u{3040}'..='\u{30ff}' | '\u{4e00}'..='\u{9fff}') => format!("{words}。"),
+        Some('\u{3040}'..='\u{30ff}' | '\u{4e00}'..='\u{9fff}') => format!("{words}。"),
         Some(last) if last.is_alphabetic() => format!("{words}."),
         _ => words.to_owned(),
     }

@@ -63,10 +63,7 @@ pub use legacy_migration::{
     LegacyMigrationPaths, LegacyMigrationProgress, LegacyVrcxDiscovery, LegacyVrcxMigrationStatus,
     LegacyVrcxSource,
 };
-pub use llm::{
-    ChatMessage, LlmEndpointDetectModelsResult, LlmModelReasoning,
-    LlmRequestOptions,
-};
+pub use llm::{ChatMessage, LlmEndpointDetectModelsResult, LlmModelReasoning, LlmRequestOptions};
 pub use media::UgcCategory;
 pub use persistence::{ApplicationErrorPayload, ApplicationErrorSource, SqliteErrorCategory};
 pub use profile_backup::{

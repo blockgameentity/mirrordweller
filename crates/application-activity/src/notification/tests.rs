@@ -93,7 +93,10 @@ fn a_sentence_is_written_in_every_language_of_the_interface() {
 
     assert_eq!(written[2], "Alice bittet um eine Einladung");
     assert!(written.iter().all(|text| text.contains("Alice")));
-    assert!(written[1..].iter().all(|text| *text != written[0]), "{written:?}");
+    assert!(
+        written[1..].iter().all(|text| *text != written[0]),
+        "{written:?}"
+    );
 }
 
 #[test]
@@ -104,9 +107,15 @@ fn a_boop_is_told_in_the_language_of_the_user() {
     delivery.entry.content.body =
         ActivityText::message(vrcx_0_i18n::OverlayMessage::notifications_boop());
 
-    assert_eq!(render_delivery(&delivery, OverlayLocale::En, false).text, "Alice booped you");
+    assert_eq!(
+        render_delivery(&delivery, OverlayLocale::En, false).text,
+        "Alice booped you"
+    );
     let german = render_delivery(&delivery, OverlayLocale::De, false);
-    assert_eq!((german.body.as_str(), german.text.as_str()), ("Hat dich geboopt", "Alice hat dich geboopt"));
+    assert_eq!(
+        (german.body.as_str(), german.text.as_str()),
+        ("Hat dich geboopt", "Alice hat dich geboopt")
+    );
 }
 
 #[test]

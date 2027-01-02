@@ -216,9 +216,9 @@ impl<'a> ScreenshotCacheRepo<'a> {
                     let hit = contains_ci(file.world_name.as_deref().unwrap_or(""), &text_lower)
                         || contains_ci(&file.file_name, &text_lower)
                         || file.world_id.as_deref() == Some(text_exact)
-                        || players.iter().any(|(id, name)| {
-                            id == text_exact || contains_ci(name, &text_lower)
-                        });
+                        || players
+                            .iter()
+                            .any(|(id, name)| id == text_exact || contains_ci(name, &text_lower));
                     if !hit {
                         continue;
                     }
@@ -272,7 +272,11 @@ fn extract_players(metadata_json: Option<&str>) -> Vec<(String, String)> {
         .iter()
         .filter_map(|p| {
             let obj = p.as_object()?;
-            let id = obj.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
+            let id = obj
+                .get("id")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned();
             let name = obj
                 .get("displayName")
                 .and_then(Value::as_str)

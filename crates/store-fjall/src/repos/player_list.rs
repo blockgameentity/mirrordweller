@@ -64,7 +64,8 @@ impl<'a> PlayerListRepo<'a> {
         start_ms: u64,
         end_ms: u64,
     ) -> Result<Vec<InstanceActivityRow>> {
-        let leaves = GameLogRepo::new(self.store).scan_leave_rollups(owner, Some(start_ms), None)?;
+        let leaves =
+            GameLogRepo::new(self.store).scan_leave_rollups(owner, Some(start_ms), None)?;
         let mut out: Vec<InstanceActivityRow> = leaves
             .into_iter()
             .filter(|leave| {

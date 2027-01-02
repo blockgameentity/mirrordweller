@@ -38,10 +38,7 @@ impl DesktopProfileBackupRuntime {
         self.runtime.settings()
     }
 
-    pub fn set_settings(
-        &self,
-        settings: ProfileBackupSettings,
-    ) -> Result<ProfileBackupSettings> {
+    pub fn set_settings(&self, settings: ProfileBackupSettings) -> Result<ProfileBackupSettings> {
         if let Some(target) = self.runtime.target_dir_requiring_grant(&settings) {
             self.file_access
                 .ensure_write_allowed(&target, &self.app_paths)?;

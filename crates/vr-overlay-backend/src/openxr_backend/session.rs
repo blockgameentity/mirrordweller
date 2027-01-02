@@ -312,7 +312,8 @@ impl SessionContext {
                         || (surface.config.force_visible && present);
                 }
             }
-            if surface.visible && (surface.pending_scene.is_some() || surface.pending_frame.is_some())
+            if surface.visible
+                && (surface.pending_scene.is_some() || surface.pending_frame.is_some())
             {
                 if let Err(error) = upload_surface_frame(&mut self.vk, surface) {
                     tracing::warn!(

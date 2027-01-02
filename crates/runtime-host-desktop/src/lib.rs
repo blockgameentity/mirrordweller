@@ -75,9 +75,7 @@ pub use privacy_lock::{
     PrivacyLockDeviceStart, PrivacyLockOutcome, PrivacyLockRuntime, PrivacyLockSnapshot,
 };
 pub use process_monitor::HostGameProcessMonitorActions;
-pub use profile_backup::{
-    DesktopProfileBackupRuntime, DesktopProfileRestoreRequest,
-};
+pub use profile_backup::{DesktopProfileBackupRuntime, DesktopProfileRestoreRequest};
 pub use proxy_connectivity::test_proxy_connectivity;
 pub use registry_backup::HostRegistryBackupActions;
 pub use screenshot::DesktopScreenshotRuntime;

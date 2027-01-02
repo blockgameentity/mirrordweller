@@ -178,7 +178,9 @@ pub fn friend_log_history_delete(
             let matches = if row_id > 0 {
                 ev.seq as i64 == row_id
             } else {
-                ev.created_at == entry.created_at && ev.event_type == entry.r#type && ev.user_id == uid
+                ev.created_at == entry.created_at
+                    && ev.event_type == entry.r#type
+                    && ev.user_id == uid
             };
             if matches {
                 batch.delete(Partition::Friends, k)?;

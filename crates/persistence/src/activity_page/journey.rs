@@ -142,7 +142,11 @@ fn read_companion_leaves(
         for scope in &owners {
             leaves.extend(repo.scan_leave_rollups(scope, None, None)?);
         }
-        leaves.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.seq.cmp(&b.seq)));
+        leaves.sort_by(|a, b| {
+            a.created_at
+                .cmp(&b.created_at)
+                .then_with(|| a.seq.cmp(&b.seq))
+        });
         Ok(leaves
             .into_iter()
             .filter(|l| {

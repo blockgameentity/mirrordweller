@@ -75,7 +75,7 @@ impl ProcessNames {
                 steamvr: false,
             });
             seen.scan = scan;
-            if seen.looks < SETTLING || seen.game || seen.steamvr || scan % REREAD == 0 {
+            if seen.looks < SETTLING || seen.game || seen.steamvr || scan.is_multiple_of(REREAD) {
                 seen.looks = seen.looks.saturating_add(1);
                 let (game, steamvr) = classify_pid(&mut self.path_buf, self.root_prefix_len, pid);
                 seen.game = game;

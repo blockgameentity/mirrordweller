@@ -212,7 +212,8 @@ pub fn browse_history_query(
 
     db.with_store(|store| {
         let prefix = tagged_entity_prefix(tags::PRIMARY, &owner_user_id);
-        let rows = store.scan_prefix_typed::<BrowseHistoryRecord>(Partition::BrowseHistory, prefix)?;
+        let rows =
+            store.scan_prefix_typed::<BrowseHistoryRecord>(Partition::BrowseHistory, prefix)?;
         let mut items: Vec<BrowseHistoryItemOutput> = rows
             .into_iter()
             .map(|(_, rec)| rec)
@@ -262,7 +263,9 @@ pub fn browse_history_query(
         items.sort_by(|a, b| {
             b.last_viewed_at
                 .cmp(&a.last_viewed_at)
-                .then_with(|| entity_kind_as_str(a.entity_kind).cmp(entity_kind_as_str(b.entity_kind)))
+                .then_with(|| {
+                    entity_kind_as_str(a.entity_kind).cmp(entity_kind_as_str(b.entity_kind))
+                })
                 .then_with(|| a.entity_id.cmp(&b.entity_id))
         });
 

@@ -195,6 +195,9 @@ pub fn flip(list: &mut Vec<String>, value: &str) {
     }
 }
 
+/// Hands the list that is being edited to a change.
+type ListEdit = fn(&mut State, &dyn Fn(&mut Vec<String>));
+
 /// Up to `limit` spoken languages: the chosen ones, and a list to add from.
 #[allow(clippy::too_many_arguments)]
 pub fn languages(
@@ -205,7 +208,7 @@ pub fn languages(
     label: &str,
     chosen: &[String],
     limit: usize,
-    edit: fn(&mut State, &dyn Fn(&mut Vec<String>)),
+    edit: ListEdit,
 ) -> El {
     let offered = crate::trust::fallback_language_options();
     let picker = crate::ui::language_picker(s, k, layer, key, (chosen, &offered, limit), edit);

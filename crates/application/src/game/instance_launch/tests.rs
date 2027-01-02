@@ -449,10 +449,8 @@ fn gate_batch_evaluates_basic_invite_permissions() {
 
 #[test]
 fn gate_batch_matches_shared_frontend_parity_cases() {
-    let cases: Vec<GateParityBatch> = serde_json::from_str(include_str!(
-        "gate_parity_cases.json"
-    ))
-    .unwrap();
+    let cases: Vec<GateParityBatch> =
+        serde_json::from_str(include_str!("gate_parity_cases.json")).unwrap();
 
     for case in cases {
         let output = evaluate_instance_action_gates(InstanceActionGatesBatchInput {

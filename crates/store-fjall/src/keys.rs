@@ -367,7 +367,8 @@ pub fn date_part_iso(iso: &str) -> String {
 pub fn local_day_from_ms(ts_ms: u64, offset_minutes: i32) -> String {
     let ms = i64::try_from(ts_ms).unwrap_or(0);
     let offset_secs = offset_minutes.saturating_mul(60);
-    let offset = FixedOffset::east_opt(offset_secs).unwrap_or_else(|| FixedOffset::east_opt(0).unwrap());
+    let offset =
+        FixedOffset::east_opt(offset_secs).unwrap_or_else(|| FixedOffset::east_opt(0).unwrap());
     DateTime::<Utc>::from_timestamp_millis(ms)
         .map(|dt| dt.with_timezone(&offset).format("%Y-%m-%d").to_string())
         .unwrap_or_default()
@@ -435,7 +436,12 @@ mod tests {
         let k_new_a = tagged_ts_key(tags::PRIMARY, "usr_1", 3_000, 1);
         let k_new_b = tagged_ts_key(tags::PRIMARY, "usr_1", 3_000, 2);
 
-        let mut keys = vec![k_old.clone(), k_new_b.clone(), k_mid.clone(), k_new_a.clone()];
+        let mut keys = vec![
+            k_old.clone(),
+            k_new_b.clone(),
+            k_mid.clone(),
+            k_new_a.clone(),
+        ];
         keys.sort();
         assert_eq!(keys, vec![k_new_a, k_new_b, k_mid, k_old]);
     }
@@ -488,7 +494,10 @@ mod tests {
         let ms = parse_iso_to_ms("2026-03-15T12:34:56.789Z");
         assert!(ms > 0);
         assert_eq!(ms_to_iso(ms), "2026-03-15T12:34:56.789Z");
-        assert_eq!(world_id_from_location("wrld_abc:12345~friends(usr_1)"), "wrld_abc");
+        assert_eq!(
+            world_id_from_location("wrld_abc:12345~friends(usr_1)"),
+            "wrld_abc"
+        );
         assert_eq!(world_id_from_location("offline"), "");
         assert_eq!(access_bucket("wrld_abc:123~friends(usr_1)"), "friends");
         assert_eq!(access_bucket("wrld_abc:123~hidden(usr_1)"), "friends+");

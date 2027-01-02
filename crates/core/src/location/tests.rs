@@ -2,10 +2,8 @@ use super::*;
 
 #[test]
 fn matches_frontend_location_parser_parity_cases() {
-    let cases: Value = serde_json::from_str(include_str!(
-        "parity_cases.json"
-    ))
-    .expect("location parser parity fixture must be valid JSON");
+    let cases: Value = serde_json::from_str(include_str!("parity_cases.json"))
+        .expect("location parser parity fixture must be valid JSON");
 
     for case in cases
         .as_array()

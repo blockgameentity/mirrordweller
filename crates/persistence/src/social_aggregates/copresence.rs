@@ -1,7 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use vrcx_0_store_fjall::keys::{local_day_from_ms, parse_iso_to_ms, tagged_ts_prefix};
-use vrcx_0_store_fjall::repos::{FriendLogEventRecord, FriendsRepo, GameLogRepo, LocalModerationRepo};
+use vrcx_0_store_fjall::repos::{
+    FriendLogEventRecord, FriendsRepo, GameLogRepo, LocalModerationRepo,
+};
 use vrcx_0_store_fjall::Partition;
 
 use crate::database::DatabaseService;

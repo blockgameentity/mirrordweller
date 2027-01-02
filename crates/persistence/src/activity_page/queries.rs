@@ -95,10 +95,16 @@ pub fn encountered_user_ids(
                     if rec.user_id.trim().is_empty() || rec.user_id == owner {
                         continue;
                     }
-                    if from_iso.as_deref().is_some_and(|f| rec.created_at.as_str() < f) {
+                    if from_iso
+                        .as_deref()
+                        .is_some_and(|f| rec.created_at.as_str() < f)
+                    {
                         continue;
                     }
-                    if to_iso.as_deref().is_some_and(|t| rec.created_at.as_str() >= t) {
+                    if to_iso
+                        .as_deref()
+                        .is_some_and(|t| rec.created_at.as_str() >= t)
+                    {
                         continue;
                     }
                     users.insert(rec.user_id);

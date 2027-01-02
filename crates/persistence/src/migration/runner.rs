@@ -8,7 +8,7 @@ use crate::{DatabaseService, Error};
 const MIGRATION_VERSION_META_KEY: &[u8] = b"migration_version";
 
 pub fn migration_version(db: &DatabaseService) -> Result<i64, Error> {
-    db.with_store(|store| read_version(store))
+    db.with_store(read_version)
 }
 
 fn read_version(store: &FjallStore) -> Result<i64, Error> {

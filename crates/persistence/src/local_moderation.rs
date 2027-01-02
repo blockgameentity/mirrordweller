@@ -44,7 +44,7 @@ pub fn local_moderation_list(
     let owner = &owner_user_id;
     db.with_store(|store| {
         Ok(LocalModerationRepo::new(store)
-            .list(&owner)?
+            .list(owner)?
             .into_iter()
             .map(to_output)
             .collect())
@@ -65,7 +65,7 @@ pub fn local_moderation_get(
     let owner = &owner_user_id;
     db.with_store(|store| {
         Ok(LocalModerationRepo::new(store)
-            .get(&owner, &user_id)?
+            .get(owner, &user_id)?
             .map(to_output))
     })
 }
@@ -153,14 +153,11 @@ pub fn local_moderation_sync_snapshot(
 
     let target_ids: HashSet<String> = moderation_by_user_id.keys().cloned().collect();
     db.with_store(|store| {
-        let existing = LocalModerationRepo::new(store).list(&owner)?;
+        let existing = LocalModerationRepo::new(store).list(owner)?;
         let mut batch = store.batch();
         for old in existing {
             if !target_ids.contains(&old.user_id) {
-                batch.delete(
-                    Partition::LocalModeration,
-                    entity_key(&owner, &old.user_id),
-                )?;
+                batch.delete(Partition::LocalModeration, entity_key(owner, &old.user_id))?;
             }
         }
         for entry in moderation_by_user_id.values() {
@@ -173,7 +170,7 @@ pub fn local_moderation_sync_snapshot(
             };
             batch.put_typed(
                 Partition::LocalModeration,
-                entity_key(&owner, &entry.user_id),
+                entity_key(owner, &entry.user_id),
                 &rec,
             )?;
         }
@@ -204,7 +201,7 @@ pub(crate) fn set_local_moderation_row(
         mute: entry.mute,
     };
     db.with_store(|store| {
-        LocalModerationRepo::new(store).set(&owner, &rec)?;
+        LocalModerationRepo::new(store).set(owner, &rec)?;
         Ok(())
     })
 }
@@ -222,7 +219,7 @@ pub(crate) fn delete_local_moderation_row(
     normalize_user_table_prefix(&owner_user_id)?;
     let owner = &owner_user_id;
     db.with_store(|store| {
-        LocalModerationRepo::new(store).delete(&owner, &user_id)?;
+        LocalModerationRepo::new(store).delete(owner, &user_id)?;
         Ok(())
     })
 }

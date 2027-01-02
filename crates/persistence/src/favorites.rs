@@ -99,10 +99,7 @@ pub fn favorite_group_list(
     let scope = scope_for(kind, owner_user_id);
     db.with_store(|store| {
         let groups = FavoritesRepo::new(store).list_groups(&scope, to_store_kind(kind))?;
-        Ok(groups
-            .iter()
-            .map(|g| group_to_contract(kind, g))
-            .collect())
+        Ok(groups.iter().map(|g| group_to_contract(kind, g)).collect())
     })
 }
 
@@ -205,10 +202,7 @@ pub fn favorite_group_reorder(
             }
         }
         let updated = repo.list_groups(&scope, skind)?;
-        Ok(updated
-            .iter()
-            .map(|g| group_to_contract(kind, g))
-            .collect())
+        Ok(updated.iter().map(|g| group_to_contract(kind, g)).collect())
     })
 }
 
@@ -253,12 +247,18 @@ fn favorite_list_ordered(
                 ka.cmp(&kb).then_with(|| a.id.cmp(&b.id))
             });
         } else {
-            rows.sort_by(|(a, _), (b, _)| a.id.cmp(&b.id));
+            rows.sort_by_key(|(a, _)| a.id);
         }
         Ok(rows
             .into_iter()
             .map(|(item, group_name)| {
-                FavoriteRow::new(kind, item.created_at, item.entity_id, item.group_id, group_name)
+                FavoriteRow::new(
+                    kind,
+                    item.created_at,
+                    item.entity_id,
+                    item.group_id,
+                    group_name,
+                )
             })
             .collect())
     })

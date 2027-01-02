@@ -1117,8 +1117,7 @@ async fn wait_for_desktop_maintenance_tick(
     let chatbox_notified = chatbox_wake.notified();
     tokio::pin!(chatbox_notified);
     chatbox_notified.as_mut().enable();
-    if discord_reconcile_generation.load(Ordering::Acquire)
-        != observed_discord_reconcile_generation
+    if discord_reconcile_generation.load(Ordering::Acquire) != observed_discord_reconcile_generation
         || chatbox.wake_sequence() != observed_chatbox_wake_seq
     {
         return false;

@@ -201,16 +201,41 @@ fn friend_request_sync_reconciles_complete_remote_lists_and_revives_current_rows
 
     let rows: Vec<_> = query_records(&db, "usr_self", Some(NotificationVersion::V1))?
         .into_iter()
-        .filter(|r| matches!(r.notification_type.as_str(), "friendRequest" | "ignoredFriendRequest"))
+        .filter(|r| {
+            matches!(
+                r.notification_type.as_str(),
+                "friendRequest" | "ignoredFriendRequest"
+            )
+        })
         .map(|r| (r.id, r.notification_type, r.message, r.expired))
         .collect();
     assert_eq!(
         rows,
         vec![
-            ("current-hidden".into(), "ignoredFriendRequest".into(), "hidden".into(), false),
-            ("current-visible".into(), "friendRequest".into(), "current".into(), false),
-            ("stale-hidden".into(), "ignoredFriendRequest".into(), "stale".into(), true),
-            ("stale-visible".into(), "friendRequest".into(), "stale".into(), true),
+            (
+                "current-hidden".into(),
+                "ignoredFriendRequest".into(),
+                "hidden".into(),
+                false
+            ),
+            (
+                "current-visible".into(),
+                "friendRequest".into(),
+                "current".into(),
+                false
+            ),
+            (
+                "stale-hidden".into(),
+                "ignoredFriendRequest".into(),
+                "stale".into(),
+                true
+            ),
+            (
+                "stale-visible".into(),
+                "friendRequest".into(),
+                "stale".into(),
+                true
+            ),
         ]
     );
     Ok(())
@@ -301,7 +326,10 @@ fn notification_add_v2_accepts_aliases_defaults_json_and_replaces_existing_rows(
     assert_eq!(rec.sender_user_id, "usr_replacement");
     assert_eq!(rec.sender_username, "Replacement Sender");
     assert_eq!(serde_json::from_str::<Value>(&rec.data_json)?, json!({}));
-    assert_eq!(serde_json::from_str::<Value>(&rec.responses_json)?, json!([]));
+    assert_eq!(
+        serde_json::from_str::<Value>(&rec.responses_json)?,
+        json!([])
+    );
     assert_eq!(serde_json::from_str::<Value>(&rec.details_json)?, json!({}));
 
     let v2 = query_records(&db, "usr_self", Some(NotificationVersion::V2))?;

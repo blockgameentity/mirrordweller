@@ -208,13 +208,14 @@ impl AuthenticatedRuntimeOrchestrator {
             }
             self.refresh_realtime_interruption(run_id);
             let now = tokio::time::Instant::now();
-            let sleep_for = self
-                .realtime_interruption_deadline(run_id)
-                .map_or(TRANSPORT_MONITOR_IDLE_FALLBACK, |deadline| {
+            let sleep_for = self.realtime_interruption_deadline(run_id).map_or(
+                TRANSPORT_MONITOR_IDLE_FALLBACK,
+                |deadline| {
                     deadline
                         .saturating_duration_since(now)
                         .min(TRANSPORT_MONITOR_IDLE_FALLBACK)
-                });
+                },
+            );
             tokio::select! {
                 () = stop_token.cancelled() => {
                     return None;

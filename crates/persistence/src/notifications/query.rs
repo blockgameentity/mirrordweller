@@ -4,7 +4,9 @@ use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use vrcx_0_core::notification_group::{notification_group_key, NotificationGroupFacts};
 use vrcx_0_core::text::contains_lowercase_query_case_insensitive;
-use vrcx_0_store_fjall::{NotificationQuery, NotificationRecord, NotificationVersion, NotificationsRepo};
+use vrcx_0_store_fjall::{
+    NotificationQuery, NotificationRecord, NotificationVersion, NotificationsRepo,
+};
 
 use crate::common::{normalize_text, now_iso, parse_json_value, value_as_string};
 use crate::database::DatabaseService;
@@ -322,9 +324,7 @@ pub fn notification_has_unseen_action_required(
         )?;
         Ok(unseen.into_iter().any(|rec| match rec.effective_version() {
             NotificationVersion::V1 => rec.notification_type == "friendRequest" && !rec.expired,
-            NotificationVersion::V2 => {
-                rec.expires_at.trim().is_empty() || rec.expires_at > now
-            }
+            NotificationVersion::V2 => rec.expires_at.trim().is_empty() || rec.expires_at > now,
             NotificationVersion::AppLog => false,
         }))
     })
@@ -344,7 +344,11 @@ pub fn notification_list_query(
     } else {
         500
     };
-    let final_limit = if query.limit > 0 { query.limit as usize } else { 500 };
+    let final_limit = if query.limit > 0 {
+        query.limit as usize
+    } else {
+        500
+    };
     let search = normalize_text(query.search);
     let search_lower = search.to_lowercase();
     let now = Utc::now();
@@ -585,10 +589,16 @@ mod tests {
             "missing": null
         });
 
-        assert!(notification_value_matches_search(&value, "worldName", "world"));
+        assert!(notification_value_matches_search(
+            &value,
+            "worldName",
+            "world"
+        ));
         assert!(notification_value_matches_search(&value, "count", "7"));
         assert!(notification_value_matches_search(&value, "enabled", "true"));
-        assert!(!notification_value_matches_search(&value, "missing", "null"));
+        assert!(!notification_value_matches_search(
+            &value, "missing", "null"
+        ));
         assert!(!notification_value_matches_search(
             &json!("not-object"),
             "worldName",

@@ -82,9 +82,9 @@ fn load_existing_cache<'a>(
     ts_ms: u64,
     cache: &'a mut std::collections::HashMap<u64, Vec<GameLogRecord>>,
 ) -> Result<&'a mut Vec<GameLogRecord>, Error> {
-    if !cache.contains_key(&ts_ms) {
+    if let std::collections::hash_map::Entry::Vacant(e) = cache.entry(ts_ms) {
         let rows = records_at_ts(store, owner, ts_ms)?;
-        cache.insert(ts_ms, rows);
+        e.insert(rows);
     }
     Ok(cache.get_mut(&ts_ms).expect("just inserted"))
 }
@@ -95,12 +95,12 @@ fn load_global_existing_cache<'a>(
     ts_ms: u64,
     cache: &'a mut std::collections::HashMap<u64, Vec<GameLogRecord>>,
 ) -> Result<&'a Vec<GameLogRecord>, Error> {
-    if !cache.contains_key(&ts_ms) {
+    if let std::collections::hash_map::Entry::Vacant(e) = cache.entry(ts_ms) {
         let mut rows = Vec::new();
         for scope in all_owners {
             rows.extend(records_at_ts(store, scope, ts_ms)?);
         }
-        cache.insert(ts_ms, rows);
+        e.insert(rows);
     }
     Ok(cache.get(&ts_ms).expect("just inserted"))
 }
@@ -155,9 +155,15 @@ pub fn write_batch(
         }
 
         for update in &batch.location_time_updates {
-            location_times_updated = location_times_updated.saturating_add(
-                update_location_time_in_batch(store, &mut wb, &owner, &update.created_at, update.time, &mut cache)?,
-            );
+            location_times_updated =
+                location_times_updated.saturating_add(update_location_time_in_batch(
+                    store,
+                    &mut wb,
+                    &owner,
+                    &update.created_at,
+                    update.time,
+                    &mut cache,
+                )?);
         }
 
         let mut seen_jl = HashSet::<(String, String, String)>::new();
@@ -465,8 +471,11 @@ pub(crate) fn insert_game_log_location(
     if dedup_location(&existing, &entry.created_at, &entry.location) {
         return Ok(0);
     }
-    let mut rec =
-        build_record_from_fields(store.next_live_seq()?, GameLogKind::Location, &entry.created_at);
+    let mut rec = build_record_from_fields(
+        store.next_live_seq()?,
+        GameLogKind::Location,
+        &entry.created_at,
+    );
     rec.location = entry.location.clone();
     rec.world_id = entry.world_id.clone();
     rec.world_name = entry.world_name.clone();
@@ -487,7 +496,14 @@ pub(crate) fn update_game_log_location_time(
         return Ok(0);
     }
     let mut cache = std::collections::HashMap::new();
-    update_location_time_in_batch(store, batch, owner, &update.created_at, update.time, &mut cache)
+    update_location_time_in_batch(
+        store,
+        batch,
+        owner,
+        &update.created_at,
+        update.time,
+        &mut cache,
+    )
 }
 
 #[cfg(test)]

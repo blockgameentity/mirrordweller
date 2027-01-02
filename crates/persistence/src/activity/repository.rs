@@ -210,11 +210,7 @@ fn read_self_activity_source_slice(
     db.with_store(|store| {
         let all = scan_gamelog_locations(store, owner_user_id.as_str())?;
         let mut out = Vec::new();
-        if let Some(prev) = all
-            .iter()
-            .filter(|r| r.created_at.as_str() < from_date)
-            .last()
-        {
+        if let Some(prev) = all.iter().rfind(|r| r.created_at.as_str() < from_date) {
             out.push(ActivitySourceLocationRow {
                 created_at: prev.created_at.clone(),
                 time: prev.time,
@@ -411,7 +407,7 @@ pub fn activity_friend_presence_slice(
             .collect();
         all.sort_by(|a, b| a.created_at.cmp(&b.created_at));
         let mut out = Vec::new();
-        if let Some(prev) = all.iter().filter(|r| r.created_at < from_date).last() {
+        if let Some(prev) = all.iter().rfind(|r| r.created_at < from_date) {
             out.push(ActivityPresenceOutput {
                 created_at: prev.created_at.clone(),
                 r#type: prev.event_type.clone(),

@@ -29,7 +29,12 @@ pub fn game_log_instance_delete_by_location(
     let owner = canonical_owner(owner_user_id);
     let location = normalize_text(location);
     db.with_store(|store| {
-        let rows = scan_location(store, &query_owners(&owner), &location, Some(GameLogKind::Location))?;
+        let rows = scan_location(
+            store,
+            &query_owners(&owner),
+            &location,
+            Some(GameLogKind::Location),
+        )?;
         let count = rows.len() as i64;
         if count > 0 {
             let mut wb = store.batch();
@@ -55,7 +60,12 @@ pub fn game_log_instance_delete(
     }
     let owner = canonical_owner(owner_user_id);
     db.with_store(|store| {
-        let rows = scan_location(store, &query_owners(&owner), &location, Some(GameLogKind::JoinLeave))?;
+        let rows = scan_location(
+            store,
+            &query_owners(&owner),
+            &location,
+            Some(GameLogKind::JoinLeave),
+        )?;
         let mut wb = store.batch();
         let mut deleted = 0_i64;
         for (scope, rec) in rows {

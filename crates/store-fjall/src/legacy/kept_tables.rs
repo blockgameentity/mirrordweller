@@ -17,7 +17,14 @@ use crate::store::{Result, WriteBatch};
 
 /// Writes the row if its table is something one user keeps, and says whether it was.
 pub(super) fn import_kept(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) -> Result<bool> {
-    let SourceRow { store, owners, cols, row, rowid, lower } = *source;
+    let SourceRow {
+        store,
+        owners,
+        cols,
+        row,
+        rowid,
+        lower,
+    } = *source;
 
     if let Some(prefix) = split_prefixed(lower, "_moderation") {
         let owner = owners.owner_for_prefix(prefix);
@@ -53,8 +60,7 @@ pub(super) fn import_kept(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) ->
     if let Some(prefix) = split_prefixed(lower, "_profile_bio") {
         let owner = owners.owner_for_prefix(prefix);
         let bio_links_raw = cols.text(row, "bio_links");
-        let bio_links: Vec<String> =
-            serde_json::from_str(&bio_links_raw).unwrap_or_default();
+        let bio_links: Vec<String> = serde_json::from_str(&bio_links_raw).unwrap_or_default();
         let rec = ProfileBioRecord {
             user_id: cols.text(row, "user_id"),
             bio: cols.text(row, "bio"),
@@ -96,8 +102,7 @@ pub(super) fn import_kept(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) ->
             ended_at,
             time_ms: cols.i64(row, "time"),
         };
-        let key =
-            crate::keys::tagged_ts_key(b'w', &owner, rec.ended_at_ms, rec.seq);
+        let key = crate::keys::tagged_ts_key(b'w', &owner, rec.ended_at_ms, rec.seq);
         batch.put_typed(Partition::Avatars, key, &rec)?;
         return Ok(true);
     }
@@ -116,7 +121,7 @@ pub(super) fn import_kept(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) ->
                 &cols.text(row, "friend_id"),
                 &cols.text(row, "mutual_id"),
             ),
-            &[],
+            [],
         )?;
         return Ok(true);
     }
@@ -140,7 +145,14 @@ pub(super) fn import_kept(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) ->
 
 /// Writes the row if its table is one user's activity, and says whether it was.
 pub(super) fn import_activity(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>) -> Result<bool> {
-    let SourceRow { owners, cols, row, rowid, lower, .. } = *source;
+    let SourceRow {
+        owners,
+        cols,
+        row,
+        rowid,
+        lower,
+        ..
+    } = *source;
 
     if let Some(prefix) = split_prefixed(lower, "_activity_sync_state_v2") {
         let owner = owners.owner_for_prefix(prefix);
@@ -171,12 +183,7 @@ pub(super) fn import_activity(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>
             is_open_tail: cols.bool(row, "is_open_tail"),
             source_revision: cols.text(row, "source_revision"),
         };
-        let key = crate::keys::tagged_ts_key(
-            b'e',
-            &owner,
-            start_at.max(0) as u64,
-            rec.session_id,
-        );
+        let key = crate::keys::tagged_ts_key(b'e', &owner, start_at.max(0) as u64, rec.session_id);
         batch.put_typed(Partition::Activity, key, &rec)?;
         return Ok(true);
     }
@@ -216,12 +223,8 @@ pub(super) fn import_activity(source: &SourceRow<'_>, batch: &mut WriteBatch<'_>
             payload_json: cols.text(row, "payload_json"),
             built_at: cols.text(row, "built_at"),
         };
-        let key = crate::keys::composite_key(
-            b'p',
-            &owner,
-            &rec.user_id,
-            &rec.range_days.to_string(),
-        );
+        let key =
+            crate::keys::composite_key(b'p', &owner, &rec.user_id, &rec.range_days.to_string());
         batch.put_typed(Partition::Activity, key, &rec)?;
         return Ok(true);
     }

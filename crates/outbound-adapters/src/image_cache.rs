@@ -123,7 +123,9 @@ impl ImageCachePort for LocalImageCacheAdapter {
         let cache = Arc::clone(&self.local_cache);
         let fid = file_id.to_owned();
         let ver = version.to_owned();
-        if let Ok(Some(cached)) = tokio::task::spawn_blocking(move || cache.try_get_cached(&fid, &ver)).await {
+        if let Ok(Some(cached)) =
+            tokio::task::spawn_blocking(move || cache.try_get_cached(&fid, &ver)).await
+        {
             return Ok(cached);
         }
 

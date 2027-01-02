@@ -23,10 +23,10 @@ pub use desktop::{
     DesktopNotificationAction, DesktopNotificationTarget, DesktopNotifier, DesktopNotifierSlot,
 };
 pub(crate) use dispatcher::{NotificationDispatcher, NotificationDispatcherDeps};
-pub(crate) use first_send::local_image_request;
 pub use do_not_disturb::{
     NotificationDoNotDisturbMode, NotificationDoNotDisturbRuntime, NotificationDoNotDisturbSnapshot,
 };
+pub(crate) use first_send::local_image_request;
 pub(crate) use indicator::RealtimeNotificationIndicator;
 pub(crate) use policy::LocalNotificationPolicy;
 pub use preferences::{

@@ -31,9 +31,7 @@ pub use auth_webhook::{AuthWebhookQueue, AuthWebhookQueueDeps};
 pub use generic_webhook::{filter_generic_webhook_payload, generic_webhook_payload};
 pub use image_file::{extract_file_version, fallback_file_version};
 pub use locale::OverlayLocale;
-pub use localization::{
-    discord_embed_kind, discord_title_key, DiscordEmbedKind, OverlayLocalizer,
-};
+pub use localization::{discord_embed_kind, discord_title_key, DiscordEmbedKind, OverlayLocalizer};
 pub use ports::{
     CachedNotificationUserImageResolver, NotificationRemote, NotificationRemoteFuture,
     NotificationWebhookFuture, NotificationWebhookTransport, NotificationWebhookTransportError,

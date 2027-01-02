@@ -29,11 +29,7 @@ fn list_installed_font_families_fc_list() -> Option<Vec<String>> {
         return None;
     }
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let families = normalize_font_family_names(
-        stdout
-            .lines()
-            .flat_map(|line| line.split(',')),
-    );
+    let families = normalize_font_family_names(stdout.lines().flat_map(|line| line.split(',')));
     (!families.is_empty()).then_some(families)
 }
 

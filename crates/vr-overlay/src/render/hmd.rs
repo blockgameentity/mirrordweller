@@ -146,7 +146,11 @@ fn measure_card(toast: &HmdToastItem, compact: bool) -> MeasuredCard {
         24.0
     };
     let star_room = if toast.is_favorite {
-        if compact { 26.0 } else { 30.0 }
+        if compact {
+            26.0
+        } else {
+            30.0
+        }
     } else {
         0.0
     };
@@ -159,10 +163,20 @@ fn measure_card(toast: &HmdToastItem, compact: bool) -> MeasuredCard {
     let inline_width = actor_pref_w + star_room + 12.0 + action_pref_w;
     let stacked_width = (actor_pref_w + star_room).max(action_pref_w);
     let single_line = compact && content_x + inline_width + 24.0 <= MAX_CARD_WIDTH;
-    let raw_width = content_x + if single_line { inline_width } else { stacked_width } + 24.0;
+    let raw_width = content_x
+        + if single_line {
+            inline_width
+        } else {
+            stacked_width
+        }
+        + 24.0;
     let card_width = raw_width.clamp(MIN_CARD_WIDTH, MAX_CARD_WIDTH);
     let card_height = if compact {
-        if single_line { 60.0 } else { 84.0 }
+        if single_line {
+            60.0
+        } else {
+            84.0
+        }
     } else {
         112.0
     };

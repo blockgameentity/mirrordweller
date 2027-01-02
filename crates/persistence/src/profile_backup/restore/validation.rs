@@ -1,7 +1,7 @@
+use sha2::{Digest, Sha256};
 use std::fs::{self, File};
 use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::Path;
-use sha2::{Digest, Sha256};
 use vrcx_0_store_fjall::{
     has_sqlite_table, is_sqlite_file, quick_check_sqlite, read_sqlite_config_value, ConfigRepo,
     FjallStore,
@@ -555,8 +555,8 @@ fn validate_profile_database(
         return Ok(());
     }
 
-    let version =
-        read_fjall_archive_version(db_path).map_err(|_| ProfileRestoreFailureCode::NotProfileDatabase)?;
+    let version = read_fjall_archive_version(db_path)
+        .map_err(|_| ProfileRestoreFailureCode::NotProfileDatabase)?;
     if version != manifest_db_version {
         return Err(ProfileRestoreFailureCode::DatabaseVersionMismatch);
     }

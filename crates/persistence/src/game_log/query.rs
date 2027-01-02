@@ -26,13 +26,18 @@ pub fn get_user_id_from_display_name(
 ) -> Result<String, Error> {
     let owner = canonical_owner(owner_user_id);
     db.with_store(|store| {
-        let mut rows: Vec<_> = scan_kind(store, &query_owners(&owner), GameLogKind::JoinLeave, None)?
-            .into_iter()
-            .map(|(_, r)| r)
-            .filter(|r| r.display_name == display_name && !r.user_id.is_empty())
-            .collect();
+        let mut rows: Vec<_> =
+            scan_kind(store, &query_owners(&owner), GameLogKind::JoinLeave, None)?
+                .into_iter()
+                .map(|(_, r)| r)
+                .filter(|r| r.display_name == display_name && !r.user_id.is_empty())
+                .collect();
         rows.sort_by(record_sort_id_desc);
-        Ok(rows.into_iter().next().map(|r| r.user_id).unwrap_or_default())
+        Ok(rows
+            .into_iter()
+            .next()
+            .map(|r| r.user_id)
+            .unwrap_or_default())
     })
 }
 
@@ -43,11 +48,12 @@ pub fn get_location_before_or_at(
 ) -> Result<Option<GameLogLocationSnapshot>, Error> {
     let owner = canonical_owner(owner_user_id);
     db.with_store(|store| {
-        let mut rows: Vec<_> = scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
-            .into_iter()
-            .map(|(_, r)| r)
-            .filter(|r| r.created_at.as_str() <= created_at)
-            .collect();
+        let mut rows: Vec<_> =
+            scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
+                .into_iter()
+                .map(|(_, r)| r)
+                .filter(|r| r.created_at.as_str() <= created_at)
+                .collect();
         rows.sort_by(|a, b| b.created_at.cmp(&a.created_at));
         Ok(rows.into_iter().next().map(|r| GameLogLocationSnapshot {
             created_at: r.created_at,
@@ -95,11 +101,12 @@ pub fn get_previous_instances_by_group_id(
     let owner = canonical_owner(owner_user_id);
     let needle = group_id.trim().to_ascii_lowercase();
     db.with_store(|store| {
-        let mut rows: Vec<_> = scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
-            .into_iter()
-            .map(|(_, r)| r)
-            .filter(|r| r.location.to_ascii_lowercase().contains(&needle))
-            .collect();
+        let mut rows: Vec<_> =
+            scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
+                .into_iter()
+                .map(|(_, r)| r)
+                .filter(|r| r.location.to_ascii_lowercase().contains(&needle))
+                .collect();
         rows.sort_by(record_sort_id_desc);
 
         let mut by_location = HashMap::<String, GameLogPreviousInstanceGroupOutput>::new();
@@ -139,11 +146,15 @@ pub fn get_previous_instances_by_world_id(
     let owner = canonical_owner(owner_user_id);
     let world_id = world_id.trim();
     db.with_store(|store| {
-        let mut rows: Vec<_> =
-            scan_world(store, &query_owners(&owner), world_id, Some(GameLogKind::Location))?
-                .into_iter()
-                .map(|(_, r)| r)
-                .collect();
+        let mut rows: Vec<_> = scan_world(
+            store,
+            &query_owners(&owner),
+            world_id,
+            Some(GameLogKind::Location),
+        )?
+        .into_iter()
+        .map(|(_, r)| r)
+        .collect();
         rows.sort_by(record_sort_id_desc);
         Ok(rows
             .into_iter()
@@ -221,11 +232,12 @@ pub fn get_session_location_segments(
     let owner = canonical_owner(owner_user_id);
     let max = usize::try_from(limit.max(0)).unwrap_or(0);
     db.with_store(|store| {
-        let mut rows: Vec<_> = scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
-            .into_iter()
-            .map(|(_, r)| r)
-            .filter(|r| before_id.is_none_or(|b| seq_to_row_id(r.seq) < b))
-            .collect();
+        let mut rows: Vec<_> =
+            scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
+                .into_iter()
+                .map(|(_, r)| r)
+                .filter(|r| before_id.is_none_or(|b| seq_to_row_id(r.seq) < b))
+                .collect();
         rows.sort_by(record_sort_id_desc);
         rows.truncate(max);
         Ok(rows
@@ -253,11 +265,14 @@ pub fn get_session_location_segments_by_date_range(
     let owner = canonical_owner(owner_user_id);
     let max = usize::try_from(limit.max(0)).unwrap_or(0);
     db.with_store(|store| {
-        let mut rows: Vec<_> = scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
-            .into_iter()
-            .map(|(_, r)| r)
-            .filter(|r| r.created_at.as_str() >= after_date && r.created_at.as_str() <= before_date)
-            .collect();
+        let mut rows: Vec<_> =
+            scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
+                .into_iter()
+                .map(|(_, r)| r)
+                .filter(|r| {
+                    r.created_at.as_str() >= after_date && r.created_at.as_str() <= before_date
+                })
+                .collect();
         rows.sort_by(record_sort_id_desc);
         rows.truncate(max);
         Ok(rows
@@ -392,10 +407,11 @@ pub fn get_game_log_locations(
 ) -> Result<Vec<GameLogLocationEntry>, Error> {
     let owner = canonical_owner(owner_user_id);
     db.with_store(|store| {
-        let mut rows: Vec<_> = scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
-            .into_iter()
-            .map(|(_, r)| r)
-            .collect();
+        let mut rows: Vec<_> =
+            scan_kind(store, &query_owners(&owner), GameLogKind::Location, None)?
+                .into_iter()
+                .map(|(_, r)| r)
+                .collect();
         rows.sort_by(record_sort_id_asc);
         Ok(rows
             .into_iter()
@@ -439,10 +455,11 @@ pub fn get_game_log_join_leave(
 ) -> Result<Vec<GameLogJoinLeaveEntry>, Error> {
     let owner = canonical_owner(owner_user_id);
     db.with_store(|store| {
-        let mut rows: Vec<_> = scan_kind(store, &query_owners(&owner), GameLogKind::JoinLeave, None)?
-            .into_iter()
-            .map(|(_, r)| r)
-            .collect();
+        let mut rows: Vec<_> =
+            scan_kind(store, &query_owners(&owner), GameLogKind::JoinLeave, None)?
+                .into_iter()
+                .map(|(_, r)| r)
+                .collect();
         rows.sort_by(|a, b| a.created_at.cmp(&b.created_at));
         Ok(rows
             .into_iter()
@@ -465,10 +482,11 @@ pub fn get_game_log_externals(
 ) -> Result<Vec<GameLogExternalEntry>, Error> {
     let owner = canonical_owner(owner_user_id);
     db.with_store(|store| {
-        let mut rows: Vec<_> = scan_kind(store, &query_owners(&owner), GameLogKind::External, None)?
-            .into_iter()
-            .map(|(_, r)| r)
-            .collect();
+        let mut rows: Vec<_> =
+            scan_kind(store, &query_owners(&owner), GameLogKind::External, None)?
+                .into_iter()
+                .map(|(_, r)| r)
+                .collect();
         rows.sort_by(record_sort_id_asc);
         Ok(rows
             .into_iter()

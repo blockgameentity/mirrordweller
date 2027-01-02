@@ -371,7 +371,6 @@ fn copresence_marks_is_friend_against_current_friends() {
                 display_name: "Alice".into(),
                 trust_level: "Trusted".into(),
                 friend_number: 1,
-                ..FriendCurrentRecord::default()
             },
         )?;
         Ok(())
@@ -604,7 +603,6 @@ fn copresence_strangers_exclude_current_past_and_blocked_friends() {
                 display_name: "Friend".into(),
                 trust_level: "Known".into(),
                 friend_number: 1,
-                ..FriendCurrentRecord::default()
             },
         )?;
         friends.append_history(

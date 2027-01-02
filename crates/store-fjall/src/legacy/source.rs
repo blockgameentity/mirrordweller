@@ -35,9 +35,9 @@ impl OwnerContext {
 
         if tables.iter().any(|t| t == "owners") {
             if let Ok(mut stmt) = conn.prepare("SELECT id, user_id FROM owners") {
-                if let Ok(rows) = stmt.query_map([], |r| {
-                    Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-                }) {
+                if let Ok(rows) =
+                    stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
+                {
                     for row in rows.flatten() {
                         by_prefix.insert(user_table_prefix(&row.1), row.1.clone());
                         by_row_id.insert(row.0, row.1);
@@ -47,8 +47,7 @@ impl OwnerContext {
         }
 
         if tables.iter().any(|t| t == "browse_history") {
-            if let Ok(mut stmt) =
-                conn.prepare("SELECT DISTINCT owner_user_id FROM browse_history")
+            if let Ok(mut stmt) = conn.prepare("SELECT DISTINCT owner_user_id FROM browse_history")
             {
                 if let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) {
                     for uid in rows.flatten() {

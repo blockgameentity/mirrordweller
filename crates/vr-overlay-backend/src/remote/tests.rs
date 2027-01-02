@@ -115,7 +115,13 @@ fn answers_and_state_come_back() {
 fn scenes_arrive_whole_though_glyphs_are_sent_once() {
     let (mut backend, seen) = remote(Ok(()));
     backend.start().unwrap();
-    let scenes = [scene(1, 2), scene(1, 5), scene(1, 5), scene(2, 1), scene(2, 3)];
+    let scenes = [
+        scene(1, 2),
+        scene(1, 5),
+        scene(1, 5),
+        scene(2, 1),
+        scene(2, 3),
+    ];
     for scene in &scenes {
         backend.update_scene(&id(), scene.clone()).unwrap();
     }

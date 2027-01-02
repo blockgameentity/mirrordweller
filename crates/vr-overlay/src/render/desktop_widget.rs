@@ -193,9 +193,12 @@ impl DesktopWidgetHost {
             let elapsed = self
                 .entered_at
                 .get(&row.id)
-                .map_or(OPACITY_ANIM_DURATION, |start| now.saturating_duration_since(*start));
+                .map_or(OPACITY_ANIM_DURATION, |start| {
+                    now.saturating_duration_since(*start)
+                });
 
-            let op_t = (elapsed.as_secs_f32() / OPACITY_ANIM_DURATION.as_secs_f32()).clamp(0.0, 1.0);
+            let op_t =
+                (elapsed.as_secs_f32() / OPACITY_ANIM_DURATION.as_secs_f32()).clamp(0.0, 1.0);
             let opacity = ease_out(op_t);
 
             let slide_t =
@@ -216,11 +219,19 @@ impl DesktopWidgetHost {
             }
 
             let actor_color = color_with_opacity(
-                if row.warning { ACTOR_WARNING } else { ACTOR_NORMAL },
+                if row.warning {
+                    ACTOR_WARNING
+                } else {
+                    ACTOR_NORMAL
+                },
                 opacity,
             );
             let detail_color = color_with_opacity(
-                if row.warning { DETAIL_WARNING } else { DETAIL_NORMAL },
+                if row.warning {
+                    DETAIL_WARNING
+                } else {
+                    DETAIL_NORMAL
+                },
                 opacity,
             );
             let time_color = color_with_opacity(TIME_COLOR, opacity);
@@ -255,7 +266,14 @@ impl DesktopWidgetHost {
                     );
                     let mut style = TextStyle::semibold(12.0, actor_color);
                     style.shadow = shadow;
-                    text.draw_text(&mut pixmap, &row.actor, r, style, self.scale, Some(window_clip));
+                    text.draw_text(
+                        &mut pixmap,
+                        &row.actor,
+                        r,
+                        style,
+                        self.scale,
+                        Some(window_clip),
+                    );
                 }
 
                 if let Some(star_rect) = layout.star_rect {
@@ -315,8 +333,10 @@ impl DesktopWidgetHost {
         // Convert premultiplied RGBA -> premultiplied BGRA
         for (src, dst) in pixmap
             .data()
-            .chunks_exact(4)
-            .zip(out.chunks_exact_mut(4))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(out.as_chunks_mut::<4>().0)
         {
             dst[0] = src[2];
             dst[1] = src[1];
@@ -440,9 +460,12 @@ impl DesktopWidgetHost {
                     let (aw, ah) = text.measure_single_line(&row.actor, 12.0, 600.0, scale);
                     let ar = RectF::new(x, 3.0 + text_drop, aw, ah);
                     let total_actor_w = if row.favorite { aw + 3.0 + star_w } else { aw };
-                    let sr = row
-                        .favorite
-                        .then_some(RectF::new(x + aw + 3.0, 3.0 + text_drop + 1.0, star_w, star_h));
+                    let sr = row.favorite.then_some(RectF::new(
+                        x + aw + 3.0,
+                        3.0 + text_drop + 1.0,
+                        star_w,
+                        star_h,
+                    ));
                     x += total_actor_w + spacing;
                     max_item_h = max_item_h.max(ah + text_drop);
                     (Some(ar), sr)
@@ -473,12 +496,8 @@ impl DesktopWidgetHost {
 
                 let row_h = 3.0 + max_item_h + 2.0;
                 let detail_rect = RectF::new(x, 3.0 + text_drop, detail_w, detail_h);
-                let detail_hit_rect = RectF::new(
-                    x,
-                    3.0,
-                    detail_w.min(detail_pref_w).max(0.0),
-                    max_item_h,
-                );
+                let detail_hit_rect =
+                    RectF::new(x, 3.0, detail_w.min(detail_pref_w).max(0.0), max_item_h);
                 let time_rect = RectF::new(
                     (logical_w - 10.0 - time_w).max(x + detail_w + spacing),
                     time_top,

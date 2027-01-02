@@ -3,7 +3,10 @@ use vrcx_0_store_fjall::repos::{GameLogKind, GameLogRecord};
 use super::super::store_helpers::seq_to_row_id;
 use super::*;
 
-pub(crate) fn game_log_row_from_record(rec: &GameLogRecord, include_extra: bool) -> GameLogRowOutput {
+pub(crate) fn game_log_row_from_record(
+    rec: &GameLogRecord,
+    include_extra: bool,
+) -> GameLogRowOutput {
     let event_type = match rec.effective_kind() {
         GameLogKind::Location => "Location".to_owned(),
         GameLogKind::JoinLeave => rec.event_type.clone(),
@@ -19,7 +22,13 @@ pub(crate) fn game_log_row_from_record(rec: &GameLogRecord, include_extra: bool)
         r#type: event_type.clone(),
         ..GameLogRowOutput::default()
     };
-    let opt = |s: &str| if s.is_empty() { None } else { Some(s.to_owned()) };
+    let opt = |s: &str| {
+        if s.is_empty() {
+            None
+        } else {
+            Some(s.to_owned())
+        }
+    };
     match event_type.as_str() {
         "Location" => {
             output.location = opt(&rec.location);

@@ -328,7 +328,9 @@ impl<'a> AvatarsRepo<'a> {
 
     pub fn upsert(&self, entry: &CacheEntityRecord) -> Result<()> {
         if entry.id.trim().is_empty() {
-            return Err(StoreError::InvalidData("avatar id must not be empty".into()));
+            return Err(StoreError::InvalidData(
+                "avatar id must not be empty".into(),
+            ));
         }
         self.store.put_typed(
             Partition::Avatars,
@@ -535,7 +537,8 @@ impl<'a> BrowseHistoryRepo<'a> {
         } else if entry.view_count <= 0 {
             entry.view_count = 1;
         }
-        self.store.put_typed(Partition::BrowseHistory, &pk, &entry)?;
+        self.store
+            .put_typed(Partition::BrowseHistory, &pk, &entry)?;
         Ok(entry)
     }
 
@@ -677,13 +680,13 @@ impl<'a> MutualGraphRepo<'a> {
         batch.put_bytes(
             Partition::MutualGraph,
             tagged_entity_key(MG_TAG_FRIEND, owner, friend_id),
-            &[],
+            [],
         )?;
         for mutual_id in mutual_ids {
             batch.put_bytes(
                 Partition::MutualGraph,
                 composite_key(MG_TAG_LINK, owner, friend_id, mutual_id),
-                &[],
+                [],
             )?;
         }
         batch.put_typed(
@@ -775,15 +778,17 @@ impl<'a> ProfileBioRepo<'a> {
     }
 
     pub fn upsert(&self, owner: &str, record: &ProfileBioRecord) -> Result<()> {
-        self.store
-            .put_typed(Partition::ProfileBio, entity_key(owner, &record.user_id), record)
+        self.store.put_typed(
+            Partition::ProfileBio,
+            entity_key(owner, &record.user_id),
+            record,
+        )
     }
 
     pub fn list(&self, owner: &str) -> Result<Vec<ProfileBioRecord>> {
-        let rows = self.store.scan_prefix_typed::<ProfileBioRecord>(
-            Partition::ProfileBio,
-            entity_prefix(owner),
-        )?;
+        let rows = self
+            .store
+            .scan_prefix_typed::<ProfileBioRecord>(Partition::ProfileBio, entity_prefix(owner))?;
         Ok(rows.into_iter().map(|(_, v)| v).collect())
     }
 

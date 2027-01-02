@@ -216,7 +216,9 @@ fn freeze_failure_preserves_source_database_and_does_not_commit_pointer() {
     }
     let db = test_database(&source);
     let config = ConfigRepository::new(Arc::clone(&db));
-    config.set_string("migration-test", "before-upgrade").unwrap();
+    config
+        .set_string("migration-test", "before-upgrade")
+        .unwrap();
     db.begin_upgrade_with_progress(17, 18, None, None, None, |_, _| {})
         .unwrap();
     let committed = Arc::new(Mutex::new(None));

@@ -93,7 +93,9 @@ pub fn add_group(
             }
         }
         let Some(mut target) = target else {
-            return Err(Error::Custom("Saved group collection was not found.".into()));
+            return Err(Error::Custom(
+                "Saved group collection was not found.".into(),
+            ));
         };
         target.group_ids.push(group_id);
         repo.upsert_saved_group_collection(&target)?;

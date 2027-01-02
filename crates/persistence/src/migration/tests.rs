@@ -26,7 +26,11 @@ fn test_db(name: &str) -> (TestDir, DatabaseService) {
 
 fn set_migration_version(db: &DatabaseService, version: i64) {
     db.with_store(|store| {
-        store.put_bytes(Partition::Meta, b"migration_version", &version.to_be_bytes())?;
+        store.put_bytes(
+            Partition::Meta,
+            b"migration_version",
+            &version.to_be_bytes(),
+        )?;
         Ok(())
     })
     .unwrap();
@@ -37,8 +41,12 @@ fn marker_key(name: &str) -> Vec<u8> {
 }
 
 fn marker_exists(db: &DatabaseService, name: &str) -> bool {
-    db.with_store(|store| Ok(store.get_bytes(Partition::Meta, &marker_key(name))?.is_some()))
-        .unwrap()
+    db.with_store(|store| {
+        Ok(store
+            .get_bytes(Partition::Meta, &marker_key(name))?
+            .is_some())
+    })
+    .unwrap()
 }
 
 fn create_marker(version: i64) -> Migration {
@@ -56,12 +64,7 @@ fn create_marker(version: i64) -> Migration {
 fn applies_pending_migrations_and_advances_version() {
     let (_dir, db) = test_db("apply");
 
-    let report = run(
-        &db,
-        &[create_marker(1), create_marker(2)],
-        &NoopProgress,
-    )
-    .unwrap();
+    let report = run(&db, &[create_marker(1), create_marker(2)], &NoopProgress).unwrap();
 
     assert_eq!(report.from_version, 0);
     assert_eq!(report.to_version, 2);
@@ -76,12 +79,7 @@ fn skips_migrations_at_or_below_current_version() {
     let (_dir, db) = test_db("skip");
     set_migration_version(&db, 1);
 
-    let report = run(
-        &db,
-        &[create_marker(1), create_marker(2)],
-        &NoopProgress,
-    )
-    .unwrap();
+    let report = run(&db, &[create_marker(1), create_marker(2)], &NoopProgress).unwrap();
 
     assert_eq!(report.applied, vec![2]);
     assert!(!marker_exists(&db, "marker_1"));
@@ -116,8 +114,8 @@ fn failed_step_keeps_previous_version() {
 fn failed_verify_keeps_previous_version() {
     let (_dir, db) = test_db("verify");
 
-    let migration = create_marker(1)
-        .verify(|_store| Err(Error::Database("verification failed".into())));
+    let migration =
+        create_marker(1).verify(|_store| Err(Error::Database("verification failed".into())));
 
     let error = run(&db, &[migration], &NoopProgress).unwrap_err();
 

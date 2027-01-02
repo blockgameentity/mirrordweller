@@ -13,7 +13,9 @@ use openvr::{
     tracked_device_index, ApplicationType, Context, Overlay, System, TrackedControllerRole,
     TrackedDeviceClass, TrackedDeviceIndex, MAX_TRACKED_DEVICE_COUNT,
 };
-use vrcx_0_vr_overlay::{rasterize_scene, OverlayScene, OverlaySurfaceId, RgbaFrame, MAIN_SURFACE_ID};
+use vrcx_0_vr_overlay::{
+    rasterize_scene, OverlayScene, OverlaySurfaceId, RgbaFrame, MAIN_SURFACE_ID,
+};
 
 use super::openvr_helpers::{
     frame_fingerprint, load_overlay_fn_table, overlay_button_mask, set_overlay_premultiplied_alpha,
@@ -796,8 +798,7 @@ impl OpenVrOverlayBackend {
         surface_id: &OverlaySurfaceId,
         visible: bool,
     ) -> Result<(), String> {
-        let (handle, back_handle, current_visible, pending_scene_before_show, pending_before_show) =
-        {
+        let (handle, back_handle, current_visible, pending_scene_before_show, pending_before_show) = {
             let surface = self.surfaces.get_mut(surface_id).ok_or_else(|| {
                 format!(
                     "overlay surface '{}' is not registered",
@@ -809,12 +810,15 @@ impl OpenVrOverlayBackend {
             } else {
                 None
             };
-            let pending_frame =
-                if pending_scene.is_none() && visible && !surface.visible && !surface.back_loading {
-                    surface.pending_frame.take()
-                } else {
-                    None
-                };
+            let pending_frame = if pending_scene.is_none()
+                && visible
+                && !surface.visible
+                && !surface.back_loading
+            {
+                surface.pending_frame.take()
+            } else {
+                None
+            };
             (
                 surface.front_handle(),
                 surface.back_handle(),

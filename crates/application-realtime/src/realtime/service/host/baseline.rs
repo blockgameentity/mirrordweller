@@ -21,8 +21,7 @@ use crate::social_baseline::service::{
 };
 
 use super::state::{
-    ActiveRealtimeContext, FriendOwnerGuard, QueuedFriendBaseline,
-    ScopedFriendLogMutation,
+    ActiveRealtimeContext, FriendOwnerGuard, QueuedFriendBaseline, ScopedFriendLogMutation,
 };
 use super::RealtimeHostRuntime;
 use vrcx_0_core::OwnerId;

@@ -69,14 +69,14 @@ pub fn get_world_friend_visits(
         let friend_count = by_friend.len() as i64;
         let mut friends: Vec<WorldFriendVisitRow> = by_friend
             .into_iter()
-            .map(|(user_id, (display_name, visit_count, last_visited_at))| {
-                WorldFriendVisitRow {
+            .map(
+                |(user_id, (display_name, visit_count, last_visited_at))| WorldFriendVisitRow {
                     user_id,
                     display_name,
                     visit_count,
                     last_visited_at,
-                }
-            })
+                },
+            )
             .collect();
         friends.sort_by(|a, b| {
             b.last_visited_at

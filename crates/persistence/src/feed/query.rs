@@ -73,7 +73,9 @@ fn feed_row_from_record(rec: FeedRecord) -> FeedRowOutput {
         previous_owner_id: None,
         previous_avatar_name: None,
         previous_current_avatar_image_url: opt_non_empty(rec.previous_avatar_image_url),
-        previous_current_avatar_thumbnail_image_url: opt_non_empty(rec.previous_avatar_thumbnail_url),
+        previous_current_avatar_thumbnail_image_url: opt_non_empty(
+            rec.previous_avatar_thumbnail_url,
+        ),
         previous_current_avatar_tags: None,
         owner_user_id: None,
     }
@@ -187,7 +189,14 @@ fn query_feed_rows(
         .cursor
         .as_ref()
         .filter(|c| !c.created_at.trim().is_empty() && c.row_id > 0)
-        .map(|c| (parse_iso_to_ms(&c.created_at), c.created_at.as_str(), c.source_rank, c.row_id));
+        .map(|c| {
+            (
+                parse_iso_to_ms(&c.created_at),
+                c.created_at.as_str(),
+                c.source_rank,
+                c.row_id,
+            )
+        });
 
     db.with_store(|store| {
         let range = tagged_ts_range(tags::PRIMARY, &owner, from_ms, to_ms);
@@ -236,7 +245,8 @@ fn query_feed_rows(
                     crate::game_log::store_helpers::seq_to_row_id(rec.seq),
                 );
                 let c_key = (c_ms, c_rank, c_id);
-                if r_key >= c_key && !(rec.created_at_ms == c_ms && rec.created_at.as_str() < c_iso) {
+                if r_key >= c_key && !(rec.created_at_ms == c_ms && rec.created_at.as_str() < c_iso)
+                {
                     continue;
                 }
             }

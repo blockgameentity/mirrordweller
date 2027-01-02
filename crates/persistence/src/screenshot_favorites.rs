@@ -39,7 +39,11 @@ fn load_id(store: &FjallStore, path: &str) -> Result<i64, Error> {
 }
 
 fn save_id(store: &FjallStore, path: &str, id: i64) -> Result<(), Error> {
-    store.put_bytes(Partition::Meta, id_meta_key(path).as_bytes(), &id.to_be_bytes())?;
+    store.put_bytes(
+        Partition::Meta,
+        id_meta_key(path).as_bytes(),
+        &id.to_be_bytes(),
+    )?;
     Ok(())
 }
 
@@ -62,7 +66,11 @@ pub fn list_screenshot_favorites(
         for rec in ScreenshotFavoritesRepo::new(store).list()? {
             out.push(to_output(store, rec)?);
         }
-        out.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| b.id.cmp(&a.id)));
+        out.sort_by(|a, b| {
+            b.created_at
+                .cmp(&a.created_at)
+                .then_with(|| b.id.cmp(&a.id))
+        });
         Ok(out)
     })
 }
@@ -71,12 +79,12 @@ pub fn get_screenshot_favorite(
     db: &DatabaseService,
     path: &str,
 ) -> Result<Option<ScreenshotFavoriteRecord>, Error> {
-    db.with_store(|store| {
-        match ScreenshotFavoritesRepo::new(store).get(path)? {
+    db.with_store(
+        |store| match ScreenshotFavoritesRepo::new(store).get(path)? {
             Some(rec) => Ok(Some(to_output(store, rec)?)),
             None => Ok(None),
-        }
-    })
+        },
+    )
 }
 
 pub fn add_screenshot_favorite(

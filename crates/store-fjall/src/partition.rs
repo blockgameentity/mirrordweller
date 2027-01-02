@@ -83,9 +83,11 @@ impl Partition {
             Self::Favorites
         } else if t.contains("notification") {
             Self::Notifications
-        } else if t.contains("_feed_") || t.starts_with("feed_") || t == "feed" {
-            Self::Feed
-        } else if t.contains("self_profile_log") {
+        } else if t.contains("_feed_")
+            || t.starts_with("feed_")
+            || t == "feed"
+            || t.contains("self_profile_log")
+        {
             Self::Feed
         } else if t.contains("friend_log") || t.contains("friend") {
             Self::Friends
@@ -131,7 +133,10 @@ mod tests {
         assert_eq!(Partition::for_legacy_table("configs"), Partition::Config);
         assert_eq!(Partition::for_legacy_table("cookies"), Partition::Cookies);
         assert_eq!(Partition::for_legacy_table("memos"), Partition::Memos);
-        assert_eq!(Partition::for_legacy_table("usrabc_notes"), Partition::Memos);
+        assert_eq!(
+            Partition::for_legacy_table("usrabc_notes"),
+            Partition::Memos
+        );
         assert_eq!(
             Partition::for_legacy_table("world_memos"),
             Partition::Worlds

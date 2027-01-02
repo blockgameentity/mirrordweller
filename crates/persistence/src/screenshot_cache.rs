@@ -247,10 +247,10 @@ impl MetadataCacheDb {
 
     #[doc(hidden)]
     pub fn mark_library_entry_stale_for_test(&self, path: &str) -> Result<()> {
-        let rows = self
-            .inner
-            .store
-            .scan_prefix_typed::<ScreenshotFileRecord>(Partition::ScreenshotCache, [TAG_FILE, 0u8])?;
+        let rows = self.inner.store.scan_prefix_typed::<ScreenshotFileRecord>(
+            Partition::ScreenshotCache,
+            [TAG_FILE, 0u8],
+        )?;
         let mut batch = self.inner.store.batch();
         let mut changed = false;
         for (key, mut rec) in rows {
@@ -424,7 +424,8 @@ impl MetadataCacheDb {
         root_path: &str,
         current_path: &str,
     ) -> Result<Option<ScreenshotLibraryNavigation>> {
-        let mut files = ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root_path)?;
+        let mut files =
+            ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root_path)?;
         files.sort_by(|a, b| {
             a.folder_path
                 .to_lowercase()
@@ -437,12 +438,13 @@ impl MetadataCacheDb {
         let Some(pos) = files.iter().position(|rec| rec.path == current_path) else {
             return Ok(None);
         };
-        let previous = pos.checked_sub(1).and_then(|idx| files.get(idx)).map(|rec| {
-            ScreenshotLibraryNeighbor {
+        let previous = pos
+            .checked_sub(1)
+            .and_then(|idx| files.get(idx))
+            .map(|rec| ScreenshotLibraryNeighbor {
                 path: rec.path.clone(),
                 folder_path: rec.folder_path.clone(),
-            }
-        });
+            });
         let next = files.get(pos + 1).map(|rec| ScreenshotLibraryNeighbor {
             path: rec.path.clone(),
             folder_path: rec.folder_path.clone(),
@@ -474,7 +476,8 @@ impl MetadataCacheDb {
         windows: &[ScreenshotTimeWindow],
         limit_per_window: i64,
     ) -> Result<Vec<ScreenshotWindowImages>> {
-        let mut files = ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root_path)?;
+        let mut files =
+            ScreenshotCacheRepo::new(&self.inner.store).list_files_for_root(root_path)?;
         files.sort_by(|a, b| {
             a.captured_at_ms
                 .cmp(&b.captured_at_ms)
@@ -603,10 +606,10 @@ impl MetadataCacheDb {
 
     pub fn delete_screenshot_entry(&self, path: &str) -> Result<()> {
         let mut batch = self.inner.store.batch();
-        let rows = self
-            .inner
-            .store
-            .scan_prefix_typed::<ScreenshotFileRecord>(Partition::ScreenshotCache, [TAG_FILE, 0u8])?;
+        let rows = self.inner.store.scan_prefix_typed::<ScreenshotFileRecord>(
+            Partition::ScreenshotCache,
+            [TAG_FILE, 0u8],
+        )?;
         for (key, rec) in rows {
             if rec.path == path {
                 batch.delete(Partition::ScreenshotCache, key)?;

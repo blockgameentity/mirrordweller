@@ -64,9 +64,10 @@ impl<'a> MemosRepo<'a> {
     }
 
     pub fn list_user_memos(&self) -> Result<Vec<MemoRecord>> {
-        let rows = self
-            .store
-            .scan_prefix_typed::<MemoRecord>(Partition::Memos, tagged_entity_prefix(TAG_USER_MEMO, ""))?;
+        let rows = self.store.scan_prefix_typed::<MemoRecord>(
+            Partition::Memos,
+            tagged_entity_prefix(TAG_USER_MEMO, ""),
+        )?;
         Ok(rows.into_iter().map(|(_, v)| v).collect())
     }
 
@@ -99,9 +100,10 @@ impl<'a> MemosRepo<'a> {
     }
 
     pub fn list_world_memos(&self) -> Result<Vec<MemoRecord>> {
-        let rows = self
-            .store
-            .scan_prefix_typed::<MemoRecord>(Partition::Memos, tagged_entity_prefix(TAG_WORLD_MEMO, ""))?;
+        let rows = self.store.scan_prefix_typed::<MemoRecord>(
+            Partition::Memos,
+            tagged_entity_prefix(TAG_WORLD_MEMO, ""),
+        )?;
         Ok(rows.into_iter().map(|(_, v)| v).collect())
     }
 
@@ -123,9 +125,10 @@ impl<'a> MemosRepo<'a> {
     }
 
     pub fn list_avatar_memos(&self) -> Result<Vec<MemoRecord>> {
-        let rows = self
-            .store
-            .scan_prefix_typed::<MemoRecord>(Partition::Memos, tagged_entity_prefix(TAG_AVATAR_MEMO, ""))?;
+        let rows = self.store.scan_prefix_typed::<MemoRecord>(
+            Partition::Memos,
+            tagged_entity_prefix(TAG_AVATAR_MEMO, ""),
+        )?;
         Ok(rows.into_iter().map(|(_, v)| v).collect())
     }
 

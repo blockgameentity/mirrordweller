@@ -10,7 +10,9 @@ use std::ffi::c_void;
 
 use ash::vk;
 use bytemuck::{Pod, Zeroable};
-use vrcx_0_vr_overlay::{AtlasRegion, AvatarBitmap, DrawQuad, GlyphAtlasSnapshot, OverlayScene, QuadKind};
+use vrcx_0_vr_overlay::{
+    AtlasRegion, AvatarBitmap, DrawQuad, GlyphAtlasSnapshot, OverlayScene, QuadKind,
+};
 
 const MAX_FRAMES_IN_FLIGHT_INSTANCES: usize = 4096;
 const DESCRIPTOR_POOL_MAX_SETS: u32 = 64;
@@ -261,8 +263,12 @@ struct PushConstants {
 
 /// Compile the overlay WGSL shader into validated Vulkan SPIR-V words via `naga`.
 pub fn compile_overlay_shader_spirv() -> Result<Vec<u32>, String> {
-    let module = naga::front::wgsl::parse_str(OVERLAY_2D_WGSL)
-        .map_err(|error| format!("WGSL parse failed: {}", error.emit_to_string(OVERLAY_2D_WGSL)))?;
+    let module = naga::front::wgsl::parse_str(OVERLAY_2D_WGSL).map_err(|error| {
+        format!(
+            "WGSL parse failed: {}",
+            error.emit_to_string(OVERLAY_2D_WGSL)
+        )
+    })?;
     let mut validator = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::all(),
@@ -465,13 +471,8 @@ impl VulkanOverlayRenderer {
         let atlas_sampler = create_sampler(&device, vk::Filter::NEAREST)?;
         let linear_sampler = create_sampler(&device, vk::Filter::LINEAR)?;
 
-        let alpha_atlas = create_texture(
-            &device,
-            &memory_properties,
-            512,
-            512,
-            vk::Format::R8_UNORM,
-        )?;
+        let alpha_atlas =
+            create_texture(&device, &memory_properties, 512, 512, vk::Format::R8_UNORM)?;
         let color_atlas = create_texture(
             &device,
             &memory_properties,
@@ -487,11 +488,8 @@ impl VulkanOverlayRenderer {
             vk::Format::R8G8B8A8_UNORM,
         )?;
 
-        let fallback_descriptor_set = allocate_descriptor_set(
-            &device,
-            descriptor_pool,
-            descriptor_set_layout,
-        )?;
+        let fallback_descriptor_set =
+            allocate_descriptor_set(&device, descriptor_pool, descriptor_set_layout)?;
         write_descriptor_set(
             &device,
             fallback_descriptor_set,
@@ -578,7 +576,8 @@ impl VulkanOverlayRenderer {
         self.ensure_format_pipeline(format)?;
         self.ensure_target_framebuffer(target_image, format, width, height)?;
 
-        let instances: Vec<QuadInstance> = scene.quads.iter().map(QuadInstance::from_quad).collect();
+        let instances: Vec<QuadInstance> =
+            scene.quads.iter().map(QuadInstance::from_quad).collect();
         let instance_bytes = bytemuck::cast_slice(&instances);
         if !instance_bytes.is_empty() {
             self.ensure_instance_buffer(instance_bytes.len() as vk::DeviceSize)?;
@@ -707,10 +706,7 @@ impl VulkanOverlayRenderer {
                 device.cmd_bind_vertex_buffers(self.command_buffer, 0, &[vb], &[0]);
 
                 let mut start = 0usize;
-                let mut current_set = self.descriptor_set_for_quad(
-                    &scene.quads[0],
-                    &image_sets,
-                );
+                let mut current_set = self.descriptor_set_for_quad(&scene.quads[0], &image_sets);
                 for i in 1..=scene.quads.len() {
                     let next_set = if i < scene.quads.len() {
                         Some(self.descriptor_set_for_quad(&scene.quads[i], &image_sets))
@@ -1007,7 +1003,7 @@ impl VulkanOverlayRenderer {
                     y: 0,
                     width: avatar.width,
                     height: avatar.height,
-                    data: std::sync::Arc::from(avatar.rgba.clone()),
+                    data: avatar.rgba.clone(),
                 };
                 self.upload_regions_to_texture(
                     &tex.image,
@@ -1605,9 +1601,9 @@ fn create_host_buffer(
         format!("vkAllocateMemory failed: {error}")
     })?;
     let mapped = unsafe {
-        device
-            .bind_buffer_memory(buffer, memory, 0)
-            .and_then(|()| device.map_memory(memory, 0, vk::WHOLE_SIZE, vk::MemoryMapFlags::empty()))
+        device.bind_buffer_memory(buffer, memory, 0).and_then(|()| {
+            device.map_memory(memory, 0, vk::WHOLE_SIZE, vk::MemoryMapFlags::empty())
+        })
     }
     .map_err(|error| {
         unsafe {
@@ -1666,7 +1662,13 @@ fn create_texture(
         reqs.memory_type_bits,
         vk::MemoryPropertyFlags::DEVICE_LOCAL,
     )
-    .or_else(|| find_memory_type(mem_props, reqs.memory_type_bits, vk::MemoryPropertyFlags::empty()))
+    .or_else(|| {
+        find_memory_type(
+            mem_props,
+            reqs.memory_type_bits,
+            vk::MemoryPropertyFlags::empty(),
+        )
+    })
     .ok_or_else(|| {
         unsafe { device.destroy_image(image, None) };
         "no suitable memory type for texture".to_string()

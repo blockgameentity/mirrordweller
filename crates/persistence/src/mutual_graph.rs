@@ -158,7 +158,7 @@ pub fn mutual_graph_snapshot_commit(
             batch.put_bytes(
                 Partition::MutualGraph,
                 tagged_entity_key(MG_TAG_FRIEND, &owner, &friend_id),
-                &[],
+                [],
             )?;
             for mutual_id in entry.mutual_ids {
                 let mutual_id = normalize_text(mutual_id);
@@ -166,7 +166,7 @@ pub fn mutual_graph_snapshot_commit(
                     batch.put_bytes(
                         Partition::MutualGraph,
                         composite_key(MG_TAG_LINK, &owner, &friend_id, &mutual_id),
-                        &[],
+                        [],
                     )?;
                 }
             }
@@ -199,7 +199,7 @@ pub fn mutual_graph_friend_refresh_commit(
             batch.put_bytes(
                 Partition::MutualGraph,
                 tagged_entity_key(MG_TAG_FRIEND, &owner, &friend_id),
-                &[],
+                [],
             )?;
             for (k, _) in store.scan_prefix_raw(
                 Partition::MutualGraph,
@@ -213,7 +213,7 @@ pub fn mutual_graph_friend_refresh_commit(
                     batch.put_bytes(
                         Partition::MutualGraph,
                         composite_key(MG_TAG_LINK, &owner, &friend_id, &mutual_id),
-                        &[],
+                        [],
                     )?;
                 }
             }

@@ -71,7 +71,9 @@ impl OverlayActorHandle {
 /// Asks in a helper whether the OpenXR runtime can show overlays: asking loads its library.
 pub fn probe_openxr_in_helper() -> Result<(), String> {
     let mut backend = RemoteOverlayBackend::new(|| Helper::spawn(OverlayHelperKind::OpenXr));
-    backend.launch_if_needed().map_err(|error| error.to_string())?;
+    backend
+        .launch_if_needed()
+        .map_err(|error| error.to_string())?;
     let probed = backend.run(Request::Probe, REQUEST_TIMEOUT);
     backend.stop();
     probed
@@ -218,7 +220,10 @@ impl OverlayBackend for RemoteOverlayBackend {
     }
 
     fn unregister_surface(&mut self, surface_id: &OverlaySurfaceId) -> Result<(), String> {
-        self.run(Request::UnregisterSurface(surface_id.clone()), SURFACE_TIMEOUT)
+        self.run(
+            Request::UnregisterSurface(surface_id.clone()),
+            SURFACE_TIMEOUT,
+        )
     }
 
     fn update_frame(
@@ -236,7 +241,11 @@ impl OverlayBackend for RemoteOverlayBackend {
         scene: OverlayScene,
     ) -> Result<(), String> {
         let surface_id = surface_id.clone();
-        let scene = self.atlases.entry(surface_id.clone()).or_default().pack(scene);
+        let scene = self
+            .atlases
+            .entry(surface_id.clone())
+            .or_default()
+            .pack(scene);
         self.run(Request::UpdateScene { surface_id, scene }, REQUEST_TIMEOUT)
     }
 

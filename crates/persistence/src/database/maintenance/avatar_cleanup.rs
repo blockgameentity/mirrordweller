@@ -18,7 +18,8 @@ pub fn avatar_auto_cleanup_run(
     let owner = normalize_text(user_id);
     normalize_user_table_prefix(&owner)?;
     let cleanup_key = crate::config::resolve_config_key("VRCX_avatarAutoCleanup");
-    let completed_key = crate::config::resolve_config_key(&format!("lastAvatarCleanupDate_{owner}"));
+    let completed_key =
+        crate::config::resolve_config_key(&format!("lastAvatarCleanupDate_{owner}"));
 
     db.with_store(|store| {
         let config_repo = ConfigRepo::new(store);
@@ -35,9 +36,9 @@ pub fn avatar_auto_cleanup_run(
             .get_raw(&completed_key)?
             .and_then(|value| DateTime::parse_from_rfc3339(&value).ok())
             .map(|value| value.with_timezone(&Utc));
-        if last_completed.is_some_and(|last| {
-            last <= now && now.signed_duration_since(last) < Duration::days(7)
-        }) {
+        if last_completed
+            .is_some_and(|last| last <= now && now.signed_duration_since(last) < Duration::days(7))
+        {
             return Ok(());
         }
 

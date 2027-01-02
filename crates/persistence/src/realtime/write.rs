@@ -85,10 +85,7 @@ pub fn write_realtime_batch(
         }
         for update in &batch.game_log_location_time_updates {
             counts.add_game_log_rows(update_game_log_location_time(
-                store,
-                &mut wb,
-                &owner,
-                update,
+                store, &mut wb, &owner, update,
             )?);
         }
         for observation in &batch.self_profile_observations {

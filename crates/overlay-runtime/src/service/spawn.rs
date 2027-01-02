@@ -107,7 +107,10 @@ fn spawn_openxr_actor() -> Option<Spawned> {
 fn openxr_runtime_supported() -> bool {
     #[cfg(all(feature = "openxr-overlay", target_os = "linux"))]
     {
-        supported("OpenXR", vrcx_0_vr_overlay_backend::probe_openxr_in_helper())
+        supported(
+            "OpenXR",
+            vrcx_0_vr_overlay_backend::probe_openxr_in_helper(),
+        )
     }
     #[cfg(all(feature = "openxr-overlay", windows))]
     {
@@ -119,10 +122,7 @@ fn openxr_runtime_supported() -> bool {
     }
 }
 
-#[cfg(any(
-    target_os = "linux",
-    all(feature = "openxr-overlay", windows)
-))]
+#[cfg(any(target_os = "linux", all(feature = "openxr-overlay", windows)))]
 fn supported(runtime: &str, probed: Result<(), String>) -> bool {
     probed
         .inspect_err(|error| tracing::debug!(%error, runtime, "VR overlay runtime probe failed"))

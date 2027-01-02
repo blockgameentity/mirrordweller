@@ -44,16 +44,12 @@ impl ImageCache {
         if meta.len() == 0 {
             return None;
         }
-        let should_touch = self
-            .touched
-            .lock()
-            .ok()
-            .is_some_and(|mut set| {
-                if set.len() >= MAX_TOUCHED_REMEMBERED {
-                    set.clear();
-                }
-                set.insert(file_id)
-            });
+        let should_touch = self.touched.lock().ok().is_some_and(|mut set| {
+            if set.len() >= MAX_TOUCHED_REMEMBERED {
+                set.clear();
+            }
+            set.insert(file_id)
+        });
         if should_touch {
             let marker = dir.join(".touch");
             let _ = std::fs::write(&marker, b"");

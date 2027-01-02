@@ -48,7 +48,11 @@ impl<'a> ScreenshotFavoritesRepo<'a> {
             .store
             .scan_prefix_typed::<ScreenshotFavoriteRecord>(Partition::ScreenshotFavorites, b"")?;
         let mut out: Vec<_> = rows.into_iter().map(|(_, v)| v).collect();
-        out.sort_by(|a, b| b.created_at.cmp(&a.created_at).then_with(|| a.path.cmp(&b.path)));
+        out.sort_by(|a, b| {
+            b.created_at
+                .cmp(&a.created_at)
+                .then_with(|| a.path.cmp(&b.path))
+        });
         Ok(out)
     }
 }

@@ -77,9 +77,7 @@ fn target_migration_version() -> i64 {
 }
 
 fn set_migration_version_at(db_path: &std::path::Path, version: i64) {
-    let store =
-        vrcx_0_store_fjall::FjallStore::open(db_path.with_extension("fjall"))
-            .unwrap();
+    let store = vrcx_0_store_fjall::FjallStore::open(db_path.with_extension("fjall")).unwrap();
     store
         .put_bytes(
             vrcx_0_store_fjall::Partition::Meta,
@@ -191,7 +189,7 @@ fn reports_determinate_work_copy_progress_and_indeterminate_schema_stages() {
 
 #[test]
 fn legacy_upgrade_repairs_rows_that_match_old_cleanup_rules() {
-    use vrcx_0_store_fjall::{FriendLogEventRecord, FriendsRepo, FjallStore};
+    use vrcx_0_store_fjall::{FjallStore, FriendLogEventRecord, FriendsRepo};
 
     let dir = TestDir::new("database-upgrade-repairs-legacy-rows");
     let fjall_path = dir.db_path().with_extension("fjall");
@@ -329,11 +327,21 @@ fn preserves_failed_work_copy_and_blocks_reentry() {
     let db = dir.database();
     set_version(&db, 17);
     write_upstream_schema_version(&db, 17).unwrap();
-    db.begin_upgrade_with_progress(17, VRCX0_SCHEMA_VERSION, None, Some("repairData"), Some("injected"), |_, _| {})
-        .unwrap();
+    db.begin_upgrade_with_progress(
+        17,
+        VRCX0_SCHEMA_VERSION,
+        None,
+        Some("repairData"),
+        Some("injected"),
+        |_, _| {},
+    )
+    .unwrap();
     db.fail_upgrade("injected upgrade failure".into()).unwrap();
 
-    let failed_upgrade = db.get_failed_upgrade().unwrap().expect("failed upgrade status");
+    let failed_upgrade = db
+        .get_failed_upgrade()
+        .unwrap()
+        .expect("failed upgrade status");
     assert_eq!(failed_upgrade.operation.as_deref(), Some("injected"));
     assert!(std::path::Path::new(&failed_upgrade.work_db_path).exists());
     assert!(db.is_main_mode());

@@ -719,7 +719,11 @@ impl FjallStore {
         header.set_size(manifest_bytes.len() as u64);
         header.set_mode(0o644);
         header.set_cksum();
-        tar.append_data(&mut header, ARCHIVE_MANIFEST_NAME, manifest_bytes.as_slice())?;
+        tar.append_data(
+            &mut header,
+            ARCHIVE_MANIFEST_NAME,
+            manifest_bytes.as_slice(),
+        )?;
 
         let encoder = tar.into_inner()?;
         let mut file = encoder.finish()?;
@@ -817,7 +821,10 @@ fn extract_and_verify(archive_path: &Path, staging: &Path) -> Result<ArchiveMani
 
         let mut hasher = Sha256::new();
         hasher.update(&buf);
-        actual_files.insert(rel_str.clone(), (hex_lower(&hasher.finalize()), buf.len() as u64));
+        actual_files.insert(
+            rel_str.clone(),
+            (hex_lower(&hasher.finalize()), buf.len() as u64),
+        );
 
         let dest = staging.join(&rel);
         if let Some(parent) = dest.parent() {

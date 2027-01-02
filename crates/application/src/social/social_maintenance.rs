@@ -281,10 +281,7 @@ impl SocialMaintenanceRuntime {
                 let sleep_for = schedule
                     .next_due()
                     .saturating_duration_since(Instant::now())
-                    .clamp(
-                        SOCIAL_MAINTENANCE_SLEEP_CHUNK,
-                        Duration::from_secs(60),
-                    );
+                    .clamp(SOCIAL_MAINTENANCE_SLEEP_CHUNK, Duration::from_secs(60));
                 tokio::select! {
                     () = stop_token.cancelled() => break,
                     () = tokio::time::sleep(sleep_for) => {}

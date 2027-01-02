@@ -236,8 +236,7 @@ impl<'a> FavoritesRepo<'a> {
             sort_order: None,
             created_at: created_at.to_owned(),
         };
-        self.store
-            .put_typed(Partition::Favorites, key, &record)?;
+        self.store.put_typed(Partition::Favorites, key, &record)?;
         Ok(record)
     }
 
@@ -314,14 +313,16 @@ impl<'a> FavoritesRepo<'a> {
         &self,
         owner_scope: &str,
     ) -> Result<Vec<SavedGroupCollectionRecord>> {
-        let rows = self
-            .store
-            .scan_prefix_typed::<SavedGroupCollectionRecord>(
-                Partition::Favorites,
-                tagged_entity_prefix(TAG_COLLECTION, owner_scope),
-            )?;
+        let rows = self.store.scan_prefix_typed::<SavedGroupCollectionRecord>(
+            Partition::Favorites,
+            tagged_entity_prefix(TAG_COLLECTION, owner_scope),
+        )?;
         let mut out: Vec<_> = rows.into_iter().map(|(_, v)| v).collect();
-        out.sort_by(|a, b| a.created_at.cmp(&b.created_at).then_with(|| a.id.cmp(&b.id)));
+        out.sort_by(|a, b| {
+            a.created_at
+                .cmp(&b.created_at)
+                .then_with(|| a.id.cmp(&b.id))
+        });
         Ok(out)
     }
 
@@ -342,8 +343,7 @@ impl<'a> FavoritesRepo<'a> {
         };
         if !col.group_ids.iter().any(|g| g == group_id) {
             col.group_ids.push(group_id.to_owned());
-            self.store
-                .put_typed(Partition::Favorites, &key, &col)?;
+            self.store.put_typed(Partition::Favorites, &key, &col)?;
         }
         Ok(())
     }
@@ -360,8 +360,7 @@ impl<'a> FavoritesRepo<'a> {
             .get_typed::<SavedGroupCollectionRecord>(Partition::Favorites, &key)?
         {
             col.group_ids.retain(|g| g != group_id);
-            self.store
-                .put_typed(Partition::Favorites, &key, &col)?;
+            self.store.put_typed(Partition::Favorites, &key, &col)?;
         }
         Ok(())
     }

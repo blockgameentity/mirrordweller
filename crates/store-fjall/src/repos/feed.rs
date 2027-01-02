@@ -207,15 +207,15 @@ impl<'a> FeedRepo<'a> {
 
         if !record.user_id.trim().is_empty() {
             let uk = secondary_ts_key(tags::IDX_USER, owner, &record.user_id, ts, seq);
-            batch.put_bytes(Partition::Feed, uk, &[])?;
+            batch.put_bytes(Partition::Feed, uk, [])?;
         }
 
         let kk = secondary_ts_key(tags::IDX_KIND, owner, kind.as_str(), ts, seq);
-        batch.put_bytes(Partition::Feed, kk, &[])?;
+        batch.put_bytes(Partition::Feed, kk, [])?;
 
         if !record.location.trim().is_empty() {
             let lk = secondary_ts_key(tags::IDX_LOCATION, owner, &record.location, ts, seq);
-            batch.put_bytes(Partition::Feed, lk, &[])?;
+            batch.put_bytes(Partition::Feed, lk, [])?;
         }
 
         if record.is_world_visit() {
@@ -252,37 +252,38 @@ impl<'a> FeedRepo<'a> {
             .collect();
         let needle = query.search.trim().to_lowercase();
 
-        let candidates: Vec<(u64, u64, Option<FeedRecord>)> =
-            if let Some(uid) = query.user_id.as_deref().filter(|s| !s.trim().is_empty()) {
-                let range =
-                    secondary_ts_range(tags::IDX_USER, owner, uid, query.from_ts_ms, query.to_ts_ms);
-                self.store
-                    .scan_range_raw(Partition::Feed, range, None)?
-                    .into_iter()
-                    .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
-                    .collect()
-            } else if kind_set.len() == 1 {
-                let only_kind = *kind_set.iter().next().unwrap();
-                let range = secondary_ts_range(
-                    tags::IDX_KIND,
-                    owner,
-                    only_kind.as_str(),
-                    query.from_ts_ms,
-                    query.to_ts_ms,
-                );
-                self.store
-                    .scan_range_raw(Partition::Feed, range, None)?
-                    .into_iter()
-                    .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
-                    .collect()
-            } else {
-                let range = tagged_ts_range(tags::PRIMARY, owner, query.from_ts_ms, query.to_ts_ms);
-                self.store
-                    .scan_range_typed::<FeedRecord, _, _>(Partition::Feed, range, None)?
-                    .into_iter()
-                    .map(|(_, rec)| (rec.created_at_ms, rec.seq, Some(rec)))
-                    .collect()
-            };
+        let candidates: Vec<(u64, u64, Option<FeedRecord>)> = if let Some(uid) =
+            query.user_id.as_deref().filter(|s| !s.trim().is_empty())
+        {
+            let range =
+                secondary_ts_range(tags::IDX_USER, owner, uid, query.from_ts_ms, query.to_ts_ms);
+            self.store
+                .scan_range_raw(Partition::Feed, range, None)?
+                .into_iter()
+                .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
+                .collect()
+        } else if kind_set.len() == 1 {
+            let only_kind = *kind_set.iter().next().unwrap();
+            let range = secondary_ts_range(
+                tags::IDX_KIND,
+                owner,
+                only_kind.as_str(),
+                query.from_ts_ms,
+                query.to_ts_ms,
+            );
+            self.store
+                .scan_range_raw(Partition::Feed, range, None)?
+                .into_iter()
+                .filter_map(|(k, _)| decode_ts_key_tail(&k).map(|(ts, seq)| (ts, seq, None)))
+                .collect()
+        } else {
+            let range = tagged_ts_range(tags::PRIMARY, owner, query.from_ts_ms, query.to_ts_ms);
+            self.store
+                .scan_range_typed::<FeedRecord, _, _>(Partition::Feed, range, None)?
+                .into_iter()
+                .map(|(_, rec)| (rec.created_at_ms, rec.seq, Some(rec)))
+                .collect()
+        };
 
         let mut skipping_cursor = query.cursor.is_some();
         let mut items = Vec::with_capacity(limit.min(64));
@@ -360,9 +361,11 @@ impl<'a> FeedRepo<'a> {
     ) -> Result<Vec<WorldVisitIndexEntry>> {
         if let Some(from_ms) = since_ms {
             let range = secondary_ts_range(tags::IDX_WORLD, owner, world_id, Some(from_ms), None);
-            let rows = self
-                .store
-                .scan_range_typed::<WorldVisitIndexEntry, _, _>(Partition::Feed, range, None)?;
+            let rows = self.store.scan_range_typed::<WorldVisitIndexEntry, _, _>(
+                Partition::Feed,
+                range,
+                None,
+            )?;
             Ok(rows.into_iter().map(|(_, v)| v).collect())
         } else {
             let rows = self.store.scan_prefix_typed::<WorldVisitIndexEntry>(

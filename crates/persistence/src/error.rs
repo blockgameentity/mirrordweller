@@ -66,9 +66,9 @@ impl Error {
             StoreError::Json(json) => Self::Json(json),
             StoreError::InvalidData(msg) | StoreError::InvalidKey(msg) => Self::InvalidData(msg),
             StoreError::Binary(err) => Self::Database(err.to_string()),
-            StoreError::NotUtf8 { key } => {
-                Self::InvalidData(format!("stored value or key for {key:?} is not valid UTF-8"))
-            }
+            StoreError::NotUtf8 { key } => Self::InvalidData(format!(
+                "stored value or key for {key:?} is not valid UTF-8"
+            )),
             StoreError::Archive(msg) => Self::Database(format!("archive error: {msg}")),
             StoreError::Sqlite(msg) => Self::Sqlite {
                 category: classify_sqlite_message(&msg),
@@ -149,8 +149,10 @@ mod tests {
     #[test]
     fn classifies_store_io_and_sqlite_messages() {
         assert_eq!(
-            Error::store(StoreError::Sqlite("database disk image is malformed".into()))
-                .sqlite_category(),
+            Error::store(StoreError::Sqlite(
+                "database disk image is malformed".into()
+            ))
+            .sqlite_category(),
             Some(SqliteErrorCategory::Malformed)
         );
         assert_eq!(

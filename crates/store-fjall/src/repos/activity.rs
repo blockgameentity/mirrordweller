@@ -262,9 +262,11 @@ impl<'a> ActivityRepo<'a> {
         to_ms: Option<u64>,
     ) -> Result<Vec<ActivitySessionRecord>> {
         let range = tagged_ts_range(TAG_SESSION, owner, from_ms, to_ms);
-        let rows = self
-            .store
-            .scan_range_typed::<ActivitySessionRecord, _, _>(Partition::Activity, range, None)?;
+        let rows = self.store.scan_range_typed::<ActivitySessionRecord, _, _>(
+            Partition::Activity,
+            range,
+            None,
+        )?;
         Ok(rows
             .into_iter()
             .map(|(_, s)| s)
@@ -282,7 +284,8 @@ impl<'a> ActivityRepo<'a> {
         view_kind: &str,
         exclude_key: &str,
     ) -> Vec<u8> {
-        let composite = format!("{user_id}|{target_user_id}|{range_days}|{view_kind}|{exclude_key}");
+        let composite =
+            format!("{user_id}|{target_user_id}|{range_days}|{view_kind}|{exclude_key}");
         tagged_entity_key(TAG_BUCKET_CACHE, owner, &composite)
     }
 
@@ -443,8 +446,11 @@ impl<'a> ActivityRepo<'a> {
             return Ok(CopresenceSummaryOutput::default());
         }
 
-        let leaves =
-            GameLogRepo::new(self.store).scan_leave_rollups(owner, query.from_ts_ms, query.to_ts_ms)?;
+        let leaves = GameLogRepo::new(self.store).scan_leave_rollups(
+            owner,
+            query.from_ts_ms,
+            query.to_ts_ms,
+        )?;
         let target_filter = query
             .target_user_id
             .as_deref()
@@ -531,11 +537,13 @@ impl<'a> ActivityRepo<'a> {
                     wid
                 }
             };
-            let acc = groups.entry((person_key, world_key.clone())).or_insert_with(|| Acc {
-                user_id: leave.user_id.clone(),
-                world_id: world_key,
-                ..Acc::default()
-            });
+            let acc = groups
+                .entry((person_key, world_key.clone()))
+                .or_insert_with(|| Acc {
+                    user_id: leave.user_id.clone(),
+                    world_id: world_key,
+                    ..Acc::default()
+                });
             acc.total_millis += clipped_ms;
             acc.sessions += 1;
             if leave.created_at_ms >= acc.last_seen_ms {
@@ -546,8 +554,10 @@ impl<'a> ActivityRepo<'a> {
                 }
             }
             if leave.created_at_ms > 0 {
-                acc.days
-                    .insert(local_day_from_ms(leave.created_at_ms, query.utc_offset_minutes));
+                acc.days.insert(local_day_from_ms(
+                    leave.created_at_ms,
+                    query.utc_offset_minutes,
+                ));
             }
             let bucket = access_bucket(&leave.location);
             *acc.access_counts.entry(bucket).or_insert(0) += 1;
@@ -668,12 +678,10 @@ impl<'a> ActivityRepo<'a> {
             if leave.time_ms <= 0 || !friend_ids.contains(&leave.user_id) {
                 continue;
             }
-            let acc = grouped
-                .entry(leave.user_id.clone())
-                .or_insert_with(|| Acc {
-                    user_id: leave.user_id.clone(),
-                    ..Acc::default()
-                });
+            let acc = grouped.entry(leave.user_id.clone()).or_insert_with(|| Acc {
+                user_id: leave.user_id.clone(),
+                ..Acc::default()
+            });
             if leave.created_at_ms >= acc.last_seen_ms {
                 acc.last_seen_ms = leave.created_at_ms;
                 acc.last_seen = leave.created_at.clone();
@@ -771,14 +779,14 @@ impl<'a> ActivityRepo<'a> {
         let friend_count = by_friend.len() as i64;
         let mut friends: Vec<WorldFriendVisitRow> = by_friend
             .into_iter()
-            .map(|(user_id, (display_name, visit_count, last_visited_at, _))| {
-                WorldFriendVisitRow {
+            .map(
+                |(user_id, (display_name, visit_count, last_visited_at, _))| WorldFriendVisitRow {
                     user_id,
                     display_name,
                     visit_count,
                     last_visited_at,
-                }
-            })
+                },
+            )
             .collect();
         friends.sort_by(|a, b| {
             b.last_visited_at
@@ -865,8 +873,7 @@ impl<'a> ActivityRepo<'a> {
 
     /// Rebuilds the `OnPlayerLeft` copresence rollups from primary `GameLog` rows.
     pub fn rebuild_copresence_rollups(&self, owner: &str) -> Result<usize> {
-        let prefix =
-            crate::keys::tagged_ts_prefix(crate::repos::game_log::ROLLUP_TAG_LEAVE, owner);
+        let prefix = crate::keys::tagged_ts_prefix(crate::repos::game_log::ROLLUP_TAG_LEAVE, owner);
         self.store.delete_prefix(Partition::Rollups, &prefix)?;
         let leaves = GameLogRepo::new(self.store).query(
             owner,

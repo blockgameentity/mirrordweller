@@ -75,9 +75,8 @@ pub(crate) fn local_image_request(image_url: &str) -> Option<LocalImageRequest> 
         return None;
     }
     // Badges and other assets are files without an ID. The fetcher asks only VRChat's hosts.
-    let file_id = extract_file_id(url).unwrap_or_else(|| {
-        url.split(['?', '#']).next().unwrap_or(url).to_string()
-    });
+    let file_id = extract_file_id(url)
+        .unwrap_or_else(|| url.split(['?', '#']).next().unwrap_or(url).to_string());
     let version = extract_file_version(url, &file_id).unwrap_or_else(|| fallback_file_version(url));
     if version.is_empty() {
         return None;
@@ -122,12 +121,18 @@ mod tests {
         let badge = "https://assets.vrchat.com/badges/fa/bdgai_1.png?v=2";
         let request = local_image_request(badge).expect("a badge is a picture");
         assert_eq!(request.url, badge);
-        assert_eq!(request.file_id, "https://assets.vrchat.com/badges/fa/bdgai_1.png");
+        assert_eq!(
+            request.file_id,
+            "https://assets.vrchat.com/badges/fa/bdgai_1.png"
+        );
         assert_eq!(request.version, "bdgai_1.png");
 
         let file = "https://api.vrchat.cloud/api/1/image/file_12ab-34/7/256";
         let request = local_image_request(file).expect("a file is a picture");
-        assert_eq!((request.file_id.as_str(), request.version.as_str()), ("file_12ab-34", "7"));
+        assert_eq!(
+            (request.file_id.as_str(), request.version.as_str()),
+            ("file_12ab-34", "7")
+        );
 
         assert!(local_image_request("not an address").is_none());
         assert!(local_image_request("https://assets.vrchat.com/").is_none());

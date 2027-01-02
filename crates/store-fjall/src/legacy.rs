@@ -125,7 +125,8 @@ impl SqliteImporter {
             return Ok(None);
         }
         let size = std::fs::metadata(sqlite_path).map(|m| m.len()).unwrap_or(0);
-        let earlier = Self::migration_status(store)?.filter(|status| status.source_size_bytes == size);
+        let earlier =
+            Self::migration_status(store)?.filter(|status| status.source_size_bytes == size);
         Ok(Some(Self::import_missing(sqlite_path, store, earlier)?))
     }
 

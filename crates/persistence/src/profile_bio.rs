@@ -98,7 +98,12 @@ pub fn profile_bio_next_stale_friend(
                 .unwrap_or_default();
             if checked_at.is_empty() || checked_at.as_str() < checked_before {
                 let has_checked = !checked_at.is_empty();
-                candidates.push((has_checked, checked_at, friend.friend_number, friend.user_id));
+                candidates.push((
+                    has_checked,
+                    checked_at,
+                    friend.friend_number,
+                    friend.user_id,
+                ));
             }
         }
         candidates.sort_by(|a, b| {
