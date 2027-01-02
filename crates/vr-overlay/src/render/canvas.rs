@@ -201,6 +201,22 @@ impl TextEngine {
         (layout.full_width() / scale, layout.height() / scale)
     }
 
+    /// How far below its top the first line stands, which each script's font decides for itself.
+    /// `max_width` wraps the text.
+    pub(super) fn first_baseline(
+        &mut self,
+        text: &str,
+        font_size: f32,
+        weight: f32,
+        max_width: Option<f32>,
+        scale: f32,
+    ) -> f32 {
+        let max_px = max_width.map(|width| (width * scale).max(1.0));
+        let layout = self.build_layout(text, font_size, weight, scale, max_px, Alignment::Start);
+        let baseline = layout.lines().next().map(|line| line.metrics().baseline);
+        baseline.unwrap_or(0.0) / scale
+    }
+
     pub(super) fn measure_wrapped(
         &mut self,
         text: &str,

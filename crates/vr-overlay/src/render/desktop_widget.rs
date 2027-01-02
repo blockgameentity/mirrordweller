@@ -26,6 +26,12 @@ const STAR_COLOR: Color = Color::rgba(0xe1, 0xbe, 0x7d, 0xe6);
 const OPACITY_ANIM_DURATION: Duration = Duration::from_millis(300);
 const SLIDE_ANIM_DURATION: Duration = Duration::from_millis(250);
 const DRAG_THRESHOLD_LOGICAL: f32 = 4.0;
+/// The avatar's place in its row.
+const AVATAR_TOP: f32 = 3.0;
+const AVATAR_SIZE: f32 = 16.0;
+/// Where the text of a row stands: capitals and CJK characters reach about 0.72 of the font size
+/// above it, so their middle is the avatar's.
+const ROW_BASELINE: f32 = AVATAR_TOP + AVATAR_SIZE * 0.5 + 12.0 * 0.36;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum HitTarget {
@@ -440,7 +446,8 @@ impl DesktopWidgetHost {
             let (_, line_height) = text.measure_single_line("Ay", 12.0, 400.0, scale);
             let (_, time_line_height) = text.measure_single_line("0", 11.0, 400.0, scale);
             let (star_w, star_h) = text.measure_single_line("★", 10.0, 400.0, scale);
-            let text_drop = 1.0f32;
+            let star_top = ROW_BASELINE - text.first_baseline("★", 10.0, 400.0, None, scale);
+            let time_top = ROW_BASELINE - text.first_baseline("0", 11.0, 400.0, None, scale);
             let spacing = 7.0f32;
 
             for row in &self.rows {
@@ -448,7 +455,7 @@ impl DesktopWidgetHost {
                 let mut max_item_h = 0.0f32;
 
                 let avatar_rect = if row.show_avatar_slot {
-                    let r = RectF::new(x, 3.0, 16.0, 16.0);
+                    let r = RectF::new(x, AVATAR_TOP, AVATAR_SIZE, AVATAR_SIZE);
                     x += 16.0 + spacing;
                     max_item_h = max_item_h.max(16.0);
                     Some(r)
@@ -458,16 +465,15 @@ impl DesktopWidgetHost {
 
                 let (actor_rect, star_rect) = if !row.actor.is_empty() {
                     let (aw, ah) = text.measure_single_line(&row.actor, 12.0, 600.0, scale);
-                    let ar = RectF::new(x, 3.0 + text_drop, aw, ah);
+                    let top =
+                        ROW_BASELINE - text.first_baseline(&row.actor, 12.0, 600.0, None, scale);
+                    let ar = RectF::new(x, top, aw, ah);
                     let total_actor_w = if row.favorite { aw + 3.0 + star_w } else { aw };
-                    let sr = row.favorite.then_some(RectF::new(
-                        x + aw + 3.0,
-                        3.0 + text_drop + 1.0,
-                        star_w,
-                        star_h,
-                    ));
+                    let sr =
+                        row.favorite
+                            .then_some(RectF::new(x + aw + 3.0, star_top, star_w, star_h));
                     x += total_actor_w + spacing;
-                    max_item_h = max_item_h.max(ah + text_drop);
+                    max_item_h = max_item_h.max(top + ah - 3.0);
                     (Some(ar), sr)
                 } else {
                     (None, None)
@@ -489,13 +495,19 @@ impl DesktopWidgetHost {
                         text.measure_wrapped(&row.detail, 12.0, 400.0, detail_w, scale);
                     (single_w, wrapped_h)
                 };
-                max_item_h = max_item_h.max(detail_h + text_drop);
+                let detail_text = if row.detail.is_empty() {
+                    "Ay"
+                } else {
+                    &row.detail
+                };
+                let detail_top = ROW_BASELINE
+                    - text.first_baseline(detail_text, 12.0, 400.0, Some(detail_w), scale);
+                max_item_h = max_item_h.max(detail_top + detail_h - 3.0);
 
-                let time_top = 3.0 + text_drop + ((line_height - time_line_height) * 0.5).max(0.0);
                 max_item_h = max_item_h.max(time_top - 3.0 + time_line_height);
 
                 let row_h = 3.0 + max_item_h + 2.0;
-                let detail_rect = RectF::new(x, 3.0 + text_drop, detail_w, detail_h);
+                let detail_rect = RectF::new(x, detail_top, detail_w, detail_h);
                 let detail_hit_rect =
                     RectF::new(x, 3.0, detail_w.min(detail_pref_w).max(0.0), max_item_h);
                 let time_rect = RectF::new(
