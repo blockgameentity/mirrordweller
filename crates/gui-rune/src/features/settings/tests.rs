@@ -58,6 +58,9 @@ fn every_entry_has_a_control_or_a_row_of_its_own() {
         "system.window.tray-shortcut",
         "advanced.storage.browse-history-retention",
         "advanced.troubleshooting.deep-link-registration",
+        // The system picks the font on macOS.
+        #[cfg(target_os = "macos")]
+        "interface.appearance.font-family",
     ];
     let mut missing = Vec::new();
     for entry in settingsmanifest::entries() {

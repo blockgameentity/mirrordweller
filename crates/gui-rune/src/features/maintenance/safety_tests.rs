@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use rune::Tx;
 use serde_json::{Value, json};
+use vrcx_0_host_desktop::host_capabilities::{HostCapability, require_host_capability};
 
 use super::database::{self, Phase};
 use super::sqlite::{Alerts, Category};
@@ -160,5 +161,7 @@ fn the_registry_is_checked_again_after_an_app_update() {
         (super::FEATURE.on_event)(s, &event, tx);
     });
     let calls = s.backend.calls();
-    assert!(calls.iter().any(|c| c.contains("registry")), "{calls:?}");
+    // Only where VRChat is installed is there a registry to check.
+    let installed = require_host_capability(HostCapability::RegistryPrefs).is_ok();
+    assert_eq!(calls.iter().any(|c| c.contains("registry")), installed, "{calls:?}");
 }

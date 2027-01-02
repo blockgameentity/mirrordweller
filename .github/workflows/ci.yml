@@ -194,7 +194,7 @@ jobs:
                   save-cache: ${{ github.ref == 'refs/heads/master' && github.event_name == 'push' }}
             - env:
                   RUST_TEST_ARGS: ${{ matrix.rust_test_args }}
-              run: cargo test --workspace --locked $RUST_TEST_ARGS
+              run: cargo test --workspace --locked --no-fail-fast $RUST_TEST_ARGS
 
     combined-coverage:
         name: Publish Coverage Badge
