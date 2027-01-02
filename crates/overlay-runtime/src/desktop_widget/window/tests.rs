@@ -40,20 +40,9 @@ fn clicking_a_name_in_the_window_asks_the_app_to_open_that_user() {
     widget.runtime.set_enabled(true).unwrap();
     let handle = widget.window_handle();
     widget.runtime.ingest_delivery(delivery("Ada"));
-    std::thread::sleep(Duration::from_millis(200));
-
-    let scale = unsafe { GetDpiForWindow(handle as _) } as f32 / 96.0;
-    let x = (40.0 * scale) as isize;
-    let y = (18.0 * scale) as isize;
-    let point = (y << 16) | x;
-    unsafe {
-        SendMessageW(handle as _, WM_MOUSEMOVE, 0, point);
-        SendMessageW(handle as _, WM_LBUTTONDOWN, 1, point);
-        SendMessageW(handle as _, WM_LBUTTONUP, 0, point);
-    }
 
     assert_eq!(
-        widget.host.targets.lock().unwrap().clone(),
+        widget.click_until_opened(handle, 18.0 * scale_of(handle)),
         [DesktopWidgetTarget::User {
             user_id: "usr_Ada".to_string()
         }]
@@ -75,14 +64,10 @@ fn switching_to_newest_at_the_bottom_redraws_the_open_window_right_away() {
         .set_bool(DESKTOP_WIDGET_NEWEST_ON_TOP_CONFIG_KEY, false)
         .unwrap();
     widget.runtime.reload_settings();
-    std::thread::sleep(Duration::from_millis(200));
-    click(
-        handle,
-        (widget.bounds.height as f32) - 18.0 * scale_of(handle),
-    );
 
+    let bottom = (widget.bounds.height as f32) - 18.0 * scale_of(handle);
     assert_eq!(
-        widget.host.targets.lock().unwrap().clone(),
+        widget.click_until_opened(handle, bottom),
         [DesktopWidgetTarget::User {
             user_id: "usr_Bob".to_string()
         }]
@@ -114,6 +99,20 @@ struct TestWidget {
 }
 
 impl TestWidget {
+    /// Clicks until something opens: Windows delivers a sent click ahead of the posted news of a
+    /// row, and the first drawing has to read the system's fonts.
+    fn click_until_opened(&self, handle: isize, y: f32) -> Vec<DesktopWidgetTarget> {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            click(handle, y);
+            let targets = self.host.targets.lock().unwrap().clone();
+            if !targets.is_empty() || Instant::now() > deadline {
+                return targets;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
     fn new() -> Self {
         let config: Arc<dyn ConfigStore> = Arc::new(MemoryConfigStore::default());
         let (_, primary) = screen_work_areas();
